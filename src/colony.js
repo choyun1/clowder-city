@@ -147,6 +147,7 @@ export function runStep(stock = Infinity) {
   }
   letRaidersEat();
   scareRaiders();
+  forgetTraps();
   lureToTraps();
   return added > FILL ? Math.min(added, affordable) / ENERGY_PER_OUNCE : 0;
 }
@@ -470,8 +471,8 @@ export function openTrap([x, y], steps) {
 // In the simulator a trap stands for many hours and tempts cats rarely. Here
 // someone baits it with strong-smelling food for a short while, so the game
 // adds its own chance that a hungry cat in smelling distance goes to look: less
-// for careful cats, none for one that was caught before. How likely is a guess,
-// set so that about 3 traps in 10 catch a cat.
+// for careful cats, none for one that still avoids traps (forgetTraps). How
+// likely is a guess, set so that about 3 traps in 10 catch a cat.
 const SMELL = 200, // px
   LURE = { every: 10, chance: 0.05 }; // steps between chances, and each chance
 let lureRandom = mulberry(0);
@@ -487,6 +488,15 @@ function lureToTraps() {
       cat.tgt = { k: 'trap', t: trap, x: trap.x, y: trap.y };
       cat.dec = 60; // steps before it thinks again, enough to walk there
     }
+}
+// In the simulator a cat that was caught once never enters a trap again. A
+// nursing mother is let go unspayed, so she would have kittens for the rest of
+// her life. Trapping guides say to try again when the kittens are weaned, so
+// from then on she can be caught like any other cat. She is the only kind of cat
+// that leaves a trap unneutered and stays on the street.
+function forgetTraps() {
+  for (const cat of S.cats)
+    if (cat.trapShy && !cat.neut && !cat.inTrap && !hasUnweaned(cat)) cat.trapShy = false;
 }
 const HUNGRY = 85; // energy, of 100; the simulator's own limit for traps
 // Whether a trap is open close enough to this bowl for cats to smell both.
@@ -616,6 +626,8 @@ export const characterOf = cat => ({
 /** @param {Cat} cat */
 export const kittensInNest = cat =>
   litterOf(cat).filter(kitten => kitten.age < WEAN_A && !kitten.dead).length;
+/** @param {Cat} cat */
+const hasUnweaned = cat => kittensInNest(cat) > 0;
 
 // The cat's latest events in the simulator's words, newest first (at most 3).
 // Each is an object that stays the same one until it drops off the list.

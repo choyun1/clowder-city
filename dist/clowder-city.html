@@ -11077,6 +11077,7 @@ dialog .log {
     }
     letRaidersEat();
     scareRaiders();
+    forgetTraps();
     lureToTraps();
     return added > FILL ? Math.min(added, affordable) / ENERGY_PER_OUNCE : 0;
   }
@@ -11274,6 +11275,10 @@ dialog .log {
         cat.dec = 60;
       }
   }
+  function forgetTraps() {
+    for (const cat of S.cats)
+      if (cat.trapShy && !cat.neut && !cat.inTrap && !hasUnweaned(cat)) cat.trapShy = false;
+  }
   var HUNGRY = 85;
   var isTrappedAt = (bowl) => S.traps.some(
     (trap) => trap.kind === "tnr" && !trap.done && Math.hypot(trap.x - bowl.x, trap.y - bowl.y) < SMELL
@@ -11345,6 +11350,7 @@ dialog .log {
     senses: share((cat.tr.sen - 0.8) / 0.5)
   });
   var kittensInNest = (cat) => litterOf(cat).filter((kitten) => kitten.age < WEAN_A && !kitten.dead).length;
+  var hasUnweaned = (cat) => kittensInNest(cat) > 0;
   var latestEvents = (cat) => cat.lg || [];
   var friendIds = (cat) => [...cat.fr].filter(([, strength]) => strength > 0.15).sort((a, b) => b[1] - a[1]).map(([id]) => id);
   function rivalOf(cat) {
@@ -11459,7 +11465,7 @@ dialog .log {
     trapnurse: {
       known: true,
       news: true,
-      text: () => "Was trapped, but let go to get back to her kittens."
+      text: () => "Was trapped, but let go to get back to her kittens. Once they are weaned, she can be trapped again."
     },
     carhurt: { trace: () => "Came back limping." },
     carx: {},

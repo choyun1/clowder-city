@@ -1,0 +1,8 @@
+{"fix":"before","seed":"1001","days":38,"all":{"neutered":11,"nursing":1,"home":1},"mothers":1,"laterNeutered":0,"cats":41,"vetTrips":5,"left":3,"starved":0,"neutered":11,"births":46,"removed":5}
+{"fix":"before","seed":"1002","days":56,"all":{"neutered":15,"nursing":4,"home":3},"mothers":4,"laterNeutered":0,"cats":69,"vetTrips":22,"left":1,"starved":2,"neutered":15,"births":75,"removed":1}
+{"fix":"before","seed":"1003","days":56,"all":{"neutered":9,"nursing":2,"home":4},"mothers":2,"laterNeutered":0,"cats":50,"vetTrips":3,"left":4,"starved":0,"neutered":9,"births":63,"removed":2}
+{"fix":"before","seed":"1004","days":56,"all":{"neutered":17,"nursing":4,"home":3},"mothers":4,"laterNeutered":0,"cats":48,"vetTrips":15,"left":5,"starved":1,"neutered":17,"births":57,"removed":0}
+{"fix":"after","seed":"1001","days":38,"all":{"neutered":11,"nursing":1},"mothers":1,"laterNeutered":0,"cats":51,"vetTrips":6,"left":3,"starved":0,"neutered":11,"births":48,"removed":4}
+{"fix":"after","seed":"1002","days":56,"all":{"neutered":16,"nursing":2},"mothers":2,"laterNeutered":1,"cats":78,"vetTrips":15,"left":2,"starved":0,"neutered":16,"births":74,"removed":1}
+{"fix":"after","seed":"1003","days":56,"all":{"neutered":8,"nursing":2,"home":2},"mothers":2,"laterNeutered":0,"cats":48,"vetTrips":5,"left":2,"starved":6,"neutered":8,"births":61,"removed":9}
+{"fix":"after","seed":"1004","days":56,"all":{"neutered":14,"nursing":3,"home":3},"mothers":3,"laterNeutered":2,"cats":38,"vetTrips":18,"left":7,"starved":1,"neutered":14,"births":49,"removed":0}

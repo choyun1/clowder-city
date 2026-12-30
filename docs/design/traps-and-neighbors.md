@@ -96,6 +96,8 @@ _Another option:_ only you trap. Simpler, but you wanted staff work to become a 
   [$46](https://minerva.oh.us/tnr/) to $150.
 - **Already neutered:** let go, free. **Nursing mother:** let go, so her kittens survive. Trapping guides say to wait
   about 8 weeks. That makes early spring the best time.
+  _Changed 2026-12-30 ([#8](https://github.com/choyun1/clowder-city/issues/8)):_ as first built, she could never be caught again. Now she can be, once her kittens are weaned
+  (9 days in the game, 0.16 of a year) or have died, and her story says so. See "Nursing mothers" below.
 - **Tame kittens** find a home, as the simulator already does. It did not happen in these runs. (See Review, point 6.)
 - The cat's story says what you did: "You had her neutered on day 6." You are not told beforehand which cats are wary of traps.
 
@@ -200,6 +202,11 @@ storeroom is kept filled, and a fundraiser runs when money is under $600.
 The 7% and the 23 cats come from versions that were not saved, so they cannot be checked now (added 2026-12-30).
 
 **Not tested:** a full year played on the page, other hours for trapping, and other browsers than Chromium.
+
+**Nursing mothers (2026-12-30, [#8](https://github.com/choyun1/clowder-city/issues/8)).** With traps set every day of the year on streets 1001 to 1004 (`tools/nursing-check.mjs`, results in
+`results/nursing-check-2026-12-30.jsonl`), 0 of 11 nursing mothers that were let go were neutered later before the fix, and 3 of 8 after it. The other 5 were not caught again
+before the game ended. This shows that it can happen, not how often. It is too few games to say anything about births or the number of cats. Until she is
+neutered, animal control's traps can catch her again too.
 
 ## Review (2026-12-30)
 
