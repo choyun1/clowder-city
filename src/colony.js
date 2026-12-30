@@ -84,6 +84,7 @@ export function startColony(seed) {
   filledAt = new Map();
   caughtAt = new Map();
   stolen = 0;
+  scaredBy = new WeakMap();
   lureRandom = mulberry(seed + 9);
 }
 
@@ -176,13 +177,98 @@ export function stolenFood() {
 // Raccoons, opossums, and skunks leave when someone comes close.
 function scareRaiders() {
   if (!S.wild.length || !S.hum.length) return;
-  for (const animal of S.wild)
-    if (
-      RAIDERS.includes(animal.kind) &&
-      animal.age <= animal.life &&
-      S.hum.some(person => Math.hypot(person.x - animal.x, person.y - animal.y) < SCARED_WITHIN)
-    )
-      animal.life = animal.age - 1; // its time is up, so the simulator sends it home
+  for (const animal of S.wild) {
+    if (!RAIDERS.includes(animal.kind) || animal.age > animal.life) continue;
+    const person = S.hum.find(
+      person => Math.hypot(person.x - animal.x, person.y - animal.y) < SCARED_WITHIN,
+    );
+    if (!person) continue;
+    animal.life = animal.age - 1; // its time is up, so the simulator sends it home
+    scaredBy.set(animal, person.name);
+  }
+}
+/** @type {WeakMap<AnimalBody, string>} */
+let scaredBy = new WeakMap(); // who made a raider leave
+
+// ---------- other animals ----------
+const REGULAR_KINDS = ['dog', 'fox', ...RAIDERS];
+// the dogs and night visitors on the map
+/** @returns {{ body: AnimalBody, kind: RegularKind }[]} */
+export const regularsAbout = () => [
+  ...S.wild
+    .filter(animal => REGULAR_KINDS.includes(animal.kind))
+    .map(body => ({ body, kind: body.kind })),
+  ...S.coys.map(body => ({ body, kind: /** @type {const} */ ('coyote') })),
+];
+// small animals and swooping birds that can be seen, by the same rules as in the simulator's drawing
+/** @returns {{ body: AnimalBody, kind: AnimalKind }[]} */
+export const othersAbout = () => [
+  ...S.prey
+    .filter(prey => !prey.gone && !prey.hid && (kindOfPrey(prey) !== 'mouse' || !isTucked(prey)))
+    .map(body => ({ body, kind: kindOfPrey(body) })),
+  ...S.swoops.map(body => ({ body, kind: /** @type {AnimalKind} */ (body.owl ? 'owl' : 'hawk') })),
+];
+/** @param {Prey} prey */
+const isTucked = prey => prey.nest && !prey.run;
+/**
+ * @param {Prey} prey
+ * @returns {AnimalKind}
+ */
+const kindOfPrey = prey =>
+  prey.bird ? 'bird' : prey.rat ? 'rat' : prey.rabbit ? 'rabbit' : 'mouse';
+const SWOOP = 45; // steps a hawk or owl is drawn for
+// Where an animal is drawn. A swooping bird crosses the spot it swoops on.
+/** @param {AnimalBody} body */
+export function spotOf(body) {
+  if (body.owl === undefined) return positionOf(body);
+  const part = (S.tick - body.t) / SWOOP;
+  return { x: body.x - 60 + 120 * part, y: body.y - 30 + 60 * part };
+}
+/** @param {AnimalBody} body */
+export const chasedBy = body => /** @type {Cat | null} */ (body.chase ?? null);
+/** @param {AnimalBody} body */
+export const isEatingFromBowl = body =>
+  body.ate === S.tick && S.act.some(bowl => Math.hypot(bowl.x - body.x, bowl.y - body.y) < 12);
+/** @param {AnimalBody} body */
+export const scaredOffBy = body => scaredBy.get(body) ?? null;
+// Gives a dog the drive to chase cats it had on its first visit, and returns it.
+/**
+ * @param {AnimalBody} body
+ * @param {number | null} drive
+ * @returns {number}
+ */
+export function keepDrive(body, drive) {
+  if (drive !== null) body.drive = drive;
+  return body.drive;
+}
+// one word for what the animal is doing; messages.js puts it into a sentence
+/**
+ * @param {AnimalBody} body
+ * @param {AnimalKind} kind
+ * @returns {AnimalActivity}
+ */
+export function animalActivity(body, kind) {
+  if (kind === 'hawk' || kind === 'owl') return 'swoop';
+  if (kind === 'bird') return 'ground';
+  if (kind === 'mouse' || kind === 'rat' || kind === 'rabbit')
+    return body.run ? 'run' : body.nest ? 'still' : 'forage';
+  if (kind === 'coyote')
+    return !night() || body.need <= 0 || S.tick > body.until ? 'home' : 'prowl';
+  if (kind === 'dog')
+    return body.chase ? 'chase' : body.rest > 0 ? 'rest' : body.age > body.life ? 'home' : 'wander';
+  if (!night() || body.age > body.life) return 'home';
+  if (kind === 'fox')
+    return /^Full/.test(body.doing)
+      ? 'home'
+      : /^(Eating|Scavenging)/.test(body.doing)
+        ? 'eat'
+        : /^(Hunting|Stalking)/.test(body.doing)
+          ? 'hunt'
+          : 'prowl';
+  if (S.tick && (body.ate === S.tick || body.scav === S.tick)) return 'eat';
+  return body.full < WILD[/** @type {'raccoon' | 'opossum' | 'skunk'} */ (kind)].need
+    ? 'forage'
+    : 'wander';
 }
 
 const NOBODY = -1; // the number of someone not on the street yet

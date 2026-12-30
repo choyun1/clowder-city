@@ -228,3 +228,44 @@
  * nursing mother let go, or a kitten that found a home.
  * @typedef {'empty' | 'neutered' | 'before' | 'nursing' | 'home'} Catch
  */
+
+// ---------- animals other than cats ----------
+/** @typedef {'dog' | 'raccoon' | 'opossum' | 'skunk' | 'fox' | 'coyote'} RegularKind */
+/** @typedef {RegularKind | 'mouse' | 'rat' | 'rabbit' | 'bird' | 'hawk' | 'owl'} AnimalKind */
+/** @typedef {'swoop' | 'ground' | 'run' | 'still' | 'forage' | 'home' | 'prowl' | 'chase' | 'rest' | 'wander' | 'eat' | 'hunt'} AnimalActivity */
+/**
+ * An animal as the simulator has it. It is a new one for every visit.
+ * @typedef {{ x: number, y: number } & Record<string, any>} AnimalBody
+ */
+/**
+ * An animal that comes back (animals.js).
+ * @typedef {object} Regular
+ * @property {number} id
+ * @property {RegularKind} kind
+ * @property {string} name
+ * @property {string} mark how people tell it from others of its kind
+ * @property {string | null} owner the neighbor a dog belongs to
+ * @property {number | null} drive how keen a dog is to chase cats, 0 to 1; null before its first visit
+ * @property {number[]} days on which somebody saw it
+ * @property {StoryEntry[]} story oldest first
+ */
+/**
+ * A regular's time on the map, from when it comes until it leaves.
+ * @typedef {object} Visit
+ * @property {Regular} regular
+ * @property {number | null} lastSeen the last day somebody saw it on this visit
+ * @property {boolean} told there is a line in its story about this visit
+ * @property {Cat | null} chasing the cat it is chasing, or chased last
+ * @property {boolean} chaseTold that chase is in its story
+ * @property {{ names: string[], entry: StoryEntry } | null} chased today's line about chases
+ */
+/** @typedef {'fought' | 'bit' | 'sprayed' | 'backedOff' | 'drivenOff' | 'killed' | 'took'} EncounterKind */
+/**
+ * Something that happened between a cat and another animal (stories.js).
+ * @typedef {object} Encounter
+ * @property {string} kind of the other animal
+ * @property {EncounterKind} what
+ * @property {Cat} cat
+ * @property {string} name
+ * @property {boolean | null} seen null if stories.js has not worked it out, as for a death
+ */

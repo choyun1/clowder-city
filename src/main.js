@@ -4,6 +4,7 @@
 import * as colony from './colony.js';
 import * as say from './messages.js';
 import { createStories } from './stories.js';
+import { createAnimals } from './animals.js';
 import { createProgram, wageFor, JOBS, RULES, TASK_DAYS } from './program.js';
 import { LENDERS, toPayBack } from './loans.js';
 import { NEIGHBORS } from './neighbors.js';
@@ -21,6 +22,7 @@ const newPeople = () => crypto.getRandomValues(new Uint16Array(1))[0];
 const FRAME_MS = 1000 / 30,
   STEP_BUDGET_MS = 26, // time a frame may spend running the colony before it draws
   CLICK_RANGE = 26, // px on the map
+  SMALL_RANGE = 14, // the same for mice and other small animals, so that they do not get in the way
   NEWS_SHOWN = 4, // lines in the corner; the window has all of them
   NEW_MS = 8000, // how long a line of news stands out
   ARRIVED_MS = 3000,
@@ -31,6 +33,8 @@ const $ = id => document.getElementById(id);
 const map = $('map'),
   card = $('card');
 let stories,
+  animals,
+  inspected = null, // what the Animal window shows: { kind, body } or { kind, regular }
   program,
   viewed, // the life (stories.js) shown in the Cats window, or null for the list of cats
   chosen = null, // the staff member whose card was opened from the map; ringed there
@@ -78,7 +82,9 @@ function advance(elapsed) {
   while (stepsOwed >= 1 && running) {
     colony.rememberPlaces();
     program.step();
-    stories.look(program.onlookers());
+    const onlookers = program.onlookers();
+    stories.look(onlookers);
+    animals.look(onlookers, stories.encounters, stories.nameOf);
     for (const { cat, eye } of program.collectChecked()) stories.checkedOn(cat, eye);
     tellNews();
     stepsOwed--;
@@ -240,6 +246,11 @@ function showMarks() {
   for (const resident of residents)
     if (isAnnoyed(resident))
       html += label(resident.neighbor.x, resident.neighbor.y - 12, `${resident.name} !`);
+  const body = open.name === 'animal' && !placing && bodyShown();
+  if (body) {
+    const { x, y } = colony.spotOf(body);
+    html += circle(x.toFixed(1), y.toFixed(1), 24, 'fill="none" stroke="#fff" stroke-width="3"');
+  }
   if (html !== shownMarks) {
     $('marks').setAttribute('viewBox', `0 0 ${width} ${colony.mapHeight()}`);
     $('marks').innerHTML = html;
@@ -292,10 +303,15 @@ map.addEventListener('click', event => {
     if (colony.isOut(employee.person)) consider(employee, employee.person);
   const employee = nearest;
   for (const cat of colony.livingCats()) if (!cat.held) consider(cat, cat);
+  for (const animal of colony.regularsAbout()) consider(animal, animal.body);
   if (employee && nearest === employee) return showEmployee(employee);
   const office = colony.officeAt();
   if (Math.abs(x - office.x) < 72 && Math.abs(y - office.y) < 46) return openWindow('staff');
+  if (nearest?.body) return viewAnimal(nearest);
   if (nearest) return viewCat(stories.lifeOf(nearest.id));
+  distance = SMALL_RANGE;
+  for (const animal of colony.othersAbout()) consider(animal, colony.spotOf(animal.body));
+  if (nearest) return viewAnimal(nearest);
   const near = ([atX, atY]) => Math.hypot(atX - x, atY - y) < CLICK_RANGE;
   if (program.traps.places.some(({ spot }) => spot && near(spot)))
     return openWindow('traps', 'Traps');
@@ -324,6 +340,7 @@ function openWindow(name, tab) {
   for (const button of $('dock').children)
     button.setAttribute('aria-pressed', String(button.dataset.window === name));
   if (name !== 'cats') colony.outlineOnMap(null);
+  animals.watch((name === 'animal' && inspected?.regular) || null);
   showPanels();
 }
 // tabs with something under each: names and functions that give the page text
@@ -344,13 +361,51 @@ const windows = {
   traps: () => tabbed('traps', { Traps: trapsHtml, Bowls: bowlsHtml }),
   neighbors: () => neighborsHtml(),
   money: () => tabbed('money', { Yesterday: ledgerHtml, Loans: loansHtml, 'The city': cityHtml }),
-  cats: () => catHtml(viewed),
+  cats: () =>
+    viewed ? catHtml(viewed) : tabbed('cats', { Cats: listHtml, 'Other animals': animalsHtml }),
+  animal: () => animalHtml(),
   news: () => `<h2>On the street</h2>${logHtml(stories.news)}`,
 };
 function viewCat(life) {
   viewed = life;
   openWindow('cats');
   colony.outlineOnMap(life && !life.to ? life.cat : null);
+}
+// Opens the card of an animal on the map, or of a regular from the list.
+function viewAnimal({ kind, body, regular = animals.regularOf(body) }) {
+  inspected = { kind, body, regular };
+  openWindow('animal');
+}
+// the animal on the map whose card is open, or null if it is not there
+function bodyShown() {
+  const { regular, body } = inspected;
+  if (regular) return animals.bodyOf(regular);
+  return colony.othersAbout().some(animal => animal.body === body) ? body : null;
+}
+function animalHtml() {
+  const { kind, regular } = inspected,
+    { name, about } = say.ANIMALS[kind],
+    body = bodyShown(),
+    state = body
+      ? say.ANIMAL_ACTIVITY[colony.animalActivity(body, kind)]
+      : regular
+        ? say.NOT_HERE
+        : say.OUT_OF_SIGHT,
+    rest = `<p class="state">${state}</p><p class="impressions">${about}</p>`;
+  if (!regular) return `<h2>${name}</h2>${rest}`;
+  return `<button type="button" data-animal="all">All animals</button><h2>${escapeHtml(regular.name)}</h2><p>${escapeHtml(say.regularLooks(regular))} ${say.timesSeen(regular.days)}</p>${rest}<h3>${escapeHtml(regular.name)}'s story</h3>${logHtml([...regular.story].reverse())}`;
+}
+// the dogs and night visitors somebody has seen, those here now first
+function animalsHtml() {
+  const known = animals.known().map(regular => ({ regular, here: animals.bodyOf(regular) }));
+  if (!known.length) return `<p>${say.NO_ANIMALS}</p>`;
+  const rows = known
+    .sort((a, b) => !!b.here - !!a.here || a.regular.name.localeCompare(b.regular.name))
+    .map(
+      ({ regular, here }) =>
+        `<li><button type="button" data-animal="${regular.id}"><b>${escapeHtml(regular.name)}</b><small>${say.ANIMALS[regular.kind].name}${here ? ', here now' : ''}</small></button></li>`,
+    );
+  return `<h2>Other animals</h2><ul class="cats">${rows.join('')}</ul>`;
 }
 
 let shownContent = '',
@@ -399,7 +454,6 @@ function listHtml() {
 }
 
 function catHtml(life) {
-  if (!life) return listHtml();
   const { cat } = life,
     gone = life.to !== null;
   let html = `<button id="back" type="button">All cats</button><div class="who">${portrait(colony.coatOf(cat))}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div>`;
@@ -774,7 +828,18 @@ function press(event) {
     return showPanels();
   }
   if (dataset.cat) return viewCat(stories.lifeOf(Number(dataset.cat)));
-  if (button.id === 'back') return viewCat(null);
+  if (dataset.animal === 'all') {
+    viewed = null;
+    return openWindow('cats', 'Other animals');
+  }
+  if (dataset.animal) {
+    const regular = animals.byId(Number(dataset.animal));
+    return viewAnimal({ kind: regular.kind, regular });
+  }
+  if (button.id === 'back') {
+    viewed = null;
+    return openWindow('cats', 'Cats');
+  }
   if (button.id === 'follow') {
     stories.follow(stories.followed === viewed ? null : viewed);
     return showPanels();
@@ -835,7 +900,10 @@ $('applicants').onclick = $('officeSign').onclick = () => {
 };
 $('money').onclick = () => openWindow('money', 'Yesterday');
 $('showCity').onclick = () => openWindow('money', 'The city');
-$('count').onclick = () => viewCat(null);
+$('count').onclick = () => {
+  viewed = null;
+  openWindow('cats', 'Cats');
+};
 $('staff').addEventListener('click', event => {
   const row = event.target.closest('button');
   if (row) showEmployee(program.staff[Number(row.dataset.employee)]);
@@ -936,6 +1004,12 @@ function start(samePeople) {
   colony.startColony(SEED);
   stories = createStories(SEED);
   program = createProgram(SEED, { people, balanced });
+  animals = createAnimals(
+    SEED,
+    program.neighbors.residents.map(({ name }) => name),
+  );
+  inspected = null;
+  open.name = null;
   $('notes').replaceChildren();
   opened.clear();
   chosen = visited = null;
