@@ -15,7 +15,7 @@ lines of the file were not repeated.
 | `staff-play-2026-12-30.jsonl` | `tools/play-check.mjs` | `41559f6` | Same: 1 of 10 |
 | `loans-play-2026-12-30.jsonl` | `tools/play-check.mjs` | `b5a214d` | Same: 2 of 6 |
 | `bankruptcy-play-2026-12-30.jsonl` | `tools/play-check.mjs` | `0e47d0c` | Same: 1 of 3 |
-| `step3-check-2026-12-30.jsonl`, 56-day runs | `tools/step3-check.mjs` | `7ba0e2f` | 4 of 20; complaints, cats taken, births and cats are the same |
+| `step3-check-2026-12-30.jsonl`, 56-day runs | `tools/step3-check.mjs` | `7ba0e2f` | 4 of 20; complaints, cats taken, births, and cats are the same |
 | `step3-check-2026-12-30.jsonl`, 14-day runs | `tools/step3-check.mjs` | not known | **Different** in 23 of 24, see below |
 | `trap-timing-rerun-2026-12-30.jsonl` | `tools/step3-check.mjs` | `7ba0e2f` | It is the repeat of those 24 |
 | `step3-play-2026-12-30.jsonl` | `tools/play-check.mjs` | `6e461f8` | Same: 1 of 12 |

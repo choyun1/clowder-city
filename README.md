@@ -7,7 +7,7 @@ To play, open `dist/clowder-city.html` in a desktop browser. The game is still b
 steps are done. You can hire and direct staff, buy food, trap and neuter cats, and talk to the neighbors. The city's
 confidence in you is the score, and the game ends early if it runs out.
 
-The game, its tests and its notes are made with help from an AI assistant, Claude. Cho decides the design, and reviews and
+The game, its tests, and its notes are made with help from an AI assistant, Claude. Cho decides the design, and reviews and
 merges every change.
 
 ## What each folder holds
@@ -22,12 +22,12 @@ merges every change.
 | `tools/` | The build script, and the scripts that play the game for the design notes |
 | `results/` | The output of those scripts, with a list of the commit that made each file |
 
-In `src/`, `program.js` holds the rules about time, money and confidence, and `messages.js` holds the sentences about the
+In `src/`, `program.js` holds the rules about time, money, and confidence, and `messages.js` holds the sentences about the
 colony. Only `colony.js` uses the simulator's rules and state. `main.js` handles the page and uses the simulator's drawing code.
 
 ## Working on the code
 
-The coding standards are in `AGENTS.md`. The commands below install the tools, build the page and check it. GitHub runs the
+The coding standards are in `AGENTS.md`. The commands below install the tools, build the page, and check it. GitHub runs the
 same checks on every pull request. The last command is only for updating the copy of the simulator.
 
 ```
