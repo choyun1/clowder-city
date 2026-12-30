@@ -399,9 +399,14 @@ for (const button of document.querySelectorAll('[data-speed]'))
     setRunning(true);
   };
 addEventListener('keydown', event => {
-  if (event.code !== 'Space' || card.open || event.target.closest('button')) return;
+  if (event.code !== 'Space' || card.open) return;
   event.preventDefault();
-  setRunning(!running);
+  if (!event.repeat) setRunning(!running);
+});
+// The space bar only ever pauses or plays. Without this, it would also press
+// the button that was clicked last; Enter still presses buttons.
+addEventListener('keyup', event => {
+  if (event.code === 'Space' && !card.open) event.preventDefault();
 });
 let mapWidthShown = 0;
 const mapSize = new ResizeObserver(() => {

@@ -53,6 +53,13 @@ try {
   );
   await shoot('4-running');
   await page.locator('#pause').click();
+  // the space bar pauses and plays, also right after a button was clicked
+  await page.locator('#speed8').click();
+  await page.keyboard.press('Space');
+  assert.ok(await page.locator('#paused').isVisible(), 'the space bar pauses');
+  await page.keyboard.press('Space');
+  assert.ok(await page.locator('#paused').isHidden(), 'the space bar plays');
+  await page.keyboard.press('Space');
   await page.locator('#catsTab').click();
   // following is optional, and for as many cats as you like
   for (const row of [0, 2]) {
