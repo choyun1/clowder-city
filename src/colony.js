@@ -540,32 +540,44 @@ export const mapHeight = () => H;
 // 0.5x, 1x, 3x, 8x, 20x
 /** @param {number} speed */
 export const tellDrawingSpeed = speed => setSpdIx(speed >= 8 ? 2 : speed >= 3 ? 1 : 0);
-// At the slower speeds there are fewer steps than pictures, so everyone is drawn
-// part of the way between where they were before the last step and where they are.
+// At the slower speeds there are fewer steps than pictures, so everything
+// that moves is drawn part of the way between where it was before the last step and where it is.
 /** @type {Map<any, Point>} */
 const placeBefore = new Map();
-const movers = () => [...S.cats, ...S.hum, ...S.wild];
+// cats, staff, wild animals, mice and birds and other prey, coyotes, passers-by, and cars
+const movers = () => [...S.cats, ...S.hum, ...S.wild, ...S.prey, ...S.coys, ...S.walk, ...S.cars];
+/** @type {Map<any, Point>} */
+const headingBefore = new Map(); // of cars, which turn up to 34 degrees in one step
 export function rememberPlaces() {
   placeBefore.clear();
+  headingBefore.clear();
   for (const mover of movers()) placeBefore.set(mover, [mover.x, mover.y]);
+  for (const car of S.cars) headingBefore.set(car, [car.hx, car.hy]);
 }
-const JUMP = 60; // px; farther than this in one step is not walking
+const JUMP = 60; // px; farther than this in one step is not walking or driving
 /**
  * @param {number} share 0 to 1, how far along the last step
  * @param {() => void} drawAll
  */
 export function drawBetween(share, drawAll) {
-  /** @type {[any, number, number][]} */
+  /** @type {[any, object][]} */
   const real = [];
   for (const mover of movers()) {
     const before = placeBefore.get(mover);
     if (!before || Math.hypot(mover.x - before[0], mover.y - before[1]) > JUMP) continue;
-    real.push([mover, mover.x, mover.y]);
+    real.push([mover, { x: mover.x, y: mover.y }]);
     mover.x = before[0] + (mover.x - before[0]) * share;
     mover.y = before[1] + (mover.y - before[1]) * share;
   }
+  for (const car of S.cars) {
+    const before = headingBefore.get(car);
+    if (!before) continue;
+    real.push([car, { hx: car.hx, hy: car.hy }]);
+    car.hx = before[0] + (car.hx - before[0]) * share;
+    car.hy = before[1] + (car.hy - before[1]) * share;
+  }
   drawAll();
-  for (const [mover, x, y] of real) Object.assign(mover, { x, y });
+  for (const [mover, values] of real) Object.assign(mover, values);
 }
 /** @param {Cat} cat */
 export const outlineOnMap = cat => setSEL(cat);

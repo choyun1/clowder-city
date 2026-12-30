@@ -18,7 +18,7 @@ const SEED = 1002; // the hand-picked street; the same seed always plays out the
 // Which people apply: a new number each game, unless the player asks for the same
 // again. It only picks the game; everything inside the game follows from it.
 const newPeople = () => crypto.getRandomValues(new Uint16Array(1))[0];
-const FRAME_MS = 1000 / 30,
+const FRAME_MS = 1000 / 60, // the most pictures a second; a car at 1x still moves 7 px in each
   STEP_BUDGET_MS = 26, // time a frame may spend running the colony before it draws
   CLICK_RANGE = 26, // px on the map
   NEWS_SHOWN = 4, // lines in the corner; the window has all of them
@@ -55,8 +55,8 @@ const looksOf = life => {
 
 // ---------- the clock ----------
 function setRunning(value) {
+  // stepsOwed stays as it is, so that nothing on the map shifts at a pause
   running = value && !over;
-  stepsOwed = 0;
   showControls();
 }
 function showControls() {
@@ -157,13 +157,13 @@ function frame(now) {
   const elapsed = Math.min(250, now - lastFrame);
   lastFrame = now;
   if (running) advance(elapsed);
-  colony.drawBetween(running ? Math.min(1, stepsOwed) : 1, () => {
+  colony.drawBetween(Math.min(1, stepsOwed), () => {
     draw();
     drawStaff();
+    placeTags(); // the name moves with its cat
   });
-  placeTags();
   showMarks();
-  if (++frames % 8 === 0) {
+  if (++frames % 16 === 0) {
     seasonRepaint();
     showPanels();
   }

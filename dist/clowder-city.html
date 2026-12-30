@@ -11668,10 +11668,13 @@ dialog .log {
   var mapHeight = () => H;
   var tellDrawingSpeed = (speed2) => setSpdIx(speed2 >= 8 ? 2 : speed2 >= 3 ? 1 : 0);
   var placeBefore = /* @__PURE__ */ new Map();
-  var movers = () => [...S.cats, ...S.hum, ...S.wild];
+  var movers = () => [...S.cats, ...S.hum, ...S.wild, ...S.prey, ...S.coys, ...S.walk, ...S.cars];
+  var headingBefore = /* @__PURE__ */ new Map();
   function rememberPlaces() {
     placeBefore.clear();
+    headingBefore.clear();
     for (const mover of movers()) placeBefore.set(mover, [mover.x, mover.y]);
+    for (const car of S.cars) headingBefore.set(car, [car.hx, car.hy]);
   }
   var JUMP = 60;
   function drawBetween(share2, drawAll) {
@@ -11679,12 +11682,19 @@ dialog .log {
     for (const mover of movers()) {
       const before = placeBefore.get(mover);
       if (!before || Math.hypot(mover.x - before[0], mover.y - before[1]) > JUMP) continue;
-      real.push([mover, mover.x, mover.y]);
+      real.push([mover, { x: mover.x, y: mover.y }]);
       mover.x = before[0] + (mover.x - before[0]) * share2;
       mover.y = before[1] + (mover.y - before[1]) * share2;
     }
+    for (const car of S.cars) {
+      const before = headingBefore.get(car);
+      if (!before) continue;
+      real.push([car, { hx: car.hx, hy: car.hy }]);
+      car.hx = before[0] + (car.hx - before[0]) * share2;
+      car.hy = before[1] + (car.hy - before[1]) * share2;
+    }
     drawAll();
-    for (const [mover, x, y] of real) Object.assign(mover, { x, y });
+    for (const [mover, values] of real) Object.assign(mover, values);
   }
   var outlineOnMap = (cat) => setSEL(cat);
   function layersOverMap() {
@@ -16404,7 +16414,7 @@ dialog .log {
   // src/main.js
   var SEED = 1002;
   var newPeople = () => crypto.getRandomValues(new Uint16Array(1))[0];
-  var FRAME_MS = 1e3 / 30;
+  var FRAME_MS = 1e3 / 60;
   var STEP_BUDGET_MS = 26;
   var CLICK_RANGE = 26;
   var NEWS_SHOWN = 4;
@@ -16435,7 +16445,6 @@ dialog .log {
   };
   function setRunning(value) {
     running = value && !over;
-    stepsOwed = 0;
     showControls();
   }
   function showControls() {
@@ -16522,13 +16531,13 @@ dialog .log {
     const elapsed = Math.min(250, now - lastFrame);
     lastFrame = now;
     if (running) advance(elapsed);
-    drawBetween(running ? Math.min(1, stepsOwed) : 1, () => {
+    drawBetween(Math.min(1, stepsOwed), () => {
       draw();
       drawStaff();
+      placeTags();
     });
-    placeTags();
     showMarks();
-    if (++frames % 8 === 0) {
+    if (++frames % 16 === 0) {
       seasonRepaint();
       showPanels();
     }
