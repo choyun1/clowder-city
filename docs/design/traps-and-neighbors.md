@@ -256,7 +256,7 @@ Cho asked if neutered cats are ever caught again in real life, and said that los
 **The rule.** A caught cat avoids traps for 5 days plus 40 × its caution (0 to 1). A cat with a caution over 0.8 never goes in again. So a bold cat (0.1) stays away for 9 days, and a typical one (0.44) for about 23.
 All three numbers are guesses. A neutered cat that walks in is let go for free, but nothing else goes into that trap for the day. Nursing mothers keep their own rule: they can be caught once their kittens are weaned.
 
-**What it does.** `tools/trap-fear-check.mjs`, one year on each of 12 streets (seeds 1002 to 1013), with the old rule and the new. One person, who never misses a day, opens 3 traps every day, and you raise money all year.
+**What it does.** `tools/trap-fear-check.mjs`, one year on each of 12 streets (seeds 1002 to 1013), with the old rule and the new. One person, who never misses a day, opens 2 traps every day, one by each bowl, and you raise money all year.
 Seed 1005 ended early with both rules and is left out. Results are in `results/trap-fear-check-2026-12-30.jsonl`. Mean ± standard error of 11 streets:
 
 | | Old rule | New rule | Difference |
