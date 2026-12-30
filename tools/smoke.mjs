@@ -131,6 +131,9 @@ try {
     'a click on someone opens their card',
   );
   await page.waitForTimeout(100);
+  for (const part of ['Their work so far', 'Priorities', 'Work hours', 'Their last days'])
+    assert.ok((await page.locator('.person.chosen').textContent()).includes(part), part);
+  assert.ok(await page.locator('.person.chosen details').evaluate(({ open }) => open));
   await shoot('5-staff');
   await page.locator('#speed8').click();
   await page.waitForFunction(

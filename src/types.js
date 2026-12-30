@@ -105,6 +105,7 @@
  * @property {number} likes from -1 (would rather feed) to 1 (would rather watch cats)
  * @property {Job[]} jobs what they may do, the most important first
  * @property {number} portion how much food they put out today, as a share of what was asked
+ * @property {WorkDay} [today] what staff did today; not kept for the player
  * @property {boolean} [minding] they opened traps and stay with them until all are closed
  * @property {Doing | null} doing
  */
@@ -116,6 +117,8 @@
  * @property {Cat | null} cat
  * @property {Bowl | null} guards the bowl they are guarding
  * @property {TrapPlace | null} opens the trap they are about to open
+ * @property {Bowl | null} fills the bowl they are filling
+ * @property {number} began
  * @property {number} until the step at which they give up on getting there
  * @property {'near' | 'likes' | 'nothing' | null} why
  */
@@ -134,6 +137,19 @@
  * @property {number} earned dollars since their shift began
  * @property {number} owed dollars from days they could not be paid
  * @property {number} unpaidDays
+ * @property {WorkDay[]} history one for each day they came or should have
+ */
+/**
+ * What someone did on a day. The jobs are those they finished.
+ * @typedef {object} WorkDay
+ * @property {number} day
+ * @property {boolean} came
+ * @property {boolean} wet it rained or snowed when their work began
+ * @property {number} portion how much food they put out, as a share of what was asked
+ * @property {number} feed bowls filled
+ * @property {number} watch times they spent with a cat
+ * @property {number} guard hours beside a bowl
+ * @property {number} trap traps opened
  */
 /** @typedef {Applicant & Helper & Employment} Employee */
 

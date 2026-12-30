@@ -155,6 +155,7 @@ function drawStaff() {
 // Opens someone's card in the office.
 function showEmployee(employee) {
   chosen = employee;
+  opened.add(employee.name); // what interviews showed, too
   view(null); // no cat is outlined at the same time
   showTab('office');
   showPanels();
@@ -385,6 +386,25 @@ function applicantHtml(applicant, i) {
   )}${choice('hire', `Hire ${name}`, dollars(RULES.hireCost), program.loans.collectors || program.money < RULES.hireCost, who)}${choice('dismiss', 'Turn down', 'free', false, who)}</div>`;
 }
 
+// what someone's work has shown
+const shownHtml = ({ history }) =>
+  history.length
+    ? `<h4>${say.PANEL.soFar}</h4>${say.PANEL.shown(history)
+        .map(text => `<p>${text}</p>`)
+        .join('')}`
+    : '';
+// what they did lately
+function historyHtml({ history }) {
+  if (!history.length) return '';
+  const days = history
+    .slice(-3)
+    .reverse()
+    .map(
+      workDay =>
+        `<li><span>${workDay.day === colony.today() ? say.PANEL.today : `Day ${workDay.day}`}</span>${say.PANEL.workDay(workDay)}</li>`,
+    );
+  return `<h4>${say.PANEL.lastDays}</h4><ol class="log">${days.join('')}</ol>`;
+}
 function employeeHtml(employee, i) {
   const who = `data-employee="${i}"`,
     { name, age, from, hours, jobs, came, missed, startsDay } = employee,
@@ -394,7 +414,7 @@ function employeeHtml(employee, i) {
           `<li><span>${rank ? (rank === jobs.length - 1 ? 'Last' : 'Then') : 'First'}</span>${say.PANEL.jobs[job]}${rank ? `<button type="button" data-do="raise" data-job="${job}" ${who} aria-label="${say.PANEL.jobs[job]}: more important">↑</button>` : ''}</li>`,
       )
       .join('');
-  return `<div class="person${employee === chosen ? ' chosen' : ''}" data-person="${i}"><div class="name">${faceOf(employee.look)}<div><h3>${escapeHtml(name)}, ${age}</h3><p data-doing="${i}"></p></div></div><p>${say.PANEL.record(came, missed, startsDay)} ${dollars(wageFor(from, hours))} a day.</p>${stepper('from', 'Starts at', say.clock(from), who)}${stepper('hours', `Works until ${say.clock((from + hours) % 24)}`, plural(hours, 'hour'), who)}<h4>${say.PANEL.priorities}</h4><p class="known">${say.PANEL.prioritiesMean}</p><ol class="jobs">${list}</ol>${choice('trapping', jobs.includes('trap') ? 'Stop trapping cats' : 'Also trap cats', '', false, who)}<details data-known="${escapeHtml(name)}" ${opened.has(name) ? 'open' : ''}><summary>What you know about ${escapeHtml(name)}</summary>${knownHtml(employee)}</details>${choice('letGo', `Let ${name} go`, 'free', false, who)}</div>`;
+  return `<div class="person${employee === chosen ? ' chosen' : ''}" data-person="${i}"><div class="name">${faceOf(employee.look)}<div><h3>${escapeHtml(name)}, ${age}</h3><p data-doing="${i}"></p></div></div><p>${say.PANEL.record(came, missed, startsDay)} ${dollars(wageFor(from, hours))} a day.</p>${shownHtml(employee)}<h4>${say.PANEL.priorities}</h4><p class="known">${say.PANEL.prioritiesMean}</p><ol class="jobs">${list}</ol>${choice('trapping', jobs.includes('trap') ? 'Stop trapping cats' : 'Also trap cats', '', false, who)}<h4>${say.PANEL.workHours}</h4>${stepper('from', 'Starts at', say.clock(from), who)}${stepper('hours', `Works until ${say.clock((from + hours) % 24)}`, plural(hours, 'hour'), who)}${historyHtml(employee)}<details data-known="${escapeHtml(name)}" ${opened.has(name) ? 'open' : ''}><summary>What you know about ${escapeHtml(name)}</summary>${knownHtml(employee)}</details>${choice('letGo', `Let ${name} go`, 'free', false, who)}</div>`;
 }
 const opened = new Set(); // which details are open: names of staff, loans, or neighbors
 // Noted at the click, before the browser opens it: the panel may be rebuilt in between.

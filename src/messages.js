@@ -127,7 +127,7 @@ export const EVENTS = {
   kit: { news: true, known: true },
   lostkits: { known: true },
   tnr: { known: true, news: true, text: () => 'Was neutered and vaccinated, and is back.' },
-  retrap: { known: true, text: () => 'Walked into a trap again and was let go.' },
+  retrap: { known: true, news: true, text: () => 'Walked into a trap again and was let go.' },
   acrel: {
     known: true,
     news: true,
@@ -411,6 +411,49 @@ export const PANEL = {
     guard: 'Guard the bowls at night',
     trap: 'Trap cats',
   },
+  soFar: 'Their work so far',
+  workHours: 'Work hours',
+  lastDays: 'Their last days',
+  today: 'Today',
+  /**
+   * What someone did on a day, from the jobs they finished.
+   * @param {WorkDay} workDay
+   */
+  workDay({ came, wet, feed, watch, guard, trap }) {
+    if (!came) return wet ? 'Did not come. It was wet out.' : 'Did not come.';
+    const count = (/** @type {number} */ number, /** @type {string} */ word) =>
+        `${number} ${word}${number === 1 ? '' : 's'}`,
+      done = [
+        feed && `filled ${count(feed, 'bowl')}`,
+        watch && `checked on cats ${watch === 1 ? 'once' : `${watch} times`}`,
+        guard && `guarded bowls for ${count(guard, 'hour')}`,
+        trap && `opened ${count(trap, 'trap')}`,
+      ].filter(Boolean),
+      last = done.pop();
+    if (!last) return 'Came, but finished nothing.';
+    return `${cap(done.length ? `${done.join(', ')} and ${last}` : String(last))}.`;
+  },
+  /**
+   * What their work has shown so far.
+   * @param {WorkDay[]} history
+   */
+  shown(history) {
+    const missed = (/** @type {boolean} */ wet) => {
+        const days = history.filter(day => day.wet === wet),
+          away = days.filter(day => !day.came).length;
+        return days.length ? `${wet ? 'Wet' : 'Dry'} days: missed ${away} of ${days.length}.` : '';
+      },
+      fed = history.filter(({ feed }) => feed),
+      percent =
+        Math.round(
+          (fed.reduce((sum, { portion }) => sum + portion - 1, 0) / (fed.length || 1)) * 20,
+        ) * 5,
+      food =
+        fed.length < 5
+          ? ''
+          : `Food put out: ${percent ? `about ${Math.abs(percent)}% ${percent < 0 ? 'less' : 'more'} than` : 'about as much as'} you asked for.`;
+    return [missed(false), missed(true), food].filter(Boolean);
+  },
   /**
    * @param {number} came
    * @param {number} missed
@@ -438,7 +481,7 @@ export const PANEL = {
 // What the player reads about the street: traps, bowls and neighbors.
 export const STREET = {
   traps:
-    'Hungry cats walk into traps, so trap before the bowls are filled. A cat caught once never goes in again. Someone at the office needs trapping on their list, or do it yourself.',
+    'Hungry cats walk into traps, so trap before the bowls are filled. A cat that was caught stays away from traps for a while, and some never go in again. When a neutered cat walks in, it is let go for free, but nothing else goes into that trap for the day. Someone at the office needs trapping on their list, or do it yourself.',
   /**
    * @param {number} count
    * @param {number} price

@@ -11075,6 +11075,7 @@ dialog .log {
     catsSeen = /* @__PURE__ */ new Map();
     filledOn = /* @__PURE__ */ new Map();
     filledAt = /* @__PURE__ */ new Map();
+    caughtAt = /* @__PURE__ */ new Map();
     stolen = 0;
     lureRandom = mulberry(seed + 9);
   }
@@ -11264,6 +11265,7 @@ dialog .log {
     if (S.wet > 0.05) layers.unshift([40, 52, 70, 0.28 * S.wet]);
     return layers;
   }
+  var isWet = () => wetNow() > 0.05;
   var facingOf = (person) => person.h || 0;
   function meetNeighbors() {
     const taken = /* @__PURE__ */ new Set();
@@ -11316,9 +11318,26 @@ dialog .log {
         cat.dec = 60;
       }
   }
+  var FEAR = {
+    least: 5,
+    // days, for the boldest cat
+    perCaution: 40,
+    // more days for a caution of 1
+    never: 0.8
+    // cats more careful than this never go in again
+  };
+  var daysOfFear = (caution) => caution > FEAR.never ? Infinity : FEAR.least + FEAR.perCaution * caution;
+  var caughtAt = /* @__PURE__ */ new Map();
   function forgetTraps() {
-    for (const cat of S.cats)
-      if (cat.trapShy && !cat.neut && !cat.inTrap && !hasUnweaned(cat)) cat.trapShy = false;
+    for (const cat of S.cats) {
+      if (!cat.trapShy || cat.inTrap) continue;
+      if (!caughtAt.has(cat.id)) caughtAt.set(cat.id, S.tick);
+      const days = (S.tick - /** @type {number} */
+      caughtAt.get(cat.id)) / DAY;
+      if (cat.neut ? days < daysOfFear(cat.tr.cau) : hasUnweaned(cat)) continue;
+      cat.trapShy = false;
+      caughtAt.delete(cat.id);
+    }
   }
   var HUNGRY = 85;
   var isTrappedAt = (bowl) => S.traps.some(
@@ -11490,7 +11509,7 @@ dialog .log {
     kit: { news: true, known: true },
     lostkits: { known: true },
     tnr: { known: true, news: true, text: () => "Was neutered and vaccinated, and is back." },
-    retrap: { known: true, text: () => "Walked into a trap again and was let go." },
+    retrap: { known: true, news: true, text: () => "Walked into a trap again and was let go." },
     acrel: {
       known: true,
       news: true,
@@ -11711,6 +11730,38 @@ dialog .log {
       guard: "Guard the bowls at night",
       trap: "Trap cats"
     },
+    soFar: "Their work so far",
+    workHours: "Work hours",
+    lastDays: "Their last days",
+    today: "Today",
+    /**
+     * What someone did on a day, from the jobs they finished.
+     * @param {WorkDay} workDay
+     */
+    workDay({ came, wet, feed, watch, guard, trap }) {
+      if (!came) return wet ? "Did not come. It was wet out." : "Did not come.";
+      const count = (number, word) => `${number} ${word}${number === 1 ? "" : "s"}`, done = [
+        feed && `filled ${count(feed, "bowl")}`,
+        watch && `checked on cats ${watch === 1 ? "once" : `${watch} times`}`,
+        guard && `guarded bowls for ${count(guard, "hour")}`,
+        trap && `opened ${count(trap, "trap")}`
+      ].filter(Boolean), last = done.pop();
+      if (!last) return "Came, but finished nothing.";
+      return `${cap(done.length ? `${done.join(", ")} and ${last}` : String(last))}.`;
+    },
+    /**
+     * What their work has shown so far.
+     * @param {WorkDay[]} history
+     */
+    shown(history) {
+      const missed = (wet) => {
+        const days = history.filter((day) => day.wet === wet), away = days.filter((day) => !day.came).length;
+        return days.length ? `${wet ? "Wet" : "Dry"} days: missed ${away} of ${days.length}.` : "";
+      }, fed = history.filter(({ feed }) => feed), percent = Math.round(
+        fed.reduce((sum, { portion }) => sum + portion - 1, 0) / (fed.length || 1) * 20
+      ) * 5, food = fed.length < 5 ? "" : `Food put out: ${percent ? `about ${Math.abs(percent)}% ${percent < 0 ? "less" : "more"} than` : "about as much as"} you asked for.`;
+      return [missed(false), missed(true), food].filter(Boolean);
+    },
     /**
      * @param {number} came
      * @param {number} missed
@@ -11732,7 +11783,7 @@ dialog .log {
     approval: (day) => `Until day ${day} the city must approve each hire, which takes an extra day.`
   };
   var STREET = {
-    traps: "Hungry cats walk into traps, so trap before the bowls are filled. A cat caught once never goes in again. Someone at the office needs trapping on their list, or do it yourself.",
+    traps: "Hungry cats walk into traps, so trap before the bowls are filled. A cat that was caught stays away from traps for a while, and some never go in again. When a neutered cat walks in, it is let go for free, but nothing else goes into that trap for the day. Someone at the office needs trapping on their list, or do it yourself.",
     /**
      * @param {number} count
      * @param {number} price
@@ -12766,6 +12817,10 @@ dialog .log {
         opens: next
       };
     }
+    function noteBowl({ doing, today: today2 }) {
+      if (!doing || !today2) return;
+      if (doing.fills && lastFilled(doing.fills) >= doing.began) today2.feed++;
+    }
     function work(worker) {
       const { person, doing } = worker, watchSteps = RULES.watchHours * STEPS_PER_HOUR;
       if (doing?.cat) {
@@ -12782,13 +12837,17 @@ dialog .log {
         } else if (isFree(person)) {
           lastChecked.set(doing.cat.id, steps);
           checked.push({ cat: doing.cat, eye: worker.eye });
+          if (worker.today) worker.today.watch++;
           worker.doing = null;
         } else return;
       } else if (!isFree(person)) return;
       if (doing?.opens) {
         traps.open(doing.opens, today());
+        if (worker.today) worker.today.trap++;
         worker.minding = true;
       }
+      noteBowl(worker);
+      if (doing?.job === "guard" && worker.today) worker.today.guard += RULES.watchHours;
       worker.doing = null;
       const next = chooseJob(worker);
       if (!next) return standStill(person, watchSteps / 2);
@@ -12799,6 +12858,8 @@ dialog .log {
         why,
         opens,
         guards: fills ? null : bowl,
+        fills: fills ? bowl : null,
+        began: stepNow(),
         until: steps + watchSteps * 6
       };
       sendTo(
@@ -12815,6 +12876,7 @@ dialog .log {
     }
     function endShift(employee) {
       leaveTraps(employee);
+      noteBowl(employee);
       employee.working = false;
       employee.doing = null;
       sendHome(employee.person);
@@ -12828,6 +12890,18 @@ dialog .log {
     function startShift(employee, shift) {
       employee.shift = shift;
       employee.stayedAway = false;
+      const today2 = {
+        day: today(),
+        came: false,
+        wet: isWet(),
+        portion: 1,
+        feed: 0,
+        watch: 0,
+        guard: 0,
+        trap: 0
+      };
+      employee.today = today2;
+      employee.history.push(today2);
       if (employee.owed && money >= employee.owed) {
         payWages(employee.owed);
         employee.owed = employee.unpaidDays = 0;
@@ -12851,6 +12925,7 @@ dialog .log {
       news.push({ text: PROGRAM.arrived(employee.name), place: "office", arrived: employee });
       const { food, eye } = employee.truth;
       employee.portion = (1 + food / 100) * (1 + between(-1, 1) * RULES.miscount * (1 - eye));
+      Object.assign(today2, { came: true, portion: employee.portion });
       goOut(employee.person);
     }
     function remove(employee) {
@@ -13243,7 +13318,8 @@ dialog .log {
           stayedAway: false,
           earned: 0,
           owed: 0,
-          unpaidDays: 0
+          unpaidDays: 0,
+          history: []
         });
         tell(PROGRAM.hired(applicant.name, startsDay), "office");
       },
@@ -15867,6 +15943,7 @@ dialog .log {
   }
   function showEmployee(employee) {
     chosen = employee;
+    opened.add(employee.name);
     view2(null);
     showTab("office");
     showPanels();
@@ -16027,11 +16104,19 @@ dialog .log {
       who
     )}${choice("hire", `Hire ${name}`, dollars2(RULES.hireCost), program.loans.collectors || program.money < RULES.hireCost, who)}${choice("dismiss", "Turn down", "free", false, who)}</div>`;
   }
+  var shownHtml = ({ history }) => history.length ? `<h4>${PANEL.soFar}</h4>${PANEL.shown(history).map((text) => `<p>${text}</p>`).join("")}` : "";
+  function historyHtml({ history }) {
+    if (!history.length) return "";
+    const days = history.slice(-3).reverse().map(
+      (workDay) => `<li><span>${workDay.day === today() ? PANEL.today : `Day ${workDay.day}`}</span>${PANEL.workDay(workDay)}</li>`
+    );
+    return `<h4>${PANEL.lastDays}</h4><ol class="log">${days.join("")}</ol>`;
+  }
   function employeeHtml(employee, i) {
     const who = `data-employee="${i}"`, { name, age, from, hours, jobs, came, missed, startsDay } = employee, list2 = jobs.map(
       (job, rank) => `<li><span>${rank ? rank === jobs.length - 1 ? "Last" : "Then" : "First"}</span>${PANEL.jobs[job]}${rank ? `<button type="button" data-do="raise" data-job="${job}" ${who} aria-label="${PANEL.jobs[job]}: more important">↑</button>` : ""}</li>`
     ).join("");
-    return `<div class="person${employee === chosen ? " chosen" : ""}" data-person="${i}"><div class="name">${faceOf(employee.look)}<div><h3>${escapeHtml(name)}, ${age}</h3><p data-doing="${i}"></p></div></div><p>${PANEL.record(came, missed, startsDay)} ${dollars2(wageFor(from, hours))} a day.</p>${stepper("from", "Starts at", clock(from), who)}${stepper("hours", `Works until ${clock((from + hours) % 24)}`, plural(hours, "hour"), who)}<h4>${PANEL.priorities}</h4><p class="known">${PANEL.prioritiesMean}</p><ol class="jobs">${list2}</ol>${choice("trapping", jobs.includes("trap") ? "Stop trapping cats" : "Also trap cats", "", false, who)}<details data-known="${escapeHtml(name)}" ${opened.has(name) ? "open" : ""}><summary>What you know about ${escapeHtml(name)}</summary>${knownHtml(employee)}</details>${choice("letGo", `Let ${name} go`, "free", false, who)}</div>`;
+    return `<div class="person${employee === chosen ? " chosen" : ""}" data-person="${i}"><div class="name">${faceOf(employee.look)}<div><h3>${escapeHtml(name)}, ${age}</h3><p data-doing="${i}"></p></div></div><p>${PANEL.record(came, missed, startsDay)} ${dollars2(wageFor(from, hours))} a day.</p>${shownHtml(employee)}<h4>${PANEL.priorities}</h4><p class="known">${PANEL.prioritiesMean}</p><ol class="jobs">${list2}</ol>${choice("trapping", jobs.includes("trap") ? "Stop trapping cats" : "Also trap cats", "", false, who)}<h4>${PANEL.workHours}</h4>${stepper("from", "Starts at", clock(from), who)}${stepper("hours", `Works until ${clock((from + hours) % 24)}`, plural(hours, "hour"), who)}${historyHtml(employee)}<details data-known="${escapeHtml(name)}" ${opened.has(name) ? "open" : ""}><summary>What you know about ${escapeHtml(name)}</summary>${knownHtml(employee)}</details>${choice("letGo", `Let ${name} go`, "free", false, who)}</div>`;
   }
   var opened = /* @__PURE__ */ new Set();
   for (const id of ["office", "program"])

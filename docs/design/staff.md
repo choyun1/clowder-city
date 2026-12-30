@@ -273,3 +273,16 @@ staff or cats behave.
 - **"Priorities"** is now written above the list of jobs, with a line on what the order means.
 - **"Amir came to work."** shows in the corner for 3 seconds. It is not kept in the "On the street" list, because two people over 56 days would fill it. Their card says "At work since 9 am",
   "Not at work. Starts at 9 am", "Did not come today" or "They are waiting to be paid".
+
+## A fuller card (2026-12-30)
+
+Cho asked that a click on someone shows what they are doing, their history, what is known about how they work, and their priorities. The card now has, from the top:
+
+- what they are doing now, how many days they came, and their pay;
+- **"Their work so far":** days missed when it was dry and when it was wet, and from their fifth day of filling bowls, how much food they put out against what you asked for, to the nearest 5%. These are counted from what they
+  did, so they get better with time. They are separate from the interview, whose ranges stay as they are;
+- **priorities,** then work hours;
+- **"Their last days":** what they finished on each of the last three days they were due, such as "Filled 2 bowls and checked on cats 3 times.";
+- what they said and what interviews showed. It is open when you come from the map.
+
+How observant someone is and which work they like are not shown this way.

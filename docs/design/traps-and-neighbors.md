@@ -24,7 +24,7 @@ and 2 cats. The simulator does this by itself, and also moves bowls. Step 3 take
 
 - **Annoyance**: how close a neighbor is to complaining. At 100% they complain. It fades over about 4 days.
 - **Neutered cat**: also ear-tipped, a small cut in one ear that shows it has been done.
-- **Trap-shy**: a cat caught once never enters a trap again.
+- **Trap-shy**: a cat caught once never enters a trap again. _Changed 2026-12-30:_ fear of traps now fades in most cats. See "Fear of traps" at the end.
 - **±**: standard error over 4 streets (seeds 1001 to 1004). Four is few, so every result is a rough guide.
 
 ## What the test runs showed
@@ -237,3 +237,35 @@ more cats may starve when staff only trap ([#9](https://github.com/choyun1/clowd
 
 **Held up:** the averages and errors in the tables, 4 year-long games played again, the final table, "27 of 86 openings", and that traps do not pay for themselves in food.
 **Not checked:** the other 16 year-long planning games, and the page in a browser.
+
+## Fear of traps (2026-12-30)
+
+Cho asked if neutered cats are ever caught again in real life, and said that losing the fear should depend on personality. This is the first part of
+[#14](https://github.com/choyun1/clowder-city/issues/14). The rest of that ticket (cats that learn from what they see) is not built.
+
+**What the sources say**
+
+- Trappers are told to expect cats that are already ear-tipped, and to hold them until the others are caught ([ASPCA workshop handbook](https://www.aspcapro.org/sites/default/files/TNR_workshop_handbook.3.pdf)).
+  It gives no rate. It also says that some cats become trap-shy, and to take a break of a week or two with a cat that will not go in.
+- In a study of wild-living feral cats in Australia, 23 were never trapped again, 21 were trapped once more, and a few up to 13 times ([Molsher 2001](https://www.gwern.net/doc/cat/psychology/drug/catnip/2001-molsher.pdf), page 633).
+  They were trapped over 22 months, and not for neutering.
+- No study was found of how long a cat stays afraid, or of how that depends on its personality. For other animals the results differ: personality made no difference for a rodent
+  ([Jolly et al. 2019](https://link.springer.com/article/10.1007/s00265-019-2742-4)). For stoats, bolder ones were caught more easily by some kinds of trap and less easily by another
+  ([Johnstone et al. 2024](https://besjournals.onlinelibrary.wiley.com/doi/full/10.1111/1365-2664.14724)). Only search summaries of these two were read, not the papers.
+
+**The rule.** A caught cat avoids traps for 5 days plus 40 × its caution (0 to 1). A cat with a caution over 0.8 never goes in again. So a bold cat (0.1) stays away for 9 days, and a typical one (0.44) for about 23.
+All three numbers are guesses. A neutered cat that walks in is let go for free, but nothing else goes into that trap for the day. Nursing mothers keep their own rule: they can be caught once their kittens are weaned.
+
+**What it does.** `tools/trap-fear-check.mjs`, one year on each of 12 streets (seeds 1002 to 1013), with the old rule and the new. One person, who never misses a day, opens 3 traps every day, and you raise money all year.
+Seed 1005 ended early with both rules and is left out. Results are in `results/trap-fear-check-2026-12-30.jsonl`. Mean ± standard error of 11 streets:
+
+| | Old rule | New rule | Difference |
+|---|---|---|---|
+| Cats neutered in the year | 23.6 ± 1.4 | 20.6 ± 1.3 | −3.0 ± 1.2 |
+| Neutered cats caught again | 0.1 ± 0.1 | 3.1 ± 0.6 | +3.0 ± 0.5 |
+| Cats at the end | 58.4 ± 2.5 | 56.2 ± 1.9 | −2.2 ± 1.9 |
+
+- **It costs a few neutered cats.** About 3 of 110 trap openings go to a cat that is already neutered. Those alone can hardly cost more than 3 cats, so part of the difference may be chance; one street (seed 1006) accounts for 12 of the 33.
+- **The number of cats at the end is not clearly different.**
+- **Far fewer than half are caught again:** 34 catches against 227 cats neutered on these streets. Many are neutered late in the year, and careful cats are both afraid longer and tempted less. Lower numbers would bring more back.
+- The one catch under the old rule, and one under the new, were neutered cats that these traps had not caught before.

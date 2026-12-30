@@ -325,3 +325,22 @@ test('the program says who came to work, and why someone is not there', () => {
   const hours = (missedAt.length / colony.STEPS_PER_HOUR).toFixed(1);
   assert.equal(hours, '8.0', 'only during the hours they should have worked');
 });
+
+test('the card lists what someone did, and their missed days and food show how they work', () => {
+  const program = newGame(),
+    employee = hireSteady(program, { food: -20 });
+  runDays(program, 6);
+  const { history } = employee;
+  assert.equal(history.filter(({ came }) => came).length, employee.came);
+  assert.equal(history[0].day, 2);
+  assert.ok(history[0].feed > 0 && history[0].feed <= colony.bowlCount());
+  assert.match(say.PANEL.workDay(history[0]), /^Filled \d+ bowls/);
+  assert.ok(say.PANEL.shown(history).some(text => /about 20% less than/.test(text)));
+  employee.person.rel = -1; // never comes again
+  runDays(program, 2);
+  assert.equal(history.filter(({ came }) => !came).length, employee.missed);
+  assert.match(say.PANEL.workDay(history.at(-1)), /^Did not come/);
+  const text = say.PANEL.shown(history).join(' ');
+  const missed = [...text.matchAll(/missed (\d+) of/g)].reduce((sum, [, n]) => sum + Number(n), 0);
+  assert.equal(missed, employee.missed);
+});
