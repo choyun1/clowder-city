@@ -1,6 +1,6 @@
 # First playable version: "The feeder quit"
 
-Status: all questions answered (section 9); waiting for Cho's go to build step 1. No game code exists yet.
+Status: step 1 is built (section 8); Cho has not reviewed it. Steps 2 to 5 are not started.
 Written 2026-12-29 with AI help and revised that evening after discussion with Cho, who has not
 reviewed this version.
 
@@ -53,6 +53,8 @@ The simulator itself is used unchanged.
 | Task length | Mostly whole days |
 | Last warning | The ultimatum names what you did wrong |
 | Caretakers | You interview candidates, and can fire one and look again, at a cost in time |
+| Cats' traits | Hidden, at least at first. You learn a cat's character from what it does, and perhaps later through research |
+| Attachment | Players should be able to turn a cat's life into a story, as in RimWorld |
 | Tone | Neutral and gentle for now: "Biscuit has passed away." |
 | Platform | Desktop browser first |
 | Look | The simulator's top-down drawing until the game is fun |
@@ -194,6 +196,21 @@ neighborhoods, later.
 a week. One starting on day 5 left about 26 of 36 cats. So there is time for two interviews, or more if you
 feed the cats yourself in between, which costs the days you wanted for interviews.
 
+### The cats
+
+RimWorld's designer calls it
+[a story generator rather than a game](https://gdcvault.com/play/1024686/-RimWorld-Contrarian-Ridiculous-and): the
+game supplies names, relationships and events, and players make the story. The simulator already produces the events. The
+game's job is to keep them and tell them well.
+
+- **Every cat has a name,** and a page with its life story: the big moments only.
+- **You start with what you could see from the porch:** name, sex and coat. Impressions such as "Often pushes others off
+  the food" appear once you have seen the cat do it several times. There are no numbers and no labels like "Bully".
+- **Events remember the past:** "Lost a fight to Gus. That makes 3 losses to Gus."
+- **Your part is in it** (from step 3): "You set the trap that caught her."
+- **When a cat you follow leaves or dies,** the game pauses and shows its whole life on one page.
+- **Report what a cat did, not what it felt.** Players supply the feeling.
+
 ## 6. Money
 
 **Prices:** 100 energy of food costs $1. **Income:**
@@ -296,11 +313,16 @@ cats, adoptions, talks and the ultimatum.
 
 | Step | You can | Size |
 |---|---|---|
-| 1. Colony on a page | Watch the empty-bowl opening, pause it and change speed | Small |
+| 1. Colony on a page (**built**) | Watch the empty-bowl opening, pause it, change speed, follow a cat and read its story | Small |
 | 2. Time, hiring and food | Interview, hire, feed and pay, one task at a time | Medium |
 | 3. Traps, bowls and neighbors | Use placement and timing; see confidence move | Medium |
 | 4. Everything else | Vet, cleanup, fundraisers, adoption, firing, events, the ultimatum, the year-end review | Large |
 | 5. Tuning | Play it and change numbers | Until it is fun, or clearly is not |
+
+**What step 1 showed (2026-12-29).** With the bowls truly empty from the first minute, the emergency is faster than in
+section 2, where the bowls started with half a day's food. Cats still here at the end of day 7: 10, 14, 4 and 15 on the
+4 maps, against about 15 before. On 3 of the 4 maps the first cats leave on day 3. So the hiring window is probably shorter than section 5
+says, and step 2 has to measure it before the interview length is fixed.
 
 If step 3 is dull, we stop and rethink before step 4.
 
@@ -317,8 +339,25 @@ night, sound, new art, phones.
 
 None open. Cho agreed on 2026-12-29 to whole-day tasks and to an ultimatum that names what you did wrong.
 
-**Idea for later, raised by Cho: a cat cafe.** Friendly cats move in, visitors pay, and some adopt. It would be a
+### Later: a campaign with unlocks
+
+**A cat cafe** (raised by Cho). Friendly cats move in, visitors pay, and some adopt. It would be a
 long-term investment that earns money and finds homes, but needs tame cats and staff. Not designed or tested.
+
+**A tree of unlocks** (raised by Cho, with Prison Architect as the model). One 10-minute year is too short to use what you
+unlock, so this belongs to a campaign of several years. You work on one unlock at a time; each takes about a season, plus
+money or your own time. A first sketch, each column unlocked from top to bottom:
+
+| Grounds | Care | Legal | Money |
+|---|---|---|---|
+| Insulated shelters | Vet discount | Feeding permit | Donation page |
+| Hiding spots, cat trees | Vaccination days | Return-to-field law | Sponsor a cat |
+| Raccoon-proof feeders | Foster homes for kittens | Slow-traffic zone | Nonprofit status |
+| Predator fencing | Mobile clinic | Seat on the council | Cat cafe |
+
+Studying behavior could be another unlock, one that reveals a cat's character sooner. Each unlock should have a downside.
+Shelters already exist in the simulator, and so does a return-to-field policy for animal control (on its old city map).
+Fencing that keeps raccoons or coyotes out does not, and would need a change to the simulator.
 
 ## 10. What this rests on
 

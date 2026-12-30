@@ -1,0 +1,14 @@
+{
+  "name": "clowder-city",
+  "private": true,
+  "description": "A game about running a neighborhood's cat program",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node --test",
+    "smoke": "node tools/smoke.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
