@@ -1,6 +1,6 @@
 // Opens the built page in Chromium and plays a little: run at top speed,
 // pause, and follow two cats. Fails on any page error.
-// Needs Playwright (npm install --no-save playwright).
+// Needs a Chromium for Playwright (npx playwright install chromium).
 //
 //   npm run smoke [-- <folder for screenshots>]
 import { createRequire } from 'node:module';
@@ -31,7 +31,11 @@ try {
   assert.ok(await page.locator('#paused').isVisible(), 'the game starts paused');
 
   await page.locator('#speed8').click();
-  await page.waitForFunction(() => /day 4/.test(document.getElementById('date').textContent), null, { timeout: 60000 });
+  await page.waitForFunction(
+    () => /day 4/.test(document.getElementById('date').textContent),
+    null,
+    { timeout: 60000 },
+  );
   await shoot('2-running');
   await page.locator('#pause').click();
   // following is optional, and for as many cats as you like

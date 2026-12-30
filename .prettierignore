@@ -1,0 +1,6 @@
+# The simulator copy is formatted in its own repository, the built page is
+# generated, and Prettier would change the text of the page template (spaces
+# between HTML tags).
+vendor/
+dist/
+src/index.template.html

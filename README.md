@@ -14,10 +14,14 @@ colony after its feeder leaves, change the speed, and read any cat's story. You 
 | `dist/` | The built page. Rebuild it after every change |
 | `tests/`, `tools/` | Checks, the build, and the scripts behind the design note |
 
+Coding standards are in `AGENTS.md`. GitHub runs the checks below on every pull request.
+
 ```
-npm install
+npm ci
 npm run build                     # writes dist/clowder-city.html
+npm run format:check              # Prettier
+npm run types:check               # TypeScript, for files that start with // @ts-check
 npm test                          # about 15 seconds
-npm run smoke                     # plays the page in Chromium; needs Playwright
+npm run smoke                     # plays the page in Chromium
 node tools/copy-simulator.mjs <cat-colony-sim folder> <commit>   # updates the simulator copy
 ```

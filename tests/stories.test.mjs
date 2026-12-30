@@ -6,7 +6,8 @@ import * as colony from '../src/colony.js';
 import * as say from '../src/messages.js';
 import { createStories } from '../src/stories.js';
 
-const SEED = 1002, DAYS = 11;
+const SEED = 1002,
+  DAYS = 11;
 
 function play({ withStories }) {
   colony.startColony(SEED);
@@ -16,9 +17,22 @@ function play({ withStories }) {
     if (stories) stories.look();
   }
   const cats = colony.livingCats().map(cat => [cat.id, colony.positionOf(cat)]);
-  return { stories, cats: JSON.stringify(cats), text: stories && JSON.stringify([stories.news, stories.allLives().map(life => [life.name, life.story, life.ending, stories.impressions(life)])]) };
+  return {
+    stories,
+    cats: JSON.stringify(cats),
+    text:
+      stories &&
+      JSON.stringify([
+        stories.news,
+        stories
+          .allLives()
+          .map(life => [life.name, life.story, life.ending, stories.impressions(life)]),
+      ]),
+  };
 }
-const first = play({ withStories: true }), second = play({ withStories: true }), plain = play({ withStories: false });
+const first = play({ withStories: true }),
+  second = play({ withStories: true }),
+  plain = play({ withStories: false });
 
 test('the same street plays out the same way every time', () => {
   assert.equal(first.cats, second.cats);
@@ -35,7 +49,8 @@ test('no personality type or simulator name reaches the player', () => {
 });
 
 test('with nobody feeding them, most cats are gone within 11 days', () => {
-  const lives = first.stories.allLives(), here = lives.filter(life => !life.to);
+  const lives = first.stories.allLives(),
+    here = lives.filter(life => !life.to);
   assert.equal(lives.filter(life => life.from === 1).length, 36);
   assert.ok(here.length < 24, `${here.length} cats are still here`);
   for (const life of lives) {

@@ -19,7 +19,11 @@ import { pathToFileURL } from 'node:url';
 
 const [folder, seed, ...rest] = process.argv.slice(2);
 const options = {
-  recruit: '2', life: '0', neuter: 'Off', trapDays: '0', tolerance: '1',
+  recruit: '2',
+  life: '0',
+  neuter: 'Off',
+  trapDays: '0',
+  tolerance: '1',
   ...Object.fromEntries(rest.map(pair => pair.split('='))),
 };
 const load = file => import(pathToFileURL(resolve(folder, 'src/sim', file)));
@@ -36,8 +40,12 @@ const YEAR_DAYS = 40;
 const REPORT_DAYS = [1, 2, 3, 4, 5, 7, 10, 15, 20, 30, 40];
 
 Object.assign(P, {
-  land: 'Suburban edge', seed: Number(seed), adopt: false,
-  tnrMode: options.neuter, tnr: 0, life: options.life === '1',
+  land: 'Suburban edge',
+  seed: Number(seed),
+  adopt: false,
+  tnrMode: options.neuter,
+  tnr: 0,
+  life: options.life === '1',
 });
 reset();
 const S = () => shared.S;
@@ -55,8 +63,13 @@ function setPlayerTraps() {
         y = bowl.y + Math.sin(angle) * radius;
       if (water(x, y) || inRoad(x, y)) continue;
       S().traps.push({
-        x, y, ti: 0, kind: 'tnr', pol: 'std',
-        until: S().tick + Math.floor(DAY * 0.8), id: S().nid++,
+        x,
+        y,
+        ti: 0,
+        kind: 'tnr',
+        pol: 'std',
+        until: S().tick + Math.floor(DAY * 0.8),
+        id: S().nid++,
       });
       trapsSet++;
       break;
@@ -90,7 +103,10 @@ for (let day = 0; day < YEAR_DAYS; day++) {
     if (added > 5) foodOut += added;
   }
   for (const neighbor of S().nbrs)
-    highestAnnoyance = Math.max(highestAnnoyance, annoyanceTotal(neighbor) / complaintThreshold(neighbor));
+    highestAnnoyance = Math.max(
+      highestAnnoyance,
+      annoyanceTotal(neighbor) / complaintThreshold(neighbor),
+    );
   if (REPORT_DAYS.includes(day + 1))
     days.push({
       day: day + 1,
@@ -104,12 +120,15 @@ for (let day = 0; day < YEAR_DAYS; day++) {
 }
 console.log(
   JSON.stringify({
-    seed: Number(seed), ...options, days,
+    seed: Number(seed),
+    ...options,
+    days,
     left: S().adD.Dispersed || 0,
     starved: S().deaths.Starved,
     removed: (S().adD.Removed || 0) + (S().kD.Removed || 0),
     complaints: S().nbrs.reduce((sum, neighbor) => sum + neighbor.complaints, 0),
     highestAnnoyance: Number(highestAnnoyance.toFixed(2)),
-    trapsSet: trapsSet + S().trapsSet, trapsWithCat: S().trapCaught,
+    trapsSet: trapsSet + S().trapsSet,
+    trapsWithCat: S().trapCaught,
   }),
 );

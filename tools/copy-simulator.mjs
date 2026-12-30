@@ -18,7 +18,17 @@ const target = join(dirname(fileURLToPath(import.meta.url)), '..', 'vendor', 'ca
 const git = (...args) => execFileSync('git', ['-C', folder, ...args], { maxBuffer: 1 << 26 });
 
 // everything in src/sim/, the three drawing files, and the license
-const files = git('ls-tree', '-r', '--name-only', commit, 'src/sim', 'src/ui/looks.js', 'src/ui/paint.js', 'src/ui/draw.js', 'LICENSE')
+const files = git(
+  'ls-tree',
+  '-r',
+  '--name-only',
+  commit,
+  'src/sim',
+  'src/ui/looks.js',
+  'src/ui/paint.js',
+  'src/ui/draw.js',
+  'LICENSE',
+)
   .toString()
   .trim()
   .split('\n');
@@ -32,6 +42,10 @@ for (const file of files) {
 }
 writeFileSync(
   join(target, 'VERSION.json'),
-  JSON.stringify({ repository: 'https://github.com/choyun1/cat-colony-sim', commit: fullCommit }, null, 2) + '\n',
+  JSON.stringify(
+    { repository: 'https://github.com/choyun1/cat-colony-sim', commit: fullCommit },
+    null,
+    2,
+  ) + '\n',
 );
 console.log(`copied ${files.length} files at ${fullCommit}`);

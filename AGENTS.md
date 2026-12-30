@@ -1,0 +1,58 @@
+# AGENTS.md
+
+Instructions for AI coding agents working in this repository. `CLAUDE.md`
+points here. Read this file, then the design note
+`docs/design/first-playable-version.md`, before touching anything.
+
+The owner is **Cho** (Adrian Cho). They review and merge every change.
+
+## 1. Standards
+
+The standards are those of
+[cat-colony-sim's AGENTS.md](https://github.com/choyun1/cat-colony-sim/blob/main/AGENTS.md):
+how Cho works (section 1), code style (section 4), writing (section 5), and
+commits, branches and pull requests (section 6). Where this file differs, this
+file wins. In short:
+
+- Answer questions first. Build only after an explicit go.
+- Anything bigger than a fix starts as a design note in `docs/design/`.
+- Say what was checked and what was not. Say when a number is a guess.
+- American spelling everywhere. Readable names. Comments give reasons in words.
+- Work on a `claude/...` branch. Pull requests have **What**, **Checks** and
+  **Also**, and say that AI was used.
+
+Rules there about golden traces, the 32-map test, `notes/`, the live site and
+publishing are about the simulator and do not apply here.
+
+## 2. Rules for this repository
+
+- **The simulator is a copy.** Never edit `vendor/`. Change cats' behavior in
+  cat-colony-sim, then copy a new version in with `tools/copy-simulator.mjs`.
+- **Only `src/colony.js` uses the simulator's rules and state.** `src/main.js`
+  also uses its drawing files. Nothing else imports from `vendor/`.
+- **Every sentence about the colony is in `src/messages.js`.** The tone is
+  neutral and gentle, as in "Biscuit has passed away."
+- **The same street and the same choices give the same game.** The game's random
+  numbers are seeded and separate from the simulator's `SR()`. Never use
+  `Math.random` in game code.
+- **Cats' traits stay hidden.** The player learns them by watching.
+- **Prices, lengths of time and scores are guesses until played.** Mark them so.
+- **Edit `src/`, never `dist/`.** Commit the rebuilt page with the change.
+
+## 3. Checks
+
+Run these after the last edit. GitHub runs them on every pull request.
+
+```
+npm ci
+npx prettier --write <the files you edited>
+npm run build
+npm run format:check
+npm run types:check      # files that start with // @ts-check
+npm test
+npm run smoke            # plays the page in Chromium
+```
+
+Descriptions of the game's records, for the type checker, are in
+`src/types.js`. `src/main.js`, which only handles the page, is not type
+checked; cat-colony-sim leaves its page code out too.

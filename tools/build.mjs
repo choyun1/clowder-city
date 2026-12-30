@@ -18,14 +18,23 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..'),
 const bundle = await esbuild.build({
   entryPoints: [join(root, 'src', 'main.js')],
   absWorkingDir: root,
-  bundle: true, format: 'iife', charset: 'utf8', write: false, legalComments: 'none',
+  bundle: true,
+  format: 'iife',
+  charset: 'utf8',
+  write: false,
+  legalComments: 'none',
 });
-const { commit } = JSON.parse(readFileSync(join(root, 'vendor/cat-colony-sim/VERSION.json'), 'utf8'));
+const { commit } = JSON.parse(
+  readFileSync(join(root, 'vendor/cat-colony-sim/VERSION.json'), 'utf8'),
+);
 const page = source('index.template.html')
   .replace('/* @include styles.css */', () => source('styles.css').trim())
-  .replace('// @include script', () =>
-    `// Includes cat-colony-sim (MIT, Adrian Cho) at commit ${commit.slice(0, 7)}.\n` +
-    bundle.outputFiles[0].text.replaceAll('</script', '<\\/script').trim());
+  .replace(
+    '// @include script',
+    () =>
+      `// Includes cat-colony-sim (MIT, Adrian Cho) at commit ${commit.slice(0, 7)}.\n` +
+      bundle.outputFiles[0].text.replaceAll('</script', '<\\/script').trim(),
+  );
 
 if (process.argv.includes('--check')) {
   if (!existsSync(out) || readFileSync(out, 'utf8') !== page) {
