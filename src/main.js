@@ -63,13 +63,22 @@ function showControls() {
   $('pause').setAttribute('aria-pressed', String(!running));
   $('pause').disabled = over;
   $('paused').hidden = running;
-  for (const button of document.querySelectorAll('[data-speed]'))
-    button.setAttribute('aria-pressed', String(running && Number(button.dataset.speed) === speed));
+  for (const button of document.querySelectorAll('[data-speed]')) {
+    const chosen = Number(button.dataset.speed) === speed;
+    button.setAttribute('aria-pressed', String(running && chosen));
+    button.classList.toggle('next', !running && chosen); // the speed that Play will use
+  }
 }
 function setSpeed(value) {
   speed = value;
   colony.tellDrawingSpeed(value);
   showControls();
+}
+/** One speed faster (1) or slower (-1). A paused game stays paused. */
+function changeSpeed(direction) {
+  const speeds = [...document.querySelectorAll('[data-speed]')].map(b => Number(b.dataset.speed));
+  const next = speeds[speeds.indexOf(speed) + direction];
+  if (next) setSpeed(next);
 }
 
 function advance(elapsed) {
@@ -977,6 +986,9 @@ addEventListener('keydown', event => {
   if (event.code === 'Escape') placing ? place(null) : openWindow(null);
   if (event.key === '+' || event.key === '=') view.zoomBy(1.2);
   if (event.key === '-') view.zoomBy(1 / 1.2);
+  // Shift + . and Shift + , on most keyboards, as on YouTube
+  if (event.key === '>' && !event.repeat) changeSpeed(1);
+  if (event.key === '<' && !event.repeat) changeSpeed(-1);
   if (PAN[event.code]) view.move(...PAN[event.code]);
   if (event.code !== 'Space' || card.open) return;
   event.preventDefault();

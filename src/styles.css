@@ -204,6 +204,10 @@ button:focus-visible {
   background: var(--marmalade);
   color: var(--plum);
 }
+/* while paused, the speed the game will play at */
+.speeds button.next {
+  box-shadow: inset 0 0 0 2px var(--marmalade);
+}
 .speeds svg {
   height: 16px;
   fill: currentColor;

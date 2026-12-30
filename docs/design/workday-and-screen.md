@@ -68,6 +68,7 @@ Work hours follow the clock. The date at the top right follows the simulator's o
 
 Cho asked for pause and four speeds, with the symbols of a video recorder: 0.66x, 1x, 3x, and 8x. They have one to four triangles, from slow to fast.
 The game starts at 0.66x, where a day lasts 91 seconds and a year 85 minutes. The space bar still pauses and plays.
+Shift + > is one speed faster and Shift + < is one speed slower, as on YouTube. A paused game stays paused, and an outline marks the speed it will play at.
 
 Cho's message drew three play symbols for four speeds. The fourth, for the fastest, is an addition.
 

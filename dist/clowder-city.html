@@ -213,6 +213,10 @@ button:focus-visible {
   background: var(--marmalade);
   color: var(--plum);
 }
+/* while paused, the speed the game will play at */
+.speeds button.next {
+  box-shadow: inset 0 0 0 2px var(--marmalade);
+}
 .speeds svg {
   height: 16px;
   fill: currentColor;
@@ -911,10 +915,10 @@ dialog .log {
     <div id="sun" aria-hidden="true"><i></i></div>
     <div class="speeds" role="group" aria-label="Speed">
       <button id="pause" type="button" title="Pause (space bar)" aria-label="Pause"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button>
-      <button id="normal" type="button" data-speed="0.66" title="Normal (0.66×)" aria-label="Normal speed"></button>
-      <button id="fast" type="button" data-speed="1" title="Fast (1×)" aria-label="Fast"></button>
-      <button id="faster" type="button" data-speed="3" title="Faster (3×)" aria-label="Faster"></button>
-      <button id="fastest" type="button" data-speed="8" title="Fastest (8×)" aria-label="Fastest"></button>
+      <button id="normal" type="button" data-speed="0.66" title="Normal (0.66×, Shift + &lt; or &gt; to change)" aria-label="Normal speed"></button>
+      <button id="fast" type="button" data-speed="1" title="Fast (1×, Shift + &lt; or &gt; to change)" aria-label="Fast"></button>
+      <button id="faster" type="button" data-speed="3" title="Faster (3×, Shift + &lt; or &gt; to change)" aria-label="Faster"></button>
+      <button id="fastest" type="button" data-speed="8" title="Fastest (8×, Shift + &lt; or &gt; to change)" aria-label="Fastest"></button>
     </div>
   </div>
 </header>
@@ -16373,13 +16377,21 @@ dialog .log {
     $2("pause").setAttribute("aria-pressed", String(!running));
     $2("pause").disabled = over;
     $2("paused").hidden = running;
-    for (const button of document.querySelectorAll("[data-speed]"))
-      button.setAttribute("aria-pressed", String(running && Number(button.dataset.speed) === speed));
+    for (const button of document.querySelectorAll("[data-speed]")) {
+      const chosen2 = Number(button.dataset.speed) === speed;
+      button.setAttribute("aria-pressed", String(running && chosen2));
+      button.classList.toggle("next", !running && chosen2);
+    }
   }
   function setSpeed(value) {
     speed = value;
     tellDrawingSpeed(value);
     showControls();
+  }
+  function changeSpeed(direction) {
+    const speeds = [...document.querySelectorAll("[data-speed]")].map((b) => Number(b.dataset.speed));
+    const next = speeds[speeds.indexOf(speed) + direction];
+    if (next) setSpeed(next);
   }
   function advance(elapsed) {
     stepsOwed += elapsed / 1e3 * STEPS_PER_SECOND * speed * HURRY;
@@ -17080,6 +17092,8 @@ dialog .log {
     if (event.code === "Escape") placing ? place(null) : openWindow(null);
     if (event.key === "+" || event.key === "=") view2.zoomBy(1.2);
     if (event.key === "-") view2.zoomBy(1 / 1.2);
+    if (event.key === ">" && !event.repeat) changeSpeed(1);
+    if (event.key === "<" && !event.repeat) changeSpeed(-1);
     if (PAN[event.code]) view2.move(...PAN[event.code]);
     if (event.code !== "Space" || card.open) return;
     event.preventDefault();

@@ -186,7 +186,21 @@ try {
   assert.ok(await page.locator('#paused').isVisible(), 'the space bar pauses');
   await page.keyboard.press('Space');
   assert.ok(await page.locator('#paused').isHidden(), 'the space bar plays');
+  // Shift + < and Shift + > change the speed one step, and stop at either end
+  const inUse = () => page.locator('[data-speed][aria-pressed=true]').getAttribute('id');
+  await page.keyboard.press('Shift+>');
+  assert.equal(await inUse(), 'fastest', 'nothing is faster than the fastest speed');
+  for (const slower of ['faster', 'fast', 'normal', 'normal']) {
+    await page.keyboard.press('Shift+<');
+    assert.equal(await inUse(), slower);
+  }
+  await page.keyboard.press('Shift+>');
+  assert.equal(await inUse(), 'fast');
   await page.keyboard.press('Space');
+  await page.keyboard.press('Shift+>');
+  assert.ok(await page.locator('#paused').isVisible(), 'changing the speed does not end a pause');
+  assert.equal(await page.locator('[data-speed].next').getAttribute('id'), 'faster');
+  await shoot('5-speed-while-paused');
   await openWindow('cats');
   if (await page.locator('#back').isVisible()) await page.locator('#back').click(); // a cat clicked above
   // following is optional, and only for one cat at a time
