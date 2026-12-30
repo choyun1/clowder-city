@@ -67,7 +67,14 @@ test('names are not shared', () => {
 test('lists of names read well', () => {
   assert.equal(say.list(['Olive']), 'Olive');
   assert.equal(say.list(['Olive', 'Pip']), 'Olive and Pip');
-  assert.equal(say.list(['Olive', 'Pip', 'Moss', 'Fig']), 'Olive, Pip and 2 others');
+  assert.equal(say.list(['Olive', 'Pip', 'Moss']), 'Olive, Pip, and Moss');
+  assert.equal(say.list(['Olive', 'Pip', 'Moss', 'Fig']), 'Olive, Pip, and 2 others');
+  const day = { day: 1, came: true, wet: false, feed: 2, watch: 1, guard: 0, trap: 0 };
+  assert.equal(say.PANEL.workDay(day), 'Filled 2 bowls and checked on cats once.');
+  assert.equal(
+    say.PANEL.workDay({ ...day, trap: 3 }),
+    'Filled 2 bowls, checked on cats once, and opened 3 traps.',
+  );
 });
 
 test('without anyone watching, less of what happens gets into the stories', () => {

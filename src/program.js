@@ -1,5 +1,5 @@
 // @ts-check
-// The player's side of the game: time, money, staff and the city's
+// The player's side of the game: time, money, staff, and the city's
 // confidence. It runs the colony one step at a time and knows nothing about
 // the page. The rules are from docs/design/staff.md and
 // docs/design/first-playable-version.md. Every number in RULES is a guess, to
@@ -29,7 +29,7 @@ export const RULES = {
   fundraiserRest: 10, // days; sooner than this it brings in half
 
   hireCost: 200,
-  // The wage, hours and extra pay follow real ones; sources are in
+  // The wage, hours, and extra pay follow real ones; sources are in
   // docs/design/staff.md, section 2.
   wage: 15, // dollars an hour
   nightPremium: 0.2, // the top of what is common in the US, or a little above
@@ -48,7 +48,7 @@ export const RULES = {
   // How someone picks their next job: points for its place on their list, up to
   // `liking` more or less for how they feel about it, up to `nearness` more for
   // being right beside it and none from `nearRange` px away.
-  jobPoints: [100, 60, 35, 20], // first, second, third and fourth
+  jobPoints: [100, 60, 35, 20], // first, second, third, and fourth
   liking: 15,
   nearness: 50,
   nearRange: 400,
@@ -137,7 +137,7 @@ export function wageFor(from, hours) {
 }
 
 // In a balanced game the first applicants are equally good on the whole: how
-// reliable, how hardy in the rain and how observant they are, each from 0 to 1,
+// reliable, how hardy in the rain, and how observant they are, each from 0 to 1,
 // add up to the same for all of them. Reliability counts three times, and none
 // of them is very unreliable, since missed days are what hurts the cats most.
 // The numbers are guesses, checked by script (docs/design/staff.md).
@@ -597,7 +597,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       startShift(employee, shift);
   }
 
-  // ---------- traps, bowls and neighbors ----------
+  // ---------- traps, bowls, and neighbors ----------
   // A trap is never left alone, so whoever minds them closes them on leaving.
   /** @param {Helper} worker */
   function leaveTraps(worker) {

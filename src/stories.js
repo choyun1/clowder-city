@@ -3,7 +3,7 @@
 // only a cat's 3 latest events, so this reads them after every step and keeps
 // the big moments, adds what the simulator does not say (a lost kitten, a
 // fourth defeat by the same cat), and passes on what is worth telling as news.
-// Only what somebody saw, heard or found out later gets into a story.
+// Only what somebody saw, heard, or found out later gets into a story.
 import * as colony from './colony.js';
 import * as say from './messages.js';
 

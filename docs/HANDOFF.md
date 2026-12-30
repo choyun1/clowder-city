@@ -73,7 +73,7 @@ normal speed the page runs 60 ticks a second:
 | 20x | 1 s | 10 s | 40 s | 1,200 |
 
 **Space.** A *patch* is one colony's ground, 1,000 x 650 px. A map is 1 patch, or a square
-of 2 x 2 or more. Landscapes are Farmstead, Suburban edge, Industrial lot, Old city, Mix and
+of 2 x 2 or more. Landscapes are Farmstead, Suburban edge, Industrial lot, Old city, Mix, and
 Classic. The same seed and settings always build the same map and play out the same way.
 
 **Cats.** A patch starts with 36. Each has one of six personality types (Bully, Gremlin, Bold,

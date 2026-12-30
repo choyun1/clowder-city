@@ -1,4 +1,4 @@
-// The clock, the seasons and how far staff get in a day. Run with: npm test
+// The clock, the seasons, and how far staff get in a day. Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as colony from '../src/colony.js';

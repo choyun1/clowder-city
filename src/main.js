@@ -1,6 +1,6 @@
-// The page: the clock, the controls, the map and the side panel. It asks
+// The page: the clock, the controls, the map, and the windows over it. It asks
 // colony.js about the colony, stories.js about the cats' lives, and
-// program.js about the player's money, time and standing.
+// program.js about the player's money, time, and standing.
 import * as colony from './colony.js';
 import * as say from './messages.js';
 import { createStories } from './stories.js';
@@ -32,7 +32,7 @@ const map = $('map'),
   card = $('card');
 let stories,
   program,
-  viewed, // the life (stories.js) shown in the side panel, or null for the list of cats
+  viewed, // the life (stories.js) shown in the Cats window, or null for the list of cats
   chosen = null, // the staff member whose card was opened from the map; ringed there
   placing = null, // { trap }, { bowl: null } or { bowl }: what a click on the map puts down
   people = 0,
@@ -357,7 +357,7 @@ let shownContent = '',
   shownNews = '',
   shownStaff = '';
 // Changes the page only when there is something new, so that reading,
-// scrolling and clicking are not disturbed several times a second
+// scrolling, and clicking are not disturbed several times a second
 function put(element, html, before) {
   if (html === before) return html;
   // the button in use keeps the keyboard's focus
@@ -578,7 +578,7 @@ function staffHtml() {
   }`;
 }
 
-// ---------- the program: your time, food, money and the city ----------
+// ---------- the program: your time, food, money, and the city ----------
 function foodHtml() {
   const { stock, ordered, portion, foodYesterday } = program,
     order = bags =>
