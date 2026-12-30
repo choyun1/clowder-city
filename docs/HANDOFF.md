@@ -6,6 +6,7 @@ you have seen none of that project. Written with AI help; Cho has not reviewed i
 **What changed since (2026-12-30).** This handoff is kept as it was written, before any game code existed. Much of it is now decided and built:
 three of five steps can be played. The current rules are in `docs/design/`, the standards are in `AGENTS.md`, and the open work is in the
 [tickets](https://github.com/choyun1/clowder-city/issues). Sections 3 to 5 and 8 still describe the simulator at commit `61ca3e0`.
+The game has used a newer copy since 2026-12-30; `vendor/cat-colony-sim/VERSION.json` names it.
 
 ## In short
 

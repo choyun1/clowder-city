@@ -25,6 +25,7 @@ import {
   gauss,
   TICK_SCALE,
   clockTicks,
+  PAUSE,
 } from './constants.js';
 import { view } from './view-hooks.js';
 import { S, busy } from './shared-state.js';
@@ -172,6 +173,7 @@ import {
   updateBowls,
 } from './caretaker-lives.js';
 import { carerOf, tameTo, trustAdd, carerHands } from './trust.js';
+import { coyoteStress, stressEvent, stressFriendsOf, updateStress } from './stress.js';
 import { woodsCover } from './season-looks.js';
 import { standing, resolveContest } from './contests.js';
 import { choose } from './decisions.js';
@@ -180,7 +182,7 @@ import { freePerch, roomAt } from './resting-spots.js';
 import { archiveAdd, leaveBody, bodyNear, archiveDeath } from './archive.js';
 import { overlayGrids, record, RECORD_EVERY } from './overlays-and-records.js';
 
-// Comments below that give an amount, a chance or a time in ticks mean ticks
+// Comments below that give an amount, a chance, or a time in ticks mean ticks
 // of a 600-tick day where the code uses TICK_SCALE, clockTicks() or one of
 // the fractions here, and plain ticks otherwise (walking, chases, and what an
 // animal does on the spot). See constants.js.
@@ -190,7 +192,7 @@ const FEAR_LEFT = 0.998 ** TICK_SCALE, // a mouse's fear
   EMPTY_PLACE_LEFT = 0.99985 ** TICK_SCALE, // the pull of empty territory
   RANK_LEFT = 0.9995 ** TICK_SCALE; // a cat's rank
 
-// How long a coyote, fox, raccoon, opossum or skunk stays on the map at
+// How long a coyote, fox, raccoon, opossum, or skunk stays on the map at
 // night, as a share of the night, before it heads home. They only pass
 // through: when a day went from 600 to 1,200 ticks and they stayed all night,
 // they covered twice the ground and coyotes killed about 7 times as many cats
@@ -345,7 +347,7 @@ function birdLandsAgain(bird, cat) {
     if (hunter.tgt && hunter.tgt.k === 'prey' && hunter.tgt.p === bird) hunter.tgt = null;
   return landed;
 }
-// Mice, birds and rabbits for one tick: each moves, flees, breeds or
+// Mice, birds, and rabbits for one tick: each moves, flees, breeds, or
 // dies; mice wander in from the map edge; new birds arrive by day.
 /**
  * @param {boolean} isNight
@@ -594,7 +596,10 @@ function updatePrey(isNight, tileCount) {
         prey.stam -= 1.5;
         if (!prey.run) prey.fear = Math.min(1, prey.fear + 0.01);
         prey.run = 1;
+        prey.pauseT = S.tick + PAUSE;
       } else {
+        // just out of danger: it stands still for a moment, unless on a road
+        if (/** @type {number} */ (prey.pauseT) > S.tick && !inRoad(prey.x, prey.y)) speed = 0;
         prey.run = 0;
         prey.stam = Math.min(60, prey.stam + 0.25);
         if (Math.hypot(prey.x - prey.wx, prey.y - prey.wy) < 3) {
@@ -863,6 +868,7 @@ function updateCoyotes(isNight, dayShare, tileCount) {
   // off it (it looks again every 5 ticks), and heads home at 2.4 when fed,
   // when its visit is over (coyote.until), at dawn, or when coyotes are turned off.
   for (const coyote of S.coys) {
+    coyote.chase = null; // the cat it is after this tick
     let goalX = coyote.wx,
       goalY = coyote.wy,
       speed = 1.6;
@@ -903,9 +909,9 @@ function updateCoyotes(isNight, dayShare, tileCount) {
     } else {
       // Otherwise it hunts the nearest cat or prey within 170 px, by distance
       // weighted x1.5 for cats and x0.6 for prey, so prey is preferred. For a
-      // cat every limit below is on the weighted distance, so 170, 50 and 30 px
-      // mean 113, 33 and 20 px of ground. It passes over a cat within 45 px of a building, on a road, in a safe spot,
-      // across a road, water or wall, in a hedge (unless within 30 px), beyond
+      // cat every limit below is on the weighted distance, so 170, 50, and 30 px
+      // mean 113, 33, and 20 px of ground. It passes over a cat within 45 px of a building, on a road, in a safe spot,
+      // across a road, water, or wall, in a hedge (unless within 30 px), beyond
       // 50 px when the coyote is off wild ground, or in the woods beyond 170 x
       // (1 - 0.45 x the woods' leaf cover). It skips birds and rabbits that
       // just got away.
@@ -947,6 +953,7 @@ function updateCoyotes(isNight, dayShare, tileCount) {
       // tuning guesses); a mouse 40% of the time, which scares mice within 50
       // px, otherwise it jumps up to 25 px away.
       if (target) {
+        if (isCat) coyote.chase = target;
         goalX = target.x;
         goalY = target.y;
         speed = 2.9;
@@ -991,6 +998,8 @@ function updateCoyotes(isNight, dayShare, tileCount) {
         coyote.y,
         coyote.x + ((goalX - coyote.x) / dist) * Math.min(speed, dist),
         coyote.y + ((goalY - coyote.y) / dist) * Math.min(speed, dist),
+        goalX,
+        goalY,
         coyote,
       );
       coyote.x = nextX;
@@ -1001,7 +1010,7 @@ function updateCoyotes(isNight, dayShare, tileCount) {
   S.coys = S.coys.filter(coyote => !coyote.gone);
 }
 // The other wild animals: weekly population change for raccoons,
-// opossums and skunks; caretakers who take bowls in at night; animals
+// opossums, and skunks; caretakers who take bowls in at night; animals
 // leaving their dens at dusk; and the odd loose dog by day.
 /**
  * @param {boolean} isNight
@@ -1015,7 +1024,7 @@ function releaseWildAnimals(isNight, dayShare, tileCount) {
     for (let tileIndex = 0; tileIndex < tileCount; tileIndex++) {
       const week = S.wweek[tileIndex],
         fedShare = week.nights ? week.fed / week.nights : 0;
-      // Kinds 0 to 2 are raccoon, opossum and skunk (WILD_KINDS). In each
+      // Kinds 0 to 2 are raccoon, opossum, and skunk (WILD_KINDS). In each
       // patch, if over 60% of last week's animal-nights ended fed, each kind
       // the patch has gains one half the time (at most 4 raccoons, 3 of the
       // others); under 30%, it loses one (not if weather or winter kept them
@@ -1164,7 +1173,7 @@ function dogLooksForCat(animal, range) {
   }
 }
 // One tick for each wild animal (raiders, foxes, dogs): where it heads,
-// what it eats or attacks, and its step there.
+// what it eats, or attacks, and its step there.
 /** @param {boolean} isNight */
 function moveWildAnimals(isNight) {
   for (const animal of S.wild) {
@@ -1221,14 +1230,24 @@ function moveWildAnimals(isNight) {
       } else if (animal.full < species.need) {
         let best = null,
           bestDist = 700;
+        // A scrap pile that has run low refills a little every tick. An
+        // animal that was heading for it, or eating there, leaves it alone
+        // until it holds 10; with 3 as the only limit it turned away and
+        // back every few ticks (notes/2026-12-30-animals-dithering.md).
+        if (animal.spot && animal.spot.stock < 3) {
+          animal.lowSpot = animal.spot;
+          animal.spot = null;
+        }
+        if (animal.lowSpot && animal.lowSpot.stock >= 10) animal.lowSpot = null;
         for (const spot of /** @type {FoodSpot[]} */ (S.act).concat(S.dumps)) {
-          if (spot.ti !== animal.ti || spot.stock < 3) continue;
+          if (spot.ti !== animal.ti || spot.stock < 3 || spot === animal.lowSpot) continue;
           const dist = Math.hypot(spot.x - animal.x, spot.y - animal.y);
           if (dist < bestDist) {
             bestDist = dist;
             best = spot;
           }
         }
+        animal.spot = best;
         if (best) {
           goalX = best.x + 8;
           goalY = best.y;
@@ -1314,7 +1333,7 @@ function moveWildAnimals(isNight) {
       // foxes hunt mice and kittens (an unguarded nest included), and back off from a bold adult cat
       // A fox hunts the nearest kitten within 150 px that is not in a safe spot
       // or a hidden nest and has no awake adult within 30 px (40 px of a nest),
-      // else the nearest mouse, rat or young rabbit within 90 px. It backs off
+      // else the nearest mouse, rat, or young rabbit within 90 px. It backs off
       // 60 px from an awake bold adult (escape trait over 0.5) within 30 px.
       // Within 7 px of its target (1.1x speed): a kitten dies half the time,
       // else is bitten; a young rabbit is caught 50% (grown 3%); a mouse dies.
@@ -1504,6 +1523,8 @@ function moveWildAnimals(isNight) {
         animal.y,
         animal.x + ((goalX - animal.x) / dist) * Math.min(speed, dist),
         animal.y + ((goalY - animal.y) / dist) * Math.min(speed, dist),
+        goalX,
+        goalY,
         animal,
       );
       animal.x = clamp(nextX, 4, W - 4);
@@ -1567,19 +1588,19 @@ function updateStreetDogs(tileCount) {
   }
 }
 // Hawks and owls: swoops on kittens in the open, and on mice, young
-// rats, young rabbits and birds.
+// rats, young rabbits, and birds.
 /**
  * @param {boolean} isNight
  * @param {number} tileCount
  */
 function updateBirdsOfPrey(isNight, tileCount) {
-  // hawks by day, owls by night: they take kittens caught out in the open, away from trees, hedges, buildings and woods
+  // hawks by day, owls by night: they take kittens caught out in the open, away from trees, hedges, buildings, and woods
   if (P.pred)
     for (let tileIndex = 0; tileIndex < tileCount; tileIndex++)
       // A swoop on a kitten in a patch: once per 5 days by day (hawks) or 7 at
       // night (owls), times the season's predator factor, x0.4 in the city. The
       // bird picks a random kitten (under 1.5x weaning age) that is awake and
-      // in the open: not in a hedge, safe spot, shed or tree, and in the
+      // in the open: not in a hedge, safe spot, shed, or tree, and in the
       // woods only past the leaf cover. The kitten dies 55% of the time.
       if (
         SR() <
@@ -1615,7 +1636,7 @@ function updateBirdsOfPrey(isNight, tileCount) {
       // A swoop on small prey in a patch: once per 60 ticks at night and 180 by
       // day, times the season's predator factor, x0.3 in the city. It takes a
       // random mouse, young rat, young rabbit or (by day, 30% of the time) bird
-      // in the open: not hidden, nesting, in a hedge or pile, in the woods
+      // in the open: not hidden, nesting, in a hedge, or pile, in the woods
       // past the leaf cover, or under snow (chance = snow depth over 0.2).
       if (
         SR() <
@@ -1738,10 +1759,10 @@ function setTraps(tileCount) {
   }
 }
 // Twice a day, once by day and once at night: each neighbor's annoyance at
-// cats, kittens, mating noise, raiders and crowding near their house; a
+// cats, kittens, mating noise, raiders, and crowding near their house; a
 // complaint when it passes their tolerance. Caretakers who clean up bury bodies.
 function updateNeighbors() {
-  // neighbors: annoyance builds from what they see, hear and smell near their house, fades over a few days, and past their tolerance they complain
+  // neighbors: annoyance builds from what they see, hear, and smell near their house, fades over a few days, and past their tolerance they complain
   if (P.ac && S.nbrs && S.tick % (DAY / 2) === DAY * 0.3) {
     // Annoyance fades with a 4-day time constant. At 0.3 and 0.8 of
     // each day (always in daylight and always at night) it builds from the cats within the neighbor's range (75 px city to 180 px
@@ -1819,7 +1840,7 @@ function checkTraps() {
     // Animal control, by the patch's policy: 'remove' takes the cat away;
     // otherwise an ear-tipped cat goes free; 'rtf' (return to field) sends
     // kittens to adoption and neuters and returns healthy adults (not FeLV,
-    // cat flu, a bad wound or thin); every other cat is removed. Each removal
+    // cat flu, a bad wound, or thin); every other cat is removed. Each removal
     // leaves a gap that draws new cats in (S.vac +0.5).
     if (trap.kind === 'ac') {
       if (trap.pol === 'remove') {
@@ -1896,7 +1917,11 @@ function checkTraps() {
   // held cats are off the map; after 0.6 of a day they go back where they
   // were caught with at least 50 energy
   if (S.held.length) {
-    S.cats = S.cats.filter(cat => !cat.held);
+    // A cat can still die between being taken and leaving the map. It does
+    // not come back then: recordDeaths counts it once, at its death
+    // (notes/2026-12-30-deaths-counted-twice.md).
+    S.held = S.held.filter(stay => !stay.c.dead);
+    S.cats = S.cats.filter(cat => !cat.held || cat.dead);
     for (const stay of S.held)
       if (S.tick >= stay.until) {
         const cat = stay.c;
@@ -1928,7 +1953,7 @@ function checkTraps() {
 // young toms to replace those that left the map, and immigrants.
 /** @param {number} tileCount */
 function addNewcomers(tileCount) {
-  // abandoned pets: dropped off by the roadside, tame, road-naive and poor hunters; sometimes a whole box of kittens
+  // abandoned pets: dropped off by the roadside, tame, road-naive, and poor hunters; sometimes a whole box of kittens
   // P.dump pets per patch per season (P.slen days). A pet is left by a
   // road in a random patch, 12 px off its edge; a quarter of the time it is
   // a box of 2 to 4 kittens (0.8 to 1.4x weaning age), else one adult
@@ -2375,6 +2400,31 @@ const CARER_WALK = 6, // px a tick
   TRUST_IN_VIEW = 0.025, // trust gained by a cat that comes within 250 px, once a round
   TRUST_CLOSE = 0.07, // the same within 80 px, on top
   TRUST_TREAT = 0.04; // and for each treat
+// How many counts of handling a caretaker near a kitten gives it per check
+// (see handlingNear). Anyone else gives 1. A caretaker walks 2.5 times as
+// fast and waits a third as long as before 2026-12-22, so each check with
+// one near stands for about 3 checks of the older, slower round
+// (notes/2026-12-30-kittens-grow-up-tame.md).
+const CARER_HANDLING = 3;
+// The counts of handling a kitten gets from the people near it now: a
+// caretaker or adopter within 70 px, or, once it is out of the nest, a
+// passer-by within 50 px. Several people together count as the one who gives
+// the most.
+/** @param {Cat} kitten */
+function handlingNear(kitten) {
+  let counts = 0;
+  for (const person of S.hum) {
+    if (Math.hypot(person.x - kitten.x, person.y - kitten.y) >= 70) continue;
+    if (person.kind === 'care') return CARER_HANDLING;
+    counts = 1;
+  }
+  if (counts || kitten.nest || !S.walk) return counts;
+  return S.walk.some(
+    (/** @type {Person} */ walker) => Math.hypot(walker.x - kitten.x, walker.y - kitten.y) < 50,
+  )
+    ? 1
+    : 0;
+}
 // Adopters' visits: times as shares of a day, walking pace in px a tick. The 4-hour look is a compromise between a real visit (an hour or
 // two) and one long enough to see and to stroll past a few cats at this
 // scale; it is a guess, not from a source.
@@ -2749,6 +2799,8 @@ function moveCaretakersAndAdopters(dayShare) {
       person.y,
       person.x + ((goalX - person.x) / dist) * Math.min(speed, dist),
       person.y + ((goalY - person.y) / dist) * Math.min(speed, dist),
+      goalX,
+      goalY,
       person,
       person.kind === 'adopt' ? deepWater : water,
     );
@@ -2896,10 +2948,10 @@ function beginCatTick(c) {
   }
 }
 // Thirst (with the Heat option), parasites, aging, cat flu, FeLV,
-// contagion and wounds. Returns true if the cat died.
+// contagion, and wounds. Returns true if the cat died.
 /** @param {Cat} c */
 function updateHealth(c) {
-  // thirst: drains over a day or two, faster in the heat, on the move and while nursing; rain puddles top it up; milk covers young kittens.
+  // thirst: drains over a day or two, faster in the heat, on the move, and while nursing; rain puddles top it up; milk covers young kittens.
   // Out of water, a cat weakens and dies within a couple of days. Heat itself costs energy for a cat caught out in the sun.
   if (P.heat) {
     const heat = heatNow();
@@ -3089,7 +3141,7 @@ function tomKillsKittens(c) {
     });
 }
 // Cold costs energy (more in snow outside a shed, less curled up, in a
-// shed, a pile, a hedge or the woods; x(2 - reserves), x1.5 for kittens).
+// shed, a pile, a hedge, or the woods; x(2 - reserves), x1.5 for kittens).
 // Energy below zero comes out of body reserves (c.bc, 1 = normal); a cat
 // whose reserves reach zero starves. Returns true if it died.
 /** @param {Cat} c */
@@ -3386,7 +3438,7 @@ function kittenStages(c) {
     }
   }
   // A mother checks every 10 ticks on her young within 220 px: a strange
-  // tom within 50 px of a nestling, or a fox, dog or raccoon within 60 px
+  // tom within 50 px of a nestling, or a fox, dog, or raccoon within 60 px
   // (not one that was scared off), is a threat; a coyote within 90 px is a
   // worry. She goes to defend with chance 0.9 x (1 - 0.4 x caution). After
   // a threat or a coyote, at most once in 1.5 days, she plans to move the
@@ -3444,7 +3496,7 @@ function kittenStages(c) {
               }
             }
         if (threat) break;
-        // coyotes have their own list, apart from the foxes, dogs and
+        // coyotes have their own list, apart from the foxes, dogs, and
         // raccoons in S.wild
         if (!coyoteNear)
           near(coyoteGrid, kitten.x, kitten.y, 90, () => {
@@ -3537,28 +3589,14 @@ function kittenStages(c) {
     c.v = 0;
     c.E += 0.025 * TICK_SCALE;
     c.sp = 0.5;
-    if (
-      (S.tick + c.id) % 10 === 0 &&
-      S.hum.some(person => Math.hypot(person.x - c.x, person.y - c.y) < 70)
-    )
-      c.hc = (c.hc || 0) + 1;
+    if ((S.tick + c.id) % 10 === 0) c.hc = (c.hc || 0) + handlingNear(c);
     // a newborn that goes unfed for long can't keep itself warm and fades fast
     if (S.tick - c.fedT > clockTicks(650)) c.E -= 0.08 * TICK_SCALE;
     return true;
   }
-  if (
-    c.age < WEAN_A &&
-    (S.tick + c.id) % 10 === 0 &&
-    (S.hum.some(person => Math.hypot(person.x - c.x, person.y - c.y) < 70) ||
-      (S.walk &&
-        S.walk.some(
-          (/** @type {Person} */ walker) => Math.hypot(walker.x - c.x, walker.y - c.y) < 50,
-        )))
-  )
-    c.hc = (c.hc || 0) + 1;
+  if (c.age < WEAN_A && (S.tick + c.id) % 10 === 0) c.hc = (c.hc || 0) + handlingNear(c);
   // At weaning, handling makes a kitten tamer: up to +0.3, full at 40
-  // counts of handling (one per 10 ticks with people within 70 px or a
-  // passer-by within 50 px).
+  // counts of handling (handlingNear, checked every 10 ticks).
   if (c.age === WEAN_A && c.hc) {
     const tameBoost = 0.3 * Math.min(1, c.hc / 40);
     c.tr.tame = clamp(c.tr.tame + tameBoost, 0, 1);
@@ -3895,7 +3933,7 @@ function checkTargetAndGroom(c, isNight) {
 }
 // The cat chooses what to do (choose() in decisions.js) when its
 // countdown c.dec runs out (every 15 ticks) or it has no target, unless
-// it is playing, grooming or nursing. A hungry cat heading for a bowl with
+// it is playing, grooming, or nursing. A hungry cat heading for a bowl with
 // food stays committed (up to 600 ticks), as does a very thirsty one
 // heading for water (up to 500), a mother defending or moving her
 // kittens, and a cat waiting on a perch.
@@ -4205,6 +4243,7 @@ function actOnTarget(c, move) {
       c.inTrap = trap;
       c.tgt = /** @type {any} */ (null);
       logEvent(c, 'trapped', 'Walked into a trap');
+      stressEvent(c, 'trap');
     }
   } else if (c.tgt.k === 'court' && c.court) {
     move.x = c.court.x + Math.cos(c.id) * 16;
@@ -4244,7 +4283,7 @@ function actOnTarget(c, move) {
     }
   }
 }
-// Play: it costs 0.02 energy a tick, rests the cat a little and builds
+// Play: it costs 0.02 energy a tick, rests the cat a little, and builds
 // hunting skill (faster for kittens). With a playmate the two take turns
 // chasing (each catch builds friendship); alone, it bats at spots 25 to
 // 55 px away.
@@ -4336,7 +4375,7 @@ function stalkPrey(c, move) {
     }
   } else c.chase = 0;
 }
-// People, coyotes and wild animals near the cat. The first threat found
+// People, coyotes, and wild animals near the cat. The first threat found
 // sets c.fl (why it is fleeing) and where it goes.
 /**
  * @param {Cat} c
@@ -4359,6 +4398,7 @@ function reactToThreats(c, move, isNight) {
           (40 + (1 - tameness) * 110) * (1 - 0.6 * desperation(c)) * ((c.hyd ?? 1) < 0.3 ? 0.4 : 1)
       ) {
         c.fl = 'hum';
+        stressEvent(c, 'person');
         move.x = c.x + ((c.x - person.x) / dist) * 60;
         move.y = c.y + ((c.y - person.y) / dist) * 60;
         move.speed = traits.spd * 1.2;
@@ -4387,6 +4427,7 @@ function reactToThreats(c, move, isNight) {
       const dist = Math.hypot(c.x - walker.x, c.y - walker.y) || 1;
       if (tameness < 0.3 && dist < 30) {
         c.fl = 'hum';
+        stressEvent(c, 'person');
         move.x = c.x + ((c.x - walker.x) / dist) * 40;
         move.y = c.y + ((c.y - walker.y) / dist) * 40;
         break;
@@ -4416,6 +4457,7 @@ function reactToThreats(c, move, isNight) {
           move.speed = 0;
           break;
         }
+        coyoteStress(c, coyote.chase === c);
         const refugeSpot = refuge(c, Math.min(160, dist * 1.2));
         if (refugeSpot) {
           move.x = refugeSpot[0];
@@ -4473,6 +4515,7 @@ function reactToThreats(c, move, isNight) {
                   : 0;
       if (dist < fleeRange) {
         c.fl = 'wild';
+        if (animal.chase === c) stressEvent(c, 'dog');
         move.speed = traits.spd * (animal.kind === 'dog' || animal.kind === 'fox' ? 1.5 : 1.1);
         if (animal.kind === 'dog' || animal.kind === 'fox') {
           if (safeSpot(c)) {
@@ -4515,6 +4558,14 @@ function reactToThreats(c, move, isNight) {
  * @param {Move} move
  */
 function followRoute(c, move) {
+  // After running from something a cat stands still for a moment (PAUSE)
+  // before it goes on, unless it stands on a road.
+  if (c.fl === 'hum' || c.fl === 'coy' || c.fl === 'wild') c.pauseT = S.tick + PAUSE;
+  else if (!c.fl && /** @type {number} */ (c.pauseT) > S.tick && !inRoad(c.x, c.y)) {
+    move.x = c.x;
+    move.y = c.y;
+    move.speed = 0;
+  }
   if (c.fl !== 'wild') c.ref2 = 0;
   if (c.fl && (c.gr || c.nurseT)) {
     if (c.grO) {
@@ -4616,7 +4667,7 @@ function takeStep(c, move, isNight) {
   if (goalDist > 1 && move.speed > 0) {
     let nextX = c.x + (dx / goalDist) * Math.min(move.speed, goalDist),
       nextY = c.y + (dy / goalDist) * Math.min(move.speed, goalDist);
-    [nextX, nextY] = moveAround(c.x, c.y, nextX, nextY, c);
+    [nextX, nextY] = moveAround(c.x, c.y, nextX, nextY, move.x, move.y, c);
     // Stepping onto a road: once per crossing it decides whether to look
     // (chance 0.45 + 0.55 x caution + road fear; always with plot armor). A
     // cat that looked waits at the curb while a car within its detection
@@ -4760,7 +4811,7 @@ function pounce(c, goalDist) {
   if (c.tgt && c.tgt.k === 'prey' && goalDist < 7) {
     const prey = /** @type {Prey} */ (c.tgt.p);
     // goalDist is the distance to where the cat is heading, which is not the
-    // prey when it flees, takes a detour or stays put
+    // prey when it flees, takes a detour, or stays put
     if (Math.hypot(prey.x - c.x, prey.y - c.y) >= 7) return;
     const fresh = prey.stam > 30,
       catchChance = prey.hid
@@ -4784,7 +4835,7 @@ function pounce(c, goalDist) {
           ) *
           // a grown rabbit nearly always gets away (a tuning guess; docs/design/rabbits.md)
           (prey.rabbit && prey.grown ? 0.02 : 1);
-    // a missed bird flies away; a missed mouse, rat or rabbit runs off (up to
+    // a missed bird flies away; a missed mouse, rat, or rabbit runs off (up to
     // 18 px at once), a little more afraid, and a big rat bites back 15% of
     // the time
     if (prey.bird && SR() > catchChance) {
@@ -4827,7 +4878,7 @@ function pounce(c, goalDist) {
       // A catch: cats within 22 px after the same prey share it. Value: PREY_V
       // x 1 for a mouse (birds and rats by their own factors; rabbits by size).
       // It gives the cat some water (with the Heat option), marks the danger grid,
-      // becomes a hunting spot, scares mice within 50 px and builds skill. A
+      // becomes a hunting spot, scares mice within 50 px, and builds skill. A
       // mother with weaned kittens nearby brings it to the hungriest one within
       // 350 px (85% of the time if one is under 60 energy, else 50%). A lone
       // cat eats it; what it can't eat (over full, by appetite) is left as a
@@ -4937,7 +4988,7 @@ function callAndComeIntoHeat(c) {
     else if (c.age < WEAN_A && c.E < 35 && SR() < 0.25) view.say(c, 'mew');
   }
   if (c.cool > 0) c.cool--;
-  // heat, pregnancy and litters (rates and sources: docs/SOURCES.md, area 2)
+  // heat, pregnancy, and litters (rates and sources: docs/SOURCES.md, area 2)
   // An intact adult female with no litter comes into heat with chance
   // (season's breeding factor x BREED x fertility) / (a tenth of a season)
   // per tick, x(1 - 0.8 x the patch's hunger). Heat lasts 2% of a year.
@@ -4961,7 +5012,7 @@ function callAndComeIntoHeat(c) {
     view.say(c, 'yowl');
   }
 }
-// Heat, mating, pregnancy and birth. Runs every tick, awake or asleep: until
+// Heat, mating, pregnancy, and birth. Runs every tick, awake or asleep: until
 // 2026-12-22 it ran only while the cat was awake, so a pregnancy took twice
 // as long as set (notes/2026-12-22-pregnancy-during-sleep.md).
 /** @param {Cat} c */
@@ -5250,7 +5301,7 @@ function updateRankAndFriendships() {
   }
 }
 // Cats that died or left this tick: the records, bodies, overlay marks,
-// caretakers' notes and tallies; then they are taken off the map.
+// caretakers' notes, and tallies; then they are taken off the map.
 function recordDeaths() {
   if (S.cats.some(c => c.dead)) {
     /** @type {Record<string, string>} */
@@ -5277,6 +5328,7 @@ function recordDeaths() {
     for (const c of S.cats)
       if (c.dead) {
         archiveDeath(c);
+        stressFriendsOf(c);
         if (
           ![
             'Adopted',
@@ -5404,6 +5456,7 @@ export function step() {
   for (const c of S.cats) {
     if (c.dead) continue;
     beginCatTick(c);
+    updateStress(c);
     if (updateHealth(c)) continue;
     tomLeavesHome(c);
     tomKillsKittens(c);

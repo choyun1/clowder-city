@@ -1,4 +1,4 @@
-//# Senses, sleep debt and catnaps, newCat (every field a cat starts with),
+//# Senses, sleep debt, and catnaps, newCat (every field a cat starts with),
 //# spawning mice and birds, cat names and life events, and small helpers
 //# about cats.
 //#
@@ -15,6 +15,7 @@ import { express, founderGenes, founderCoat, coatOf } from './genetics.js';
 import { YEAR, WEAN_A, ADULT, poseFor } from './disease-and-life-cycle.js';
 import { underCover } from './movement.js';
 import { freeSpot, roomAt } from './resting-spots.js';
+import { newStress } from './stress.js';
 
 // ---------- senses ----------
 // How far a cat sees, in px: 220 times its senses trait, x0.75 at night,
@@ -132,7 +133,7 @@ export function napTry(cat) {
  * @returns {Cat}
  */
 export function newCat(type, x, y, energy, ability, genes, coatGenes, female) {
-  // G, tr, cg and coat are filled in right after this
+  // G, tr, cg, and coat are filled in right after this
   /** @type {Cat} */
   const c = {
     id: S.nid++,
@@ -259,6 +260,7 @@ export function newCat(type, x, y, energy, ability, genes, coatGenes, female) {
     hero: false,
     line: 0,
     wound: 0,
+    stress: newStress(!genes && S.tick > 0), // a cat without parents came from outside
     G: /** @type {any} */ (null),
     tr: /** @type {any} */ (null),
     cg: /** @type {any} */ (null),
@@ -266,7 +268,7 @@ export function newCat(type, x, y, energy, ability, genes, coatGenes, female) {
     tame0: 0,
     // Fields that other code creates on first use. They start here as
     // undefined, which reads exactly like a missing field (no code checks
-    // whether a cat has a field, lists a cat's fields or copies a whole
+    // whether a cat has a field, lists a cat's fields, or copies a whole
     // cat), so behavior is unchanged. Creating every field up front gives
     // all cats the same layout in memory, which lets the browser's
     // compiler keep step() and choose() optimized (NOTES.md, 2026-12-21).
@@ -305,6 +307,8 @@ export function newCat(type, x, y, energy, ability, genes, coatGenes, female) {
     carryKind: undefined,
     badW: undefined,
     vocT: undefined,
+    funHunt: undefined,
+    nextFunHunt: undefined,
   };
   // traits from genes; toms are 15% stronger fighters (at most 1.9),
   // unless the ability was given

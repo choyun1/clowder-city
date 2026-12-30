@@ -321,6 +321,11 @@ cats, adoptions, talks, and the ultimatum.
 | How are the repos connected? | Copy the simulator in at commit `61ca3e0`, never edited by hand. Only `src/colony.js` may touch it | The simulator can change without breaking the game |
 | What is the page built with? | Plain JavaScript modules bundled with esbuild, like the simulator | One screen does not need a framework |
 
+**The simulator copy since then.** It moved from `61ca3e0` to `6741610` on 2026-12-30, so that animals no longer go back and forth on the
+spot. The new copy also lets stress build up in cats, lets fed cats hunt for fun, and makes kittens that people handle grow up tamer. In 80 games with fixed plans
+(`results/new-simulator-play-2026-12-30.jsonl`) no clear change in how the game goes was seen. With two people who do not trap, on 16 streets,
+confidence at the end went from 52.8 to 48.1 (-4.7 ± 7.8, mean ± standard error, paired by street).
+
 **Build order.** Each step is one pull request that you can play.
 
 | Step | You can | Size |

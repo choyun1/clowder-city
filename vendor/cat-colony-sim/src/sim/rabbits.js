@@ -5,7 +5,7 @@
 //# notes and are left out of the built page.
 
 // @ts-check
-import { DAY, P, PREY_V, SR, rnd, clamp } from './constants.js';
+import { DAY, P, PAUSE, PREY_V, SR, rnd, clamp } from './constants.js';
 import { S } from './shared-state.js';
 import { LY, W, H, K } from './map/tiles.js';
 import { tileOf, tileOrigin, inRoad, inMeadow, inWoods, water, crossesRoad } from './routing.js';
@@ -27,7 +27,7 @@ const GROWN_PER_PATCH = 3,
   // young rabbits leaving the nest, per patch per day, at the summer peak
   // (tuned so that a fed cat catches about 2 to 5 per 365 days)
   YOUNG_PER_DAY = 1.2,
-  // share of that peak in spring, summer, autumn and winter
+  // share of that peak in spring, summer, autumn, and winter
   YOUNG_BY_SEASON = [0.7, 1, 0.4, 0],
   // grams when it leaves the nest, and when it is too big for most cats
   YOUNG_WEIGHT = [75, 220],
@@ -60,7 +60,7 @@ export const rabbitRemains = rabbit =>
   Math.min(22, ENERGY_PER_GRAM * Math.max(0, rabbit.weight - MEAL_WEIGHT));
 
 // A place for a rabbit to sit out the day on patch tileIndex, as [x, y]: a
-// hedge, brush pile, woods or tall meadow.
+// hedge, brush pile, woods, or tall meadow.
 /**
  * @param {number} tileIndex
  * @returns {Point}
@@ -147,7 +147,7 @@ export function addRabbits() {
 export function rabbitStep(rabbit, night) {
   const age = S.tick - rabbit.born;
   if (rabbit.grown) {
-    // disease, old age and anything else not simulated
+    // disease, old age, and anything else not simulated
     if (SR() < 1 / (GROWN_OTHER_DEATHS * YEAR)) {
       loseRabbit(rabbit, 'other');
       return;
@@ -171,7 +171,7 @@ export function rabbitStep(rabbit, night) {
     fromHome = Math.hypot(rabbit.x - rabbit.homeX, rabbit.y - rabbit.homeY);
   rabbit.nest = !active && !rabbit.run && fromHome < 6;
 
-  // What it runs from: a cat, fox, stray dog or coyote it has noticed. It
+  // What it runs from: a cat, fox, stray dog, or coyote it has noticed. It
   // notices a running cat from farther off than one that is creeping up,
   // and a grown rabbit notices sooner. (Distances are tuning guesses.)
   let threat = /** @type {Cat | WildAnimal | null} */ (null),
@@ -205,10 +205,16 @@ export function rabbitStep(rabbit, night) {
     // dash for home if that leads away from the threat, else straight away
     rabbit.nest = false;
     rabbit.run = 1;
+    const newScare = !(/** @type {number} */ (rabbit.pauseT) > S.tick);
+    rabbit.pauseT = S.tick + PAUSE;
     rabbit.stam -= 1.5;
     speed = rabbit.grown ? 5.5 : 2.6;
     const threatToHome = Math.hypot(threat.x - rabbit.homeX, threat.y - rabbit.homeY);
-    if (fromHome > 6 && threatToHome > fromHome) {
+    // It makes this choice once per scare, and if it is found at home it
+    // runs on. Choosing again every tick, it ran home and away in turn.
+    if (newScare) rabbit.runHome = threatToHome > fromHome;
+    if (fromHome <= 6) rabbit.runHome = false;
+    if (rabbit.runHome) {
       goalX = rabbit.homeX;
       goalY = rabbit.homeY;
     } else {
@@ -220,6 +226,8 @@ export function rabbitStep(rabbit, night) {
     rabbit.run = 0;
     rabbit.stam = Math.min(60, rabbit.stam + 0.25);
     if (rabbit.nest) return;
+    // just out of danger: it sits still for a moment, unless on a road
+    if (/** @type {number} */ (rabbit.pauseT) > S.tick && !inRoad(rabbit.x, rabbit.y)) return;
     if (!active) {
       goalX = rabbit.homeX;
       goalY = rabbit.homeY;
