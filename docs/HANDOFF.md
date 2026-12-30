@@ -3,6 +3,10 @@
 Written 2026-12-30 in the cat-colony-sim project, for whoever starts work here. It assumes
 you have seen none of that project. Written with AI help; Cho has not reviewed it yet.
 
+**What changed since (2026-12-30).** This handoff is kept as it was written, before any game code existed. Much of it is now decided and built:
+three of five steps can be played. The current rules are in `docs/design/`, the standards are in `AGENTS.md`, and the open work is in the
+[tickets](https://github.com/choyun1/clowder-city/issues). Sections 3 to 5 and 8 still describe the simulator at commit `61ca3e0`.
+
 ## In short
 
 - **The game:** a city-builder style sim game in the spirit of Cities: Skylines. You run a
@@ -10,10 +14,10 @@ you have seen none of that project. Written with AI help; Cho has not reviewed i
 - **What exists:** a working simulator of a feral cat colony,
   [cat-colony-sim](https://github.com/choyun1/cat-colony-sim)
   ([play it](https://choyun1.github.io/cat-colony-sim/)). It has the cats, the people, the
-  maps and the drawing. It has no money, goals or way to lose.
+  maps, and the drawing. It has no money, goals, or way to lose.
 - **What is missing:** choices that cost something, goals, and a reason to keep playing.
-- **Good news on the plumbing:** the simulator already runs without its page, and a script
-  could add bowls, traps, a shelter and a caretaker to a running colony (section 4). The
+- **The simulator can be used as it is.** It already runs without its page, and a script
+  could add bowls, traps, a shelter, and a caretaker to a running colony (section 4). The
   first version should not need any change to it.
 - **Next step:** a short design note for the first playable version. Section 6 is a draft
   to start from. Cho has not approved it, and no game code has been asked for yet.
@@ -31,24 +35,24 @@ you have seen none of that project. Written with AI help; Cho has not reviewed i
 | Look, platform, tone, failure | Open (section 7) |
 
 "Fun first" means the game may bend numbers. "Believable cats" means it should bend prices,
-money, goals and how often events happen before it bends how a cat behaves.
+money, goals, and how often events happen before it bends how a cat behaves.
 
 ## 2. How Cho works
 
 These are Cho's standing rules from the simulator project. Treat them as in force here until
 Cho says otherwise.
 
-1. **Answer questions first, and do no work until Cho says go.** "Do it", "go" and "run it"
-   are a go. "Ok", "sounds good" and "makes sense" are not.
+1. **Answer questions first, and do no work until Cho says go.** "Do it", "go", and "run it"
+   are a go. "Ok", "sounds good", and "makes sense" are not.
 2. **Anything bigger than a fix starts as a design note**: "In short", "Terms", then
    numbered decisions, each with options and a recommendation. Then wait for answers.
 3. **Explain plainly, with worked numbers.** Say when a number is a guess or unchecked.
 4. **American spelling everywhere**, code included.
 5. **When a default could go either way, lean toward slightly more cats.**
-6. **Look before a long batch run:** say what will run, how long it takes and what it will
+6. **Look before a long batch run:** say what will run, how long it takes, and what it will
    compare, then wait.
 7. **Work on `claude/...` branches.** Cho reviews and merges every pull request. Bodies have
-   What, Checks and Also sections and say that AI was used. Commit subjects are plain and
+   What, Checks, and Also sections and say that AI was used. Commit subjects are plain and
    imperative, with no `fix:` prefix.
 8. **Do not copy GPL or other incompatible code.**
 
@@ -73,17 +77,17 @@ of 2 x 2 or more. Landscapes are Farmstead, Suburban edge, Industrial lot, Old c
 Classic. The same seed and settings always build the same map and play out the same way.
 
 **Cats.** A patch starts with 36. Each has one of six personality types (Bully, Gremlin, Bold,
-Mellow, Loner, Hider), inherited traits, a coat, friends, rivals, a mother and a memory of
+Mellow, Loner, Hider), inherited traits, a coat, friends, rivals, a mother, and a memory of
 where food is. They choose what to do from what they can sense and remember; nobody
 steers them. They hunt, eat, sleep, fight, breed, get sick, and die or leave.
 
 **People.** Each patch has one caretaker with a personality, who makes a daily round, fills
 the bowls, gets to know cats, takes trusting ones to be neutered or to the vet, and
-sometimes quits. Neighbors get annoyed by mess, noise, crowding and dead cats, then call animal
+sometimes quits. Neighbors get annoyed by mess, noise, crowding, and dead cats, then call animal
 control, which sets traps. Adopters visit and sometimes take a cat.
 
-**The world.** Mice, birds, rats and rabbits; coyotes, foxes, hawks, owls, raccoons and dogs;
-cars; rain, floods, snow and heat; disease.
+**The world.** Mice, birds, rats, and rabbits; coyotes, foxes, hawks, owls, raccoons, and dogs;
+cars; rain, floods, snow, and heat; disease.
 
 ### Findings that should shape the game
 
@@ -94,13 +98,13 @@ cars; rain, floods, snow and heat; disease.
   living one year). So reward neutering with fewer kittens and longer lives. If the goal is "fewer cats", the player will feel cheated.
 - **Losing the caretaker is the real crisis.** I ran 4 suburban maps for a year with the
   caretaker gone from the first day, nobody taking over, and neutering traps and adopters off.
-  They went from 36 cats to 7, 1, 3 and 3. With a caretaker, the same maps ended with
-  47, 68, 76 and 71.
+  They went from 36 cats to 7, 1, 3, and 3. With a caretaker, the same maps ended with
+  47, 68, 76, and 71.
 - **A colony left alone does not fall apart in its first year.** Those
-  47, 68, 76 and 71 cats had no neutering traps or adopters. With both on, the maps ended with
-  45, 67, 93 and 68, no clear difference. A player who does nothing would see little go wrong, so
+  47, 68, 76, and 71 cats had no neutering traps or adopters. With both on, the maps ended with
+  45, 67, 93, and 68, no clear difference. A player who does nothing would see little go wrong, so
   a level needs a crisis built in. (4 maps is a small sample.)
-- **Neighbors are quiet.** The maps with a caretaker but no traps or adopters had 6, 2, 1
+- **Neighbors are quiet.** The maps with a caretaker but no traps or adopters had 6, 2, 1,
   and 1 complaints in the year, and the maps with no caretaker had none. The game probably needs more, or needs
   to show annoyance building up.
 - **More food means more cats.** Caretakers put out more as they see more cats. "Just feed
@@ -140,7 +144,7 @@ that each thing is possible, not that it is balanced or finished.
 - **Saving:** a save needs a copy of `S`, the danger grid `DG` (without it the colony played
   out differently), the settings `P`, anything added to `LY`, and the position of the random
   generator. The simulator's own generator hides its position, so give it your own with
-  `setSR()` right after `reset()`. `S` holds Maps, Sets and shared references, so copy it with
+  `setSR()` right after `reset()`. `S` holds Maps, Sets, and shared references, so copy it with
   `structuredClone` or store it in IndexedDB; plain JSON loses them.
 - **Randomness:** give game events their own seeded generator. Drawing from the simulator's
   `SR()` changes everything the cats do afterward.
@@ -148,11 +152,11 @@ that each thing is possible, not that it is balanced or finished.
   running world. A second one needs its own web worker (untested).
 - **No event feed:** nothing announces "a cat died". Compare `S.arch` (every cat ever, with
   its cause of death), the running totals in `S`, and `carer.log` (last 7 lines) from one
-  check to the next. "Adopted", "Dispersed" and "Removed" are recorded like causes of death,
+  check to the next. "Adopted", "Dispersed", and "Removed" are recorded like causes of death,
   but those cats are not dead.
 - **Cats at the clinic** are in `S.held`, not `S.cats`. Do not show them as missing.
 - **Short names:** `P`, `S`, `TY`, `c.E` and the rest are explained in the simulator's
-  `docs/GLOSSARY.md`, and every cat, bowl and caretaker field in `src/sim/types.js`.
+  `docs/GLOSSARY.md`, and every cat, bowl, and caretaker field in `src/sim/types.js`.
 
 ### How big a city can be
 
@@ -171,7 +175,7 @@ small version is fun.
 ## 5. How to connect the two repos
 
 **Recommended: copy the simulator in at a fixed commit.** A small script copies `src/sim/`, the
-three drawing files (`looks.js`, `paint.js` and `draw.js` in `src/ui/`) and `LICENSE` into
+three drawing files (`looks.js`, `paint.js`, and `draw.js` in `src/ui/`), and `LICENSE` into
 `vendor/cat-colony-sim/`, and records the commit. Never edit the copy by hand.
 
 - *Why not a git submodule or package?* Both work, but bring along about 70 MB of saved
@@ -181,7 +185,7 @@ three drawing files (`looks.js`, `paint.js` and `draw.js` in `src/ui/`) and `LIC
 - *License:* the simulator is MIT, copyright Adrian Cho, so keep its license file with the copy.
 
 **Keep one file between the game and the simulator.** Put `placeBowl`, `setTrap`,
-`recruitCaretaker`, `save` and the like in a single adapter file, and let no other game code
+`recruitCaretaker`, `save`, and the like in a single adapter file, and let no other game code
 touch `S` or `P`. When the simulator changes, only that file needs fixing.
 
 **Bugs in how cats behave get fixed in the simulator's repo**, by its rules, and the game picks
@@ -224,13 +228,13 @@ last cat is gone.
 builders do not. Give each cat a name from the start, let the player follow one and pin
 favorites, and report news by name: "Biscuit had four kittens under the porch."
 
-**Leave out for now:** several maps, unlocks, map building, sound, new art and mobile layout.
+**Leave out for now:** several maps, unlocks, map building, sound, new art, and mobile layout.
 
 **How to tell if it worked:** Cho and a few others play it twice. Do they start a second game
 without being asked? Can they say what they would do differently? If not, change the choices
 before adding content.
 
-**After that:** (1) more scenes, saving and unlocks; (2) several neighborhoods; (3) map building
+**After that:** (1) more scenes, saving, and unlocks; (2) several neighborhoods; (3) map building
 and a city, with the simpler distant colonies from section 4.
 
 ## 7. Questions for Cho

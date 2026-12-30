@@ -3,6 +3,8 @@
 Status: built 2026-12-30, after Cho said go. See "What came of it" at the end. Written with AI help, after
 Cho played step 2. It changes sections 4 to 6 of `first-playable-version.md`.
 
+**Corrected 2026-12-30.** Some statements below went further than the tests. They are marked "see Review", and the last section says what is right.
+
 ## In short
 
 - You are the **director**. You can hire several people, for a one-time cost and an hourly wage, and set their hours.
@@ -15,7 +17,7 @@ Cho played step 2. It changes sections 4 to 6 of `first-playable-version.md`.
 - **Low confidence brings the city to your door,** and its emergency money comes with strings.
 - Seasons are **14 days**, so a year is 56. Hiring happens at the **office**, the house on the map.
 
-The simulator needs no changes. Every price, chance and wage below is a guess, to be tuned by playing.
+The simulator needs no changes. Every price, chance, and wage below is a guess, to be tuned by playing.
 
 ## Terms
 
@@ -93,7 +95,7 @@ Each time someone finishes something, every job they could do next gets a score,
 
 So a second person covers for missed days without any extra rule. The bowls are still empty, so they fill them.
 
-## 2. Hours, pay, food and money
+## 2. Hours, pay, food, and money
 
 **Hours and pay**
 
@@ -110,17 +112,17 @@ So a second person covers for missed days without any extra rule. The bowls are 
 
 **Food**
 
-- A bag is 20 lb, costs $100 and comes the next morning. The storeroom starts with one, about 6 days' worth. $5 a pound is a guess, and far more than dry food costs in a shop, so that food matters beside wages.
+- A bag is 20 lb, costs $100, and comes the next morning. The storeroom starts with one, about 6 days' worth. $5 a pound is a guess, and far more than dry food costs in a shop, so that food matters beside wages.
 - You ask for an amount per cat, 1.5 oz a day to begin with. The simulator's normal is about 1.3 oz (38 g), from the feeders in Gunther et al. 2016.
 - What goes into the bowls is that, times the cats staff have counted in the last 7 working days, times the person: up to 30% more or less by how generous they are, and up to
   30% more or less each day for someone who notices nothing, less for someone who notices a lot.
 - Bowls hold only so much. Food left over at night is there for raccoons.
 
-**Raiders.** The simulator already sends raccoons, opossums and skunks to the bowls, but they eat almost nothing: 0.6 oz a night for a raccoon. Wild raccoons
+**Raiders.** The simulator already sends raccoons, opossums, and skunks to the bowls, but they eat almost nothing: 0.6 oz a night for a raccoon. Wild raccoons
 kept outdoors [for a study](https://seafwa.org/journal/1992/evaluation-outdoor-facility-maintaining-wild-raccoons) were given 250 to 300 g of dry dog food a day, about 10 oz. So the game makes
 raiders eat 16 times as much as in the simulator. They run home when a person comes within 120 px, which is a guess.
 
-**Money.** All sums are larger than before, because $15 an hour is a wage people recognize. You start with $3,000, the city pays $2,400 at 60 confidence at the start of summer, fall and winter,
+**Money.** All sums are larger than before, because $15 an hour is a wage people recognize. You start with $3,000, the city pays $2,400 at 60 confidence at the start of summer, fall, and winter,
 donations bring $15 a day at 60 confidence, a fundraiser brings $600, and hiring costs $200.
 
 ## 3. What does an interview tell you?
@@ -135,7 +137,7 @@ donations bring $15 a day at 60 confidence, a fundraiser brings $600, and hiring
 | Eye for cats (new) | "Notices everything" | "Hard to say" |
 | Favorite work (new) | "Would rather fill bowls" | "Hard to say" |
 
-Each trait gets its own luck: narrow, medium or wide, with equal chance. Someone may be an open book about rain and a mystery about
+Each trait gets its own luck: narrow, medium, or wide, with equal chance. Someone may be an open book about rain and a mystery about
 missed days, so you may turn down a person because you are unsure and not because they are bad.
 
 - **The claim** ("I never miss a day") stays as the only thing you know before an interview.
@@ -157,14 +159,14 @@ missed days, so you may turn down a person because you are unsure and not becaus
 | Nobody, but it left a mark | "Came back limping." |
 | Nobody, and no mark | Nothing |
 
-Arrivals, births, departures and deaths are always known.
+Arrivals, births, departures, and deaths are always known.
 
 **What a cat is like** is 6 things, such as "Keeps away from people". They are true, and come in random order as attention adds up: about every 4 days for the cat you follow,
-and after 1 to 4 visits by staff, depending on their eye for cats. An event someone saw counts for a fifth of a thing. There is no separate roll of the dice. Research could speed this up later.
+and after 1 to 4 visits by staff, depending on their eye for cats. (See Review, point 4.) An event someone saw counts for a fifth of a thing. There is no separate roll of the dice. Research could speed this up later.
 
 ## 5. Where does it all go on the screen?
 
-- **The office** is the caretaker's house. Click it, or a button with the same name, to see staff, their job lists and applicants. A
+- **The office** is the caretaker's house. Click it, or a button with the same name, to see staff, their job lists, and applicants. A
   badge shows how many people are waiting. The button is there because nothing else tells a new player that the house can be clicked.
 - **The Program tab** keeps what you are doing, what you could do next, food, yesterday's money, and what the city noticed.
 - **Corner notes** appear at the bottom left of the map for about 8 seconds: "You finished interviewing Gloria." Clicking one opens
@@ -180,7 +182,7 @@ The word "Caretaker" on the map is drawn by the simulator, so the game puts its 
 | Interviews, fundraising, dealing with the city, ordering food | Filling the bowls, checking on cats, guarding |
 | From step 3: talking to neighbors, choosing where traps and bowls go | From step 3: cleaning up, setting traps |
 
-Filling the bowls yourself takes your whole day. A fundraiser brings $200 a day, so your day is worth more than the $120 a full day of staff costs.
+Filling the bowls yourself takes your whole day. A fundraiser brings $200 a day, so your day is worth more than the $120 a full day of staff costs. (See Review, point 5.)
 
 ## 7. What does low confidence do?
 
@@ -220,15 +222,15 @@ The script hires the first two applicants on day 1 without an interview, keeps t
 | Food put out | 203 lb | 192 lb | 218 lb | 204 lb | 204 lb |
 | Of that, stolen | 32 lb | 12 lb | 27 lb | 29 lb | 25 lb |
 
-- **Two people leave you about $1,065 short**, or about 2 fundraisers. With traps, bowl moves and talks (step 3) it is about $1,200, from
+- **Two people leave you about $1,065 short**, or about 2 fundraisers. (See Review, point 1: it is about $615.) With traps, bowl moves, and talks (step 3) it is about $1,200, from
   `results/step3-play-2026-12-30.jsonl`. The more reliable they are, the more they cost.
 - **Raiders take about 12% of the food,** up from 7%.
 - **An evening guard pays off a little.** With the second person working 2 pm to 10 pm and guarding first, raiders took 14 lb instead of 25, at no extra wage. That is about $55
-  of food a year. Money at the end was about the same (−$967 ± 875). Guarding after 10 pm costs 20% more, and more than it saves.
+  of food a year. (See Review, points 1 and 6.) Money at the end was about the same (−$967 ± 875). Guarding after 10 pm costs 20% more, and more than it saves.
 - **Wages are still the big cost,** about $10,300 against $1,075 for food.
 - **Doing nothing** gets you dismissed on day 14 (2 streets).
-  Since step 3 (2026-12-30) it takes until day 17, 21, 19 and 19 on the 4 streets, probably because a season with no complaints now adds 4 confidence on day 14
-  (`results/loans-with-neighbors-2026-12-30.jsonl`).
+  Since step 3 (2026-12-30) it takes until day 17, 21, 19, and 19 on the 4 streets, probably because a season with no complaints now adds 4 confidence on day 14
+  (`results/loans-with-neighbors-2026-12-30.jsonl`). (See Review, point 2: that is not the main cause.)
 - **Someone jumps their order** for a closer or nicer job in about 2% of the jobs they take, because most jobs are far away.
 
 Every number is a guess until played, apart from those with a source.
@@ -242,7 +244,7 @@ Every game used to have the same applicants. Cho asked for random ones, and for 
   rain, 1 for noticing things about cats, each times how good they are, from 0 to 1. How much food they put out and what they like doing stay random.
 - **Without the box,** the first three are drawn at random. Later applicants are always random.
 
-**An example:** someone who misses 1 day in 10 has 0.8 × 3 = 2.4 points, so 0.8 is left. They may mind rain a lot and notice most things, or the other way round. Someone who misses
+**An example:** someone who misses 1 day in 10 has 0.8 × 3 = 2.4 points, so 0.8 is left. They may mind rain a lot and notice most things, or the other way around. Someone who misses
 2.5 in 10 has 1.5 points, so they are good at both.
 
 **Are balanced people equally good?** Each was the only person hired for a year on seed 1002, and the script moved bowls and talked to neighbors. Four groups of three each way:
@@ -255,24 +257,24 @@ Every game used to have the same applicants. Cho asked for random ones, and for 
 | Confidence at the end | 76.8 ± 4.7 (39 to 95) | 72.8 ± 4.8 (39 to 95) |
 
 - **The worst hires are gone,** such as the one who missed 30 days and left 19 cats. The number of cats varied less (standard deviation 12 against 17).
-- **They are not perfectly equal.** Confidence varied as much either way, so much of what happens is luck, not the person.
-- **A balanced start is also a bit easier,** since nobody in it misses more than 2.5 days in 10.
+- **They are not perfectly equal.** Confidence varied as much either way, so much of what happens is luck, not the person. (See Review, point 3.)
+- **A balanced start is also a bit easier,** since nobody in it misses more than 2.5 days in 10. (See Review, point 3.)
 - The first try, with reliability counting double and no lower limit, still made reliable people the better choice, so it was changed.
 - One street, one game per person. The points are guesses.
 
-## Faces, clicks and arrivals (2026-12-30)
+## Faces, clicks, and arrivals (2026-12-30)
 
 Cho could not find where to set staff priorities, and asked to click on staff, to be told when they show up, and for portraits that match the people on the map. None of this changes how
 staff or cats behave.
 
 - **Faces.** Every applicant has a drawn face: skin, hair, sometimes glasses, and clothes. They come from random numbers of their own, so they say nothing about someone's traits, and "Same people again"
   brings the same faces back. Hair can be gray from age 40 and always is by 70; that rule is a guess. People who are there at the same time wear different colors.
-- **On the map,** staff have the same clothes, skin and hair as their portrait. The simulator draws everyone in the same green, so the game draws its staff again on top, darkened at night and in rain
+- **On the map,** staff have the same clothes, skin, and hair as their portrait. The simulator draws everyone in the same green, so the game draws its staff again on top, darkened at night and in rain
   as the simulator does it. You stay green.
 - **A click on someone on the map** opens their card in the Office tab and puts a ring around them.
 - **"Priorities"** is now written above the list of jobs, with a line on what the order means.
 - **"Amir came to work."** shows in the corner for 3 seconds. It is not kept in the "On the street" list, because two people over 56 days would fill it. Their card says "At work since 9 am",
-  "Not at work. Starts at 9 am", "Did not come today" or "They are waiting to be paid".
+  "Not at work. Starts at 9 am", "Did not come today", or "They are waiting to be paid".
 
 ## A fuller card (2026-12-30)
 
@@ -286,3 +288,22 @@ Cho asked that a click on someone shows what they are doing, their history, what
 - what they said and what interviews showed. It is open when you come from the map.
 
 How observant someone is and which work they like are not shown this way.
+
+## Review (2026-12-30)
+
+A second Claude, which had not seen how this note was written, tried to break it. Its main points were checked again before they were added here. This is still Claude checking
+Claude, so it can share blind spots with the author, and it does not replace a review by Cho.
+
+1. **Two people leave you about $615 short, not $1,065.** The script counted a fundraiser when it began, but the last one on 3 of the 4 streets began too late to bring money. What fundraisers really paid can be worked out from
+   the saved totals. The shortfall is then $1,873, $1,045, and $666 on three streets, and $1,125 is left over on the fourth: −$615 ± 632 on average, or about one fundraiser. In the same way, the evening guard's −$967 becomes −$742 ± 675, and
+   the $1,200 with traps, bowl moves, and talks becomes $828 ± 457.
+2. **Doing nothing lasts longer mainly because of the neighbors.** Under 30 confidence the city asks them, and calm ones add 7 or 8 points, twice. With calm neighbors adding nothing, the player is dismissed on day 14 on all 4 streets. A survey meant
+   as pressure therefore helps someone whose cats have all left. This is ticket [#16](https://github.com/choyun1/clowder-city/issues/16).
+3. **The applicant test does not show that luck matters more than the person.** Among the 12 random people, missed days and confidence at the end go closely together (correlation −0.92). Among the 12 balanced people, those who
+   notice more ended with less confidence (−0.77), so noticing may count for too much in the points ([#17](https://github.com/choyun1/clowder-city/issues/17)). The table also left out money: the balanced group ended with $4,268 ± 99 and the random group with $5,052 ± 184, since
+   reliable people are paid for more days. So "easier" holds for missed days, but not for money. It is one street, and one game per person.
+4. **Someone who notices almost nothing needs far more than 4 visits** to learn a thing about a cat. That is about 1 in 6 random applicants.
+5. **A fundraiser within 10 days of the last brings half,** or $100 a day, which is less than the $120 a full day of staff costs. The note did not say so.
+6. **The guard saves food for the cats, not money.** About 11 lb less was stolen, but nearly as much was bought.
+
+**Held up:** the first test table, wages, thefts of about 12%, the job scores, and the pay, interview, and inspector rules. **Not checked:** the two job advertisements, one of which is no longer online, the federal and California pay pages, and the feeding study.

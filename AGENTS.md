@@ -8,20 +8,26 @@ The owner is **Cho** (Adrian Cho). They review and merge every change.
 
 ## 1. Standards
 
-The standards are those of
-[cat-colony-sim's AGENTS.md](https://github.com/choyun1/cat-colony-sim/blob/main/AGENTS.md):
-how Cho works (section 1), code style (section 4), writing (section 5), and
-commits, branches and pull requests (section 6). Where this file differs, this
-file wins. In short:
+Cho's working rules for all projects are in a Claude skill called
+`working-rules`. Load it at the start of every task if you have it. The code
+style and the rules for commits, branches, and pull requests are also in
+[cat-colony-sim's AGENTS.md](https://github.com/choyun1/cat-colony-sim/blob/main/AGENTS.md)
+(sections 1, 4, 5, and 6). Where this file differs from either, this file wins.
+In short:
 
 - Answer questions first. Build only after an explicit go.
-- Anything bigger than a fix starts as a design note in `docs/design/`.
+- Anything bigger than a fix starts as a design note in `docs/design/`. A note
+  gets one adversarial review by a fresh agent before it goes to Cho.
+- A bug or idea that is not done right away becomes a GitHub issue, with a label.
+  Ask Cho before making a new label.
 - Say what was checked and what was not. Say when a number is a guess.
-- American spelling everywhere. Readable names. Comments give reasons in words.
-- Work on a `claude/...` branch. Pull requests have **What**, **Checks** and
+- Use American spelling and the Oxford comma, readable names, and comments that
+  give reasons in words. Public text is in plain, complete sentences.
+- Commits are authored as Adrian Cho, with Claude as co-author.
+- Work on a `claude/...` branch. Pull requests have **What**, **Checks**, and
   **Also**, and say that AI was used.
 
-Rules there about golden traces, the 32-map test, `notes/`, the live site and
+Rules there about golden traces, the 32-map test, `notes/`, the live site, and
 publishing are about the simulator and do not apply here.
 
 ## 2. Rules for this repository
@@ -29,15 +35,16 @@ publishing are about the simulator and do not apply here.
 - **The simulator is a copy.** Never edit `vendor/`. Change cats' behavior in
   cat-colony-sim, then copy a new version in with `tools/copy-simulator.mjs`.
 - **Only `src/colony.js` uses the simulator's rules and state.** `src/main.js`
-  also uses its drawing files. Nothing else imports from `vendor/`.
+  also uses its drawing files. Nothing else in `src/` imports from `vendor/`.
+  The planning scripts in `tools/` may.
 - **Every sentence about the colony is in `src/messages.js`.** The tone is
   neutral and gentle, as in "Biscuit has passed away."
-- **The same street, the same people and the same choices give the same game.** `src/main.js` picks new people
+- **The same street, the same people, and the same choices give the same game.** `src/main.js` picks new people
   for each game; nothing after that is left to chance. The game's random
   numbers are seeded and separate from the simulator's `SR()`. Never use
   `Math.random` in game code.
 - **Cats' traits stay hidden.** The player learns them by watching.
-- **Prices, lengths of time and scores are guesses until played.** Mark them so.
+- **Prices, lengths of time, and scores are guesses until played.** Mark them so.
 - **Edit `src/`, never `dist/`.** Commit the rebuilt page with the change.
 
 ## 3. Checks

@@ -1,5 +1,6 @@
-// Tries out traps, bowl moves and neighbors on top of the game as it is, before
-// any of them is built. Used for docs/design/traps-and-neighbors.md.
+// Tries out traps, bowl moves, and neighbors on top of the game as it is, before
+// any of them was built. The game now has all three, so run this at commit
+// 7ba0e2f; on a later one, the two would add up. Used for docs/design/traps-and-neighbors.md.
 //
 //   node tools/step3-check.mjs <street seed> [option=value ...]
 //

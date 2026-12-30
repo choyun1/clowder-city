@@ -83,7 +83,7 @@ test('night hours and overtime cost more', () => {
   assert.equal(wageFor(22, 9), 8 * 15 * 1.2 + 15 * 1.5); // the ninth hour starts at 6 am
 });
 
-test('staff start the next day, keep their hours, fill the bowls and are paid', () => {
+test('staff start the next day, keep their hours, fill the bowls, and are paid', () => {
   const program = newGame(),
     gloria = hireSteady(program);
   program.setHours(gloria, 22, 8);
