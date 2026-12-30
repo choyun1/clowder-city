@@ -52,8 +52,8 @@ export const RULES = {
   liking: 15,
   nearness: 50,
   nearRange: 400,
-  fillHours: 0.4, // time at a bowl
-  watchHours: 1, // time with a cat, or beside a bowl to keep raccoons off
+  fillHours: 0.25, // time at a bowl
+  watchHours: 0.5, // time with a cat, or beside a bowl to keep raccoons off
   yourEye: 0.6, // how much you notice about cats, 0 to 1
 
   confidence: 50, // at the start; the game is lost at 0
@@ -95,9 +95,9 @@ export const TASK_DAYS = {
   trap: 1,
   talk: 1,
 };
-// what someone new does; trapping is added by the player
+// every job there is; someone new does all but the trapping, until the player changes it
 /** @type {Job[]} */
-export const JOBS = ['feed', 'watch', 'guard'];
+export const JOBS = ['feed', 'watch', 'guard', 'trap'];
 const LOOK_AT = Math.round(colony.STEPS_PER_DAY * 0.3) + 2; // just after the simulator updates the neighbors, about 1 pm
 const EMPTY = 1.5; // ounces; less than this in all the bowls together is nothing to a cat
 
@@ -217,8 +217,9 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   /**
    * @param {string} text
    * @param {Notice['place']} [place]
+   * @param {Employee | Applicant} [about] whose card a click on the news opens
    */
-  const tell = (text, place = 'program') => news.push({ text, place });
+  const tell = (text, place = 'you', about) => news.push({ text, place, about });
   const between = (/** @type {number} */ low, /** @type {number} */ high) =>
     low + random() * (high - low);
 
@@ -317,7 +318,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   function changeConfidence(amount, reason) {
     confidence = Math.max(0, Math.min(100, confidence + amount));
     changes.unshift({ day: colony.today(), amount, reason });
-    if (confidence < RULES.worried && !worried) tell(say.PROGRAM.worried(reason));
+    if (confidence < RULES.worried && !worried) tell(say.PROGRAM.worried(reason), 'money');
     worried = confidence < RULES.worried;
   }
   const manyThin = () => {
@@ -509,7 +510,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     if (money >= employee.earned) payWages(employee.earned);
     else {
       employee.owed += employee.earned;
-      tell(say.PROGRAM.unpaid(employee.name), 'office');
+      tell(say.PROGRAM.unpaid(employee.name), 'staff', employee);
     }
     employee.earned = 0;
   }
@@ -521,7 +522,9 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     employee.shift = shift;
     employee.stayedAway = false;
     const today = {
-      day: colony.today(),
+      // not colony.today(), which changes between 5 and 8 on the clock: a shift that
+      // starts then would skip one day and get another twice
+      day: shift,
       came: false,
       wet: colony.isWet(),
       portion: 1,
@@ -538,7 +541,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     }
     if (employee.owed) {
       if (++employee.unpaidDays >= RULES.unpaidDays) {
-        tell(say.PROGRAM.quit(employee.name), 'office');
+        tell(say.PROGRAM.quit(employee.name), 'staff');
         remove(employee);
       }
       return;
@@ -546,13 +549,13 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     if (random() >= colony.chanceToCome(employee.person)) {
       employee.missed++;
       employee.stayedAway = true;
-      tell(say.PROGRAM.missed(employee.name), 'office');
+      tell(say.PROGRAM.missed(employee.name), 'staff', employee);
       return;
     }
     employee.came++;
     employee.working = true;
     employee.since = Math.floor(colony.hourNow() + 1e-6);
-    news.push({ text: say.PROGRAM.arrived(employee.name), place: 'office', arrived: employee });
+    news.push({ text: say.PROGRAM.arrived(employee.name), place: 'staff', arrived: employee });
     // how generous they are, and how well they judge how many cats there are
     const { food, eye } = employee.truth;
     employee.portion = (1 + food / 100) * (1 + between(-1, 1) * RULES.miscount * (1 - eye));
@@ -565,14 +568,25 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     colony.letGo(employee.person);
     staff.splice(staff.indexOf(employee), 1);
   }
+  // What someone does, the most important first. Any job may be left out, and
+  // someone with none is still paid. They finish what they are doing.
+  /**
+   * @param {Employee} employee
+   * @param {Job[]} jobs
+   */
+  function setJobs(employee, jobs) {
+    employee.jobs = [...jobs];
+    if (!jobs.includes('trap')) leaveTraps(employee);
+  }
   // hours since their shift began, or would have
-  const hoursInto = (/** @type {Employee} */ { from }) => (colony.hourNow() - from + 24) % 24;
+  const hoursInto = (/** @type {Employee} */ { from }) => (colony.clockNow() - from + 24) % 24;
   /** @param {Employee} employee */
   function moveOn(employee) {
     const hour = colony.hourNow(),
       into = hoursInto(employee),
-      // the day it began: the day changes at 6, not when they start
-      shift = Math.floor((steps / colony.STEPS_PER_HOUR - into) / 24 + 1e-9) + 1,
+      // The day it began. Hours before 6 belong to the day before, since the day
+      // changes about then.
+      shift = Math.floor((colony.clockNow() - employee.from) / 24) + (employee.from < 6 ? 0 : 1),
       onShift = into < employee.hours;
     if (employee.working) {
       if (!onShift) return endShift(employee);
@@ -605,7 +619,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
         changeConfidence(RULES.neutered, say.REASONS.neutered(neutered));
     }
     if (traps.anyOpen()) return;
-    if (!caughtToday) tell(say.PROGRAM.nothingCaught);
+    if (!caughtToday) tell(say.PROGRAM.nothingCaught, 'traps');
     caughtToday = 0;
   }
   function checkBowlMove() {
@@ -616,22 +630,22 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     else if (colony.lastFilled(bowl) > since) {
       colony.moveBowl(bowl, spot);
       bowlMove = null;
-      tell(say.PROGRAM.bowlMoved);
+      tell(say.PROGRAM.bowlMoved, 'traps');
     }
   }
   // Once a day, after noon.
   function lookAtNeighbors() {
     const day = colony.today(),
       seen = neighbors.look(day);
-    for (const { name } of seen.close) tell(say.PROGRAM.closeToComplaining(name));
+    for (const { name } of seen.close) tell(say.PROGRAM.closeToComplaining(name), 'neighbors');
     for (const { name } of seen.complaints) {
       complaints++;
-      tell(say.PROGRAM.complained(name));
+      tell(say.PROGRAM.complained(name), 'neighbors');
       changeConfidence(RULES.complaint, say.REASONS.complaint(name));
     }
     if (seen.controlAt) {
       controlAt = seen.controlAt;
-      tell(say.PROGRAM.controlComing(controlAt.name));
+      tell(say.PROGRAM.controlComing(controlAt.name), 'neighbors');
     }
   }
   function countCatsTaken() {
@@ -645,7 +659,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     const annoyed = neighbors.residents.filter(neighbors.isAnnoyed).length,
       calm = neighbors.residents.length - annoyed;
     askedNeighbors = true;
-    tell(say.PROGRAM.askedNeighbors(annoyed, calm));
+    tell(say.PROGRAM.askedNeighbors(annoyed, calm), 'neighbors');
     changeConfidence(
       annoyed * RULES.annoyedNeighbor + calm * RULES.calmNeighbor,
       say.REASONS.askedNeighbors,
@@ -679,10 +693,10 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     money -= taken;
     ledger.loans -= taken;
     for (const { loan, paid } of results) {
-      if (paid) tell(say.PROGRAM.repaid(loan));
+      if (paid) tell(say.PROGRAM.repaid(loan), 'money');
       else if (loan.missed > 2) return bankrupt(day + 1);
       else {
-        tell(say.PROGRAM.lateLoan(loan));
+        tell(say.PROGRAM.lateLoan(loan), 'money');
         changeConfidence(LATE.confidence, say.REASONS.lateLoan);
       }
     }
@@ -690,9 +704,9 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     if (arrived) {
       money += arrived;
       ledger.loans += arrived;
-      tell(say.PROGRAM.loanCame(arrived));
+      tell(say.PROGRAM.loanCame(arrived), 'money');
     }
-    for (const loan of loans.dueSoon(day + 1)) tell(say.PROGRAM.loanDue(loan));
+    for (const loan of loans.dueSoon(day + 1)) tell(say.PROGRAM.loanDue(loan), 'money');
   }
 
   // The collectors arrive and sell what the player has: for now, only food.
@@ -700,7 +714,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   /** @param {number} day the day they come */
   function bankrupt(day) {
     loans.sendCollectors(day);
-    tell(say.PROGRAM.collectorsCome(loans.owed(), day + COLLECTORS.days - 1));
+    tell(say.PROGRAM.collectorsCome(loans.owed(), day + COLLECTORS.days - 1), 'money');
     // money that came in since, and bags on their way, count as well
     const aBag = RULES.bagPrice * COLLECTORS.resale,
       sold = loans.seize((stock / RULES.bag + ordered) * aBag);
@@ -709,7 +723,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     ordered -= onTheWay;
     bags -= onTheWay;
     stock = Math.max(0, stock - bags * RULES.bag);
-    if (sold) tell(say.PROGRAM.foodSold(sold));
+    if (sold) tell(say.PROGRAM.foodSold(sold), 'money');
     afterSeizure(day - 1);
   }
   /** @param {number} day the one that just ended */
@@ -722,7 +736,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   /** @param {number} day the one that just ended */
   function afterSeizure(day) {
     if (!loans.collectors) {
-      tell(say.PROGRAM.collectorsLeave);
+      tell(say.PROGRAM.collectorsLeave, 'money');
       changeConfidence(COLLECTORS.confidence, say.REASONS.bankrupt);
     } else if (day >= loans.collectors.until) ruined = true;
   }
@@ -738,10 +752,10 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     if (manyThin()) changeConfidence(RULES.thinDay, say.REASONS.thin);
     foodYesterday = { out: outToday, stolen: colony.stolenFood(), cats: colony.catsCounted() };
     if (!ordered && stock >= 1 && stock < outToday * RULES.lowDays)
-      tell(say.PROGRAM.lowFood(Math.floor(stock / outToday)));
+      tell(say.PROGRAM.lowFood(Math.floor(stock / outToday)), 'food');
     if (ordered) {
       stock += ordered * RULES.bag;
-      tell(say.PROGRAM.delivered(ordered));
+      tell(say.PROGRAM.delivered(ordered), 'food');
       ordered = 0;
     }
     outToday = 0;
@@ -755,7 +769,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       if (day < colony.YEAR_DAYS) {
         const grant = Math.round(RULES.grant + (confidence - RULES.grantMiddle) * RULES.grantPoint);
         receive(grant, 'other');
-        tell(say.PROGRAM.grant(grant));
+        tell(say.PROGRAM.grant(grant), 'money');
       }
     }
     settleLoans(day);
@@ -764,7 +778,11 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     if (applicants.length < RULES.applicants && day >= nextApplicantDay) {
       findApplicant();
       awaitApplicant();
-      tell(say.PROGRAM.newApplicant(applicants[applicants.length - 1].name), 'office');
+      tell(
+        say.PROGRAM.newApplicant(applicants[applicants.length - 1].name),
+        'staff',
+        applicants[applicants.length - 1],
+      );
     }
     if (controlAt) colony.sendAnimalControl(controlAt.neighbor);
     controlAt = null;
@@ -796,14 +814,14 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   function finishTask(done) {
     if (done.kind === 'interview' && done.applicant) {
       interview(done.applicant);
-      tell(say.PROGRAM.interviewed(done.applicant.name), 'office');
+      tell(say.PROGRAM.interviewed(done.applicant.name), 'staff', done.applicant);
     } else if (done.kind === 'fundraiser') {
       const soon = colony.today() - fundraiserDay < RULES.fundraiserRest,
         raised = soon ? RULES.fundraiser / 2 : RULES.fundraiser;
       fundraiserDay = colony.today();
       money += raised;
       ledger.other += raised;
-      tell(say.PROGRAM.raised(raised, soon));
+      tell(say.PROGRAM.raised(raised, soon), 'money');
     } else if (done.kind === 'inspector') {
       const pleased = colony.foodInBowls() >= EMPTY && !manyThin();
       tell(pleased ? say.PROGRAM.inspectorPleased : say.PROGRAM.inspectorDispleased);
@@ -813,7 +831,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       );
     } else if (done.kind === 'talk' && done.resident) {
       neighbors.talk(done.resident, colony.today());
-      tell(say.PROGRAM.talked(done.resident));
+      tell(say.PROGRAM.talked(done.resident), 'neighbors');
     } else {
       tell(
         done.kind === 'watch'
@@ -841,7 +859,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       outToday += food;
       if (stock < 1 && outDay !== day) {
         outDay = day;
-        tell(say.PROGRAM.outOfFood);
+        tell(say.PROGRAM.outOfFood, 'food');
       }
     }
     for (const employee of [...staff]) moveOn(employee);
@@ -997,7 +1015,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
         ...applicant,
         eye: applicant.truth.eye,
         likes: applicant.truth.likes,
-        jobs: [...JOBS],
+        jobs: ['feed', 'watch', 'guard'], // trapping needs traps to be placed first
         portion: 1,
         doing: null,
         startsDay,
@@ -1014,7 +1032,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
         unpaidDays: 0,
         history: [],
       });
-      tell(say.PROGRAM.hired(applicant.name, startsDay), 'office');
+      tell(say.PROGRAM.hired(applicant.name, startsDay), 'staff', staff.at(-1));
     },
     // They are paid for the hours they have worked, if there is money.
     /** @param {Employee} employee */
@@ -1022,7 +1040,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       if (!staff.includes(employee)) return;
       payWages(Math.min(money, employee.earned + employee.owed));
       remove(employee);
-      tell(say.PROGRAM.letGo(employee.name), 'office');
+      tell(say.PROGRAM.letGo(employee.name), 'staff');
     },
     /**
      * @param {Employee} employee
@@ -1049,22 +1067,20 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
      * @param {Job} job
      */
     raiseJob(employee, job) {
-      const place = employee.jobs.indexOf(job);
+      const jobs = [...employee.jobs],
+        place = jobs.indexOf(job);
       if (place < 1) return;
-      employee.jobs.splice(place, 1);
-      employee.jobs.splice(place - 1, 0, job);
+      jobs.splice(place - 1, 0, ...jobs.splice(place, 1));
+      setJobs(employee, jobs);
     },
     // Starts or stops someone trapping. It goes to the top of their list, since
     // hungry cats are the ones that walk in.
     /** @param {Employee} employee */
     toggleTrapping(employee) {
-      const place = employee.jobs.indexOf('trap');
-      if (place < 0) employee.jobs.unshift('trap');
-      else {
-        employee.jobs.splice(place, 1);
-        leaveTraps(employee);
-      }
+      const others = employee.jobs.filter(job => job !== 'trap');
+      setJobs(employee, others.length < employee.jobs.length ? others : ['trap', ...others]);
     },
+    setJobs,
     neighbors,
     traps,
     get neutered() {
@@ -1113,7 +1129,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       const paid = loans.settle(loan);
       money -= paid;
       ledger.loans -= paid;
-      tell(say.PROGRAM.repaid(loan));
+      tell(say.PROGRAM.repaid(loan), 'money');
     },
     askCouncil() {
       if (askedCouncil) return;

@@ -96,5 +96,7 @@ test('you follow one cat at a time, and get to know it', () => {
   assert.ok(stories.knownFacts(second).length >= 1);
   assert.equal(stories.knownFacts(first).length, 0);
   stories.checkedOn(first.cat, 1);
+  assert.equal(stories.impressions(first).length, 0, 'half an hour is not enough');
+  stories.checkedOn(first.cat, 1);
   assert.equal(stories.impressions(first).length, 1);
 });

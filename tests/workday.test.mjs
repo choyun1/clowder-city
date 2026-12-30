@@ -1,0 +1,109 @@
+// The clock, the seasons and how far staff get in a day. Run with: npm test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as colony from '../src/colony.js';
+import * as say from '../src/messages.js';
+import { createProgram } from '../src/program.js';
+
+const SEED = 1002;
+
+test('the clock never jumps, and winter days are short but not dark by three', () => {
+  colony.startColony(SEED);
+  const days = [];
+  let before = colony.clockNow();
+  for (let step = 0; step < colony.YEAR_DAYS * colony.STEPS_PER_DAY; step++) {
+    if (step % colony.STEPS_PER_DAY === 0) days.push(colony.daylight());
+    colony.runStep();
+    const now = colony.clockNow(),
+      minutes = (now - before) * 60;
+    assert.ok(minutes > 0 && minutes < 15, `${minutes} minutes in one step, day ${days.length}`);
+    before = now;
+  }
+  const lengths = days.map(([first, last]) => last - first),
+    longest = days[lengths.indexOf(Math.max(...lengths))],
+    shortest = days[lengths.indexOf(Math.min(...lengths))];
+  assert.ok(longest[0] < 5 && longest[1] > 20, String(longest));
+  assert.ok(shortest[0] > 7 && shortest[1] > 16.5 && shortest[1] < 17.5, String(shortest));
+});
+
+test('everyone has one shift a day, whatever the hour it starts', () => {
+  for (const from of [9, 5, 22]) {
+    colony.startColony(SEED);
+    const program = createProgram(SEED),
+      [applicant] = program.applicants;
+    program.hire(applicant);
+    const employee = program.staff[0];
+    Object.assign(employee, { from });
+    Object.assign(employee.person, { rel: 1, hardy: 1 });
+    const starts = [];
+    let was = false;
+    for (let step = 0; step < 10 * colony.STEPS_PER_DAY; step++) {
+      program.step();
+      const now = program.attendance(employee) === 'working';
+      if (now && !was) starts.push(colony.clockNow());
+      was = now;
+    }
+    assert.ok(starts.length >= 8, `${starts.length} shifts from ${from}`);
+    for (const start of starts)
+      assert.ok(Math.abs((start % 24) - from) < 0.3, `started at ${start % 24}, not ${from}`);
+    for (let i = 1; i < starts.length; i++)
+      assert.ok(Math.abs(starts[i] - starts[i - 1] - 24) < 0.6, 'one a day');
+  }
+});
+
+test('a shift that starts about when the day changes still has one line a day', () => {
+  colony.startColony(SEED);
+  const program = createProgram(SEED),
+    [applicant] = program.applicants;
+  program.hire(applicant);
+  const [employee] = program.staff;
+  Object.assign(employee, { from: 6 });
+  Object.assign(employee.person, { rel: 1, hardy: 1 });
+  // the day change passes 6 in the morning on day 3
+  for (let step = 0; step < 8 * colony.STEPS_PER_DAY; step++) program.step();
+  const days = employee.history.map(({ day }) => day);
+  assert.ok(days.length >= 6);
+  days.forEach((day, i) => assert.equal(day, days[0] + i, String(days)));
+});
+
+test('one person can fill both bowls and check on several cats in a day', () => {
+  colony.startColony(SEED);
+  const program = createProgram(SEED),
+    [applicant] = program.applicants;
+  Object.assign(applicant.person, { rel: 1, hardy: 1 });
+  program.hire(applicant);
+  let checks = 0;
+  const filled = new Set();
+  for (let step = 0; step < 4 * colony.STEPS_PER_DAY; step++) {
+    program.step();
+    checks += program.collectChecked().length;
+    for (const bowl of colony.bowlsOut()) if (colony.lastFilled(bowl) > 0) filled.add(bowl);
+  }
+  assert.equal(filled.size, colony.bowlsOut().length);
+  assert.ok(checks >= 12, `${checks} checks in 3 shifts`);
+});
+
+test('drawing between two steps leaves everyone where they were', () => {
+  colony.startColony(SEED);
+  for (let i = 0; i < 300; i++) {
+    colony.rememberPlaces();
+    colony.runStep();
+  }
+  const places = () => colony.livingCats().map(cat => ({ ...colony.positionOf(cat) })),
+    real = places();
+  let halfway;
+  colony.drawBetween(0.5, () => (halfway = places()));
+  assert.deepEqual(places(), real);
+  assert.notDeepEqual(halfway, real);
+});
+
+test('the time is told to ten minutes', () => {
+  for (const [hour, text] of [
+    [0, '12:00 am'],
+    [9, '9:00 am'],
+    [12.5, '12:30 pm'],
+    [14.99, '2:50 pm'],
+    [23.999, '11:50 pm'],
+  ])
+    assert.equal(say.time(hour), text);
+});

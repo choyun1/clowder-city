@@ -13,11 +13,11 @@ const SIGHT = 160,
   LEAST_SEEN = 0.4,
   HEARD = 0.3; // chance that a noisy event nobody saw is heard
 // Attention adds up, and every FACT_COST of it one more thing is known:
-// following a cat takes about 4 days for each, someone checking on it 1 or 2 visits.
+// following a cat takes about 4 days for each, someone checking on it 2 to 4 visits of half an hour.
 const FACT_COST = 20,
   FOLLOWING = 5 / colony.STEPS_PER_DAY, // attention a step
   EVENT_SEEN = 4,
-  CHECKED = 30; // times the eye of whoever checked on it
+  CHECKED = 15; // for half an hour (watchHours in program.js), times the eye of whoever did it
 
 // The game's own random numbers, so that naming cats never changes what the
 // simulator does.
@@ -269,9 +269,21 @@ export function createStories(seed) {
       followed = life && !life.to ? life : null;
     },
     // news that is not about a cat
-    /** @param {string} text */
-    announce(text) {
-      news.unshift({ day: colony.today(), text, kind: 'program', ids: [], names: [] });
+    /**
+     * @param {string} text
+     * @param {string} place the window it is about
+     * @param {Employee | Applicant} [about] and whose card
+     */
+    announce(text, place, about) {
+      news.unshift({
+        day: colony.today(),
+        text,
+        kind: 'program',
+        ids: [],
+        names: [],
+        place,
+        about,
+      });
       if (news.length > 80) news.pop();
     },
     look,
