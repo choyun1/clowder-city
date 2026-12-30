@@ -1,4 +1,4 @@
-// Neighbors, traps and moving bowls, without a page. Run with: npm test
+// Neighbors, traps, and moving bowls, without a page. Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as colony from '../src/colony.js';
@@ -85,7 +85,7 @@ test('neighbors are warned about before they complain, once', () => {
   assert.equal(warnings.length, 1);
 });
 
-test('talking to a neighbor takes a day, shows what bothers them and calms them', () => {
+test('talking to a neighbor takes a day, shows what bothers them, and calms them', () => {
   const program = newGame(),
     [resident] = program.neighbors.residents;
   program.begin('talk', undefined, resident);
