@@ -1,0 +1,42 @@
+// Loans on their own, without a colony. Run with: npm test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { YEAR_DAYS } from '../src/colony.js';
+import { createLoans, toPayBack, LENDERS, LATE } from '../src/loans.js';
+
+test('no loan is free, and none is due after the year', () => {
+  for (const [id, { amounts, days }] of Object.entries(LENDERS)) {
+    for (const amount of amounts) assert.ok(toPayBack(id, amount) > amount);
+    const loans = createLoans();
+    assert.equal(loans.refusal(id, YEAR_DAYS - days, 100), null);
+    assert.equal(loans.refusal(id, YEAR_DAYS - days + 1, 100), 'year');
+  }
+});
+
+test('each lender has its own conditions', () => {
+  const loans = createLoans();
+  assert.equal(loans.refusal('fund', 1, 39), 'confidence');
+  assert.equal(loans.refusal('bank', 1, 59), 'confidence');
+  assert.equal(loans.refusal('quick', 1, 1), null);
+  loans.borrow('quick', 1000, 1);
+  assert.equal(loans.refusal('quick', 1, 100), 'open');
+  assert.equal(loans.refusal('bank', 1, 100), 'other');
+  assert.equal(loans.refusal('fund', 1, 100), null);
+});
+
+test('falling behind costs more, then takes half of what comes in', () => {
+  const loans = createLoans();
+  loans.borrow('quick', 1000, 1);
+  assert.deepEqual(loans.collect(14, 5000).results, []);
+  const first = loans.collect(15, 250);
+  assert.equal(first.taken, 250);
+  assert.equal(first.results[0].paid, false);
+  assert.equal(loans.owed(), 1100);
+  assert.equal(loans.open[0].due, 15 + LATE.days);
+  assert.equal(loans.claim(400), 0, 'not yet');
+  loans.collect(22, 0);
+  assert.equal(loans.owed(), 1210);
+  assert.equal(loans.claim(400), 200);
+  assert.equal(loans.claim(4000), 1010, 'no more than is owed');
+  assert.equal(loans.open.length, 0);
+});

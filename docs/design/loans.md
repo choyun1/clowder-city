@@ -1,11 +1,11 @@
 # Loans
 
-Status: a proposal, waiting for Cho's go. Nothing here is built. Written 2026-12-30 with AI help, after Cho asked
+Status: built 2026-12-30, after Cho said yes. See "What came of it" at the end. Written with AI help, after Cho asked
 whether the player should be able to borrow from about 3 lenders, in small to large amounts, for different lengths of time.
 
 ## In short
 
-- **Yes, add them.** Two people leave you about $1,065 short in the first year, and most of the need comes just before a grant. A loan
+- **Why.** Two people leave you about $1,065 short in the first year, and most of the need comes just before a grant. A loan
   covers that gap without taking days of your time, which a fundraiser does.
 - **Three lenders** that differ in what they ask of you, and not only in price.
 - **Everything is due within the year,** so that borrowing is never free money.
@@ -38,7 +38,7 @@ whether the player should be able to borrow from about 3 lenders, in small to la
 1. On the due day, the lender takes what you have. The rest is due 7 days later, with 10% added, and confidence falls by 5.
 2. If you still cannot pay, half of your donations and grants go to the lender until it is paid.
 
-One loan from each lender at a time. No loan can be due after day 56, so the bank stops lending on day 28.
+You can also pay a loan back early, for the same fee. One loan from each lender at a time. No loan can be due after day 56, so the bank stops lending on day 28.
 
 *Another option:* paying back a little every day. It is gentler, but easy to forget about, and a due day is something to plan around.
 
@@ -46,7 +46,19 @@ One loan from each lender at a time. No loan can be due after day 56, so the ban
 
 A "Borrow" part in the Program tab, closed until you open it, and a line with each loan and its due day beside the money. A corner note warns 3 days before.
 
-## Checks, once built
+## What came of it (2026-12-30)
 
-Borrowing never leaves you better off at the end of the year than not borrowing, if the money is not used; a loan can never be due after the year; and taking every
-loan on day 1 loses the game or ends in debt more often than hiring two people without one.
+Built as above, in `src/loans.js`, in PR 2. Tests check that no loan is free, that none can be due after the year, and what happens when you fall behind.
+
+A year each on 2 streets by script (`tools/play-check.mjs`, results in `results/loans-play-2026-12-30.jsonl`), with two staff, and fundraisers when money is under $600:
+
+| Borrowing | Seed 1001 | Seed 1003 |
+|---|---|---|
+| None (from `staff.md`) | 40 cats, confidence 79, 5 fundraisers | 66 cats, confidence 82, 3 fundraisers |
+| The fund or the bank, taking the next loan once one ends | 45 cats, confidence 79, 4 fundraisers | 78 cats, confidence 82, 3 fundraisers |
+| $5,000 from QuickCash whenever possible | Dismissed on day 53 | 43 cats, confidence 64, 5 fundraisers |
+
+- **The cheap lenders are safe,** and cost $90 in all over the year. They change little, because the script borrows on a schedule and not when it needs to.
+- **Leaning on QuickCash hurts.** On both streets, loans were paid back late twice and staff left.
+- **Doing nothing about being short is dangerous too.** On seed 1001, two staff with no fundraisers and no loans ended with nobody working and 4 cats.
+- Two streets are too few to say how large these effects are. Fees, waits and limits are guesses until played.

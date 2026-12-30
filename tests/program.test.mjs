@@ -188,3 +188,31 @@ test('the same choices give the same game', () => {
   };
   assert.equal(play(), play());
 });
+
+test('a loan is paid back with its fee on the due day', () => {
+  const program = newGame();
+  program.begin('feed');
+  program.borrow('quick', 1000);
+  assert.equal(program.money, RULES.money + 1000);
+  program.borrow('quick', 2500);
+  assert.equal(program.loans.open.length, 1, 'one loan from each lender');
+  program.borrow('bank', 1500);
+  assert.equal(program.loans.open.length, 1, 'the bank asks for more confidence');
+  const [loan] = program.loans.open;
+  assert.equal(loan.due, 15);
+  loan.due = 2;
+  runDays(program, 2);
+  assert.equal(program.loans.open.length, 0);
+  const without = newGame();
+  without.begin('feed');
+  runDays(without, 2);
+  assert.ok(Math.abs(without.money - program.money - 250) < 1e-6, 'it cost its fee and no more');
+});
+
+test('money from the fund comes the next morning', () => {
+  const program = newGame();
+  program.borrow('fund', 500);
+  assert.equal(program.money, RULES.money);
+  runDays(program, 1);
+  assert.ok(program.money > RULES.money + 500);
+});
