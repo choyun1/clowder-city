@@ -175,6 +175,13 @@ export function stopFeeding() {
   if (you) S.hum = S.hum.filter(person => person !== you);
 }
 
+// counts since the start, for the scripts in tools/
+export const tallies = () => ({
+  vetTrips: S.vetTrips || 0,
+  left: S.adD.Dispersed || 0,
+  starved: S.deaths.Starved,
+});
+
 export const today = () => dayNumber();
 export const seasonIndex = () => seas(); // 0 is spring
 export const isNight = () => night();
