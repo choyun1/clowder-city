@@ -118,6 +118,33 @@ canvas {
   aspect-ratio: 1 / 0.65;
   cursor: pointer;
 }
+#marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#marks text {
+  font-weight: 900;
+  text-anchor: middle;
+  fill: #fff;
+  stroke: var(--plum);
+  stroke-width: 0.25em;
+  paint-order: stroke;
+}
+#placing {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 260px);
+  pointer-events: none;
+  padding: 6px 16px;
+  border-radius: 10px;
+  background: var(--marmalade);
+  font-weight: 700;
+}
 #tags span {
   position: absolute;
   left: 0;
@@ -460,6 +487,23 @@ dialog p {
 }
 dialog .log {
   margin: 12px 0 18px;
+}
+.rule {
+  display: flex;
+  gap: 12px;
+  align-items: start;
+  margin: 14px 0 18px;
+  cursor: pointer;
+}
+.rule input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  accent-color: var(--plum);
+}
+.rule b {
+  display: block;
 }
 .main {
   background: var(--marmalade);

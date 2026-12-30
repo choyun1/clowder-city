@@ -1,0 +1,187 @@
+// Neighbors, traps and moving bowls, without a page. Run with: npm test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as colony from '../src/colony.js';
+import * as say from '../src/messages.js';
+import { createProgram, RULES } from '../src/program.js';
+import { TRAPS } from '../src/traps.js';
+
+const SEED = 1002;
+function newGame() {
+  colony.startColony(SEED);
+  return createProgram(SEED);
+}
+function runDays(program, days, each = () => {}) {
+  for (let step = 0; step < days * colony.STEPS_PER_DAY; step++) {
+    program.step();
+    each();
+  }
+}
+function hireSteady(program) {
+  const [applicant] = program.applicants;
+  Object.assign(applicant.person, { rel: 1, hardy: 1 });
+  program.hire(applicant);
+  return program.staff.at(-1);
+}
+// makes a neighbor as annoyed as this, 1 being the point of complaining
+function annoy(resident, much, cause = 'noise') {
+  const { neighbor } = resident;
+  for (const each in neighbor.c) neighbor.c[each] = 0;
+  neighbor.c[cause] = 1;
+  neighbor.c[cause] = much / colony.annoyanceOf(neighbor);
+}
+const placeByBowls = program => {
+  const bowls = colony.bowlsOut();
+  program.traps.places.forEach((place, i) => {
+    const bowl = bowls[i % bowls.length];
+    program.traps.put(place, colony.placeNear([bowl.x, bowl.y], 35 + i));
+  });
+};
+
+test('a second complaint within 14 days brings animal control the next morning', () => {
+  const program = newGame(),
+    [first, second] = program.neighbors.residents;
+  runDays(program, 0.2);
+  annoy(first, 2);
+  const before = program.confidence;
+  runDays(program, 0.2);
+  assert.equal(program.confidence, before + RULES.complaint);
+  let news = program.collectNews().map(({ text }) => text);
+  assert.ok(news.includes(say.PROGRAM.complained(first.name)));
+  assert.ok(!news.some(text => /^Animal control/.test(text)), 'not after only one');
+  assert.ok(program.neighbors.mood(first) < 1, 'they calm down for now');
+
+  runDays(program, 0.8);
+  annoy(second, 2);
+  runDays(program, 0.2);
+  news = program.collectNews().map(({ text }) => text);
+  assert.ok(news.includes(say.PROGRAM.controlComing(second.name)), 'the player is told first');
+  assert.equal(colony.catsTaken(), 0);
+  // the cats animal control catches cost confidence, and are really gone
+  const cats = colony.livingCats().length;
+  let took = 0;
+  for (let day = 0; day < 2 && !took; day++) {
+    runDays(program, 1);
+    took = colony.catsTaken();
+  }
+  const charged = program.changes
+    .filter(({ reason }) => /^animal control took/.test(reason))
+    .reduce((sum, { amount }) => sum + amount, 0);
+  assert.equal(charged, took * RULES.catTaken);
+  assert.ok(colony.livingCats().length <= cats - took);
+});
+
+test('neighbors are warned about before they complain, once', () => {
+  const program = newGame(),
+    [resident] = program.neighbors.residents;
+  for (let day = 0; day < 2; day++) {
+    runDays(program, 0.25);
+    annoy(resident, 0.95);
+    runDays(program, 0.75);
+  }
+  const warnings = program
+    .collectNews()
+    .filter(({ text }) => text === say.PROGRAM.closeToComplaining(resident.name));
+  assert.equal(warnings.length, 1);
+});
+
+test('talking to a neighbor takes a day, shows what bothers them and calms them', () => {
+  const program = newGame(),
+    [resident] = program.neighbors.residents;
+  program.begin('talk', undefined, resident);
+  assert.equal(program.task.resident, resident);
+  runDays(program, 1 - 1 / colony.STEPS_PER_DAY);
+  assert.equal(resident.reason, null);
+  annoy(resident, 0.9, 'crowd');
+  program.step();
+  assert.equal(program.task, null);
+  assert.equal(resident.reason, 'crowd');
+  assert.ok(Math.abs(program.neighbors.mood(resident) - 0.45) < 0.02);
+});
+
+test('neighbors on a street all have different names', () => {
+  for (const seed of [1001, 1002, 1003, 1004]) {
+    colony.startColony(seed);
+    const names = colony.neighbors().map(({ name }) => name);
+    assert.equal(new Set(names).size, names.length);
+  }
+});
+
+test('staff open the traps, wait, and caught cats are neutered and come back', () => {
+  const program = newGame(),
+    trapper = hireSteady(program);
+  assert.ok(!trapper.jobs.includes('trap'), 'only if the player asks');
+  program.toggleTrapping(trapper);
+  assert.equal(trapper.jobs[0], 'trap');
+  placeByBowls(program);
+  let mostOpen = 0,
+    clinic = 0,
+    fedWhileOpen = false;
+  const caught = [];
+  for (let day = 0; day < 7; day++) {
+    runDays(program, 1, () => {
+      const open = program.traps.places.filter(place => place.open).length;
+      mostOpen = Math.max(mostOpen, open);
+      if (open && trapper.doing?.job === 'feed') fedWhileOpen = true; // there is one beside each bowl
+      if (open) assert.ok(trapper.working, 'a trap is never left alone');
+      caught.push(...program.collectCaught());
+    });
+    clinic += program.yesterday.clinic;
+  }
+  assert.equal(mostOpen, TRAPS.owned);
+  assert.equal(fedWhileOpen, false);
+  const neutered = caught.filter(({ what }) => what === 'neutered');
+  assert.ok(neutered.length > 0, 'something was caught in a week');
+  assert.equal(program.neutered, neutered.length);
+  assert.equal(clinic, neutered.length * TRAPS.surgery);
+  runDays(program, 1);
+  for (const { cat } of neutered) assert.ok(colony.isNeutered(cat) && !cat.held);
+});
+
+test('no trap is opened without the money to neuter a cat', () => {
+  const program = newGame(),
+    trapper = hireSteady(program);
+  program.toggleTrapping(trapper);
+  placeByBowls(program);
+  program.orderFood(Math.floor(program.money / RULES.bagPrice)); // nothing left
+  runDays(program, 2, () => assert.ok(!program.traps.anyOpen()));
+});
+
+test('traps close when the person with them goes home', () => {
+  const program = newGame();
+  placeByBowls(program);
+  program.begin('trap');
+  while (!program.traps.anyOpen()) program.step();
+  program.cancel();
+  runDays(program, 2 / colony.STEPS_PER_DAY);
+  assert.ok(!program.traps.anyOpen());
+});
+
+test('a bowl is moved by whoever fills it next, a short way, once in 7 days', () => {
+  const program = newGame(),
+    [bowl] = colony.bowlsOut();
+  assert.equal(program.bowlRefusal(bowl, [bowl.x + RULES.bowlRange + 5, bowl.y]), 'far');
+  assert.equal(
+    program.bowlRefusal(bowl, [-5, bowl.y]),
+    bowl.x < RULES.bowlRange ? 'ground' : 'far',
+  );
+  const spot = colony.placeNear([bowl.x, bowl.y], 120);
+  program.moveBowl(bowl, spot);
+  runDays(program, 0.5);
+  assert.notDeepEqual([bowl.x, bowl.y], spot, 'nobody has come yet');
+  program.begin('feed');
+  runDays(program, 1);
+  assert.deepEqual([bowl.x, bowl.y], spot);
+  assert.equal(program.bowlMove, null);
+  assert.ok(program.bowlWait() > 0);
+  program.moveBowl(bowl, colony.placeNear(spot, 60));
+  assert.equal(program.bowlMove, null, 'not again so soon');
+});
+
+test('a worried city asks the neighbors once a season', () => {
+  const program = newGame();
+  while (program.confidence >= RULES.askNeighborsBelow) runDays(program, 1);
+  if (program.confidence > 0) runDays(program, 1);
+  const asked = program.changes.filter(({ reason }) => reason === say.REASONS.askedNeighbors);
+  assert.equal(asked.length, 1);
+});

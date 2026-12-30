@@ -1,0 +1,182 @@
+# Step 3: traps, bowls and neighbors
+
+Status: built on 2026-12-30, after Cho chose "Build all of it". What came of it is at the end, with what differs from the plan. Written with AI help. It replaces the parts of
+`first-playable-version.md` (sections 4 and 7) about traps, bowls and neighbors, whose prices were set before staff had hourly pay.
+
+## In short
+
+Step 3 gives you three ways to act on the street, and people who judge the result.
+
+- **Traps:** you choose the spots on the map. Staff set the traps and wait by them. Caught cats are neutered and come back.
+- **Bowls:** you can move one, to draw cats away from an annoyed neighbor.
+- **Neighbors:** you see how each one feels, and can spend a day talking to one to find out why.
+- **Complaints** cost confidence. A second one within 14 days brings animal control, which takes cats that are not neutered.
+
+Four test games suggest that no single tool is enough. Left alone, neighbors complained 7.5 times a year on average. Traps, moves or
+talks alone left 4 to 6 complaints. All three together left 1.
+
+**A problem in the game before this step:** animal control already came, and you were never told why. Over a year with two staff on 4 streets, it took 13, 3, 0
+and 2 cats. The simulator does this by itself, and also moves bowls. Step 3 takes both over, so that you see them coming.
+
+## Terms
+
+- **Annoyance**: how close a neighbor is to complaining. At 100% they complain. It fades over about 4 days.
+- **Neutered cat**: also ear-tipped, a small cut in one ear that shows it has been done.
+- **Trap-shy**: a cat caught once never enters a trap again.
+- **±**: standard error over 4 streets (seeds 1001 to 1004). Four is few, so every result is a rough guide.
+
+## What the test runs showed
+
+Script: `tools/step3-check.mjs`. Results: `results/step3-check-2026-12-30.jsonl`. Two people work 9 to 5, and the script plays the rest.
+
+**When and where should traps go?** 3 traps a day on days 3 to 14, so 36 a street and 144 in all.
+
+| Traps                                                           | Cats caught, by street | Share of traps that caught a cat |
+| --------------------------------------------------------------- | ---------------------- | -------------------------------- |
+| By a random bowl, 6 am to 6 pm                                  | 10, 14, 10, 13         | 33%                              |
+| By a random bowl, 6 am to noon                                  | 6, 8, 10, 9            | 23%                              |
+| By the bowl with most unneutered cats living near, 6 am to noon | 8, 5, 6, 13            | 22%                              |
+| By a random bowl, 7 pm to 1 am                                  | 8, 6, 4, 8             | 18%                              |
+| By a random bowl, 1 pm to 7 pm, after feeding                   | 3, 2, 4, 8             | 12%                              |
+| Anywhere on the street, 6 am to noon                            | 6, 3, 2, 6             | 12%                              |
+
+So trapping **before the bowls are filled** catches about twice as many cats as trapping in the afternoon, and trapping **by a bowl** about twice as
+many as a random spot. Guessing which bowl is best by where cats live did not help.
+
+**What does each tool do in a year?** Difference from doing nothing about traps or neighbors, same streets.
+
+|                                   | Complaints        | Cats taken by animal control | Births          | Cats at year's end |
+| --------------------------------- | ----------------- | ---------------------------- | --------------- | ------------------ |
+| Nothing (the actual numbers)      | 7.5 (18, 8, 2, 2) | 5.2 (10, 9, 2, 0)            | 81.5            | 60.5               |
+| Traps, 6 am to 6 pm, days 3 to 14 | −1.5 ± 1.3        | −0.8 ± 2.3                   | **−19.5 ± 3.7** | +0.2 ± 3.6         |
+| Moving bowls, 1 to 3 a year       | −2.8 ± 1.0        | −4.5 ± 2.1                   | +4.2 ± 3.9      | +1.8 ± 7.8         |
+| Talking, 8 to 31 days a year      | −3.5 ± 1.5        | −2.8 ± 2.1                   | −3.0 ± 5.6      | +6.8 ± 3.1         |
+| All three                         | **−6.5 ± 3.1**    | −5.0 ± 2.3                   | −22.5 ± 5.4     | −8.8 ± 9.4         |
+
+- **Traps mean fewer kittens,** clearly. Their effect on complaints within one year is unclear.
+- **Traps do not pay for themselves in food** (−1 ± 11 lb of about 200). An earlier note said they roughly do; at today's prices and season length they do not. They have
+  to earn their cost through confidence and through safety from animal control.
+- **Streets differ a lot.** Seed 1001 had 18 complaints with nothing done and 16 with talks alone, because one or two neighbors there put up with little.
+- **Talks help most** but take up to 31 of your 56 days on that street, so they are a stopgap.
+
+## 1. Who sets the traps?
+
+**Recommended: you choose the spots, and staff do the work.**
+
+- Click "Place a trap", then the map. You own 3 traps, and they stay where you put them until you move them.
+- **"Trap" becomes a fourth job** that staff can have, beside feeding, checking on cats and guarding. It is off at first.
+- Someone with that job baits the traps and stays with them for up to 3 hours. Trapping guides say
+  [never to leave a trap alone](https://thinkingoutsidethecage.org/trapping-tips-and-tricks/). So trapping costs wages: 3 hours is $45.
+- **The order of jobs becomes a real choice.** Trap first, then feed: more cats caught, but breakfast is late. Feed first: the traps catch about half as many. Guides also
+  say to [hold back food for a day](https://www.sfspca.org/wp-content/uploads/2024/06/sfspca-community-cats-cat-trapping-101-r3.pdf) first.
+- You can also trap for a day yourself, before you have staff or money.
+
+_Another option:_ only you trap. Simpler, but you wanted staff work to become a poor use of the director's time.
+
+## 2. What happens to a caught cat?
+
+- It is neutered and vaccinated, and is back the next morning. **$75 each.** Real packages for community cats run from about
+  [$46](https://minerva.oh.us/tnr/) to $150.
+- **Already neutered:** let go, free. **Nursing mother:** let go, so her kittens survive. Trapping guides say to wait
+  about 8 weeks. That makes early spring the best time.
+- **Tame kittens** find a home, as the simulator already does. It did not happen in these runs.
+- The cat's story says what you did: "You had her neutered on day 6." You are not told beforehand which cats are wary of traps.
+
+**Worked example.** Trapping on 12 days in spring costs about 12 × $45 = $540 in wages and 9 cats × $75 = $675, so about $1,215, or two fundraisers. Two staff already
+leave you about $1,065 short. So you cannot do everything in the first spring. Whether that is too harsh is the first thing to tune.
+
+## 3. Moving a bowl
+
+**Recommended: pick a bowl, then a new spot within 250 px (about a quarter of the map's width). Whoever fills it next moves it. Free, but only one move every 7 days.**
+
+- Away from houses, roads and other bowls is best. The map shows which houses are near enough to be bothered.
+- Cats forget the bowl and have to find it again. In the test, nobody went thin because of it.
+- The script picked the spot farthest from every house.
+
+_Another option:_ it takes a day of your time. The test says 1 to 3 moves a year are enough, so that would hardly matter.
+
+## 4. Neighbors
+
+**Each house gets a mark** for calm, annoyed (over 50%) or close to complaining (over 80%). You do not see why.
+
+**Talking to a neighbor takes a day.** It halves their annoyance and tells you the reason, which points to the fix:
+
+| They say                            | It comes from                          | What helps                             |
+| ----------------------------------- | -------------------------------------- | -------------------------------------- |
+| "They yowl all night."              | Females in heat, fights                | Neuter                                 |
+| "They spray and dig in the beds."   | Mostly unneutered males, also raccoons | Neuter, guard at night                 |
+| "There are too many."               | Many adults living near that house     | Move a bowl                            |
+| "There was a dead cat on the lawn." | A cat dying in the open nearby         | Feed well. Cleaning up comes in step 4 |
+
+This is a director's job: only you can do it. It is also real that neutering lowers complaints: Wichita Falls, Texas,
+[reports a drop of over 90%](https://bestfriends.org/sites/default/files/2024-06/5864-BFAS-NuisanceReductionHandout-CO-JM-2-1.pdf) in two years. That comes from a group that promotes it.
+
+## 5. Complaints and animal control
+
+| What happens                                                    | Confidence                                    |
+| --------------------------------------------------------------- | --------------------------------------------- |
+| A neighbor complains, at most once in 5 days each               | −5                                            |
+| Animal control takes a cat                                      | −4 each                                       |
+| Every 10 cats neutered                                          | +4                                            |
+| A season with no complaints                                     | +4                                            |
+| Under 30 confidence, the city asks the neighbors, once a season | −2 for each annoyed one, +1 for each calm one |
+
+- **Animal control comes the morning after a second complaint within 14 days,** at most once a week, with 5 traps by that house and the bowls. You are told
+  the evening before. Cats with a tipped ear are let go, so **neutering protects them**. The rest are gone for good.
+- **What this would do** to someone who ignores it: on average 7.5 × 5 + 5.2 × 4 = about 58 confidence a year. By street that is 130, 76, 18 and 10. The
+  first two would be dismissed. That is harsh on those streets and mild on the others, so the numbers need tuning.
+
+_Another option:_ a fine instead of cats taken. Gentler, but you chose cats taken on 2026-12-29.
+
+## 6. Build order
+
+One pull request, in three parts you can play in turn: neighbors and complaints, then traps, then moving bowls. After each part the script plays 4 streets again.
+
+**Not in this step:** vets, cleaning up, adoption drives, deterrents such as sprinklers, the ultimatum (step 4), and the cats' stress meter, which is still being built in the simulator.
+
+## 7. Questions for Cho (all answered yes, 2026-12-30)
+
+1. **Staff set the traps you place?** Recommended: yes, as a fourth job.
+2. **Is a neighbor's reason hidden until you talk to them?** Recommended: yes.
+3. **Does animal control come after the second complaint?** Recommended: yes, with a warning the evening before.
+
+## What this rests on
+
+- **Not tested:** staff setting traps from 9 am, three-hour trapping, trapping yourself, holding food back, traps later in the year, the costs in money, and the confidence numbers in play.
+- In the script, traps were set at the stated hour without anyone walking to them, so real catches will probably be lower.
+- In the simulator a trap catches a cat about 1 time in 3 to 8. In one
+  [study of 107 cats](https://pubmed.ncbi.nlm.nih.gov/15552316), it took about 9 trap-nights a cat. So ours are more generous than life.
+- The sources were read as search summaries, not in full.
+- Prices, distances, waiting times and scores are guesses unless a source is given.
+
+## What came of it (2026-12-30)
+
+All of it is built, in PR 4: `src/neighbors.js`, `src/traps.js`, and the street part of `src/program.js`.
+
+One year each on 4 streets by script (`tools/play-check.mjs`, results in `results/step3-play-2026-12-30.jsonl`). Two staff work 9 to 5, the
+storeroom is kept filled, and a fundraiser runs when money is under $600.
+
+| Plan                                     | Seed 1001         | 1002    | 1003    | 1004    |
+| ---------------------------------------- | ----------------- | ------- | ------- | ------- |
+| Ignore the neighbors: confidence         | dismissed, day 28 | 26      | 76      | 77      |
+| complaints; cats taken                   | 9; 4              | 8; 9    | 2; 2    | 2; 0    |
+| Trap on days 2 to 20: confidence         | dismissed, day 38 | 86      | 80      | 83      |
+| complaints; cats taken                   | 10; 4             | 1; 0    | 2; 1    | 1; 0    |
+| Trap, move bowls and talk: confidence    | 93                | 95      | 98      | 92      |
+| complaints; cats taken                   | 0; 0              | 0; 0    | 0; 0    | 0; 0    |
+| cats at the end (ignoring the neighbors) | 31 (63 on day 28) | 69 (65) | 49 (73) | 63 (58) |
+
+- **Ignoring the neighbors is now risky, and dealing with them works.** It may work too well: the script that uses every tool never had a complaint.
+- **It costs little time:** 1 to 8 talks and 2 to 7 bowl moves a year. A player who does not check every day, as the script does, will do worse.
+- **Seed 1001 ended with 31 cats** after 7 bowl moves, more than on any other street. Whether the moves caused it was not tested.
+
+**What differs from the plan**
+
+- **Traps needed a stronger lure.** With real people walking to them, 3-hour traps caught a cat 7% of the time. So the game adds its own chance that a hungry cat
+  within 200 px goes to look. Traps then caught a cat about 3 times in 10. That is far better than life, so that trapping is worth a day's wages. The rate is a guess.
+- **A bowl is not filled while a trap is open beside it.** Otherwise the second person feeds the cats while the first waits for them.
+- **Cats that live or are within 400 px of a bowl's new spot know it at once.** An earlier version, in which every cat had to find it again and leftovers were taken in before trapping, starved 23 cats over the 4 streets instead of 3.
+- **"Trap cats" goes to the top of someone's list** when you add it, since anything below checking on cats would never be reached.
+- **No trap opens without $75 in hand** for each cat it could catch.
+
+**Not tested:** a full year played on the page, other hours for trapping, and other browsers than Chromium.

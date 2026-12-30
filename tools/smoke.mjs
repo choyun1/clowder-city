@@ -16,12 +16,15 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 760 } }),
     errors = [];
   page.on('pageerror', error => errors.push(String(error)));
+  // the same people every time, so that the test always plays the same game
+  await page.addInitScript(() => (crypto.getRandomValues = numbers => numbers.fill(0)));
   await page.route(/fonts\.g/, route => route.abort()); // the page must work offline
   const shoot = async name => shots && page.screenshot({ path: join(shots, `${name}.png`) });
   const text = id => page.locator(id).innerText();
 
   await page.goto(pathToFileURL(page$).href);
   await shoot('1-opening');
+  assert.ok(await page.locator('#balanced').isChecked());
   await page.locator('#card button').click();
   await shoot('2-first-choice');
   assert.equal(await text('#confidence'), '50');
@@ -51,6 +54,9 @@ try {
   assert.match(await text('#office'), /9 hours/);
   assert.match(await text('#office'), /\$142 a day/, 'the ninth hour is overtime');
   await page.locator('[data-do=raise][data-job=watch]').click();
+  await page.locator('[data-do=trapping]').click();
+  assert.match(await page.locator('.jobs li').first().innerText(), /Trap cats/);
+  await page.locator('[data-do=raise][data-job=watch]').click();
   assert.match(await page.locator('.jobs li').first().innerText(), /Check on cats/);
   // food: order a bag and ask for more a cat
   await page.locator('#programTab').click();
@@ -59,8 +65,35 @@ try {
   assert.match(await text('#program'), /1 bag coming/);
   assert.match(await text('#program'), /1\.75 oz/);
   await shoot('4-program');
+  // place a trap and move a bowl, by clicking the map until a spot will do
+  const map = await page.locator('#map').boundingBox();
+  const clickUntil = async done => {
+    for (let x = 0.2; x < 0.95; x += 0.03)
+      for (let y = 0.92; y > 0.1; y -= 0.05) {
+        await page.mouse.click(map.x + map.width * x, map.y + map.height * y);
+        if (await done()) return;
+      }
+    assert.fail('no spot on the map would do');
+  };
+  const placing = page.locator('#placing');
+  await page.locator('[data-do=place]').first().click();
+  assert.match(await placing.innerText(), /where the trap should go/);
+  await clickUntil(() => placing.isHidden());
+  assert.match(await text('#program'), /On the street/);
+  await page.locator('[data-do=bowl]').click();
+  await clickUntil(async () => /inside the circle/.test(await placing.innerText()));
+  await shoot('4-moving-a-bowl');
+  await clickUntil(() => placing.isHidden());
+  assert.match(await text('#program'), /moved the next time someone fills it/);
+  await page.locator('[data-do=bowl]').click();
+  await page.keyboard.press('Escape');
+  assert.ok(await placing.isHidden(), 'Escape stops placing');
+  await page.locator('[data-known=neighbors] summary').click();
+  assert.ok((await page.locator('[data-do=talk]').count()) > 3, 'every neighbor is listed');
+  await page.evaluate(() => document.querySelector('.neighbor').scrollIntoView());
+  await shoot('4-neighbors');
   // borrow from the one lender who asks no questions, and pay it back
-  await page.locator('#program summary').click();
+  await page.locator('[data-known=loans] summary').click();
   const money = async () => Number((await text('#money')).replace(/\D/g, ''));
   const before$ = await money();
   await page.locator('[data-lender=quick][data-amount="1000"]').click();

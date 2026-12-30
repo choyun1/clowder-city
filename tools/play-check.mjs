@@ -1,7 +1,10 @@
 // Plays a year of the game without a page, following a fixed plan, to see how
 // money, confidence and the colony turn out. Used for docs/design/staff.md.
 //
-//   node tools/play-check.mjs <street seed> <plan>
+//   node tools/play-check.mjs <street seed> <plan> [<people> [<first>]]
+//
+// <people> is a number that picks who applies, 0 by default; with a "b" after it,
+// the first three are balanced. <first> is which applicant to hire first, 0 to 2.
 //
 // Plans:
 //   nothing   never does anything
@@ -13,6 +16,9 @@
 // has them guard the bowls first; "e" does the same with 2 pm to 10 pm.
 // Adding "l" borrows as much as it can from QuickCash whenever it has no loan
 // there, and "k" from the fund, or the bank if it lends more.
+// Adding "t" has the first person hired trap cats before anything else on days
+// 2 to 20, with 3 traps beside 3 bowls. "m" moves the bowl nearest to an annoyed
+// neighbor away from the houses, and "a" talks to whoever is close to complaining.
 // Adding "f" keeps the portion fixed; otherwise
 // it goes up while more than 12% of the cats are thin.
 // Prints one JSON line. Money is in dollars.
@@ -21,16 +27,23 @@ import { createProgram, RULES } from '../src/program.js';
 import * as say from '../src/messages.js';
 import { createStories } from '../src/stories.js';
 
-const [seed, planName] = process.argv.slice(2),
+const [seed, planName, who = '0', first = '0'] = process.argv.slice(2),
   busy = planName.includes('+'),
   people = planName.startsWith('nothing') ? 0 : parseInt(planName);
 colony.startColony(Number(seed));
-const program = createProgram(Number(seed)),
+const program = createProgram(Number(seed), {
+    people: parseInt(who),
+    balanced: who.endsWith('b'),
+  }),
   stories = createStories(Number(seed)),
-  totals = { food: 0, wages: 0, donations: 0, loans: 0, other: 0 },
+  totals = { food: 0, wages: 0, clinic: 0, donations: 0, loans: 0, other: 0 },
   seasons = [];
 let fundraisers = 0,
+  talks = 0,
+  moves = 0,
   collectorsCame = null,
+  controlVisits = 0,
+  caught = {},
   portionDay = 0,
   stolen = 0,
   out = 0,
@@ -38,7 +51,7 @@ let fundraisers = 0,
   portionSum = 0,
   brokeDays = 0,
   visits = 0,
-  jobs = { feed: 0, watch: 0, guard: 0 },
+  jobs = { feed: 0, watch: 0, guard: 0, trap: 0 },
   jumped = 0; // jobs that were not the first on someone's list
 
 function decide() {
@@ -59,6 +72,7 @@ function decide() {
     program.setPortion(program.portion + more * RULES.portionStep);
   }
   if (program.staff.length < people && colony.today() === 1) {
+    program.hire(program.applicants[Number(first)]);
     while (program.staff.length < people) program.hire(program.applicants[0]);
     if (planName.includes('e')) {
       const last = program.staff.at(-1);
@@ -73,10 +87,28 @@ function decide() {
       program.raiseJob(last, 'guard');
     }
   }
+  if (planName.includes('t') && program.staff.length) {
+    const [first] = program.staff,
+      on = first.jobs.includes('trap'),
+      wanted = colony.today() <= 20;
+    if (on !== wanted) program.toggleTrapping(first);
+    const bowls = colony.bowlsOut();
+    program.traps.places.forEach((place, i) => {
+      if (!place.spot && bowls[i])
+        program.traps.put(place, colony.placeNear([bowls[i].x, bowls[i].y], 35));
+    });
+  }
+  const { residents, mood, isAnnoyed, isClose } = program.neighbors,
+    angriest = residents.reduce((a, b) => (mood(b) > mood(a) ? b : a));
+  if (planName.includes('m') && isAnnoyed(angriest) && !program.bowlMove && !program.bowlWait())
+    moveBowlFrom(angriest.neighbor);
   if (program.task) return;
   if (busy && program.visitDay === colony.today()) {
     visits++;
     program.begin('inspector');
+  } else if (planName.includes('a') && isClose(angriest)) {
+    talks++;
+    program.begin('talk', undefined, angriest);
   } else if (people === 0 || colony.today() === 1) program.begin('feed');
   else if (busy && program.money < 600) {
     fundraisers++;
@@ -84,11 +116,36 @@ function decide() {
   }
 }
 
+// to the spot in reach that is farthest from every house
+function moveBowlFrom({ x, y }) {
+  const apart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y),
+    bowls = colony.bowlsOut(),
+    bowl = bowls.reduce((a, b) => (apart(b, { x, y }) < apart(a, { x, y }) ? b : a)),
+    clear = at => Math.min(...program.neighbors.residents.map(each => apart(each.neighbor, at)));
+  let best = bowl;
+  for (let i = 0; i < 300; i++) {
+    const angle = i * 2.4,
+      far = RULES.bowlRange * Math.sqrt(i / 300),
+      spot = { x: bowl.x + Math.cos(angle) * far, y: bowl.y + Math.sin(angle) * far };
+    if (
+      !program.bowlRefusal(bowl, [spot.x, spot.y]) &&
+      bowls.every(other => other === bowl || apart(other, spot) > 100) &&
+      clear(spot) > clear(best)
+    )
+      best = spot;
+  }
+  if (clear(best) < clear(bowl) + 30) return;
+  program.moveBowl(bowl, [best.x, best.y]);
+  moves++;
+}
+
 const doing = new Map();
 for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruined; day++) {
   for (let step = 0; step < colony.STEPS_PER_DAY && !program.dismissed && !program.ruined; step++) {
     if (step % 100 === 0) decide();
     program.step();
+    for (const { text } of program.collectNews()) if (/^Animal control/.test(text)) controlVisits++;
+    for (const { what } of program.collectCaught()) caught[what] = (caught[what] || 0) + 1;
     stories.look(program.onlookers());
     for (const { cat, eye } of program.collectChecked()) stories.checkedOn(cat, eye);
     for (const { name, doing: now } of program.staff) {
@@ -121,12 +178,18 @@ console.log(
   JSON.stringify({
     seed: Number(seed),
     plan: planName,
+    people: who,
+    first: Number(first),
     dismissed: program.dismissed ? colony.today() : null,
     ruined: program.ruined ? colony.today() : null,
     collectorsCame,
     ...seasons.at(-1),
     totals,
     fundraisers,
+    talks,
+    moves,
+    complaints: program.changes.filter(({ amount }) => amount === RULES.complaint).length,
+    controlVisits,
     owed: Math.round(program.loans.owed()),
     late: program.changes.filter(({ reason }) => reason === say.REASONS.lateLoan).length,
     pounds: Math.round(out),
@@ -140,7 +203,10 @@ console.log(
       came,
       missed,
       truth: Number(truth.missed.toFixed(1)),
+      rain: Number(truth.rain.toFixed(1)),
+      eye: Number(truth.eye.toFixed(2)),
     })),
+    caught,
     jobs,
     jumped,
     factsPerCat: Number(
