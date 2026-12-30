@@ -6,8 +6,8 @@ Written 2026-12-29 with AI help; Cho has not reviewed it.
 ## In short
 
 You run the cat program for one suburban colony. The person who fed the cats has just moved
-away. You have $500 and one year (40 game days, about 4 and a half minutes at 3x) to keep the
-cats healthy, the neighbors calm and some money in the bank.
+away. You have $500 and one year (40 game days, about 4 and a half minutes at 3x) to keep **the city's
+confidence** in you. If it runs out, you are dismissed.
 
 I played this opening in the simulator on 4 maps, with no player. Four results shape the design:
 
@@ -17,7 +17,7 @@ I played this opening in the simulator on 4 maps, with no player. Four results s
 2. **It can be saved.** With a new caretaker from the third day, every colony was still whole
    after a week.
 3. **Trapping early roughly pays for itself.** 30 neutering traps in spring cut the year's food
-   by 19%, about what the traps cost at the prices below.
+   by 19%, a little more than the traps cost at the prices below.
 4. **The simulator's surprises are too harsh.** Four days with nobody feeding took one colony
    from 66 cats to 37, with no warning. The game should announce such events and offer a way out.
 
@@ -31,6 +31,8 @@ unchanged.
 - **Caretaker**: the person in the simulator who fills the bowls every day.
 - **Energy**: the simulator's unit of food. A resting adult cat uses about 30 a day.
 - **Thin**: body condition under 0.8, where 1 is normal.
+- **Confidence**: how far the city trusts you to handle the situation, 0 to 100. The main bar, the
+  score and the way to lose (decision 5).
 - **Annoyance**: how close a neighbor is to complaining. At 100% they complain.
 - **±**: standard error over the 4 maps. Four maps is a small sample, so read every result here
   as a rough guide.
@@ -44,6 +46,8 @@ unchanged.
 | Platform | Desktop browser first |
 | Look | The simulator's top-down drawing until the game is fun |
 | Length | 5 to 15 minutes a game |
+| How do you lose? | The city loses confidence in you and you are dismissed, as in Frostpunk |
+| Can animal control take cats away? | Yes, and each one costs confidence |
 
 Two consequences. All messages go in **one file**, `src/messages.js`, so the tone can change
 without touching the game. And a year at 3x is a little under 5 minutes before pauses, so with
@@ -98,10 +102,11 @@ without traps. With every neighbor putting up with half as much, there were 8, 1
    save it. Kittens arrive from about day 8.
 3. **Summer.** The colony peaks and neighbors start to notice.
 4. **Fall and winter.** Food costs climb. A caretaker gets sick. Early choices pay off or bite.
-5. **Year's end.** A report with the three goals, what became of the cat you followed, and
+5. **Year's end.** A report with your confidence, what moved it, what became of the cat you followed, and
    "Try again" with the same map or a new one.
 
-**Always on screen:** money, share of cats healthy, highest neighbor annoyance, day and season.
+**Always on screen:** confidence, largest of all. Then money, share of cats healthy, highest
+neighbor annoyance, day and season.
 
 ## 4. Actions
 
@@ -110,9 +115,9 @@ Every price is an invented game number, to be tuned by playing.
 | Action | Price | What you get | The catch |
 |---|---|---|---|
 | Recruit a caretaker | $100 | Daily feeding. Three candidates, who differ in generosity and reliability | You pay for food from then on. Generous people cost more |
-| Set a neutering trap | $3, plus $10 per cat neutered | Fewer kittens next season | About 6 in 10 traps catch nothing |
+| Set a neutering trap | $2, plus $8 per cat neutered | Fewer kittens next season | About 6 in 10 traps catch nothing |
 | Add or move a bowl | $20 to add, $5 to move | Food where you want it | Near houses, neighbors get annoyed. An added bowl also adds food, which you pay for |
-| Pay for a vet visit | $60 | One sick or hurt cat is cured | The same money traps and neuters 3 or 4 cats |
+| Pay for a vet visit | $60 | One sick or hurt cat is cured | The same money traps and neuters 4 or 5 cats |
 | Talk to a neighbor | Free, once a day | Halves their annoyance | It comes back if the cause is still there |
 
 **Left out: the shelter.** The handoff lists it, but drawing one added mid-game is untested, and
@@ -120,27 +125,26 @@ these five already pull against each other. It is first in line for the next ver
 
 ## 5. A worked budget
 
-**Prices:** 100 energy of food costs $1. **Income:** $500 at the start, $175 at the start of
-summer, fall and winter, and donations of up to $5 a day. Donations depend on how many cats are
-healthy and how calm the neighbors are.
+**Prices:** 100 energy of food costs $1. **Income:** $500 at the start, $170 at the start of
+summer, fall and winter, and donations of $1 a day for every 20 points of confidence.
 
-Food is the average from the test runs. Donations are my assumption: $3 a day for the crowded
-colony, $5 for the trapped one.
+Food is the average from the test runs. Donations assume confidence
+averages about 65 either way, which is $33 a season.
 
 | | Feed only: in | out | left | Feed and trap: in | out | left |
 |---|---|---|---|---|---|---|
-| Spring | 500 + 30 | 100 + 123 | **307** | 500 + 50 | 100 + 215 + 130 | **105** |
-| Summer | 175 + 30 | 218 | **294** | 175 + 50 | 157 | **173** |
-| Fall | 175 + 30 | 319 | **180** | 175 + 50 | 250 | **148** |
-| Winter | 175 + 30 | 397 | **−12** | 175 + 50 | 319 | **54** |
+| Spring | 500 + 33 | 100 + 123 | **310** | 500 + 33 | 100 + 160 + 130 | **143** |
+| Summer | 170 + 33 | 218 | **295** | 170 + 33 | 157 | **189** |
+| Fall | 170 + 33 | 319 | **179** | 170 + 33 | 250 | **142** |
+| Winter | 170 + 33 | 397 | **−15** | 170 + 33 | 319 | **26** |
 
-The $100 is the caretaker, and $215 is 30 traps ($90) plus 12.5 surgeries ($125; the
-real number is a little lower, since some caught cats are let go).
+The $100 is the caretaker, and $160 is 30 traps ($60) plus 12.5 surgeries ($100; the real number is a
+little lower, since some caught cats are let go).
 
 **What this says.** Only feeding feels comfortable until fall, then runs out in the last days of
-winter. Trapping early leaves you almost broke in spring, but you finish with money. Trapping
-saves $200 of food for $215, so it only breaks even on food: the donations make it win. Neither
-plan can pay for much else, so each vet visit or stand-in is a real choice.
+winter. Trapping early leaves you short in spring, but saves $200 of food for $160, so you finish with
+a little money. Neither plan can pay for much else, so each vet visit or stand-in is a real choice, and
+higher confidence, which brings more donations, is the way to afford them.
 
 **What it does not say.** Food varied a lot by map: $825 to $1,197 for the year without traps.
 A fixed budget will be easy on some maps and hard on others, so start with one hand-picked map.
@@ -185,19 +189,54 @@ free kindness.
 **Recommend B.** It gave 4 to 12 complaints a year with nobody managing them, which leaves something
 to fix. It changes people's patience, not cats, so it fits "fun first, believable cats".
 
-A complaint can still bring animal control, whose traps can take cats away for good. Keep that,
-with a warning first, because it gives complaints a cost.
+A complaint can bring animal control, whose traps can take cats away for good. **Cho decided to keep
+this (2026-12-29), with a penalty for each cat taken.** The game warns the player first. With patience
+halved and nobody managing the neighbors, 4 to 10 cats a map were taken in the year.
 
-### 5. What are the goals?
+### 5. How does the city's confidence work?
 
-- **A. Three goals at year's end:** at least 80% of cats healthy (not thin, sick or hurt), at most
-  5 complaints, and money left.
-- B. One score that mixes everything.
-- C. No goals, just survive.
+**Decided by Cho (2026-12-29):** confidence is the main bar and the score, you lose when the city
+dismisses you, and each cat taken by force costs some. This replaces the three goals in the first
+draft. The numbers and the ultimatum below are proposals.
 
-**Recommend A.** Each goal met earns a star. **You lose** at once if money runs out or no cats are
-left. Colony size is shown but never scored, because rewarding either more or fewer cats would
-push players toward something odd. The 80% and the 5 are guesses.
+Confidence starts at 60.
+
+| What happens | Change |
+|---|---|
+| A day with at least 80% of cats healthy | +0.5 |
+| A day with 60 to 79% healthy | −0.5 |
+| A day with under 60% healthy | −2 |
+| A cat leaves because it is hungry | −1 |
+| A cat starves | −2 |
+| Animal control takes a cat | −4 |
+| A neighbor complains | −5 |
+
+**The ultimatum.** In Frostpunk, a leader whose city is in crisis can get
+[two days to improve things or be banished](https://www.gamepressure.com/frostpunk/what-happens-when-discontent-or-hope-reach-critical-values/zfad7c).
+I would copy that last chance: under 20, the city gives you 5 days to get back to 30. Miss it, or reach 0, and you are dismissed.
+A sudden loss would feel unfair, and those 5 days should be the tensest in the game.
+
+**Running out of money no longer ends the game.** The bowls go empty instead, and confidence follows.
+Falling confidence also cuts donations, so trouble feeds on itself. That can become a spiral with no
+way out, so tuning has to watch it.
+
+**At year's end:** 70 or more, you are kept on with praise; 30 to 69, kept on; under 30, let go.
+
+**Colony size is never scored.** Rewarding more or fewer cats would push players toward something
+odd. Losing cats to hunger costs points, so neglect is not a way to a small, healthy colony.
+
+*Do the numbers behave?* I applied them on paper to the saved runs, without the ultimatum:
+
+| Run, nobody managing neighbors | Confidence at year's end, by map |
+|---|---|
+| No new caretaker | 0, 0, 0, 0 |
+| New caretaker on day 3 | 26, 76, 65, 77 |
+| The same, plus 30 traps | 0, 75, 76, 70 |
+| New caretaker on day 3, neighbors half as patient | 0, 0, 28, 0 |
+
+So neglecting cats loses, and so does ignoring impatient neighbors. Whether talking to them is enough
+to win is not tested. The first map has one or two very unhappy neighbors, so it is a hard one and
+should not be the first level.
 
 ### 6. How are the two repos connected?
 
@@ -221,7 +260,7 @@ know this setup.
 | Step | You can | Size |
 |---|---|---|
 | 1. Colony on a page | Watch the empty-bowl opening, pause it and change speed | Small |
-| 2. Recruit and pay for food | Win or lose on money alone | Small |
+| 2. Recruit and pay for food | Keep or lose the city's confidence by feeding alone | Small |
 | 3. Traps, bowls, vet, neighbors | Make every choice in section 4 | Medium |
 | 4. Events, names, year-end report | Play the whole game | Medium |
 | 5. Tuning | Play it and change prices | Until it is fun, or clearly is not |
@@ -229,7 +268,7 @@ know this setup.
 Each step is one pull request that you can play. If step 2 is already dull, we stop and rethink.
 
 **Automatic checks:** the same seed and the same choices give the same game; "feed only" runs out
-of money in winter and "feed and trap" does not, on the chosen map; doing nothing loses.
+of money in winter and "feed and trap" does not, on the chosen map; doing nothing gets you dismissed.
 
 **The real test:** you and a few others play it twice. Do they start a second game without
 being asked? Can they say what they would do differently?
@@ -238,12 +277,11 @@ being asked? Can they say what they would do differently?
 
 ## 8. Questions for Cho
 
-"Go with your picks" is enough. If you want to change something, these three matter most:
+Answered 2026-12-29: animal control can take cats away, at a cost for each; confidence is the score and
+the way to lose. Two are left, and "go with your picks" is enough:
 
 1. **Start paused with empty bowls** (decision 1)?
-2. **Should animal control be able to take cats away** (decision 4)? It is the harshest thing in a
-   gentle game. The softer choice is a fine instead.
-3. **Are three goals and never scoring colony size right** (decision 5)?
+2. **A 5-day ultimatum before you are dismissed** (decision 5), instead of losing on the spot?
 
 ## 9. What this rests on
 
@@ -251,6 +289,9 @@ being asked? Can they say what they would do differently?
   runs on simulator commit `61ca3e0`, in Node 22. Food is left out for the day 5, 8 and 15 runs,
   because an early version of the script counted it wrongly. The runs were made with working
   versions of the script; I re-ran 4 of the 36 with the final one and they matched exactly.
+- The confidence table: `tools/confidence-check.mjs`, on the same results. It counts a cat as healthy
+  if it is not thin, because sickness was not recorded, and reads health on 11 days of the 40. It counts
+  every cat that left, whether or not it was hungry.
 - **Not tested:** adding or moving bowls, paid vet visits, talking to neighbors, stand-ins, prices
   and donations. The combination of halved patience and traps was not run either.
 - **Not known:** whether any of it is fun. Only playing it can tell.

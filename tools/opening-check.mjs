@@ -107,6 +107,7 @@ console.log(
     seed: Number(seed), ...options, days,
     left: S().adD.Dispersed || 0,
     starved: S().deaths.Starved,
+    removed: (S().adD.Removed || 0) + (S().kD.Removed || 0),
     complaints: S().nbrs.reduce((sum, neighbor) => sum + neighbor.complaints, 0),
     highestAnnoyance: Number(highestAnnoyance.toFixed(2)),
     trapsSet: trapsSet + S().trapsSet, trapsWithCat: S().trapCaught,
