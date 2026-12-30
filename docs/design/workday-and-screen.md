@@ -48,6 +48,11 @@ With these, the same person on the same 4 streets walks 3.2 hours a shift, fills
 The numbers are guesses. The extra walking is done in `src/colony.js`, with the simulator's own rule for going around things, so the simulator's copy is unchanged.
 People still do one job at a time, in the order you set.
 
+**What changed since (2026-12-30).** Cho saw their figure get stuck across the water, and stand in the road at night while a car drove through it. The simulator's rule
+follows the bank, which can lead into a bend with no way out. `src/colony.js` now plans a way round the water with the simulator's route finder, which its cats
+already use. People also never wait in the road: they go to the side of it, wait at the curb while a car is coming, and step aside if one comes while they are crossing.
+Cars still take no notice of people.
+
 ## 3. What time is it?
 
 In the simulator it gets light at the same time all year, and the evening comes earlier in winter. With a clock that starts every day at 6, the

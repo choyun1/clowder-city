@@ -26,8 +26,8 @@ import {
   complaintThreshold,
 } from '../vendor/cat-colony-sim/src/sim/people.js';
 import { HUMAN_NAMES } from '../vendor/cat-colony-sim/src/sim/names.js';
-import { water, inRoad } from '../vendor/cat-colony-sim/src/sim/routing.js';
-import { nearestDry, moveAround } from '../vendor/cat-colony-sim/src/sim/movement.js';
+import { water, inRoad, crossesWater, route } from '../vendor/cat-colony-sim/src/sim/routing.js';
+import { nearestDry } from '../vendor/cat-colony-sim/src/sim/movement.js';
 import {
   ADULT,
   WEAN_A,
@@ -132,8 +132,7 @@ export function runStep(stock = Infinity) {
   const before = new Map(S.stn.map(bowl => [bowl, bowl.stock])),
     gained = (/** @type {Bowl} */ bowl) => bowl.stock - (before.get(bowl) ?? 0),
     total = foodOut();
-  step();
-  walkOn();
+  walkEveryone(step);
   const added = foodOut() - total,
     affordable = stock * ENERGY_PER_OUNCE;
   if (added > FILL) {
@@ -302,24 +301,125 @@ export function standStill(person, wait) {
 }
 // The simulator's caretaker walks 6 px a step, which takes over 3 hours to cross
 // the map: fine for one round a day, but staff spent nearly half their shift
-// walking. So they take more of the same steps here, on their way anywhere.
-const WALKS = { times: 3, px: 6 };
-function walkOn() {
-  for (const person of S.hum) {
-    if (person.kind !== 'care' || person.wait > 0) continue;
-    for (let i = 1; i < WALKS.times && person.route.length; i++) {
-      const [x, y] = person.route[0],
-        away = Math.hypot(x - person.x, y - person.y);
-      if (away < 3) break; // there; the simulator does the rest in its next step
-      const part = Math.min(1, WALKS.px / away);
-      [person.x, person.y] = moveAround(
-        person.x,
-        person.y,
-        person.x + (x - person.x) * part,
-        person.y + (y - person.y) * part,
-        person,
-      );
+// walking. It also heads straight for the next stop and follows the bank where
+// there is water, which can lead into a bend with no way out, and it takes no
+// notice of cars. So people's steps are taken here instead: three times as fast,
+// along a way round the water planned as the simulator's cats plan theirs.
+const WALKS = { times: 3, px: 6 },
+  ARRIVED = 3, // px; the simulator counts a stop this close as reached
+  STOP_MOVED = 32; // px; once a stop (a cat, say) has moved this far, plan again
+// The turns still ahead of each person, and the stop that they lead to.
+/** @type {WeakMap<Caretaker, { turns: Point[], x: number, y: number }>} */
+const waysRound = new WeakMap();
+// Where to walk to now: the next stop if the way there is clear, or else the next
+// turn on the way round the water. Null if there is no way round.
+/**
+ * @param {Caretaker} person
+ * @returns {Point | null}
+ */
+function headFor(person) {
+  const [x, y] = person.route[0];
+  if (!crossesWater(person.x, person.y, x, y)) {
+    waysRound.delete(person);
+    return [x, y];
+  }
+  let way = waysRound.get(person);
+  while (way?.turns.length && isAt(person, way.turns[0])) way.turns.shift();
+  if (!way?.turns.length || Math.hypot(way.x - x, way.y - y) > STOP_MOVED) {
+    const found = route(person.x, person.y, x, y);
+    if (!found) return null;
+    way = { turns: found.pts.filter(turn => !isAt(person, turn)), x, y };
+    way.turns.pop(); // the last one is the stop itself, or a place near it
+    waysRound.set(person, way);
+  }
+  return way.turns[0] ?? [x, y];
+}
+/**
+ * @param {Caretaker} person
+ * @param {Point} place
+ */
+const isAt = (person, [x, y]) => Math.hypot(x - person.x, y - person.y) < 1;
+
+const CURB = 12; // px from the road at which cars pass clear of someone standing there
+/**
+ * @param {number} x
+ * @param {number} y
+ */
+const isClearOfRoad = (x, y) =>
+  [-CURB, 0, CURB].every(dx => [-CURB, 0, CURB].every(dy => !inRoad(x + dx, y + dy)));
+const CAR = { px: 22, ahead: 40, beside: 24 }; // how far one goes in a step, and the room people leave around it
+// Whether someone who steps onto the road here, on their way to a place, would
+// meet a car before they are across.
+/**
+ * @param {Caretaker} person
+ * @param {Point} place
+ */
+function wouldMeetCar({ x, y }, [toX, toY]) {
+  const away = Math.hypot(toX - x, toY - y),
+    pace = WALKS.times * WALKS.px;
+  let entered = false;
+  for (let gone = 0, steps = 0; gone < away; gone += pace, steps++) {
+    const myX = x + ((toX - x) * gone) / away,
+      myY = y + ((toY - y) * gone) / away;
+    if (!isClearOfRoad(myX, myY)) entered = true;
+    else if (entered) return false; // across
+    for (const car of S.cars) {
+      const fromCarX = myX - (car.x + car.hx * CAR.px * steps),
+        fromCarY = myY - (car.y + car.hy * CAR.px * steps);
+      if (
+        Math.abs(fromCarX * car.hx + fromCarY * car.hy) < CAR.ahead &&
+        Math.abs(fromCarY * car.hx - fromCarX * car.hy) < CAR.beside
+      )
+        return true;
     }
+  }
+  return false;
+}
+// Moves someone on by one step. They wait at the curb while a car is coming, and
+// step aside if one comes while they are in the road.
+/** @param {Caretaker} person */
+function walk(person) {
+  /** @type {Point | null} */
+  let aside = null;
+  for (let i = 0; i < WALKS.times; i++) {
+    const [stopX, stopY] = person.route[0];
+    if (Math.hypot(stopX - person.x, stopY - person.y) < ARRIVED) return; // the simulator does the rest in its next step
+    const ahead = headFor(person);
+    if (!ahead) return;
+    if (!aside && !isClearOfRoad(person.x, person.y) && wouldMeetCar(person, ahead)) {
+      const curb = placeToStand(person);
+      if (!wouldMeetCar(person, curb)) aside = curb;
+    }
+    const place = aside ?? ahead,
+      [x, y] = place,
+      away = Math.hypot(x - person.x, y - person.y);
+    if (away < 1) return; // out of the way
+    const part = Math.min(1, WALKS.px / away),
+      nextX = person.x + (x - person.x) * part,
+      nextY = person.y + (y - person.y) * part;
+    person.h = Math.atan2(y - person.y, x - person.x);
+    if (
+      !isClearOfRoad(nextX, nextY) &&
+      isClearOfRoad(person.x, person.y) &&
+      wouldMeetCar(person, place)
+    )
+      return;
+    person.x = nextX;
+    person.y = nextY;
+  }
+}
+// Runs the simulator's step, but with everyone's walking done by walk(). Where
+// there is no way round the water, they walk as the simulator has it.
+/** @param {() => void} runSimulator */
+function walkEveryone(runSimulator) {
+  const walkers = /** @type {Caretaker[]} */ (S.hum)
+    .filter(person => person.kind === 'care' && person.wait <= 0 && headFor(person))
+    .map(person => ({ person, x: person.x, y: person.y, stop: person.route[0] }));
+  runSimulator();
+  for (const { person, x, y, stop } of walkers) {
+    if (person.wait > 0 || person.route[0] !== stop) continue; // just got there
+    Object.assign(person, { x, y, best: null }); // best: how close they have come, by which the simulator gives up
+    walk(person);
   }
 }
 /** @param {Caretaker} person */
@@ -632,6 +732,23 @@ const EDGE = 10; // px
 /** @param {Point} spot */
 export const canStandAt = ([x, y]) =>
   x > EDGE && y > EDGE && x < W - EDGE && y < H - EDGE && !water(x, y) && !inRoad(x, y);
+// where someone can wait out of the way of cars and out of the water: here, or
+// else the nearest such place on this side of the water
+/**
+ * @param {{ x: number, y: number }} here
+ * @returns {Point}
+ */
+export function placeToStand({ x, y }) {
+  if (canStandAt([x, y]) && isClearOfRoad(x, y)) return [x, y];
+  for (let far = 6; far < 120; far += 6)
+    for (let i = 0; i < 16; i++) {
+      const angle = (i / 16) * 2 * Math.PI;
+      /** @type {Point} */
+      const spot = [x + Math.cos(angle) * far, y + Math.sin(angle) * far];
+      if (canStandAt(spot) && isClearOfRoad(...spot) && !crossesWater(x, y, ...spot)) return spot;
+    }
+  return nearestDry(x, y);
+}
 // somewhere to wait about this far from a spot
 /**
  * @param {Point} spot
