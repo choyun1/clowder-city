@@ -227,3 +227,39 @@ test('a nursing mother let go from a trap can be caught and neutered once her ki
   }
   assert.ok(colony.isNeutered(mother));
 });
+
+test('fear of traps lasts longer the more careful a cat is, and the most careful never lose it', () => {
+  assert.equal(colony.daysOfFear(0), 5);
+  assert.equal(Math.round(colony.daysOfFear(0.44)), 23);
+  assert.equal(colony.daysOfFear(0.95), Infinity);
+  colony.startColony(SEED);
+  const step = () => {
+    colony.runStep();
+    for (const bowl of colony.bowlsOut()) bowl.stock = Math.max(bowl.stock, 300); // nobody starves
+  };
+  // every other cat is bold; some die or move away, so many are followed
+  const cats = colony.livingCats(),
+    afraid = new Map(cats.map(cat => [cat, 0])),
+    isBold = cat => cats.indexOf(cat) % 2 === 0;
+  for (const cat of cats) {
+    cat.tr = { ...cat.tr, cau: isBold(cat) ? 0.1 : 0.95 };
+    Object.assign(cat, { neut: true, trapShy: true });
+  }
+  for (let i = 0; i < 12 * colony.STEPS_PER_DAY; i++) {
+    step();
+    for (const cat of cats) if (cat.trapShy) afraid.set(cat, afraid.get(cat) + 1);
+  }
+  const still = colony.livingCats().filter(cat => cats.includes(cat));
+  assert.ok(still.length > 10);
+  for (const cat of still)
+    assert.equal(Math.round(afraid.get(cat) / colony.STEPS_PER_DAY), isBold(cat) ? 9 : 12);
+  const bold = still.find(cat => isBold(cat) && colony.isAbout(cat));
+  // caught again, it is let go, and is afraid again
+  const trap = colony.openTrap([bold.x, bold.y], 1);
+  trap.caught = bold;
+  bold.inTrap = trap;
+  step();
+  step();
+  assert.equal(colony.whatTrapDid(trap), 'before');
+  assert.ok(bold.trapShy);
+});

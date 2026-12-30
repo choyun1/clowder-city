@@ -47,6 +47,7 @@ try {
   await page.locator('#idle').waitFor({ timeout: 5000 }); // a sign says that you are free
   assert.equal(await page.locator('#office .person').first().locator('.known').count(), 5);
   await shoot('3-interviewed');
+  await page.locator('#pause').click(); // no days pass while the buttons are tried
   await page.locator('[data-do=hire]').first().click();
   await page.locator('[data-do=dismiss]').first().click();
   assert.equal(await text('#waiting'), '1');
@@ -104,9 +105,39 @@ try {
   await page.locator('[data-do=repay]').click();
   assert.equal(await page.locator('[data-do=repay]').count(), 0);
 
+  // staff have faces, and a click on them on the map opens their card
+  await page.locator('#speed8').click();
+  await page.locator('#notes .arrived').waitFor();
+  await page.locator('#pause').click();
+  assert.ok(!/came to work/.test(await text('#news')), 'arrivals are not kept in the list of news');
+  assert.match(await page.locator('[data-person] .name').textContent(), /At work since 9 am/);
+  assert.equal(
+    await page.locator('#office .face').count(),
+    await page.locator('#office .person').count(),
+  );
+  const spots = [],
+    door = await page.locator('#officeSign').boundingBox();
+  for (let x = 10; x < map.width; x += 20)
+    for (let y = 10; y < map.height; y += 20) spots.push([map.x + x, map.y + y]);
+  spots.sort(
+    (a, b) => Math.hypot(a[0] - door.x, a[1] - door.y) - Math.hypot(b[0] - door.x, b[1] - door.y),
+  );
+  for (const spot of spots) {
+    await page.mouse.click(...spot);
+    if (await page.locator('.person.chosen').count()) break;
+  }
+  assert.ok(
+    await page.locator('.person.chosen').isVisible(),
+    'a click on someone opens their card',
+  );
+  await page.waitForTimeout(100);
+  for (const part of ['Their work so far', 'Priorities', 'Work hours', 'Their last days'])
+    assert.ok((await page.locator('.person.chosen').textContent()).includes(part), part);
+  assert.ok(await page.locator('.person.chosen details').evaluate(({ open }) => open));
+  await shoot('5-staff');
   await page.locator('#speed8').click();
   await page.waitForFunction(
-    () => /day 4/.test(document.getElementById('date').textContent),
+    () => Number(/day (\d+)/.exec(document.getElementById('date').textContent)[1]) > 3,
     null,
     { timeout: 60000 },
   );
@@ -120,6 +151,7 @@ try {
   assert.ok(await page.locator('#paused').isHidden(), 'the space bar plays');
   await page.keyboard.press('Space');
   await page.locator('#catsTab').click();
+  if (await page.locator('#back').isVisible()) await page.locator('#back').click(); // a cat clicked above
   // following is optional, and only for one cat at a time
   for (const row of [0, 2]) {
     await page.locator('#cat .cats button').nth(row).click();

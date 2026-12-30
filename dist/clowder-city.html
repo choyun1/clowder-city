@@ -299,11 +299,46 @@ aside {
   cursor: default;
 }
 .person {
+  scroll-margin-top: 14px;
   margin: 10px 0 24px;
 }
 .person h3 {
   margin: 0;
   font-size: 18px;
+}
+.person.chosen .face {
+  outline: 3px solid var(--marmalade);
+}
+.person h4 {
+  margin: 14px 0 0;
+  font-size: 16px;
+}
+.name {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.name + p {
+  margin-top: 8px;
+}
+.name p {
+  margin: 2px 0 0;
+}
+.face {
+  flex: none;
+  width: 72px;
+  border-radius: 14px;
+  background: var(--blush);
+}
+#notes .arrived {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 5px 14px 5px 6px;
+}
+#notes .face {
+  width: 34px;
+  border-radius: 8px;
 }
 .stepper {
   display: flex;
@@ -11040,6 +11075,7 @@ dialog .log {
     catsSeen = /* @__PURE__ */ new Map();
     filledOn = /* @__PURE__ */ new Map();
     filledAt = /* @__PURE__ */ new Map();
+    caughtAt = /* @__PURE__ */ new Map();
     stolen = 0;
     lureRandom = mulberry(seed + 9);
   }
@@ -11224,6 +11260,13 @@ dialog .log {
   var mapHeight = () => H;
   var tellDrawingSpeed = (speed2) => setSpdIx(speed2 >= 8 ? 3 : speed2 >= 3 ? 2 : 1);
   var outlineOnMap = (cat) => setSEL(cat);
+  function layersOverMap() {
+    const share2 = S.tick % DAY / DAY, dusk = nightStart() - 0.07, dark = share2 < 0.92 ? (share2 - dusk) / 0.1 : 1 - (share2 - 0.92) / 0.08, layers = [[8, 14, 40, 0.5 * Math.max(0, Math.min(1, dark))]];
+    if (S.wet > 0.05) layers.unshift([40, 52, 70, 0.28 * S.wet]);
+    return layers;
+  }
+  var isWet = () => wetNow() > 0.05;
+  var facingOf = (person) => person.h || 0;
   function meetNeighbors() {
     const taken = /* @__PURE__ */ new Set();
     for (const neighbor of S.nbrs) {
@@ -11275,9 +11318,26 @@ dialog .log {
         cat.dec = 60;
       }
   }
+  var FEAR = {
+    least: 5,
+    // days, for the boldest cat
+    perCaution: 40,
+    // more days for a caution of 1
+    never: 0.8
+    // cats more careful than this never go in again
+  };
+  var daysOfFear = (caution) => caution > FEAR.never ? Infinity : FEAR.least + FEAR.perCaution * caution;
+  var caughtAt = /* @__PURE__ */ new Map();
   function forgetTraps() {
-    for (const cat of S.cats)
-      if (cat.trapShy && !cat.neut && !cat.inTrap && !hasUnweaned(cat)) cat.trapShy = false;
+    for (const cat of S.cats) {
+      if (!cat.trapShy || cat.inTrap) continue;
+      if (!caughtAt.has(cat.id)) caughtAt.set(cat.id, S.tick);
+      const days = (S.tick - /** @type {number} */
+      caughtAt.get(cat.id)) / DAY;
+      if (cat.neut ? days < daysOfFear(cat.tr.cau) : hasUnweaned(cat)) continue;
+      cat.trapShy = false;
+      caughtAt.delete(cat.id);
+    }
   }
   var HUNGRY = 85;
   var isTrappedAt = (bowl) => S.traps.some(
@@ -11449,7 +11509,7 @@ dialog .log {
     kit: { news: true, known: true },
     lostkits: { known: true },
     tnr: { known: true, news: true, text: () => "Was neutered and vaccinated, and is back." },
-    retrap: { known: true, text: () => "Walked into a trap again and was let go." },
+    retrap: { known: true, news: true, text: () => "Walked into a trap again and was let go." },
     acrel: {
       known: true,
       news: true,
@@ -11580,6 +11640,8 @@ dialog .log {
     /** @param {string} name */
     letGo: (name) => `You let ${name} go.`,
     /** @param {string} name */
+    arrived: (name) => `${name} came to work.`,
+    /** @param {string} name */
     missed: (name) => `${name} did not come today.`,
     /** @param {string} name */
     unpaid: (name) => `There was no money to pay ${name} today.`,
@@ -11659,12 +11721,46 @@ dialog .log {
     notMet: "You have not talked with them yet.",
     noStaff: "Nobody works for you yet.",
     noApplicants: "Nobody right now.",
+    priorities: "Priorities",
+    prioritiesMean: "The job at the top usually comes first. They may still take another one that is close by, or that they like better.",
     /** @type {Record<Job, string>} */
     jobs: {
       feed: "Fill the bowls",
       watch: "Check on cats",
       guard: "Guard the bowls at night",
       trap: "Trap cats"
+    },
+    soFar: "Their work so far",
+    workHours: "Work hours",
+    lastDays: "Their last days",
+    today: "Today",
+    /**
+     * What someone did on a day, from the jobs they finished.
+     * @param {WorkDay} workDay
+     */
+    workDay({ came, wet, feed, watch, guard, trap }) {
+      if (!came) return wet ? "Did not come. It was wet out." : "Did not come.";
+      const count = (number, word) => `${number} ${word}${number === 1 ? "" : "s"}`, done = [
+        feed && `filled ${count(feed, "bowl")}`,
+        watch && `checked on cats ${watch === 1 ? "once" : `${watch} times`}`,
+        guard && `guarded bowls for ${count(guard, "hour")}`,
+        trap && `opened ${count(trap, "trap")}`
+      ].filter(Boolean), last = done.pop();
+      if (!last) return "Came, but finished nothing.";
+      return `${cap(done.length ? `${done.join(", ")} and ${last}` : String(last))}.`;
+    },
+    /**
+     * What their work has shown so far.
+     * @param {WorkDay[]} history
+     */
+    shown(history) {
+      const missed = (wet) => {
+        const days = history.filter((day) => day.wet === wet), away = days.filter((day) => !day.came).length;
+        return days.length ? `${wet ? "Wet" : "Dry"} days: missed ${away} of ${days.length}.` : "";
+      }, fed = history.filter(({ feed }) => feed), percent = Math.round(
+        fed.reduce((sum, { portion }) => sum + portion - 1, 0) / (fed.length || 1) * 20
+      ) * 5, food = fed.length < 5 ? "" : `Food put out: ${percent ? `about ${Math.abs(percent)}% ${percent < 0 ? "less" : "more"} than` : "about as much as"} you asked for.`;
+      return [missed(false), missed(true), food].filter(Boolean);
     },
     /**
      * @param {number} came
@@ -11687,7 +11783,7 @@ dialog .log {
     approval: (day) => `Until day ${day} the city must approve each hire, which takes an extra day.`
   };
   var STREET = {
-    traps: "Hungry cats walk into traps, so trap before the bowls are filled. A cat caught once never goes in again. Someone at the office needs trapping on their list, or do it yourself.",
+    traps: "Hungry cats walk into traps, so trap before the bowls are filled. A cat that was caught stays away from traps for a while, and some never go in again. When a neutered cat walks in, it is let go for free, but nothing else goes into that trap for the day. Someone at the office needs trapping on their list, or do it yourself.",
     /**
      * @param {number} count
      * @param {number} price
@@ -11735,9 +11831,12 @@ dialog .log {
     /** @param {Loan} loan */
     status: ({ owed, due, coming, comes, missed }) => `${dollars(owed)} ${missed > 1 ? `left. Half of your donations and grants go to them, and collectors come after day ${due}` : `due on day ${due}`}.${coming ? ` The money comes on day ${comes}.` : ""}`
   };
-  function staffDoing({ working, doing }, catName2) {
-    if (!working) return "Not at work.";
-    if (!doing) return "Nothing to do right now.";
+  function staffDoing({ doing, since, from }, attendance, catName2) {
+    if (attendance === "missed") return "Did not come today.";
+    if (attendance === "unpaid") return "Not at work. They are waiting to be paid.";
+    if (attendance === "off") return `Not at work. Starts at ${clock(from)}.`;
+    const here = `At work since ${clock(since)}.`;
+    if (!doing) return `${here} Nothing to do right now.`;
     const what = {
       feed: "Filling a bowl",
       watch: `Checking on ${catName2}`,
@@ -11748,7 +11847,7 @@ dialog .log {
       likes: ", because they like it better",
       nothing: ""
     };
-    return `${what}${doing.why ? why[doing.why] : ""}.`;
+    return `${here} ${what}${doing.why ? why[doing.why] : ""}.`;
   }
   var clock = (hour) => `${hour % 12 || 12} ${hour % 24 < 12 ? "am" : "pm"}`;
   var signed = (amount) => amount < 0 ? `−${-amount}` : `+${amount}`;
@@ -12006,6 +12105,96 @@ dialog .log {
         return knownFacts(life).map((fact) => describeFact(fact, character[fact]));
       }
     };
+  }
+
+  // src/people-looks.js
+  var SKIN = ["#f3d3b8", "#e6b98f", "#cf9a6b", "#ad7748", "#84552f", "#5b3a22"];
+  var HAIR = ["#2a2023", "#4a3022", "#7a4a28", "#b5772f", "#d9b25f", "#9c4326"];
+  var GRAY = ["#a9a6a8", "#d8d5d3"];
+  var CLOTHES = [
+    "#e2703a",
+    "#3f78c4",
+    "#c9405e",
+    "#e9b83b",
+    "#8557b8",
+    "#38a7ad",
+    "#e58bb0",
+    "#f1ece2"
+  ];
+  var STYLES = ["short", "curly", "long", "bun", "cropped"];
+  var INK = "#2b1d2e";
+  function makeLook(random, age, worn = []) {
+    const pick = (list2) => list2[Math.floor(random() * list2.length)], free = CLOTHES.filter((color) => !worn.includes(color)), grayChance = Math.max(0, Math.min(1, (age - 40) / 30));
+    return {
+      skin: pick(SKIN),
+      hair: random() < grayChance ? pick(GRAY) : pick(HAIR),
+      style: pick(STYLES),
+      glasses: random() < 0.35,
+      clothes: pick(free.length ? free : CLOTHES)
+    };
+  }
+  function faceOf({ skin, hair, style, glasses, clothes }) {
+    const behind = {
+      short: "",
+      cropped: "",
+      curly: `<circle cx="24" cy="42" r="12" fill="${hair}"/><circle cx="76" cy="42" r="12" fill="${hair}"/>`,
+      long: `<path d="M20 44C18 6 82 6 80 44L84 82H16z" fill="${hair}"/>`,
+      bun: `<circle cx="50" cy="12" r="11" fill="${hair}"/>`
+    }[style], top = {
+      short: "M24 46C20 12 80 12 76 46 70 34 60 30 44 32 34 33 27 38 24 46z",
+      cropped: "M26 40C26 14 74 14 74 40 68 27 32 27 26 40z",
+      curly: "M22 44C12 34 20 22 28 23 30 11 44 9 50 15 58 8 72 12 73 23 82 23 88 36 78 44 74 32 64 34 58 31 46 36 30 32 22 44z",
+      long: "M24 50C20 8 80 8 76 50 74 36 62 32 52 24 44 34 28 36 24 50z",
+      bun: "M25 44C22 12 78 12 75 44 68 28 32 28 25 44z"
+    }[style], eye = (x) => `<circle cx="${x}" cy="50" r="3.2" fill="${INK}"/>`, frames2 = glasses ? `<g fill="#fff" fill-opacity="0.35" stroke="${INK}" stroke-width="2.4"><circle cx="39" cy="50" r="8.5"/><circle cx="61" cy="50" r="8.5"/><path d="M47.5 49h5" fill="none"/></g>` : "";
+    return `<svg class="face" viewBox="0 0 100 100" aria-hidden="true">${behind}<path d="M12 100c2-20 18-25 38-25s36 5 38 25z" fill="${clothes}"/><path d="M42 66h16v12c0 8-16 8-16 0z" fill="${skin}"/><path d="M42 72c5 5 11 5 16 0v4c-5 5-11 5-16 0z" fill="${INK}" fill-opacity="0.18"/><ellipse cx="50" cy="48" rx="25" ry="27" fill="${skin}"/><path d="${top}" fill="${hair}"/>${frames2}${eye(39)}${eye(61)}<path d="M50 53c-3 5-2 7 1 7M43 65c4 4 10 4 14 0" stroke="${INK}" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>`;
+  }
+  function throughLayers(color, layers) {
+    let mixed = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+    for (const [r, g, b, opacity] of layers)
+      mixed = mixed.map((part, i) => part + ([r, g, b][i] - part) * opacity);
+    return `rgb(${mixed.map(Math.round).join(",")})`;
+  }
+  function drawFromAbove(g, { x, y, facing }, look2, layers, chosen2) {
+    const shape = (color, ellipses) => {
+      g.fillStyle = throughLayers(color, layers);
+      for (const [cx, cy, rx, ry] of ellipses) {
+        g.beginPath();
+        g.ellipse(cx, cy, rx, ry, 0, 0, 7);
+        g.fill();
+        g.stroke();
+      }
+    };
+    g.save();
+    g.translate(x, y);
+    if (chosen2) {
+      g.strokeStyle = "#fff";
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(0, 0, 21, 0, 7);
+      g.stroke();
+    }
+    g.rotate(facing + Math.PI / 2);
+    g.strokeStyle = throughLayers("#14110e", layers);
+    g.lineWidth = 1.4;
+    shape(look2.clothes, [[0, 0, 14, 8]]);
+    if (look2.style === "long") shape(look2.hair, [[0, 6, 5.5, 6]]);
+    shape(look2.skin, [[0, 1, 6, 6]]);
+    g.lineWidth = 0.8;
+    shape(
+      look2.hair,
+      {
+        short: [[0, 2.5, 5, 4.6]],
+        cropped: [[0, 3, 4.5, 4.5]],
+        curly: [[0, 2.5, 6.4, 5.4]],
+        long: [[0, 2.5, 5.4, 4.8]],
+        bun: [
+          [0, 2.5, 5, 4.6],
+          [0, 8, 2.8, 2.8]
+        ]
+      }[look2.style]
+    );
+    g.restore();
   }
 
   // src/loans.js
@@ -12507,6 +12696,12 @@ dialog .log {
         person,
         name: person.name,
         age: person.age0,
+        // random numbers of their own, so that looks change nothing else in the game
+        look: makeLook(
+          randomFrom(seed * 101 + peopleSeen),
+          person.age0,
+          [...applicants, ...staff].map(({ look: look2 }) => look2.clothes)
+        ),
         claim,
         truth,
         known: null,
@@ -12622,6 +12817,10 @@ dialog .log {
         opens: next
       };
     }
+    function noteBowl({ doing, today: today2 }) {
+      if (!doing || !today2) return;
+      if (doing.fills && lastFilled(doing.fills) >= doing.began) today2.feed++;
+    }
     function work(worker) {
       const { person, doing } = worker, watchSteps = RULES.watchHours * STEPS_PER_HOUR;
       if (doing?.cat) {
@@ -12638,13 +12837,17 @@ dialog .log {
         } else if (isFree(person)) {
           lastChecked.set(doing.cat.id, steps);
           checked.push({ cat: doing.cat, eye: worker.eye });
+          if (worker.today) worker.today.watch++;
           worker.doing = null;
         } else return;
       } else if (!isFree(person)) return;
       if (doing?.opens) {
         traps.open(doing.opens, today());
+        if (worker.today) worker.today.trap++;
         worker.minding = true;
       }
+      noteBowl(worker);
+      if (doing?.job === "guard" && worker.today) worker.today.guard += RULES.watchHours;
       worker.doing = null;
       const next = chooseJob(worker);
       if (!next) return standStill(person, watchSteps / 2);
@@ -12655,6 +12858,8 @@ dialog .log {
         why,
         opens,
         guards: fills ? null : bowl,
+        fills: fills ? bowl : null,
+        began: stepNow(),
         until: steps + watchSteps * 6
       };
       sendTo(
@@ -12671,6 +12876,7 @@ dialog .log {
     }
     function endShift(employee) {
       leaveTraps(employee);
+      noteBowl(employee);
       employee.working = false;
       employee.doing = null;
       sendHome(employee.person);
@@ -12683,6 +12889,19 @@ dialog .log {
     }
     function startShift(employee, shift) {
       employee.shift = shift;
+      employee.stayedAway = false;
+      const today2 = {
+        day: today(),
+        came: false,
+        wet: isWet(),
+        portion: 1,
+        feed: 0,
+        watch: 0,
+        guard: 0,
+        trap: 0
+      };
+      employee.today = today2;
+      employee.history.push(today2);
       if (employee.owed && money >= employee.owed) {
         payWages(employee.owed);
         employee.owed = employee.unpaidDays = 0;
@@ -12696,13 +12915,17 @@ dialog .log {
       }
       if (random() >= chanceToCome(employee.person)) {
         employee.missed++;
+        employee.stayedAway = true;
         tell(PROGRAM.missed(employee.name), "office");
         return;
       }
       employee.came++;
       employee.working = true;
+      employee.since = Math.floor(hourNow() + 1e-6);
+      news.push({ text: PROGRAM.arrived(employee.name), place: "office", arrived: employee });
       const { food, eye } = employee.truth;
       employee.portion = (1 + food / 100) * (1 + between(-1, 1) * RULES.miscount * (1 - eye));
+      Object.assign(today2, { came: true, portion: employee.portion });
       goOut(employee.person);
     }
     function remove(employee) {
@@ -12710,8 +12933,9 @@ dialog .log {
       letGo(employee.person);
       staff.splice(staff.indexOf(employee), 1);
     }
+    const hoursInto = ({ from }) => (hourNow() - from + 24) % 24;
     function moveOn(employee) {
-      const hour = hourNow(), into = (hour - employee.from + 24) % 24, shift = Math.floor((steps / STEPS_PER_HOUR - into) / 24 + 1e-9) + 1, onShift = into < employee.hours;
+      const hour = hourNow(), into = hoursInto(employee), shift = Math.floor((steps / STEPS_PER_HOUR - into) / 24 + 1e-9) + 1, onShift = into < employee.hours;
       if (employee.working) {
         if (!onShift) return endShift(employee);
         if (!isOut(employee.person)) goOut(employee.person);
@@ -13090,9 +13314,12 @@ dialog .log {
           missed: 0,
           working: false,
           shift: 0,
+          since: 0,
+          stayedAway: false,
           earned: 0,
           owed: 0,
-          unpaidDays: 0
+          unpaidDays: 0,
+          history: []
         });
         tell(PROGRAM.hired(applicant.name, startsDay), "office");
       },
@@ -13114,6 +13341,16 @@ dialog .log {
         employee.hours = Math.max(1, Math.min(RULES.mostHours, hours));
       },
       // Moves a job one place up someone's list.
+      // Why someone is or is not at work now.
+      /**
+       * @param {Employee} employee
+       * @returns {Attendance}
+       */
+      attendance(employee) {
+        if (employee.working) return "working";
+        if (employee.owed) return "unpaid";
+        return employee.stayedAway && hoursInto(employee) < employee.hours ? "missed" : "off";
+      },
       /**
        * @param {Employee} employee
        * @param {Job} job
@@ -15592,6 +15829,7 @@ dialog .log {
   var STEP_BUDGET_MS = 26;
   var CLICK_RANGE = 26;
   var NOTE_MS = 8e3;
+  var ARRIVED_MS = 3e3;
   var MOST_NOTES = 3;
   var $2 = (id) => document.getElementById(id);
   var map2 = $2("map");
@@ -15599,6 +15837,7 @@ dialog .log {
   var stories;
   var program;
   var viewed;
+  var chosen = null;
   var placing = null;
   var people = 0;
   var balanced = true;
@@ -15656,19 +15895,22 @@ dialog .log {
     if (stepsOwed > speed * 15) stepsOwed = 0;
   }
   function tellNews() {
-    for (const { text, place: place2 } of program.collectNews()) {
-      stories.announce(text);
+    for (const { text, place: place2, arrived: arrived2 } of program.collectNews()) {
+      if (!arrived2) stories.announce(text);
       const note = document.createElement("button");
       note.type = "button";
-      note.textContent = text;
+      note.innerHTML = `${arrived2 ? faceOf(arrived2.look) : ""}${escapeHtml(text)}`;
+      note.className = arrived2 ? "arrived" : "";
       note.onclick = () => {
         note.remove();
+        if (program.staff.includes(arrived2)) return showEmployee(arrived2);
         showTab(place2);
         showPanels();
       };
       $2("notes").append(note);
-      setTimeout(() => note.remove(), NOTE_MS);
-      while ($2("notes").children.length > MOST_NOTES) $2("notes").firstChild.remove();
+      setTimeout(() => note.remove(), arrived2 ? ARRIVED_MS : NOTE_MS);
+      while ($2("notes").children.length > MOST_NOTES)
+        ($2("notes").querySelector(".arrived") ?? $2("notes").firstChild).remove();
     }
   }
   $2("idle").onclick = () => showTab("program");
@@ -15679,12 +15921,33 @@ dialog .log {
     lastFrame = now;
     if (running) advance(elapsed);
     draw();
+    drawStaff();
     placeTags();
     showMarks();
     if (++frames % 8 === 0) {
       seasonRepaint();
       showPanels();
     }
+  }
+  function drawStaff() {
+    const layers = layersOverMap(), pen = map2.getContext("2d");
+    for (const employee of program.staff)
+      if (isOut(employee.person))
+        drawFromAbove(
+          pen,
+          { ...positionOf(employee.person), facing: facingOf(employee.person) },
+          employee.look,
+          layers,
+          employee === chosen && !$2("office").hidden
+        );
+  }
+  function showEmployee(employee) {
+    chosen = employee;
+    opened.add(employee.name);
+    view2(null);
+    showTab("office");
+    showPanels();
+    document.querySelector(`[data-person="${program.staff.indexOf(employee)}"]`).scrollIntoView({ block: "start" });
   }
   function placeTags() {
     const office = officeAt();
@@ -15752,13 +16015,18 @@ dialog .log {
   map2.addEventListener("click", (event) => {
     const scale2 = mapWidth() / map2.clientWidth, box = map2.getBoundingClientRect(), x = (event.clientX - box.left) * scale2, y = (event.clientY - box.top) * scale2;
     if (placing) return over || putDown(x, y);
+    let nearest = null, distance = CLICK_RANGE;
+    const consider = (thing, body) => {
+      const at = positionOf(body), away = Math.hypot(at.x - x, at.y - y);
+      if (away < distance) [nearest, distance] = [thing, away];
+    };
+    for (const employee2 of program.staff)
+      if (isOut(employee2.person)) consider(employee2, employee2.person);
+    const employee = nearest;
+    for (const cat of livingCats()) if (!cat.held) consider(cat, cat);
+    if (employee && nearest === employee) return showEmployee(employee);
     const office = officeAt();
     if (Math.abs(x - office.x) < 72 && Math.abs(y - office.y) < 46) return showTab("office");
-    let nearest = null, distance = CLICK_RANGE;
-    for (const cat of livingCats()) {
-      const at = positionOf(cat), away = Math.hypot(at.x - x, at.y - y);
-      if (away < distance && !cat.held) [nearest, distance] = [cat, away];
-    }
     if (nearest) return view2(stories.lifeOf(nearest.id));
     const home = program.neighbors.residents.findIndex(
       ({ neighbor }) => Math.hypot(neighbor.x - x, neighbor.y - y) < CLICK_RANGE
@@ -15828,7 +16096,7 @@ dialog .log {
   ).join("") : `<p class="known">${PANEL.notMet}</p>`);
   function applicantHtml(applicant, i) {
     const who = `data-applicant="${i}"`, { name, age, known } = applicant;
-    return `<div class="person"><h3>${escapeHtml(name)}, ${age}</h3>${knownHtml(applicant)}${choice(
+    return `<div class="person"><div class="name">${faceOf(applicant.look)}<h3>${escapeHtml(name)}, ${age}</h3></div>${knownHtml(applicant)}${choice(
       "interview",
       known ? "Interview again" : "Interview",
       `${plural(TASK_DAYS.interview, "day")}${known ? ", to know more exactly" : ""}`,
@@ -15836,11 +16104,19 @@ dialog .log {
       who
     )}${choice("hire", `Hire ${name}`, dollars2(RULES.hireCost), program.loans.collectors || program.money < RULES.hireCost, who)}${choice("dismiss", "Turn down", "free", false, who)}</div>`;
   }
+  var shownHtml = ({ history }) => history.length ? `<h4>${PANEL.soFar}</h4>${PANEL.shown(history).map((text) => `<p>${text}</p>`).join("")}` : "";
+  function historyHtml({ history }) {
+    if (!history.length) return "";
+    const days = history.slice(-3).reverse().map(
+      (workDay) => `<li><span>${workDay.day === today() ? PANEL.today : `Day ${workDay.day}`}</span>${PANEL.workDay(workDay)}</li>`
+    );
+    return `<h4>${PANEL.lastDays}</h4><ol class="log">${days.join("")}</ol>`;
+  }
   function employeeHtml(employee, i) {
     const who = `data-employee="${i}"`, { name, age, from, hours, jobs, came, missed, startsDay } = employee, list2 = jobs.map(
       (job, rank) => `<li><span>${rank ? rank === jobs.length - 1 ? "Last" : "Then" : "First"}</span>${PANEL.jobs[job]}${rank ? `<button type="button" data-do="raise" data-job="${job}" ${who} aria-label="${PANEL.jobs[job]}: more important">↑</button>` : ""}</li>`
     ).join("");
-    return `<div class="person"><h3>${escapeHtml(name)}, ${age}</h3><p data-doing="${i}"></p><p>${PANEL.record(came, missed, startsDay)} ${dollars2(wageFor(from, hours))} a day.</p>${stepper("from", "Starts at", clock(from), who)}${stepper("hours", `Works until ${clock((from + hours) % 24)}`, plural(hours, "hour"), who)}<ol class="jobs">${list2}</ol>${choice("trapping", jobs.includes("trap") ? "Stop trapping cats" : "Also trap cats", "", false, who)}<details data-known="${escapeHtml(name)}" ${opened.has(name) ? "open" : ""}><summary>What you know about ${escapeHtml(name)}</summary>${knownHtml(employee)}</details>${choice("letGo", `Let ${name} go`, "free", false, who)}</div>`;
+    return `<div class="person${employee === chosen ? " chosen" : ""}" data-person="${i}"><div class="name">${faceOf(employee.look)}<div><h3>${escapeHtml(name)}, ${age}</h3><p data-doing="${i}"></p></div></div><p>${PANEL.record(came, missed, startsDay)} ${dollars2(wageFor(from, hours))} a day.</p>${shownHtml(employee)}<h4>${PANEL.priorities}</h4><p class="known">${PANEL.prioritiesMean}</p><ol class="jobs">${list2}</ol>${choice("trapping", jobs.includes("trap") ? "Stop trapping cats" : "Also trap cats", "", false, who)}<h4>${PANEL.workHours}</h4>${stepper("from", "Starts at", clock(from), who)}${stepper("hours", `Works until ${clock((from + hours) % 24)}`, plural(hours, "hour"), who)}${historyHtml(employee)}<details data-known="${escapeHtml(name)}" ${opened.has(name) ? "open" : ""}><summary>What you know about ${escapeHtml(name)}</summary>${knownHtml(employee)}</details>${choice("letGo", `Let ${name} go`, "free", false, who)}</div>`;
   }
   var opened = /* @__PURE__ */ new Set();
   for (const id of ["office", "program"])
@@ -16024,7 +16300,7 @@ dialog .log {
     shownProgram = put($2("program"), programHtml(), shownProgram);
     shownOffice = put($2("office"), officeHtml(), shownOffice);
     program.staff.forEach((employee, i) => {
-      const cat = employee.doing?.cat, text = staffDoing(employee, cat && stories.nameOf(cat.id)), line = document.querySelector(`[data-doing="${i}"]`);
+      const cat = employee.doing?.cat, text = staffDoing(employee, program.attendance(employee), cat && stories.nameOf(cat.id)), line = document.querySelector(`[data-doing="${i}"]`);
       if (line.textContent !== text) line.textContent = text;
     });
     const waiting = program.applicants.length;

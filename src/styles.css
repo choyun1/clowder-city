@@ -290,11 +290,46 @@ aside {
   cursor: default;
 }
 .person {
+  scroll-margin-top: 14px;
   margin: 10px 0 24px;
 }
 .person h3 {
   margin: 0;
   font-size: 18px;
+}
+.person.chosen .face {
+  outline: 3px solid var(--marmalade);
+}
+.person h4 {
+  margin: 14px 0 0;
+  font-size: 16px;
+}
+.name {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.name + p {
+  margin-top: 8px;
+}
+.name p {
+  margin: 2px 0 0;
+}
+.face {
+  flex: none;
+  width: 72px;
+  border-radius: 14px;
+  background: var(--blush);
+}
+#notes .arrived {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 5px 14px 5px 6px;
+}
+#notes .face {
+  width: 34px;
+  border-radius: 8px;
 }
 .stepper {
   display: flex;

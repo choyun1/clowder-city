@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as colony from '../src/colony.js';
 import * as say from '../src/messages.js';
+import { makeLook, throughLayers } from '../src/people-looks.js';
 import { createProgram, wageFor, RULES, SCALES, BALANCE } from '../src/program.js';
 
 const SEED = 1002;
@@ -282,4 +283,64 @@ test('in a balanced game the first applicants are equally good, in different way
       reliable.push(reliability);
     }
   }
+});
+
+test('looks come with the person, differ in clothes, and do not follow what someone is like', () => {
+  const looks = people => {
+    colony.startColony(SEED);
+    return createProgram(SEED, { people }).applicants.map(({ look }) => look);
+  };
+  assert.deepEqual(looks(4), looks(4));
+  assert.notDeepEqual(looks(4), looks(5));
+  for (let people = 0; people < 30; people++)
+    assert.equal(new Set(looks(people).map(({ clothes }) => clothes)).size, 3);
+  const random = colony.randomFrom(1),
+    isGray = ({ hair }) => ['#a9a6a8', '#d8d5d3'].includes(hair);
+  for (let i = 0; i < 200; i++) {
+    assert.ok(!isGray(makeLook(random, 30)));
+    assert.ok(isGray(makeLook(random, 75)));
+  }
+  assert.equal(throughLayers('#ffffff', [[0, 0, 0, 0.5]]), 'rgb(128,128,128)');
+});
+
+test('the program says who came to work, and why someone is not there', () => {
+  const program = newGame(),
+    employee = hireSteady(program);
+  assert.equal(program.attendance(employee), 'off');
+  const seen = new Set(),
+    arrivals = [];
+  runDays(program, 2, () => {
+    seen.add(program.attendance(employee));
+    arrivals.push(...program.collectNews().filter(({ arrived }) => arrived));
+  });
+  assert.deepEqual([...seen], ['off', 'working']);
+  assert.equal(arrivals.length, employee.came);
+  assert.ok(arrivals.length && arrivals.every(({ arrived }) => arrived === employee));
+  assert.equal(employee.since, RULES.firstHour);
+  employee.person.rel = -1; // never comes again
+  const missedAt = [];
+  runDays(program, 1, () => {
+    if (program.attendance(employee) === 'missed') missedAt.push(colony.hourNow());
+  });
+  const hours = (missedAt.length / colony.STEPS_PER_HOUR).toFixed(1);
+  assert.equal(hours, '8.0', 'only during the hours they should have worked');
+});
+
+test('the card lists what someone did, and their missed days and food show how they work', () => {
+  const program = newGame(),
+    employee = hireSteady(program, { food: -20 });
+  runDays(program, 6);
+  const { history } = employee;
+  assert.equal(history.filter(({ came }) => came).length, employee.came);
+  assert.equal(history[0].day, 2);
+  assert.ok(history[0].feed > 0 && history[0].feed <= colony.bowlCount());
+  assert.match(say.PANEL.workDay(history[0]), /^Filled \d+ bowls/);
+  assert.ok(say.PANEL.shown(history).some(text => /about 20% less than/.test(text)));
+  employee.person.rel = -1; // never comes again
+  runDays(program, 2);
+  assert.equal(history.filter(({ came }) => !came).length, employee.missed);
+  assert.match(say.PANEL.workDay(history.at(-1)), /^Did not come/);
+  const text = say.PANEL.shown(history).join(' ');
+  const missed = [...text.matchAll(/missed (\d+) of/g)].reduce((sum, [, n]) => sum + Number(n), 0);
+  assert.equal(missed, employee.missed);
 });

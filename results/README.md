@@ -22,5 +22,6 @@ lines of the file were not repeated.
 | `applicants-play-2026-12-30.jsonl` | `tools/play-check.mjs` | `c6695aa` | Same: 1 of 24 |
 | `loans-with-neighbors-2026-12-30.jsonl` | `tools/play-check.mjs` | `c315845` | Not repeated |
 | `nursing-check-2026-12-30.jsonl` | `tools/nursing-check.mjs` | `"fix":"before"`: `898df5f`, with the script copied in; `"after"`: the commit that added this file | Same: 1 of 8 |
+| `trap-fear-check-2026-12-30.jsonl` | `tools/trap-fear-check.mjs` | the commit that added this file | Not repeated |
 
 The 14-day runs were probably made with an earlier, unsaved version of the script. That is a guess. Use the repeat instead.

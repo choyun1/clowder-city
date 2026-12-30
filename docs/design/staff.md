@@ -259,3 +259,30 @@ Every game used to have the same applicants. Cho asked for random ones, and for 
 - **A balanced start is also a bit easier,** since nobody in it misses more than 2.5 days in 10.
 - The first try, with reliability counting double and no lower limit, still made reliable people the better choice, so it was changed.
 - One street, one game per person. The points are guesses.
+
+## Faces, clicks and arrivals (2026-12-30)
+
+Cho could not find where to set staff priorities, and asked to click on staff, to be told when they show up, and for portraits that match the people on the map. None of this changes how
+staff or cats behave.
+
+- **Faces.** Every applicant has a drawn face: skin, hair, sometimes glasses, and clothes. They come from random numbers of their own, so they say nothing about someone's traits, and "Same people again"
+  brings the same faces back. Hair can be gray from age 40 and always is by 70; that rule is a guess. People who are there at the same time wear different colors.
+- **On the map,** staff have the same clothes, skin and hair as their portrait. The simulator draws everyone in the same green, so the game draws its staff again on top, darkened at night and in rain
+  as the simulator does it. You stay green.
+- **A click on someone on the map** opens their card in the Office tab and puts a ring around them.
+- **"Priorities"** is now written above the list of jobs, with a line on what the order means.
+- **"Amir came to work."** shows in the corner for 3 seconds. It is not kept in the "On the street" list, because two people over 56 days would fill it. Their card says "At work since 9 am",
+  "Not at work. Starts at 9 am", "Did not come today" or "They are waiting to be paid".
+
+## A fuller card (2026-12-30)
+
+Cho asked that a click on someone shows what they are doing, their history, what is known about how they work, and their priorities. The card now has, from the top:
+
+- what they are doing now, how many days they came, and their pay;
+- **"Their work so far":** days missed when it was dry and when it was wet, and from their fifth day of filling bowls, how much food they put out against what you asked for, to the nearest 5%. These are counted from what they
+  did, so they get better with time. They are separate from the interview, whose ranges stay as they are;
+- **priorities,** then work hours;
+- **"Their last days":** what they finished on each of the last three days they were due, such as "Filled 2 bowls and checked on cats 3 times.";
+- what they said and what interviews showed. It is open when you come from the map.
+
+How observant someone is and which work they like are not shown this way.

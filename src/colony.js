@@ -10,6 +10,7 @@ import { step } from '../vendor/cat-colony-sim/src/sim/step.js';
 import {
   seas,
   night,
+  nightStart,
   dayNumber,
   wetNow,
   seasonValue,
@@ -81,6 +82,7 @@ export function startColony(seed) {
   catsSeen = new Map();
   filledOn = new Map();
   filledAt = new Map();
+  caughtAt = new Map();
   stolen = 0;
   lureRandom = mulberry(seed + 9);
 }
@@ -405,6 +407,24 @@ export const tellDrawingSpeed = speed => setSpdIx(speed >= 8 ? 3 : speed >= 3 ? 
 /** @param {Cat} cat */
 export const outlineOnMap = cat => setSEL(cat);
 
+// What the simulator lays over the whole map for rain and for the dark, after it
+// draws people: the page draws its own people on top and has to do the same to
+// them. The numbers are those of its draw.js. Its faint tint for the season is left out.
+/** @returns {Layer[]} */
+export function layersOverMap() {
+  const share = (S.tick % DAY) / DAY,
+    dusk = nightStart() - 0.07,
+    dark = share < 0.92 ? (share - dusk) / 0.1 : 1 - (share - 0.92) / 0.08,
+    /** @type {Layer[]} */
+    layers = [[8, 14, 40, 0.5 * Math.max(0, Math.min(1, dark))]];
+  if (S.wet > 0.05) layers.unshift([40, 52, 70, 0.28 * S.wet]);
+  return layers;
+}
+// whether it is raining or snowing enough to notice
+export const isWet = () => wetNow() > 0.05;
+/** @param {Caretaker} person */
+export const facingOf = person => person.h || 0;
+
 // ---------- neighbors ----------
 // The simulator works out how annoyed each neighbor is. What happens when one
 // has had enough is up to the game (neighbors.js), so the simulator is kept from
@@ -489,14 +509,33 @@ function lureToTraps() {
       cat.dec = 60; // steps before it thinks again, enough to walk there
     }
 }
-// In the simulator a cat that was caught once never enters a trap again. A
-// nursing mother is let go unspayed, so she would have kittens for the rest of
-// her life. Trapping guides say to try again when the kittens are weaned, so
-// from then on she can be caught like any other cat. She is the only kind of cat
-// that leaves a trap unneutered and stays on the street.
+// In the simulator a cat that was caught once never enters a trap again. Real
+// cats do: trappers are told to expect neutered ones, and in one study about half
+// of the cats were caught again (docs/design/traps-and-neighbors.md). Here fear of
+// traps lasts longer the more careful a cat is. That personality matters is
+// plausible, but no study of cats was found; all three numbers are guesses.
+export const FEAR = {
+  least: 5, // days, for the boldest cat
+  perCaution: 40, // more days for a caution of 1
+  never: 0.8, // cats more careful than this never go in again
+};
+/** @param {number} caution 0 to 1 */
+export const daysOfFear = caution =>
+  caution > FEAR.never ? Infinity : FEAR.least + FEAR.perCaution * caution;
+/** @type {Map<number, number>} */
+let caughtAt = new Map(); // by cat id, the step from which it has been afraid of traps
+// A nursing mother is let go unspayed, so she would have kittens for the rest of
+// her life if she stayed away. Trapping guides say to try again when the kittens
+// are weaned, so from then on she can be caught, whatever her personality.
 function forgetTraps() {
-  for (const cat of S.cats)
-    if (cat.trapShy && !cat.neut && !cat.inTrap && !hasUnweaned(cat)) cat.trapShy = false;
+  for (const cat of S.cats) {
+    if (!cat.trapShy || cat.inTrap) continue;
+    if (!caughtAt.has(cat.id)) caughtAt.set(cat.id, S.tick);
+    const days = (S.tick - /** @type {number} */ (caughtAt.get(cat.id))) / DAY;
+    if (cat.neut ? days < daysOfFear(cat.tr.cau) : hasUnweaned(cat)) continue;
+    cat.trapShy = false;
+    caughtAt.delete(cat.id);
+  }
 }
 const HUNGRY = 85; // energy, of 100; the simulator's own limit for traps
 // Whether a trap is open close enough to this bowl for cats to smell both.

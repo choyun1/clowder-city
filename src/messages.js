@@ -127,7 +127,7 @@ export const EVENTS = {
   kit: { news: true, known: true },
   lostkits: { known: true },
   tnr: { known: true, news: true, text: () => 'Was neutered and vaccinated, and is back.' },
-  retrap: { known: true, text: () => 'Walked into a trap again and was let go.' },
+  retrap: { known: true, news: true, text: () => 'Walked into a trap again and was let go.' },
   acrel: {
     known: true,
     news: true,
@@ -308,6 +308,8 @@ export const PROGRAM = {
   /** @param {string} name */
   letGo: name => `You let ${name} go.`,
   /** @param {string} name */
+  arrived: name => `${name} came to work.`,
+  /** @param {string} name */
   missed: name => `${name} did not come today.`,
   /** @param {string} name */
   unpaid: name => `There was no money to pay ${name} today.`,
@@ -399,12 +401,58 @@ export const PANEL = {
   notMet: 'You have not talked with them yet.',
   noStaff: 'Nobody works for you yet.',
   noApplicants: 'Nobody right now.',
+  priorities: 'Priorities',
+  prioritiesMean:
+    'The job at the top usually comes first. They may still take another one that is close by, or that they like better.',
   /** @type {Record<Job, string>} */
   jobs: {
     feed: 'Fill the bowls',
     watch: 'Check on cats',
     guard: 'Guard the bowls at night',
     trap: 'Trap cats',
+  },
+  soFar: 'Their work so far',
+  workHours: 'Work hours',
+  lastDays: 'Their last days',
+  today: 'Today',
+  /**
+   * What someone did on a day, from the jobs they finished.
+   * @param {WorkDay} workDay
+   */
+  workDay({ came, wet, feed, watch, guard, trap }) {
+    if (!came) return wet ? 'Did not come. It was wet out.' : 'Did not come.';
+    const count = (/** @type {number} */ number, /** @type {string} */ word) =>
+        `${number} ${word}${number === 1 ? '' : 's'}`,
+      done = [
+        feed && `filled ${count(feed, 'bowl')}`,
+        watch && `checked on cats ${watch === 1 ? 'once' : `${watch} times`}`,
+        guard && `guarded bowls for ${count(guard, 'hour')}`,
+        trap && `opened ${count(trap, 'trap')}`,
+      ].filter(Boolean),
+      last = done.pop();
+    if (!last) return 'Came, but finished nothing.';
+    return `${cap(done.length ? `${done.join(', ')} and ${last}` : String(last))}.`;
+  },
+  /**
+   * What their work has shown so far.
+   * @param {WorkDay[]} history
+   */
+  shown(history) {
+    const missed = (/** @type {boolean} */ wet) => {
+        const days = history.filter(day => day.wet === wet),
+          away = days.filter(day => !day.came).length;
+        return days.length ? `${wet ? 'Wet' : 'Dry'} days: missed ${away} of ${days.length}.` : '';
+      },
+      fed = history.filter(({ feed }) => feed),
+      percent =
+        Math.round(
+          (fed.reduce((sum, { portion }) => sum + portion - 1, 0) / (fed.length || 1)) * 20,
+        ) * 5,
+      food =
+        fed.length < 5
+          ? ''
+          : `Food put out: ${percent ? `about ${Math.abs(percent)}% ${percent < 0 ? 'less' : 'more'} than` : 'about as much as'} you asked for.`;
+    return [missed(false), missed(true), food].filter(Boolean);
   },
   /**
    * @param {number} came
@@ -433,7 +481,7 @@ export const PANEL = {
 // What the player reads about the street: traps, bowls and neighbors.
 export const STREET = {
   traps:
-    'Hungry cats walk into traps, so trap before the bowls are filled. A cat caught once never goes in again. Someone at the office needs trapping on their list, or do it yourself.',
+    'Hungry cats walk into traps, so trap before the bowls are filled. A cat that was caught stays away from traps for a while, and some never go in again. When a neutered cat walks in, it is let go for free, but nothing else goes into that trap for the day. Someone at the office needs trapping on their list, or do it yourself.',
   /**
    * @param {number} count
    * @param {number} price
@@ -488,14 +536,19 @@ export const LOANS = {
   status: ({ owed, due, coming, comes, missed }) =>
     `${dollars(owed)} ${missed > 1 ? `left. Half of your donations and grants go to them, and collectors come after day ${due}` : `due on day ${due}`}.${coming ? ` The money comes on day ${comes}.` : ''}`,
 };
-// What a staff member is doing right now, and why if it is not their first job.
+// Whether a staff member is at work, what they are doing, and why if it is not
+// their first job.
 /**
  * @param {Employee} employee
+ * @param {Attendance} attendance
  * @param {string} catName
  */
-export function staffDoing({ working, doing }, catName) {
-  if (!working) return 'Not at work.';
-  if (!doing) return 'Nothing to do right now.';
+export function staffDoing({ doing, since, from }, attendance, catName) {
+  if (attendance === 'missed') return 'Did not come today.';
+  if (attendance === 'unpaid') return 'Not at work. They are waiting to be paid.';
+  if (attendance === 'off') return `Not at work. Starts at ${clock(from)}.`;
+  const here = `At work since ${clock(since)}.`;
+  if (!doing) return `${here} Nothing to do right now.`;
   const what = {
       feed: 'Filling a bowl',
       watch: `Checking on ${catName}`,
@@ -507,7 +560,7 @@ export function staffDoing({ working, doing }, catName) {
       likes: ', because they like it better',
       nothing: '',
     };
-  return `${what}${doing.why ? why[doing.why] : ''}.`;
+  return `${here} ${what}${doing.why ? why[doing.why] : ''}.`;
 }
 /** @param {number} hour 0 to 24 */
 export const clock = hour => `${hour % 12 || 12} ${hour % 24 < 12 ? 'am' : 'pm'}`;
