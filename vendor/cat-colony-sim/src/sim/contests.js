@@ -11,6 +11,7 @@ import { S } from './shared-state.js';
 import { tiredness, catName, logEvent, fightAbility, friend } from './cats.js';
 import { bite, desperation, WEAN_A, litterOf, bump, gain, hurt } from './disease-and-life-cycle.js';
 import { addNoise } from './people.js';
+import { stressEvent } from './stress.js';
 
 // how a cat's dealings with another have gone lately: positive if it has been winning, negative if losing (older results fade out)
 // Wins minus losses against that cat, faded linearly to 0 over 8 days
@@ -61,6 +62,7 @@ export const noteWin = (winner, loser, amount) => {
     if (loser.hs >= HARASS_THRESHOLD && !(/** @type {number} */ (loser.moveOffT) > S.tick))
       loser.pushedOut = winner;
   }
+  stressEvent(loser, amount >= 1 ? 'fight' : 'food');
   // a lost fight makes the loser avoid the winner for 2 days
   if (amount >= 1) loser.avoid = { id: winner.id, until: S.tick + 2 * DAY };
 };
@@ -81,7 +83,7 @@ export const familiar = (a, b) =>
 // A hawk-dove game. Each cat decides to escalate (hawk) or give way
 // (dove). No hawks: they share. One hawk: it takes the prize, unless two
 // or more doves gang up on it. Two or more hawks: they fight, the winner
-// takes the prize and each loser pays the cost (P.cost times the prize)
+// takes the prize, and each loser pays the cost (P.cost times the prize)
 // in injury.
 /**
  * @param {Cat[]} group
@@ -218,6 +220,7 @@ export function resolveContest(group, prize) {
             cat.dom += 0.5;
           });
           hurt(bully, fightCost, prize);
+          stressEvent(bully, 'fight');
           bully.dom -= 1;
           lose(fightCost);
           for (let i = 0; i < coalition.length; i++)
@@ -251,6 +254,7 @@ export function resolveContest(group, prize) {
           bully.dom += 1;
           coalition.forEach(cat => {
             hurt(cat, fightCost / coalition.length, prize);
+            stressEvent(cat, 'fight');
             cat.dom -= 0.7;
           });
           lose(fightCost);
@@ -298,7 +302,7 @@ export function resolveContest(group, prize) {
     }
   }
   // The winner takes the prize (+1 dominance). Each loser pays the cost in
-  // injury, may pass or catch FeLV by the bite, drops 1 in dominance and
+  // injury, may pass or catch FeLV by the bite, drops 1 in dominance, and
   // records a full loss.
   gain(winner, prize);
   winner.dom += 1;

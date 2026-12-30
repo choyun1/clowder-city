@@ -238,7 +238,7 @@ test('fear of traps lasts longer the more careful a cat is, and the most careful
     for (const bowl of colony.bowlsOut()) bowl.stock = Math.max(bowl.stock, 300); // nobody starves
   };
   // every other cat is bold; some die or move away, so many are followed
-  const cats = colony.livingCats(),
+  const cats = [...colony.livingCats()], // a copy: kittens born later are left out
     afraid = new Map(cats.map(cat => [cat, 0])),
     isBold = cat => cats.indexOf(cat) % 2 === 0;
   for (const cat of cats) {
