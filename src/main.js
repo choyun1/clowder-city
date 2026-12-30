@@ -10,7 +10,7 @@ import { LENDERS, toPayBack } from './loans.js';
 import { NEIGHBORS } from './neighbors.js';
 import { TRAPS } from './traps.js';
 import { portrait } from './portrait.js';
-import { faceOf, drawFromAbove } from './people-looks.js';
+import { faceOf, drawFromAbove, throughLayers } from './people-looks.js';
 import { bowlSign, isOnSign } from './bowl-sign.js';
 import { createMapView } from './map-view.js';
 import { draw } from '../vendor/cat-colony-sim/src/ui/draw.js';
@@ -99,6 +99,7 @@ function advance(elapsed) {
     stories.look(onlookers);
     animals.look(onlookers, stories.encounters, stories.nameOf);
     for (const { cat, eye } of program.collectChecked()) stories.checkedOn(cat, eye);
+    for (const { cat, eye, name } of program.collectPlayed()) stories.playedWith(cat, eye, name);
     tellNews();
     stepsOwed--;
     if (program.dismissed) return finish(say.CLOSING.dismissed);
@@ -203,6 +204,28 @@ function drawStaff() {
         layers,
         employee === chosen && open.name === 'staff',
       );
+  for (const { person, doing } of program.staff)
+    if (doing?.play && doing.near && colony.isOut(person)) drawToy(pen, person, doing.cat, layers);
+}
+// a feather on a string, held out to the cat someone is playing with
+function drawToy(pen, person, cat, layers) {
+  const from = colony.positionOf(person),
+    to = colony.positionOf(cat),
+    swing = frames * 0.25,
+    x = to.x + Math.cos(swing) * 9,
+    y = to.y - 6 + Math.sin(swing * 1.7) * 5;
+  pen.save();
+  pen.strokeStyle = throughLayers('#f4ead2', layers);
+  pen.lineWidth = 1.5;
+  pen.beginPath();
+  pen.moveTo(from.x, from.y);
+  pen.quadraticCurveTo((from.x + x) / 2, Math.min(from.y, y) - 14, x, y);
+  pen.stroke();
+  pen.fillStyle = throughLayers('#e8503f', layers);
+  pen.beginPath();
+  pen.ellipse(x, y, 5, 2.4, swing, 0, 7);
+  pen.fill();
+  pen.restore();
 }
 // Opens someone's card.
 function showEmployee(employee) {

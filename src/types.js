@@ -115,6 +115,7 @@
  * @typedef {object} Doing
  * @property {Job} job
  * @property {Cat | null} cat
+ * @property {boolean} [play] they are with the cat to play, not to check on it
  * @property {boolean} near whether they have come close enough to see the cat
  * @property {Bowl | null} guards the bowl they are guarding
  * @property {TrapPlace | null} opens the trap they are about to open
@@ -148,7 +149,8 @@
  * @property {boolean} wet it rained or snowed when their work began
  * @property {number} portion how much food they put out, as a share of what was asked
  * @property {number} feed bowls filled
- * @property {number} watch times they spent with a cat
+ * @property {number} watch cats they checked on
+ * @property {number} play times they played with a cat
  * @property {number} guard hours beside a bowl
  * @property {number} trap traps opened
  */

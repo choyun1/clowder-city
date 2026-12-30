@@ -13,11 +13,14 @@ const SIGHT = 160,
   LEAST_SEEN = 0.4,
   HEARD = 0.3; // chance that a noisy event nobody saw is heard
 // Attention adds up, and every FACT_COST of it one more thing is known:
-// following a cat takes about 4 days for each, someone checking on it 2 to 4 visits of half an hour.
+// following a cat takes about 4 days for each, someone checking on it 8 to 16 visits of 5 minutes.
 const FACT_COST = 20,
   FOLLOWING = 5 / colony.STEPS_PER_DAY, // attention a step
   EVENT_SEEN = 4,
-  CHECKED = 15; // for half an hour (watchHours in program.js), times the eye of whoever did it
+  // both times the eye of whoever did it, and by how long it takes (program.js)
+  CHECKED = 2.5,
+  PLAYED = 10,
+  OFTEN = 5; // times two have played together before it is news
 
 // The game's own random numbers, so that naming cats never changes what the
 // simulator does.
@@ -319,7 +322,7 @@ export function createStories(seed) {
       if (news.length > 80) news.pop();
     },
     look,
-    // Someone with this eye for cats has spent an hour with the cat.
+    // Someone with this eye for cats has looked the cat over.
     /**
      * @param {Cat} cat
      * @param {number} eye
@@ -327,6 +330,27 @@ export function createStories(seed) {
     checkedOn(cat, eye) {
       const life = lives.get(cat.id);
       if (life) life.attention += CHECKED * eye;
+    },
+    // Someone has played with the cat. The first thing that shows is how playful it is.
+    /**
+     * @param {Cat} cat
+     * @param {number} eye
+     * @param {string} name who played with it, or "you"
+     */
+    playedWith(cat, eye, name) {
+      const life = lives.get(cat.id);
+      if (!life) return;
+      const known = knownFacts(life).length,
+        place = life.facts.indexOf('play');
+      if (place >= known) life.facts.splice(known, 0, ...life.facts.splice(place, 1));
+      life.attention += PLAYED * eye;
+      const key = `played${name}`,
+        times = (life.met[key] = (life.met[key] || 0) + 1);
+      if (times === 1) remember(life, say.playedFirst(name));
+      if (times === OFTEN) {
+        remember(life, say.playedOften(name, life));
+        tell(life, `${life.name} ${say.playsOften(name)}`);
+      }
     },
     nameOf,
     lifeOf: (/** @type {number} */ id) => lives.get(id),

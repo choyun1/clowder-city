@@ -25,6 +25,7 @@ import {
   annoyanceTotal,
   complaintThreshold,
 } from '../vendor/cat-colony-sim/src/sim/people.js';
+import { tameTo } from '../vendor/cat-colony-sim/src/sim/trust.js';
 import { HUMAN_NAMES } from '../vendor/cat-colony-sim/src/sim/names.js';
 import { water, inRoad, crossesWater, route } from '../vendor/cat-colony-sim/src/sim/routing.js';
 import { nearestDry } from '../vendor/cat-colony-sim/src/sim/movement.js';
@@ -946,6 +947,33 @@ export const characterOf = cat => ({
   play: share(cat.tr.play / 0.6),
   senses: share((cat.tr.sen - 0.8) / 0.5),
 });
+// ---------- playing with people ----------
+// Cats that are up to something else, or worn out, are left alone.
+const FREE_TO_PLAY = ['wander', 'play', 'rest', 'perch', 'shade', 'shelter', 'bed', 'home'],
+  PLAY_ENERGY = 47; // just above 45, where the simulator ends a cat's play
+/** @param {Cat} cat */
+export const canPlay = cat =>
+  isAbout(cat) &&
+  !cat.sleep &&
+  !cat.nurseT &&
+  cat.E >= PLAY_ENERGY &&
+  (!cat.tgt || FREE_TO_PLAY.includes(cat.tgt.k));
+// How much a cat would like to play with this person, 0 to 1: how playful it is,
+// times how tame it is toward them, which grows as it comes to trust them.
+/**
+ * @param {Cat} cat
+ * @param {Caretaker} person
+ */
+export const playsWith = (cat, person) => characterOf(cat).play * share(tameTo(cat, person));
+// Keeps a cat playing for one more step, in the simulator's own way of playing:
+// it bats at spots around it. False once it has had enough.
+/** @param {Cat} cat */
+export function keepPlaying(cat) {
+  if (!canPlay(cat)) return false;
+  if (cat.tgt?.k !== 'play') cat.tgt = { k: 'play', x: cat.x, y: cat.y };
+  cat.pl = Math.max(cat.pl || 0, 2);
+  return true;
+}
 /** @param {Cat} cat */
 export const kittensInNest = cat =>
   litterOf(cat).filter(kitten => kitten.age < WEAN_A && !kitten.dead).length;

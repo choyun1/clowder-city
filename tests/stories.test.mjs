@@ -69,11 +69,11 @@ test('lists of names read well', () => {
   assert.equal(say.list(['Olive', 'Pip']), 'Olive and Pip');
   assert.equal(say.list(['Olive', 'Pip', 'Moss']), 'Olive, Pip, and Moss');
   assert.equal(say.list(['Olive', 'Pip', 'Moss', 'Fig']), 'Olive, Pip, and 2 others');
-  const day = { day: 1, came: true, wet: false, feed: 2, watch: 1, guard: 0, trap: 0 };
-  assert.equal(say.PANEL.workDay(day), 'Filled 2 bowls and checked on cats once.');
+  const day = { day: 1, came: true, wet: false, feed: 2, watch: 1, play: 0, guard: 0, trap: 0 };
+  assert.equal(say.PANEL.workDay(day), 'Filled 2 bowls and checked on 1 cat.');
   assert.equal(
     say.PANEL.workDay({ ...day, trap: 3 }),
-    'Filled 2 bowls, checked on cats once, and opened 3 traps.',
+    'Filled 2 bowls, checked on 1 cat, and opened 3 traps.',
   );
 });
 
@@ -102,8 +102,22 @@ test('you follow one cat at a time, and get to know it', () => {
   for (let step = 0; step < 4 * colony.STEPS_PER_DAY; step++) stories.look();
   assert.ok(stories.knownFacts(second).length >= 1);
   assert.equal(stories.knownFacts(first).length, 0);
-  stories.checkedOn(first.cat, 1);
-  assert.equal(stories.impressions(first).length, 0, 'half an hour is not enough');
+  for (let day = 1; day <= 7; day++) stories.checkedOn(first.cat, 1);
+  assert.equal(stories.impressions(first).length, 0, 'seven short checks are not enough');
   stories.checkedOn(first.cat, 1);
   assert.equal(stories.impressions(first).length, 1);
+});
+
+test('playing with a cat shows how playful it is, and is told once and again when it is often', () => {
+  colony.startColony(SEED);
+  const stories = createStories(SEED),
+    [life] = stories.allLives(),
+    told = () => life.story.filter(({ text }) => /Salma/.test(text)).length;
+  stories.playedWith(life.cat, 1, 'Salma');
+  assert.equal(told(), 1);
+  stories.playedWith(life.cat, 1, 'Salma');
+  assert.deepEqual(stories.knownFacts(life), ['play']);
+  for (let i = 0; i < 6; i++) stories.playedWith(life.cat, 1, 'Salma');
+  assert.equal(told(), 2);
+  assert.match(stories.news[0].text, /often plays with Salma now/);
 });

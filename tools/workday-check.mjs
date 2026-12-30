@@ -51,10 +51,11 @@ console.log(
         Number((count / colony.STEPS_PER_HOUR / employee.came).toFixed(1)),
       ]),
     ),
-    days: employee.history.map(({ day, feed, watch, trap: traps }) => ({
+    days: employee.history.map(({ day, feed, watch, play, trap: traps }) => ({
       day,
       feed,
       watch,
+      play,
       trap: traps,
     })),
   }),

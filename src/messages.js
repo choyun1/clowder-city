@@ -208,6 +208,16 @@ export const FACTS = {
  * @param {number} value 0 to 1
  */
 export const describeFact = (fact, value) => FACTS[fact][Math.min(2, Math.floor(value * 3))];
+// Someone on the staff, or "you", has played with a cat.
+/** @param {string} name */
+export const playedFirst = name => `Played with ${name}.`;
+/**
+ * @param {string} name
+ * @param {{ she: string }} pronouns
+ */
+export const playedOften = (name, { she }) => `${cap(she)} ${playsOften(name)}`;
+/** @param {string} name */
+export const playsOften = name => `often plays with ${name} now.`;
 export const NOTHING_KNOWN =
   "You don't know much about this cat yet. Follow it, or have someone check on the cats.";
 /**
@@ -552,13 +562,14 @@ export const PANEL = {
    * What someone did on a day, from the jobs they finished.
    * @param {WorkDay} workDay
    */
-  workDay({ came, wet, feed, watch, guard, trap }) {
+  workDay({ came, wet, feed, watch, play, guard, trap }) {
     if (!came) return wet ? 'Did not come. It was wet out.' : 'Did not come.';
     const count = (/** @type {number} */ number, /** @type {string} */ word) =>
         `${number} ${word}${number === 1 ? '' : 's'}`,
       done = [
         feed && `filled ${count(feed, 'bowl')}`,
-        watch && `checked on cats ${watch === 1 ? 'once' : `${watch} times`}`,
+        watch && `checked on ${count(watch, 'cat')}`,
+        play && `played with cats ${play === 1 ? 'once' : `${play} times`}`,
         guard && `guarded bowls for ${count(guard, 'hour')}`,
         trap && `opened ${count(trap, 'trap')}`,
       ].filter(Boolean),
@@ -689,7 +700,7 @@ export function staffShort({ doing, from }, attendance, catName) {
 const jobNow = (doing, catName) =>
   ({
     feed: 'Filling a bowl',
-    watch: `Checking on ${catName}`,
+    watch: `${doing.play ? 'Playing with' : 'Checking on'} ${catName}`,
     guard: 'Guarding a bowl',
     trap: doing.opens ? 'Going to open a trap' : 'Waiting near the traps',
   })[doing.job];
