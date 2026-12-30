@@ -6,6 +6,7 @@
 // be tuned by playing, unless it says otherwise.
 import * as colony from './colony.js';
 import * as say from './messages.js';
+import { makeLook } from './people-looks.js';
 import { createLoans, LATE, COLLECTORS } from './loans.js';
 import { createNeighbors } from './neighbors.js';
 import { createTraps, TRAPS } from './traps.js';
@@ -246,6 +247,12 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       person,
       name: person.name,
       age: person.age0,
+      // random numbers of their own, so that looks change nothing else in the game
+      look: makeLook(
+        colony.randomFrom(seed * 101 + peopleSeen),
+        person.age0,
+        [...applicants, ...staff].map(({ look }) => look.clothes),
+      ),
       claim,
       truth,
       known: null,
@@ -499,6 +506,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
    */
   function startShift(employee, shift) {
     employee.shift = shift;
+    employee.stayedAway = false;
     if (employee.owed && money >= employee.owed) {
       payWages(employee.owed);
       employee.owed = employee.unpaidDays = 0;
@@ -512,11 +520,14 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     }
     if (random() >= colony.chanceToCome(employee.person)) {
       employee.missed++;
+      employee.stayedAway = true;
       tell(say.PROGRAM.missed(employee.name), 'office');
       return;
     }
     employee.came++;
     employee.working = true;
+    employee.since = Math.floor(colony.hourNow() + 1e-6);
+    news.push({ text: say.PROGRAM.arrived(employee.name), place: 'office', arrived: employee });
     // how generous they are, and how well they judge how many cats there are
     const { food, eye } = employee.truth;
     employee.portion = (1 + food / 100) * (1 + between(-1, 1) * RULES.miscount * (1 - eye));
@@ -528,10 +539,12 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     colony.letGo(employee.person);
     staff.splice(staff.indexOf(employee), 1);
   }
+  // hours since their shift began, or would have
+  const hoursInto = (/** @type {Employee} */ { from }) => (colony.hourNow() - from + 24) % 24;
   /** @param {Employee} employee */
   function moveOn(employee) {
     const hour = colony.hourNow(),
-      into = (hour - employee.from + 24) % 24, // hours since their shift began
+      into = hoursInto(employee),
       // the day it began: the day changes at 6, not when they start
       shift = Math.floor((steps / colony.STEPS_PER_HOUR - into) / 24 + 1e-9) + 1,
       onShift = into < employee.hours;
@@ -968,6 +981,8 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
         missed: 0,
         working: false,
         shift: 0,
+        since: 0,
+        stayedAway: false,
         earned: 0,
         owed: 0,
         unpaidDays: 0,
@@ -992,6 +1007,16 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       employee.hours = Math.max(1, Math.min(RULES.mostHours, hours));
     },
     // Moves a job one place up someone's list.
+    // Why someone is or is not at work now.
+    /**
+     * @param {Employee} employee
+     * @returns {Attendance}
+     */
+    attendance(employee) {
+      if (employee.working) return 'working';
+      if (employee.owed) return 'unpaid';
+      return employee.stayedAway && hoursInto(employee) < employee.hours ? 'missed' : 'off';
+    },
     /**
      * @param {Employee} employee
      * @param {Job} job

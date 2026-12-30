@@ -9,6 +9,7 @@ import { LENDERS, toPayBack } from './loans.js';
 import { NEIGHBORS } from './neighbors.js';
 import { TRAPS } from './traps.js';
 import { portrait } from './portrait.js';
+import { faceOf, drawFromAbove } from './people-looks.js';
 import { draw } from '../vendor/cat-colony-sim/src/ui/draw.js';
 import { resize, seasonRepaint } from '../vendor/cat-colony-sim/src/ui/paint.js';
 
@@ -20,6 +21,7 @@ const FRAME_MS = 1000 / 30,
   STEP_BUDGET_MS = 26, // time a frame may spend running the colony before it draws
   CLICK_RANGE = 26, // px on the map
   NOTE_MS = 8000, // how long a note stays in the corner
+  ARRIVED_MS = 3000, // shorter, since someone arrives nearly every day
   MOST_NOTES = 3;
 
 const $ = id => document.getElementById(id);
@@ -28,6 +30,7 @@ const map = $('map'),
 let stories,
   program,
   viewed, // the life (stories.js) shown in the side panel, or null for the list of cats
+  chosen = null, // the staff member whose card was opened from the map; ringed there
   placing = null, // { trap }, { bowl: null } or { bowl }: what a click on the map puts down
   people = 0,
   balanced = true, // the first applicants are equally good; the player's choice
@@ -96,19 +99,23 @@ function advance(elapsed) {
 // What happens in the program is also a note for a few seconds. The clock
 // keeps running: noticing it is up to the player. A click opens the place it is about.
 function tellNews() {
-  for (const { text, place } of program.collectNews()) {
-    stories.announce(text);
+  for (const { text, place, arrived } of program.collectNews()) {
+    if (!arrived) stories.announce(text);
     const note = document.createElement('button');
     note.type = 'button';
-    note.textContent = text;
+    note.innerHTML = `${arrived ? faceOf(arrived.look) : ''}${escapeHtml(text)}`;
+    note.className = arrived ? 'arrived' : '';
     note.onclick = () => {
       note.remove();
+      if (program.staff.includes(arrived)) return showEmployee(arrived);
       showTab(place);
       showPanels();
     };
     $('notes').append(note);
-    setTimeout(() => note.remove(), NOTE_MS);
-    while ($('notes').children.length > MOST_NOTES) $('notes').firstChild.remove();
+    setTimeout(() => note.remove(), arrived ? ARRIVED_MS : NOTE_MS);
+    // arrivals make room first, so that they never push out something that matters
+    while ($('notes').children.length > MOST_NOTES)
+      ($('notes').querySelector('.arrived') ?? $('notes').firstChild).remove();
   }
 }
 $('idle').onclick = () => showTab('program');
@@ -120,6 +127,7 @@ function frame(now) {
   lastFrame = now;
   if (running) advance(elapsed);
   draw();
+  drawStaff();
   placeTags();
   showMarks();
   if (++frames % 8 === 0) {
@@ -129,6 +137,31 @@ function frame(now) {
 }
 
 // ---------- the map ----------
+// Staff look like their portraits. The simulator draws everyone the same, so
+// they are drawn again on top, on the canvas as it leaves it: in map px.
+function drawStaff() {
+  const layers = colony.layersOverMap(),
+    pen = map.getContext('2d');
+  for (const employee of program.staff)
+    if (colony.isOut(employee.person))
+      drawFromAbove(
+        pen,
+        { ...colony.positionOf(employee.person), facing: colony.facingOf(employee.person) },
+        employee.look,
+        layers,
+        employee === chosen && !$('office').hidden,
+      );
+}
+// Opens someone's card in the office.
+function showEmployee(employee) {
+  chosen = employee;
+  view(null); // no cat is outlined at the same time
+  showTab('office');
+  showPanels();
+  document
+    .querySelector(`[data-person="${program.staff.indexOf(employee)}"]`)
+    .scrollIntoView({ block: 'start' });
+}
 // the name of the cat the player follows, just above it
 function placeTags() {
   const office = colony.officeAt(); // over the word the simulator writes under the house
@@ -214,15 +247,21 @@ map.addEventListener('click', event => {
     x = (event.clientX - box.left) * scale,
     y = (event.clientY - box.top) * scale;
   if (placing) return over || putDown(x, y);
-  const office = colony.officeAt();
-  if (Math.abs(x - office.x) < 72 && Math.abs(y - office.y) < 46) return showTab('office');
   let nearest = null,
     distance = CLICK_RANGE;
-  for (const cat of colony.livingCats()) {
-    const at = colony.positionOf(cat),
+  const consider = (thing, body) => {
+    const at = colony.positionOf(body),
       away = Math.hypot(at.x - x, at.y - y);
-    if (away < distance && !cat.held) [nearest, distance] = [cat, away];
-  }
+    if (away < distance) [nearest, distance] = [thing, away];
+  };
+  // people first, since they come and go at the office door
+  for (const employee of program.staff)
+    if (colony.isOut(employee.person)) consider(employee, employee.person);
+  const employee = nearest;
+  for (const cat of colony.livingCats()) if (!cat.held) consider(cat, cat);
+  if (employee && nearest === employee) return showEmployee(employee);
+  const office = colony.officeAt();
+  if (Math.abs(x - office.x) < 72 && Math.abs(y - office.y) < 46) return showTab('office');
   if (nearest) return view(stories.lifeOf(nearest.id));
   const home = program.neighbors.residents.findIndex(
     ({ neighbor }) => Math.hypot(neighbor.x - x, neighbor.y - y) < CLICK_RANGE,
@@ -337,7 +376,7 @@ const knownHtml = ({ known, claim }) =>
 function applicantHtml(applicant, i) {
   const who = `data-applicant="${i}"`,
     { name, age, known } = applicant;
-  return `<div class="person"><h3>${escapeHtml(name)}, ${age}</h3>${knownHtml(applicant)}${choice(
+  return `<div class="person"><div class="name">${faceOf(applicant.look)}<h3>${escapeHtml(name)}, ${age}</h3></div>${knownHtml(applicant)}${choice(
     'interview',
     known ? 'Interview again' : 'Interview',
     `${plural(TASK_DAYS.interview, 'day')}${known ? ', to know more exactly' : ''}`,
@@ -355,7 +394,7 @@ function employeeHtml(employee, i) {
           `<li><span>${rank ? (rank === jobs.length - 1 ? 'Last' : 'Then') : 'First'}</span>${say.PANEL.jobs[job]}${rank ? `<button type="button" data-do="raise" data-job="${job}" ${who} aria-label="${say.PANEL.jobs[job]}: more important">↑</button>` : ''}</li>`,
       )
       .join('');
-  return `<div class="person"><h3>${escapeHtml(name)}, ${age}</h3><p data-doing="${i}"></p><p>${say.PANEL.record(came, missed, startsDay)} ${dollars(wageFor(from, hours))} a day.</p>${stepper('from', 'Starts at', say.clock(from), who)}${stepper('hours', `Works until ${say.clock((from + hours) % 24)}`, plural(hours, 'hour'), who)}<ol class="jobs">${list}</ol>${choice('trapping', jobs.includes('trap') ? 'Stop trapping cats' : 'Also trap cats', '', false, who)}<details data-known="${escapeHtml(name)}" ${opened.has(name) ? 'open' : ''}><summary>What you know about ${escapeHtml(name)}</summary>${knownHtml(employee)}</details>${choice('letGo', `Let ${name} go`, 'free', false, who)}</div>`;
+  return `<div class="person${employee === chosen ? ' chosen' : ''}" data-person="${i}"><div class="name">${faceOf(employee.look)}<div><h3>${escapeHtml(name)}, ${age}</h3><p data-doing="${i}"></p></div></div><p>${say.PANEL.record(came, missed, startsDay)} ${dollars(wageFor(from, hours))} a day.</p>${stepper('from', 'Starts at', say.clock(from), who)}${stepper('hours', `Works until ${say.clock((from + hours) % 24)}`, plural(hours, 'hour'), who)}<h4>${say.PANEL.priorities}</h4><p class="known">${say.PANEL.prioritiesMean}</p><ol class="jobs">${list}</ol>${choice('trapping', jobs.includes('trap') ? 'Stop trapping cats' : 'Also trap cats', '', false, who)}<details data-known="${escapeHtml(name)}" ${opened.has(name) ? 'open' : ''}><summary>What you know about ${escapeHtml(name)}</summary>${knownHtml(employee)}</details>${choice('letGo', `Let ${name} go`, 'free', false, who)}</div>`;
 }
 const opened = new Set(); // which details are open: names of staff, loans, or neighbors
 // Noted at the click, before the browser opens it: the panel may be rebuilt in between.
@@ -597,7 +636,7 @@ function showProgram() {
   // what people are doing changes too often to rebuild the panel for it
   program.staff.forEach((employee, i) => {
     const cat = employee.doing?.cat,
-      text = say.staffDoing(employee, cat && stories.nameOf(cat.id)),
+      text = say.staffDoing(employee, program.attendance(employee), cat && stories.nameOf(cat.id)),
       line = document.querySelector(`[data-doing="${i}"]`);
     if (line.textContent !== text) line.textContent = text;
   });

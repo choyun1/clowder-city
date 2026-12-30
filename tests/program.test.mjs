@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as colony from '../src/colony.js';
 import * as say from '../src/messages.js';
+import { makeLook, throughLayers } from '../src/people-looks.js';
 import { createProgram, wageFor, RULES, SCALES, BALANCE } from '../src/program.js';
 
 const SEED = 1002;
@@ -282,4 +283,45 @@ test('in a balanced game the first applicants are equally good, in different way
       reliable.push(reliability);
     }
   }
+});
+
+test('looks come with the person, differ in clothes, and do not follow what someone is like', () => {
+  const looks = people => {
+    colony.startColony(SEED);
+    return createProgram(SEED, { people }).applicants.map(({ look }) => look);
+  };
+  assert.deepEqual(looks(4), looks(4));
+  assert.notDeepEqual(looks(4), looks(5));
+  for (let people = 0; people < 30; people++)
+    assert.equal(new Set(looks(people).map(({ clothes }) => clothes)).size, 3);
+  const random = colony.randomFrom(1),
+    isGray = ({ hair }) => ['#a9a6a8', '#d8d5d3'].includes(hair);
+  for (let i = 0; i < 200; i++) {
+    assert.ok(!isGray(makeLook(random, 30)));
+    assert.ok(isGray(makeLook(random, 75)));
+  }
+  assert.equal(throughLayers('#ffffff', [[0, 0, 0, 0.5]]), 'rgb(128,128,128)');
+});
+
+test('the program says who came to work, and why someone is not there', () => {
+  const program = newGame(),
+    employee = hireSteady(program);
+  assert.equal(program.attendance(employee), 'off');
+  const seen = new Set(),
+    arrivals = [];
+  runDays(program, 2, () => {
+    seen.add(program.attendance(employee));
+    arrivals.push(...program.collectNews().filter(({ arrived }) => arrived));
+  });
+  assert.deepEqual([...seen], ['off', 'working']);
+  assert.equal(arrivals.length, employee.came);
+  assert.ok(arrivals.length && arrivals.every(({ arrived }) => arrived === employee));
+  assert.equal(employee.since, RULES.firstHour);
+  employee.person.rel = -1; // never comes again
+  const missedAt = [];
+  runDays(program, 1, () => {
+    if (program.attendance(employee) === 'missed') missedAt.push(colony.hourNow());
+  });
+  const hours = (missedAt.length / colony.STEPS_PER_HOUR).toFixed(1);
+  assert.equal(hours, '8.0', 'only during the hours they should have worked');
 });

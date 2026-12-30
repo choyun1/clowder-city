@@ -308,6 +308,8 @@ export const PROGRAM = {
   /** @param {string} name */
   letGo: name => `You let ${name} go.`,
   /** @param {string} name */
+  arrived: name => `${name} came to work.`,
+  /** @param {string} name */
   missed: name => `${name} did not come today.`,
   /** @param {string} name */
   unpaid: name => `There was no money to pay ${name} today.`,
@@ -399,6 +401,9 @@ export const PANEL = {
   notMet: 'You have not talked with them yet.',
   noStaff: 'Nobody works for you yet.',
   noApplicants: 'Nobody right now.',
+  priorities: 'Priorities',
+  prioritiesMean:
+    'The job at the top usually comes first. They may still take another one that is close by, or that they like better.',
   /** @type {Record<Job, string>} */
   jobs: {
     feed: 'Fill the bowls',
@@ -488,14 +493,19 @@ export const LOANS = {
   status: ({ owed, due, coming, comes, missed }) =>
     `${dollars(owed)} ${missed > 1 ? `left. Half of your donations and grants go to them, and collectors come after day ${due}` : `due on day ${due}`}.${coming ? ` The money comes on day ${comes}.` : ''}`,
 };
-// What a staff member is doing right now, and why if it is not their first job.
+// Whether a staff member is at work, what they are doing, and why if it is not
+// their first job.
 /**
  * @param {Employee} employee
+ * @param {Attendance} attendance
  * @param {string} catName
  */
-export function staffDoing({ working, doing }, catName) {
-  if (!working) return 'Not at work.';
-  if (!doing) return 'Nothing to do right now.';
+export function staffDoing({ doing, since, from }, attendance, catName) {
+  if (attendance === 'missed') return 'Did not come today.';
+  if (attendance === 'unpaid') return 'Not at work. They are waiting to be paid.';
+  if (attendance === 'off') return `Not at work. Starts at ${clock(from)}.`;
+  const here = `At work since ${clock(since)}.`;
+  if (!doing) return `${here} Nothing to do right now.`;
   const what = {
       feed: 'Filling a bowl',
       watch: `Checking on ${catName}`,
@@ -507,7 +517,7 @@ export function staffDoing({ working, doing }, catName) {
       likes: ', because they like it better',
       nothing: '',
     };
-  return `${what}${doing.why ? why[doing.why] : ''}.`;
+  return `${here} ${what}${doing.why ? why[doing.why] : ''}.`;
 }
 /** @param {number} hour 0 to 24 */
 export const clock = hour => `${hour % 12 || 12} ${hour % 24 < 12 ? 'am' : 'pm'}`;

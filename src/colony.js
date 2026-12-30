@@ -10,6 +10,7 @@ import { step } from '../vendor/cat-colony-sim/src/sim/step.js';
 import {
   seas,
   night,
+  nightStart,
   dayNumber,
   wetNow,
   seasonValue,
@@ -404,6 +405,22 @@ export const mapHeight = () => H;
 export const tellDrawingSpeed = speed => setSpdIx(speed >= 8 ? 3 : speed >= 3 ? 2 : 1);
 /** @param {Cat} cat */
 export const outlineOnMap = cat => setSEL(cat);
+
+// What the simulator lays over the whole map for rain and for the dark, after it
+// draws people: the page draws its own people on top and has to do the same to
+// them. The numbers are those of its draw.js. Its faint tint for the season is left out.
+/** @returns {Layer[]} */
+export function layersOverMap() {
+  const share = (S.tick % DAY) / DAY,
+    dusk = nightStart() - 0.07,
+    dark = share < 0.92 ? (share - dusk) / 0.1 : 1 - (share - 0.92) / 0.08,
+    /** @type {Layer[]} */
+    layers = [[8, 14, 40, 0.5 * Math.max(0, Math.min(1, dark))]];
+  if (S.wet > 0.05) layers.unshift([40, 52, 70, 0.28 * S.wet]);
+  return layers;
+}
+/** @param {Caretaker} person */
+export const facingOf = person => person.h || 0;
 
 // ---------- neighbors ----------
 // The simulator works out how annoyed each neighbor is. What happens when one
