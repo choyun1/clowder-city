@@ -188,6 +188,24 @@ try {
   );
   await shoot('5-running');
   await page.locator('#pause').click();
+  // every other animal has a card too, and those that come back are listed beside the cats
+  const animal = page.locator('#content h2', {
+    hasText: /^(Mouse|Rat|Rabbit|Bird|Hawk|Owl)$/,
+  });
+  const isAnimal = async () =>
+    (await animal.count()) || (await page.locator('[data-animal=all]').count());
+  let found = false;
+  for (const spot of spots) {
+    await page.mouse.click(...spot);
+    if ((found = Boolean(await isAnimal()))) break;
+  }
+  assert.ok(found, 'a click on an animal opens its card');
+  await shoot('5-animal');
+  await page.locator('#count').click();
+  await page.locator('[data-tab="Other animals"]').click();
+  await says(/dogs or night visitors|Other animals/);
+  await shoot('5-animals');
+  await page.locator('[data-tab=Cats]').click();
   // the space bar pauses and plays, also right after a button was clicked
   await page.locator('#fastest').click();
   await page.keyboard.press('Space');

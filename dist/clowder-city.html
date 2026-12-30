@@ -11410,6 +11410,7 @@ dialog .log {
     filledAt = /* @__PURE__ */ new Map();
     caughtAt = /* @__PURE__ */ new Map();
     stolen = 0;
+    scaredBy = /* @__PURE__ */ new WeakMap();
     lureRandom = mulberry(seed + 9);
   }
   var randomFrom = mulberry;
@@ -11466,9 +11467,67 @@ dialog .log {
   }
   function scareRaiders() {
     if (!S.wild.length || !S.hum.length) return;
-    for (const animal of S.wild)
-      if (RAIDERS.includes(animal.kind) && animal.age <= animal.life && S.hum.some((person) => Math.hypot(person.x - animal.x, person.y - animal.y) < SCARED_WITHIN))
-        animal.life = animal.age - 1;
+    for (const animal of S.wild) {
+      if (!RAIDERS.includes(animal.kind) || animal.age > animal.life) continue;
+      const person = S.hum.find(
+        (person2) => Math.hypot(person2.x - animal.x, person2.y - animal.y) < SCARED_WITHIN
+      );
+      if (!person) continue;
+      animal.life = animal.age - 1;
+      scaredBy.set(animal, person.name);
+    }
+  }
+  var scaredBy = /* @__PURE__ */ new WeakMap();
+  var REGULAR_KINDS = ["dog", "fox", ...RAIDERS];
+  var regularsAbout = () => [
+    ...S.wild.filter((animal) => REGULAR_KINDS.includes(animal.kind)).map((body) => ({ body, kind: body.kind })),
+    ...S.coys.map((body) => ({ body, kind: (
+      /** @type {const} */
+      "coyote"
+    ) }))
+  ];
+  var othersAbout = () => [
+    ...S.prey.filter((prey) => !prey.gone && !prey.hid && (kindOfPrey(prey) !== "mouse" || !isTucked(prey))).map((body) => ({ body, kind: kindOfPrey(body) })),
+    ...S.swoops.map((body) => ({ body, kind: (
+      /** @type {AnimalKind} */
+      body.owl ? "owl" : "hawk"
+    ) }))
+  ];
+  var isTucked = (prey) => prey.nest && !prey.run;
+  var kindOfPrey = (prey) => prey.bird ? "bird" : prey.rat ? "rat" : prey.rabbit ? "rabbit" : "mouse";
+  var SWOOP = 45;
+  function spotOf(body) {
+    if (body.owl === void 0) return positionOf(body);
+    const part = (S.tick - body.t) / SWOOP;
+    return { x: body.x - 60 + 120 * part, y: body.y - 30 + 60 * part };
+  }
+  var chasedBy = (body) => (
+    /** @type {Cat | null} */
+    body.chase ?? null
+  );
+  var isEatingFromBowl = (body) => body.ate === S.tick && S.act.some((bowl) => Math.hypot(bowl.x - body.x, bowl.y - body.y) < 12);
+  var scaredOffBy = (body) => scaredBy.get(body) ?? null;
+  function keepDrive(body, drive) {
+    if (drive !== null) body.drive = drive;
+    return body.drive;
+  }
+  function animalActivity(body, kind) {
+    if (kind === "hawk" || kind === "owl") return "swoop";
+    if (kind === "bird") return "ground";
+    if (kind === "mouse" || kind === "rat" || kind === "rabbit")
+      return body.run ? "run" : body.nest ? "still" : "forage";
+    if (kind === "coyote")
+      return !night() || body.need <= 0 || S.tick > body.until ? "home" : "prowl";
+    if (kind === "dog")
+      return body.chase ? "chase" : body.rest > 0 ? "rest" : body.age > body.life ? "home" : "wander";
+    if (!night() || body.age > body.life) return "home";
+    if (kind === "fox")
+      return /^Full/.test(body.doing) ? "home" : /^(Eating|Scavenging)/.test(body.doing) ? "eat" : /^(Hunting|Stalking)/.test(body.doing) ? "hunt" : "prowl";
+    if (S.tick && (body.ate === S.tick || body.scav === S.tick)) return "eat";
+    return body.full < WILD[
+      /** @type {'raccoon' | 'opossum' | 'skunk'} */
+      kind
+    ].need ? "forage" : "wander";
   }
   var NOBODY = -1;
   function makePerson(n, leastReliable) {
@@ -12028,6 +12087,107 @@ dialog .log {
   var describeFact = (fact, value) => FACTS[fact][Math.min(2, Math.floor(value * 3))];
   var NOTHING_KNOWN = "You don't know much about this cat yet. Follow it, or have someone check on the cats.";
   var howMuchKnown = (known, all) => `${known} of ${all} things known.`;
+  var ANIMALS = {
+    dog: {
+      name: "Dog",
+      about: "Dogs sometimes get loose and wander around. They may chase cats, above all cats that run."
+    },
+    raccoon: {
+      name: "Raccoon",
+      about: "Raccoons come out at night and eat from the bowls. They fight cats that get too close, which is most dangerous for kittens. They leave when someone comes near."
+    },
+    opossum: {
+      name: "Opossum",
+      about: "Opossums come out at night and eat from the bowls. They do not fight cats. They leave when someone comes near."
+    },
+    skunk: {
+      name: "Skunk",
+      about: "Skunks come out at night and eat from the bowls. They spray cats that get too close. They leave when someone comes near."
+    },
+    fox: {
+      name: "Fox",
+      about: "Foxes come out at night to hunt mice, rats, and rabbits. They may take a kitten when no grown cat is awake nearby."
+    },
+    coyote: {
+      name: "Coyote",
+      about: "Coyotes hunt at night. A cat out in the open, away from the houses, is in danger."
+    },
+    mouse: { name: "Mouse", about: "Cats hunt mice. So do foxes, coyotes, hawks, and owls." },
+    rat: { name: "Rat", about: "Cats hunt rats, and a grown rat may bite back." },
+    rabbit: {
+      name: "Rabbit",
+      about: "Cats can catch young rabbits. Grown rabbits nearly always get away."
+    },
+    bird: { name: "Bird", about: "Cats hunt birds on the ground. A bird that is missed flies away." },
+    hawk: {
+      name: "Hawk",
+      about: "Hawks hunt small animals by day. Now and then one takes a kitten out in the open."
+    },
+    owl: {
+      name: "Owl",
+      about: "Owls hunt small animals at night. Now and then one takes a kitten out in the open."
+    }
+  };
+  var ANIMAL_ACTIVITY = {
+    swoop: "Swooping down",
+    ground: "On the ground",
+    run: "Running away",
+    still: "Sitting still",
+    forage: "Looking for food",
+    home: "On its way out",
+    prowl: "On the prowl",
+    chase: "Chasing a cat",
+    rest: "Resting",
+    wander: "Wandering",
+    eat: "Eating",
+    hunt: "Hunting"
+  };
+  var OUT_OF_SIGHT = "Out of sight";
+  var NOT_HERE = "Not here now";
+  var ANIMAL_NAMES = [
+    ...["Rex", "Rosie", "Ranger", "Captain", "Lady", "Molly", "Tucker", "Lefty", "Whiskey"],
+    ...["Burdock", "Copper", "Domino", "Gulliver", "Hobo", "Fiddle", "Drifter", "Bracken", "Sable"],
+    ...["Rowan", "Hazel", "Tansy", "Yarrow", "Sedge", "Teasel", "Brindle", "Bugle", "Harriet"],
+    ...["Major", "Roscoe", "Truman", "Dolly"]
+  ];
+  var MARKS = {
+    dog: ["Wears a red collar", "Has one ear that stands up", "Has a gray muzzle", "Has white paws"],
+    raccoon: ["Has a notch in one ear", "Has a short tail", "Has a very dark mask", "Is quite large"],
+    opossum: ["Has a pale face", "Has a kink in its tail", "Is quite small"],
+    skunk: ["Has one wide stripe", "Has two thin stripes", "Has a white tail"],
+    fox: ["Has a white tip on its tail", "Has very dark legs", "Has a thin tail"],
+    coyote: ["Has a gray back", "Has a slight limp", "Has a torn ear"]
+  };
+  var regularLooks = ({ kind, mark, owner }) => `${ANIMALS[kind].name}. ${mark}.${owner ? ` Belongs to ${owner}.` : ""}`;
+  var timesSeen = (days) => days.length === 1 ? `Seen on day ${days[0]}.` : `Seen on ${days.length} days.`;
+  var NO_ANIMALS = "Nobody has seen any dogs or night visitors yet. They show up here once someone has.";
+  var FIRST_SEEN = "Was seen here for the first time.";
+  var CAME_BY = "Came by.";
+  var ATE = "Ate from a bowl.";
+  var scaredOff = (person) => `Left when ${person === "You" ? "you" : person} came close.`;
+  var chasedCats = (cats) => `Chased ${list(cats)}.`;
+  var ENCOUNTERS = {
+    fought: (cat) => `Fought ${cat} at the bowl.`,
+    bit: (cat) => `Bit ${cat}, who got away.`,
+    sprayed: (cat) => `Sprayed ${cat}.`,
+    backedOff: (cat) => `Backed off from ${cat}.`,
+    drivenOff: (cat) => `Was driven away from the kittens of ${cat}.`,
+    killed: (cat) => `Attacked ${cat}, who has passed away.`,
+    took: (cat) => `Took ${cat}.`
+  };
+  var MEETINGS = {
+    raccoon: ["raccoon", "fought"],
+    dog: ["dog", "bit"],
+    skunk: ["skunk", "sprayed"],
+    foxoff: ["fox", "backedOff"],
+    foxesc: ["fox", "bit"]
+  };
+  var KILLERS = {
+    "Killed by a dog": ["dog", "killed"],
+    "Killed by a raccoon": ["raccoon", "killed"],
+    "Taken by a fox": ["fox", "took"],
+    "Coyote": ["coyote", "took"]
+  };
   var TRAITS2 = ["missed", "rain", "food", "eye", "likes"];
   var CLAIMED = ["missed", "rain", "food", "eye"];
   var CLAIMS = {
@@ -12399,6 +12559,7 @@ dialog .log {
     const lives = /* @__PURE__ */ new Map();
     let followed = null;
     const news = [];
+    let encounters = [];
     let named = 0, begun = false;
     function nextName() {
       const round = Math.floor(named / names.length), name = names[named++ % names.length];
@@ -12471,10 +12632,18 @@ dialog .log {
         (person) => Math.hypot(person.x - x, person.y - y) < SIGHT && random() < LEAST_SEEN + (1 - LEAST_SEEN) * person.eye
       );
     }
+    function meet({ cat, name }, { k, text }, seen) {
+      const [kind, what] = MEETINGS[k] ?? [];
+      if (what) encounters.push({ kind, what, cat, name, seen });
+      const intruder = k === "defend" && /^Drove an? (\w+) away/.exec(text);
+      if (intruder) encounters.push({ kind: intruder[1], what: "drivenOff", cat, name, seen });
+    }
     function take(life, event, onlookers) {
       const rule = EVENTS[event.k];
       if (!rule || event.k === "raptor" && event.text.startsWith("Lost")) return;
-      if (!rule.known && !wasSeen(life, onlookers)) {
+      const seen = rule.known || wasSeen(life, onlookers);
+      meet(life, event, seen);
+      if (!seen) {
         const found = rule.noisy && random() < HEARD ? rule.noisy : rule.trace ? rule.trace(life) : null;
         if (found) add(life, found, rule);
         return;
@@ -12506,7 +12675,15 @@ dialog .log {
       else if (life === followed) tell(life, `${life.name}: ${rest}`);
     }
     function end(life, cause) {
-      const left = cause === "Dispersed";
+      const left = cause === "Dispersed", [kind, what] = KILLERS[cause] ?? [];
+      if (what)
+        encounters.push({
+          kind,
+          what,
+          cat: life.cat,
+          name: life.name,
+          seen: life === followed || null
+        });
       life.to = today();
       if (left) {
         const reason = latestEvents(life.cat).find((event) => event.k === "disperse" || event.k === "pushed"), hungry = !reason || /food|hungry/i.test(reason.text);
@@ -12530,6 +12707,7 @@ dialog .log {
       }
     }
     function look2(onlookers = []) {
+      encounters = [];
       if (followed) followed.attention += FOLLOWING;
       for (const cat of livingCats()) if (!lives.has(cat.id)) enter(cat);
       for (const life of lives.values()) {
@@ -12544,6 +12722,10 @@ dialog .log {
     const knownFacts = (life) => life.facts.slice(0, Math.floor(life.attention / FACT_COST + 1e-6));
     return {
       news,
+      // what happened between cats and other animals in the last step
+      get encounters() {
+        return encounters;
+      },
       get followed() {
         return followed;
       },
@@ -12590,6 +12772,146 @@ dialog .log {
         const character = characterOf(life.cat);
         return knownFacts(life).map((fact) => describeFact(fact, character[fact]));
       }
+    };
+  }
+
+  // src/animals.js
+  var REGULARS = {
+    dogs: 4,
+    // how many there are to begin with; a guess. The others start with none
+    sees: 160,
+    // px within which someone notices an animal, as for cats (stories.js); a guess
+    nearby: 80
+    // px; what happens to a cat is put down to the nearest animal of that kind this close
+  };
+  function createAnimals(seed, owners) {
+    const random = randomFrom(seed + 21), pick = (list2) => list2[Math.floor(random() * list2.length)], regulars = [], visits = /* @__PURE__ */ new Map(), names = [...ANIMAL_NAMES], homes = [...owners];
+    let watched = null;
+    const draw2 = (list2) => list2.splice(Math.floor(random() * list2.length), 1)[0];
+    function meet(kind) {
+      const regular = {
+        id: regulars.length,
+        kind,
+        name: draw2(names) ?? `${ANIMALS[kind].name} ${regulars.length + 1}`,
+        mark: pick(MARKS[kind]),
+        owner: kind === "dog" && draw2(homes) || null,
+        drive: null,
+        days: [],
+        story: []
+      };
+      regulars.push(regular);
+      return regular;
+    }
+    for (let i = 0; i < REGULARS.dogs; i++) meet("dog");
+    function arrive(body, kind) {
+      const here = new Set([...visits.values()].map((visit2) => visit2.regular)), away = regulars.filter((regular2) => regular2.kind === kind && !here.has(regular2)), regular = away.length ? (
+        /** @type {Regular} */
+        pick(away)
+      ) : meet(kind);
+      if (kind === "dog") regular.drive = keepDrive(body, regular.drive);
+      const visit = {
+        regular,
+        lastSeen: null,
+        told: false,
+        chasing: null,
+        chaseTold: false,
+        chased: null
+      };
+      visits.set(body, visit);
+      return visit;
+    }
+    function notice(visit) {
+      const { regular } = visit, day = today();
+      if (regular.days.at(-1) !== day) regular.days.push(day);
+      visit.lastSeen = day;
+      if (regular.story.length) return;
+      regular.story.push({ day, text: FIRST_SEEN });
+      visit.told = true;
+    }
+    function tell(visit, text) {
+      notice(visit);
+      visit.told = true;
+      const { story } = visit.regular, day = today();
+      if (!story.some((entry) => entry.day === day && entry.text === text)) story.push({ day, text });
+    }
+    function tellChase(visit, name) {
+      notice(visit);
+      visit.told = true;
+      const day = today();
+      if (visit.chased?.entry.day !== day) {
+        const entry2 = { day, text: "" };
+        visit.chased = { names: [], entry: entry2 };
+        visit.regular.story.push(entry2);
+      }
+      const { names: chased, entry } = visit.chased;
+      if (!chased.includes(name)) chased.push(name);
+      entry.text = chasedCats(chased);
+    }
+    const inSight = (place2, onlookers) => onlookers.some((person) => Math.hypot(person.x - place2.x, person.y - place2.y) < REGULARS.sees);
+    function nearest(kind, cat) {
+      const place2 = positionOf(cat);
+      let found = null, distance = REGULARS.nearby;
+      for (const [body, visit] of visits) {
+        const away = Math.hypot(body.x - place2.x, body.y - place2.y);
+        if (visit.regular.kind !== kind || away >= REGULARS.nearby) continue;
+        if (visit.chasing === cat) return visit;
+        if (away < distance) [found, distance] = [visit, away];
+      }
+      return found;
+    }
+    return {
+      // Call after every step, after stories.look(), with what that found out.
+      /**
+       * @param {Onlooker[]} onlookers
+       * @param {Encounter[]} encounters
+       * @param {(id: number) => string} nameOf a cat's name
+       */
+      look(onlookers, encounters, nameOf) {
+        const here = regularsAbout(), bodies = new Set(here.map(({ body }) => body));
+        for (const { body, kind } of here) {
+          const visit = visits.get(body) ?? arrive(body, kind), seen = visit.regular === watched || inSight(body, onlookers);
+          if (seen) notice(visit);
+          const cat = chasedBy(body);
+          if (cat && cat !== visit.chasing) {
+            visit.chasing = cat;
+            visit.chaseTold = false;
+          }
+          if (!cat) visit.chaseTold = false;
+          if (cat && seen && !visit.chaseTold) {
+            tellChase(visit, nameOf(cat.id));
+            visit.chaseTold = true;
+          }
+          if (seen && isEatingFromBowl(body)) tell(visit, ATE);
+          const by = scaredOffBy(body);
+          if (by) tell(visit, scaredOff(by));
+        }
+        for (const { kind, what, cat, name, seen } of encounters) {
+          const place2 = positionOf(cat), visit = nearest(kind, cat);
+          if (visit && ((seen ?? inSight(place2, onlookers)) || visit.regular === watched))
+            tell(visit, ENCOUNTERS[what](name));
+        }
+        for (const [body, visit] of visits) {
+          if (bodies.has(body)) continue;
+          if (visit.lastSeen !== null && !visit.told)
+            visit.regular.story.push({ day: visit.lastSeen, text: CAME_BY });
+          visits.delete(body);
+        }
+      },
+      // The player looks at this one from now on; null for none.
+      /** @param {Regular | null} regular */
+      watch(regular) {
+        watched = regular;
+        for (const visit of visits.values()) if (visit.regular === regular) notice(visit);
+      },
+      /** @param {AnimalBody} body */
+      regularOf: (body) => visits.get(body)?.regular ?? null,
+      // the regular's body on the map, or null while it is away
+      /** @param {Regular} regular */
+      bodyOf: (regular) => [...visits].find(([, visit]) => visit.regular === regular)?.[0] ?? null,
+      // those somebody has seen
+      known: () => regulars.filter((regular) => regular.days.length),
+      /** @param {number} id */
+      byId: (id) => regulars[id] ?? null
     };
   }
 
@@ -15314,9 +15636,9 @@ dialog .log {
       if (!byOpacity.has(opacity)) byOpacity.set(opacity, []);
       byOpacity.get(opacity).push(animal);
     }
-    for (const [opacity, animals] of byOpacity) {
+    for (const [opacity, animals2] of byOpacity) {
       g.globalAlpha = opacity;
-      drawDots(g, animals, color, radius);
+      drawDots(g, animals2, color, radius);
     }
     g.globalAlpha = 1;
   }
@@ -16434,6 +16756,7 @@ dialog .log {
   var FRAME_MS = 1e3 / 60;
   var STEP_BUDGET_MS = 26;
   var CLICK_RANGE = 26;
+  var SMALL_RANGE = 14;
   var NEWS_SHOWN = 4;
   var NEW_MS = 8e3;
   var ARRIVED_MS = 3e3;
@@ -16442,6 +16765,8 @@ dialog .log {
   var map2 = $2("map");
   var card = $2("card");
   var stories;
+  var animals;
+  var inspected = null;
   var program;
   var viewed;
   var chosen = null;
@@ -16492,7 +16817,9 @@ dialog .log {
     while (stepsOwed >= 1 && running) {
       rememberPlaces();
       program.step();
-      stories.look(program.onlookers());
+      const onlookers = program.onlookers();
+      stories.look(onlookers);
+      animals.look(onlookers, stories.encounters, stories.nameOf);
       for (const { cat, eye } of program.collectChecked()) stories.checkedOn(cat, eye);
       tellNews();
       stepsOwed--;
@@ -16562,8 +16889,8 @@ dialog .log {
       draw();
       drawStaff();
       placeTags();
+      showMarks();
     });
-    showMarks();
     if (++frames % 16 === 0) {
       seasonRepaint();
       showPanels();
@@ -16623,6 +16950,11 @@ dialog .log {
     for (const resident of residents)
       if (isAnnoyed(resident))
         html += label(resident.neighbor.x, resident.neighbor.y - 12, `${resident.name} !`);
+    const body = open.name === "animal" && !placing && bodyShown();
+    if (body) {
+      const { x, y } = spotOf(body);
+      html += circle(x.toFixed(1), y.toFixed(1), 24, 'fill="none" stroke="#fff" stroke-width="3"');
+    }
     if (html !== shownMarks) {
       $2("marks").setAttribute("viewBox", `0 0 ${width} ${mapHeight()}`);
       $2("marks").innerHTML = html;
@@ -16667,14 +16999,19 @@ dialog .log {
       if (isOut(employee2.person)) consider(employee2, employee2.person);
     const employee = nearest;
     for (const cat of livingCats()) if (!cat.held) consider(cat, cat);
+    for (const animal of regularsAbout()) consider(animal, animal.body);
     if (employee && nearest === employee) return showEmployee(employee);
     const office = officeAt();
     if (Math.abs(x - office.x) < 72 && Math.abs(y - office.y) < 46) return openWindow("staff");
+    if (nearest?.body) return viewAnimal(nearest);
     if (nearest) return viewCat(stories.lifeOf(nearest.id));
     const near2 = ([atX, atY]) => Math.hypot(atX - x, atY - y) < CLICK_RANGE;
     if (program.traps.places.some(({ spot }) => spot && near2(spot)))
       return openWindow("traps", "Traps");
     if (bowlAt(x, y, CLICK_RANGE)) return openWindow("traps", "Bowls");
+    distance = SMALL_RANGE;
+    for (const animal of othersAbout()) consider(animal, spotOf(animal.body));
+    if (nearest) return viewAnimal(nearest);
     const resident = program.neighbors.residents.find(
       ({ neighbor }) => Math.abs(neighbor.x - x) < 45 && y > neighbor.y - 75 && y < neighbor.y + 15
     );
@@ -16695,6 +17032,7 @@ dialog .log {
     for (const button of $2("dock").children)
       button.setAttribute("aria-pressed", String(button.dataset.window === name));
     if (name !== "cats") outlineOnMap(null);
+    animals.watch(name === "animal" && inspected?.regular || null);
     showPanels();
   }
   function tabbed(name, parts) {
@@ -16710,13 +17048,36 @@ dialog .log {
     traps: () => tabbed("traps", { Traps: trapsHtml, Bowls: bowlsHtml }),
     neighbors: () => neighborsHtml(),
     money: () => tabbed("money", { Yesterday: ledgerHtml, Loans: loansHtml, "The city": cityHtml }),
-    cats: () => catHtml(viewed),
+    cats: () => viewed ? catHtml(viewed) : tabbed("cats", { Cats: listHtml, "Other animals": animalsHtml }),
+    animal: () => animalHtml(),
     news: () => `<h2>On the street</h2>${logHtml(stories.news)}`
   };
   function viewCat(life) {
     viewed = life;
     openWindow("cats");
     outlineOnMap(life && !life.to ? life.cat : null);
+  }
+  function viewAnimal({ kind, body, regular = animals.regularOf(body) }) {
+    inspected = { kind, body, regular };
+    openWindow("animal");
+  }
+  function bodyShown() {
+    const { regular, body } = inspected;
+    if (regular) return animals.bodyOf(regular);
+    return othersAbout().some((animal) => animal.body === body) ? body : null;
+  }
+  function animalHtml() {
+    const { kind, regular } = inspected, { name, about } = ANIMALS[kind], body = bodyShown(), state = body ? ANIMAL_ACTIVITY[animalActivity(body, kind)] : regular ? NOT_HERE : OUT_OF_SIGHT, rest = `<p class="state">${state}</p><p class="impressions">${about}</p>`;
+    if (!regular) return `<h2>${name}</h2>${rest}`;
+    return `<button type="button" data-animal="all">All animals</button><h2>${escapeHtml(regular.name)}</h2><p>${escapeHtml(regularLooks(regular))} ${timesSeen(regular.days)}</p>${rest}<h3>${escapeHtml(regular.name)}'s story</h3>${logHtml([...regular.story].reverse())}`;
+  }
+  function animalsHtml() {
+    const known = animals.known().map((regular) => ({ regular, here: animals.bodyOf(regular) }));
+    if (!known.length) return `<p>${NO_ANIMALS}</p>`;
+    const rows = known.sort((a, b) => !!b.here - !!a.here || a.regular.name.localeCompare(b.regular.name)).map(
+      ({ regular, here }) => `<li><button type="button" data-animal="${regular.id}"><b>${escapeHtml(regular.name)}</b><small>${ANIMALS[regular.kind].name}${here ? ", here now" : ""}</small></button></li>`
+    );
+    return `<h2>Other animals</h2><ul class="cats">${rows.join("")}</ul>`;
   }
   var shownContent = "";
   var shownNews = "";
@@ -16740,7 +17101,6 @@ dialog .log {
     return `<h2>The cats</h2><ul class="cats many">${here.map(row).join("")}</ul>${gone.length ? `<h2>No longer here</h2><ul class="cats">${gone.map(row).join("")}</ul>` : ""}`;
   }
   function catHtml(life) {
-    if (!life) return listHtml();
     const { cat } = life, gone = life.to !== null;
     let html = `<button id="back" type="button">All cats</button><div class="who">${portrait(coatOf2(cat))}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div>`;
     if (gone) html += `<p class="state">${escapeHtml(life.ending)}</p>`;
@@ -17005,7 +17365,18 @@ dialog .log {
       return showPanels();
     }
     if (dataset.cat) return viewCat(stories.lifeOf(Number(dataset.cat)));
-    if (button.id === "back") return viewCat(null);
+    if (dataset.animal === "all") {
+      viewed = null;
+      return openWindow("cats", "Other animals");
+    }
+    if (dataset.animal) {
+      const regular = animals.byId(Number(dataset.animal));
+      return viewAnimal({ kind: regular.kind, regular });
+    }
+    if (button.id === "back") {
+      viewed = null;
+      return openWindow("cats", "Cats");
+    }
     if (button.id === "follow") {
       stories.follow(stories.followed === viewed ? null : viewed);
       return showPanels();
@@ -17065,7 +17436,10 @@ dialog .log {
   };
   $2("money").onclick = () => openWindow("money", "Yesterday");
   $2("showCity").onclick = () => openWindow("money", "The city");
-  $2("count").onclick = () => viewCat(null);
+  $2("count").onclick = () => {
+    viewed = null;
+    openWindow("cats", "Cats");
+  };
   $2("staff").addEventListener("click", (event) => {
     const row = event.target.closest("button");
     if (row) showEmployee(program.staff[Number(row.dataset.employee)]);
@@ -17149,6 +17523,12 @@ dialog .log {
     startColony(SEED);
     stories = createStories(SEED);
     program = createProgram(SEED, { people, balanced });
+    animals = createAnimals(
+      SEED,
+      program.neighbors.residents.map(({ name }) => name)
+    );
+    inspected = null;
+    open.name = null;
     $2("notes").replaceChildren();
     opened.clear();
     chosen = visited = null;

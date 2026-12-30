@@ -44,6 +44,8 @@ export function createStories(seed) {
   let followed = null; // the one cat whose every big moment is seen and told as news
   /** @type {NewsEntry[]} */
   const news = []; // newest first
+  /** @type {Encounter[]} */
+  let encounters = []; // with other animals, since the last step (animals.js)
   let named = 0,
     begun = false; // false while the cats already here are being entered
 
@@ -148,6 +150,20 @@ export function createStories(seed) {
     );
   }
 
+  // Notes what a cat had to do with another animal, for that animal's own story.
+  /**
+   * @param {Life} life
+   * @param {CatEvent} event
+   * @param {boolean} seen
+   */
+  function meet({ cat, name }, { k, text }, seen) {
+    const [kind, what] = say.MEETINGS[k] ?? [];
+    if (what) encounters.push({ kind, what, cat, name, seen });
+    // a mother who chases an animal away from her kittens; the words say which
+    const intruder = k === 'defend' && /^Drove an? (\w+) away/.exec(text);
+    if (intruder) encounters.push({ kind: intruder[1], what: 'drivenOff', cat, name, seen });
+  }
+
   /**
    * @param {Life} life
    * @param {CatEvent} event
@@ -157,7 +173,9 @@ export function createStories(seed) {
     const rule = say.EVENTS[event.k];
     // a lost kitten is told once, by name, when the kitten's own story ends
     if (!rule || (event.k === 'raptor' && event.text.startsWith('Lost'))) return;
-    if (!rule.known && !wasSeen(life, onlookers)) {
+    const seen = rule.known || wasSeen(life, onlookers);
+    meet(life, event, seen);
+    if (!seen) {
       const found =
         rule.noisy && random() < HEARD ? rule.noisy : rule.trace ? rule.trace(life) : null;
       if (found) add(life, found, rule);
@@ -204,7 +222,16 @@ export function createStories(seed) {
    * @param {string} cause
    */
   function end(life, cause) {
-    const left = cause === 'Dispersed';
+    const left = cause === 'Dispersed',
+      [kind, what] = say.KILLERS[cause] ?? [];
+    if (what)
+      encounters.push({
+        kind,
+        what,
+        cat: life.cat,
+        name: life.name,
+        seen: life === followed || null,
+      });
     life.to = colony.today();
     if (left) {
       const reason = colony
@@ -239,6 +266,7 @@ export function createStories(seed) {
   // Call after every step of the colony, with everyone out on the street.
   /** @param {Onlooker[]} [onlookers] */
   function look(onlookers = []) {
+    encounters = [];
     if (followed) followed.attention += FOLLOWING;
     for (const cat of colony.livingCats()) if (!lives.has(cat.id)) enter(cat);
     for (const life of lives.values()) {
@@ -260,6 +288,10 @@ export function createStories(seed) {
 
   return {
     news,
+    // what happened between cats and other animals in the last step
+    get encounters() {
+      return encounters;
+    },
     get followed() {
       return followed;
     },

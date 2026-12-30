@@ -216,6 +216,132 @@ export const NOTHING_KNOWN =
  */
 export const howMuchKnown = (known, all) => `${known} of ${all} things known.`;
 
+// ---------- other animals ----------
+// What each kind is, and what it means for the cats. These follow the simulator's rules.
+/** @type {Record<AnimalKind, { name: string, about: string }>} */
+export const ANIMALS = {
+  dog: {
+    name: 'Dog',
+    about:
+      'Dogs sometimes get loose and wander around. They may chase cats, above all cats that run.',
+  },
+  raccoon: {
+    name: 'Raccoon',
+    about:
+      'Raccoons come out at night and eat from the bowls. They fight cats that get too close, which is most dangerous for kittens. They leave when someone comes near.',
+  },
+  opossum: {
+    name: 'Opossum',
+    about:
+      'Opossums come out at night and eat from the bowls. They do not fight cats. They leave when someone comes near.',
+  },
+  skunk: {
+    name: 'Skunk',
+    about:
+      'Skunks come out at night and eat from the bowls. They spray cats that get too close. They leave when someone comes near.',
+  },
+  fox: {
+    name: 'Fox',
+    about:
+      'Foxes come out at night to hunt mice, rats, and rabbits. They may take a kitten when no grown cat is awake nearby.',
+  },
+  coyote: {
+    name: 'Coyote',
+    about: 'Coyotes hunt at night. A cat out in the open, away from the houses, is in danger.',
+  },
+  mouse: { name: 'Mouse', about: 'Cats hunt mice. So do foxes, coyotes, hawks, and owls.' },
+  rat: { name: 'Rat', about: 'Cats hunt rats, and a grown rat may bite back.' },
+  rabbit: {
+    name: 'Rabbit',
+    about: 'Cats can catch young rabbits. Grown rabbits nearly always get away.',
+  },
+  bird: { name: 'Bird', about: 'Cats hunt birds on the ground. A bird that is missed flies away.' },
+  hawk: {
+    name: 'Hawk',
+    about: 'Hawks hunt small animals by day. Now and then one takes a kitten out in the open.',
+  },
+  owl: {
+    name: 'Owl',
+    about: 'Owls hunt small animals at night. Now and then one takes a kitten out in the open.',
+  },
+};
+/** @type {Record<AnimalActivity, string>} */
+export const ANIMAL_ACTIVITY = {
+  swoop: 'Swooping down',
+  ground: 'On the ground',
+  run: 'Running away',
+  still: 'Sitting still',
+  forage: 'Looking for food',
+  home: 'On its way out',
+  prowl: 'On the prowl',
+  chase: 'Chasing a cat',
+  rest: 'Resting',
+  wander: 'Wandering',
+  eat: 'Eating',
+  hunt: 'Hunting',
+};
+export const OUT_OF_SIGHT = 'Out of sight';
+export const NOT_HERE = 'Not here now';
+// None of these is a cat's or a neighbor's name.
+export const ANIMAL_NAMES = [
+  ...['Rex', 'Rosie', 'Ranger', 'Captain', 'Lady', 'Molly', 'Tucker', 'Lefty', 'Whiskey'],
+  ...['Burdock', 'Copper', 'Domino', 'Gulliver', 'Hobo', 'Fiddle', 'Drifter', 'Bracken', 'Sable'],
+  ...['Rowan', 'Hazel', 'Tansy', 'Yarrow', 'Sedge', 'Teasel', 'Brindle', 'Bugle', 'Harriet'],
+  ...['Major', 'Roscoe', 'Truman', 'Dolly'],
+];
+// How people tell one from another. The map draws all animals of a kind alike.
+/** @type {Record<RegularKind, string[]>} */
+export const MARKS = {
+  dog: ['Wears a red collar', 'Has one ear that stands up', 'Has a gray muzzle', 'Has white paws'],
+  raccoon: ['Has a notch in one ear', 'Has a short tail', 'Has a very dark mask', 'Is quite large'],
+  opossum: ['Has a pale face', 'Has a kink in its tail', 'Is quite small'],
+  skunk: ['Has one wide stripe', 'Has two thin stripes', 'Has a white tail'],
+  fox: ['Has a white tip on its tail', 'Has very dark legs', 'Has a thin tail'],
+  coyote: ['Has a gray back', 'Has a slight limp', 'Has a torn ear'],
+};
+/** @param {Regular} regular */
+export const regularLooks = ({ kind, mark, owner }) =>
+  `${ANIMALS[kind].name}. ${mark}.${owner ? ` Belongs to ${owner}.` : ''}`;
+/** @param {number[]} days */
+export const timesSeen = days =>
+  days.length === 1 ? `Seen on day ${days[0]}.` : `Seen on ${days.length} days.`;
+
+export const NO_ANIMALS =
+  'Nobody has seen any dogs or night visitors yet. They show up here once someone has.';
+export const FIRST_SEEN = 'Was seen here for the first time.';
+export const CAME_BY = 'Came by.';
+export const ATE = 'Ate from a bowl.';
+/** @param {string} person */
+export const scaredOff = person => `Left when ${person === 'You' ? 'you' : person} came close.`;
+/** @param {string[]} cats */
+export const chasedCats = cats => `Chased ${list(cats)}.`;
+/** @type {Record<EncounterKind, (cat: string) => string>} */
+export const ENCOUNTERS = {
+  fought: cat => `Fought ${cat} at the bowl.`,
+  bit: cat => `Bit ${cat}, who got away.`,
+  sprayed: cat => `Sprayed ${cat}.`,
+  backedOff: cat => `Backed off from ${cat}.`,
+  drivenOff: cat => `Was driven away from the kittens of ${cat}.`,
+  killed: cat => `Attacked ${cat}, who has passed away.`,
+  took: cat => `Took ${cat}.`,
+};
+// The simulator's events and causes of death that involve another animal.
+/** @type {Record<string, [RegularKind, EncounterKind]>} */
+export const MEETINGS = {
+  raccoon: ['raccoon', 'fought'],
+  dog: ['dog', 'bit'],
+  skunk: ['skunk', 'sprayed'],
+  foxoff: ['fox', 'backedOff'],
+  foxesc: ['fox', 'bit'],
+};
+/** @type {Record<string, [RegularKind, EncounterKind]>} */
+export const KILLERS = {
+  'Killed by a dog': ['dog', 'killed'],
+  'Killed by a raccoon': ['raccoon', 'killed'],
+  'Taken by a fox': ['fox', 'took'],
+  'Coyote': ['coyote', 'took'],
+};
+
 // ---------- the program: people, money, and the city ----------
 /** @type {Trait[]} */
 export const TRAITS = ['missed', 'rain', 'food', 'eye', 'likes'];
