@@ -11598,7 +11598,7 @@ dialog .log {
     Object.assign(person, { age: 0, wait, best: null });
     person.route = [[person.home[0], person.home[1], null]];
   }
-  var WALKS = { times: 3, px: 6 };
+  var WALKS = { times: 1, px: 6 };
   var ARRIVED = 3;
   var STOP_MOVED = 32;
   var waysRound = /* @__PURE__ */ new WeakMap();
@@ -13565,7 +13565,7 @@ dialog .log {
       const nearness = ([x, y]) => RULES.nearness * Math.max(0, 1 - Math.hypot(x - here.x, y - here.y) / RULES.nearRange), options = [];
       worker.jobs.forEach((job, rank) => {
         const liking = RULES.liking * worker.likes * { feed: -1, watch: 1, guard: 0, trap: 0 }[job], add = (place2, bowl, cat, opens = null) => {
-          const near2 = nearness(place2);
+          const near2 = cat ? 0 : nearness(place2);
           options.push({
             job,
             place: place2,
@@ -13588,14 +13588,8 @@ dialog .log {
             if (!others.some((other) => other !== worker && other.doing?.guards === bowl))
               add(place2, bowl, null);
         } else {
-          let longest = null, when = Infinity;
-          for (const cat of livingCats()) {
-            const last = lastChecked.get(cat.id) ?? -1;
-            if (last >= when || !isAbout(cat)) continue;
-            if (others.some((other) => other.doing?.cat === cat)) continue;
-            [longest, when] = [cat, last];
-          }
-          if (longest) add([longest.x, longest.y], null, longest);
+          const lastSeen = (cat) => lastChecked.get(cat.id) ?? -1, away = (cat) => Math.hypot(cat.x - here.x, cat.y - here.y), free = livingCats().filter((cat) => isAbout(cat) && !others.some(({ doing }) => doing?.cat === cat)).sort((a, b) => lastSeen(a) - lastSeen(b)), due = free.slice(0, Math.ceil(free.length / 2)).sort((a, b) => away(a) - away(b));
+          if (due.length) add([due[0].x, due[0].y], null, due[0]);
         }
       });
       if (!options.length) return null;

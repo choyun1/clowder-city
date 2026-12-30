@@ -24,5 +24,6 @@ lines of the file were not repeated.
 | `nursing-check-2026-12-30.jsonl` | `tools/nursing-check.mjs` | `"fix":"before"`: `898df5f`, with the script copied in; `"after"`: the commit that added this file | Same: 1 of 8 |
 | `trap-fear-check-2026-12-30.jsonl` | `tools/trap-fear-check.mjs` | the commit that added this file | Not repeated |
 | `workday-play-2026-12-30.jsonl` | `tools/play-check.mjs` | `"workday":"old"`: `d70eb0b`. `"new"`: the commit that added this file, with `CHECKED` in `src/stories.js` set to the line's `learning`. The other lines also put one old value back: `WALKS.times` 1, `clockShift` 0, or `fillHours` 0.4 and `watchHours` 1 | Same: 3 of 104 |
+| `pace-play-2026-12-30.jsonl` | `tools/play-check.mjs` | `"pace":"final"`: the commit that added this file. The other lines came from trial versions of `bd6ed9f` that were not saved, so they cannot be repeated exactly | Not repeated |
 
 The 14-day runs were probably made with an earlier, unsaved version of the script. That is a guess. Use the repeat instead.
