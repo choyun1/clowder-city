@@ -27,7 +27,7 @@ import {
 } from '../vendor/cat-colony-sim/src/sim/people.js';
 import { HUMAN_NAMES } from '../vendor/cat-colony-sim/src/sim/names.js';
 import { water, inRoad } from '../vendor/cat-colony-sim/src/sim/routing.js';
-import { nearestDry } from '../vendor/cat-colony-sim/src/sim/movement.js';
+import { nearestDry, moveAround } from '../vendor/cat-colony-sim/src/sim/movement.js';
 import {
   ADULT,
   WEAN_A,
@@ -40,7 +40,7 @@ import { W, H, LY } from '../vendor/cat-colony-sim/src/sim/map/tiles.js';
 export { CAT_NAMES } from '../vendor/cat-colony-sim/src/sim/names.js';
 export const STEPS_PER_DAY = DAY,
   STEPS_PER_HOUR = DAY / 24,
-  STEPS_PER_SECOND = 60,
+  STEPS_PER_SECOND = 20, // at 1x, so that a day lasts a minute
   SEASON_DAYS = 14,
   YEAR_DAYS = 4 * SEASON_DAYS;
 // how much likelier someone who minds rain is to stay home in the heaviest
@@ -133,6 +133,7 @@ export function runStep(stock = Infinity) {
     gained = (/** @type {Bowl} */ bowl) => bowl.stock - (before.get(bowl) ?? 0),
     total = foodOut();
   step();
+  walkOn();
   const added = foodOut() - total,
     affordable = stock * ENERGY_PER_OUNCE;
   if (added > FILL) {
@@ -221,9 +222,22 @@ export const traitsOf = carer => ({
 /** @param {Caretaker} carer */
 export const chanceToCome = carer => carer.rel - wetNow() * RAIN_KEEPS_HOME * (1 - carer.hardy);
 
-// The day changes at 6 in the morning, about dawn.
-const DAY_BEGINS = 6;
-export const hourNow = () => (DAY_BEGINS + ((S.tick % DAY) / DAY) * 24) % 24;
+// The day changes about dawn.
+const DAY_BEGINS = 6,
+  MIDDAY = 12.25; // the hour halfway between the first and the last light
+// In the simulator it gets light at the same time all year, and in winter it is
+// dark by 3 in the afternoon. The clock on the wall therefore moves against it, a
+// few minutes a day, so that the middle of the day stays put: in winter it gets
+// light about 7 and dark about 5.
+const clockShift = () => MIDDAY - (DAY_BEGINS + ((nightStart() - 0.03) / 2) * 24);
+// hours on the clock since midnight before the first day
+export const clockNow = () => DAY_BEGINS + (S.tick / DAY) * 24 + clockShift();
+export const hourNow = () => clockNow() % 24;
+// first and last light today, in hours on the clock
+export function daylight() {
+  const half = ((nightStart() + 0.03) / 2) * 24;
+  return [MIDDAY - half, MIDDAY + half];
+}
 
 /** @returns {Caretaker} */
 export function yourself() {
@@ -285,6 +299,28 @@ export function sendTo(person, [x, y], wait, bowl = null, ounces = 0) {
 export function standStill(person, wait) {
   Object.assign(person, { age: 0, wait, best: null });
   person.route = [[person.home[0], person.home[1], null]];
+}
+// The simulator's caretaker walks 6 px a step, which takes over 3 hours to cross
+// the map: fine for one round a day, but staff spent nearly half their shift
+// walking. So they take more of the same steps here, on their way anywhere.
+const WALKS = { times: 3, px: 6 };
+function walkOn() {
+  for (const person of S.hum) {
+    if (person.kind !== 'care' || person.wait > 0) continue;
+    for (let i = 1; i < WALKS.times && person.route.length; i++) {
+      const [x, y] = person.route[0],
+        away = Math.hypot(x - person.x, y - person.y);
+      if (away < 3) break; // there; the simulator does the rest in its next step
+      const part = Math.min(1, WALKS.px / away);
+      [person.x, person.y] = moveAround(
+        person.x,
+        person.y,
+        person.x + (x - person.x) * part,
+        person.y + (y - person.y) * part,
+        person,
+      );
+    }
+  }
 }
 /** @param {Caretaker} person */
 export const isFree = person => person.wait <= 0 && person.route.length <= 1;
@@ -403,7 +439,34 @@ export const mapHeight = () => H;
 // the drawing code reads the speed to pace its own animations; its scale is
 // 0.5x, 1x, 3x, 8x, 20x
 /** @param {number} speed */
-export const tellDrawingSpeed = speed => setSpdIx(speed >= 8 ? 3 : speed >= 3 ? 2 : 1);
+export const tellDrawingSpeed = speed => setSpdIx(speed >= 8 ? 2 : speed >= 3 ? 1 : 0);
+// At the slower speeds there are fewer steps than pictures, so everyone is drawn
+// part of the way between where they were before the last step and where they are.
+/** @type {Map<any, Point>} */
+const placeBefore = new Map();
+const movers = () => [...S.cats, ...S.hum, ...S.wild];
+export function rememberPlaces() {
+  placeBefore.clear();
+  for (const mover of movers()) placeBefore.set(mover, [mover.x, mover.y]);
+}
+const JUMP = 60; // px; farther than this in one step is not walking
+/**
+ * @param {number} share 0 to 1, how far along the last step
+ * @param {() => void} drawAll
+ */
+export function drawBetween(share, drawAll) {
+  /** @type {[any, number, number][]} */
+  const real = [];
+  for (const mover of movers()) {
+    const before = placeBefore.get(mover);
+    if (!before || Math.hypot(mover.x - before[0], mover.y - before[1]) > JUMP) continue;
+    real.push([mover, mover.x, mover.y]);
+    mover.x = before[0] + (mover.x - before[0]) * share;
+    mover.y = before[1] + (mover.y - before[1]) * share;
+  }
+  drawAll();
+  for (const [mover, x, y] of real) Object.assign(mover, { x, y });
+}
 /** @param {Cat} cat */
 export const outlineOnMap = cat => setSEL(cat);
 

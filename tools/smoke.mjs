@@ -22,13 +22,22 @@ try {
   const shoot = async name => shots && page.screenshot({ path: join(shots, `${name}.png`) });
   const text = id => page.locator(id).innerText();
 
-  await page.goto(pathToFileURL(page$).href);
+  await page.goto(`${pathToFileURL(page$).href}?hurry=3`);
   await shoot('1-opening');
   assert.ok(await page.locator('#balanced').isChecked());
   await page.locator('#card button').click();
   await shoot('2-first-choice');
   assert.equal(await text('#confidence'), '50');
-  assert.equal(await page.locator('#cat .cats button').count(), 36, 'every cat is listed');
+  assert.ok(await page.locator('#window').isHidden(), 'nothing covers the map to begin with');
+  const inWindow = page.locator('#content'),
+    openWindow = async (name, tab) => {
+      const button = page.locator(`#dock [data-window=${name}]`);
+      if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
+      if (tab) await page.locator(`[data-tab="${tab}"]`).click();
+    },
+    says = async pattern => assert.match(await inWindow.innerText(), pattern);
+  await openWindow('cats');
+  assert.equal(await page.locator('#content .cats button').count(), 36, 'every cat is listed');
   assert.equal(await page.locator('#tags span').count(), 0, 'no cat is followed to begin with');
   const before = await text('#date');
   await page.waitForTimeout(400);
@@ -36,88 +45,118 @@ try {
   assert.ok(await page.locator('#paused').isVisible(), 'the game starts paused');
 
   // an interview takes a day, and the game goes on when it is over
+  assert.match(await text('#time'), /^\d+:\d0 am$/, 'the time of day is shown');
   await page.locator('#officeSign').click();
-  assert.equal(await page.locator('#office .person').count(), 3, 'the office lists the applicants');
+  assert.equal(await page.locator('[data-ask]').count(), 3, 'the office lists the applicants');
   await page.locator('[data-do=interview]').first().click();
   assert.ok(await page.locator('[data-do=interview]').first().isDisabled(), 'one thing at a time');
-  assert.ok(await page.locator('#idle').isHidden());
-  await page.locator('#speed8').click();
-  await page.locator('#notes button', { hasText: 'You finished interviewing' }).waitFor();
+  assert.match(await text('#yourTask'), /interview/i);
+  await page.locator('#fastest').click();
+  await page.locator('#news button', { hasText: 'You finished interviewing' }).waitFor();
   assert.ok(await page.locator('#paused').isHidden(), 'the game goes on when you are free');
-  await page.locator('#idle').waitFor({ timeout: 5000 }); // a sign says that you are free
-  assert.equal(await page.locator('#office .person').first().locator('.known').count(), 5);
+  await openWindow('cats');
+  await page.locator('#news button', { hasText: 'You finished interviewing' }).click();
+  assert.equal(
+    await page.locator('[data-ask]').count(),
+    3,
+    'a click on the news opens the applicant',
+  );
+  await page.locator('#you.free').waitFor({ timeout: 5000 }); // a sign says that you are free
+  assert.equal(await page.locator('#content .person .known').count(), 5);
   await shoot('3-interviewed');
   await page.locator('#pause').click(); // no days pass while the buttons are tried
   await page.locator('[data-do=hire]').first().click();
   await page.locator('[data-do=dismiss]').first().click();
   assert.equal(await text('#waiting'), '1');
+  await page.locator('#staff button').click();
+  await page.locator('[data-tab=Hours]').click();
   await page.locator('[data-do=hours][data-by="1"]').click();
-  assert.match(await text('#office'), /9 hours/);
-  assert.match(await text('#office'), /\$142 a day/, 'the ninth hour is overtime');
-  await page.locator('[data-do=raise][data-job=watch]').click();
-  await page.locator('[data-do=trapping]').click();
-  assert.match(await page.locator('.jobs li').first().innerText(), /Trap cats/);
-  await page.locator('[data-do=raise][data-job=watch]').click();
-  assert.match(await page.locator('.jobs li').first().innerText(), /Check on cats/);
+  await says(/9 hours/);
+  await says(/\$142 a day/); // the ninth hour is overtime
+  await page.locator('[data-tab=Priorities]').click();
+  // any job can be dropped, added, and dragged to any place
+  const jobs = () =>
+      page.locator('#jobs li').evaluateAll(cards => cards.map(({ dataset }) => dataset.card)),
+    drag = async (job, target, below = 0) => {
+      const from = await page.locator(`[data-card=${job}] span`).boundingBox(),
+        to = await page.locator(target).boundingBox();
+      await page.mouse.move(from.x + 5, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(from.x + 5, from.y + 20);
+      await page.mouse.move(to.x + 60, to.y + to.height / 2 + below, { steps: 5 });
+      if (job === 'trap') await shoot('4-dragging-a-job');
+      await page.mouse.up();
+    };
+  assert.deepEqual(await jobs(), ['feed', 'watch', 'guard']);
+  await page.locator('[data-do=dropJob][data-job=feed]').click();
+  assert.deepEqual(await jobs(), ['watch', 'guard']);
+  await drag('trap', '[data-card=watch]', -8);
+  assert.deepEqual(await jobs(), ['trap', 'watch', 'guard']);
+  await drag('trap', '[data-card=guard]', 8);
+  assert.deepEqual(await jobs(), ['watch', 'guard', 'trap']);
+  await drag('guard', '.jobs.off');
+  assert.deepEqual(await jobs(), ['watch', 'trap']);
+  await page.locator('[data-do=addJob][data-job=feed]').click();
+  await page.locator('[data-do=raise][data-job=feed]').click();
+  assert.deepEqual(await jobs(), ['watch', 'feed', 'trap']);
   // food: order a bag and ask for more a cat
-  await page.locator('#programTab').click();
+  await openWindow('food');
   await page.locator('[data-do=order]').first().click();
   await page.locator('[data-do=portion][data-by="1"]').click();
-  assert.match(await text('#program'), /1 bag coming/);
-  assert.match(await text('#program'), /1\.75 oz/);
-  await shoot('4-program');
+  await says(/1 bag coming/);
+  await says(/1\.75 oz/);
+  await shoot('4-food');
   // place a trap and move a bowl, by clicking the map until a spot will do
-  const map = await page.locator('#map').boundingBox();
+  const map = { x: 0, y: 0, ...page.viewportSize() }; // the part in the window
   const clickUntil = async done => {
     for (let x = 0.2; x < 0.95; x += 0.03)
-      for (let y = 0.92; y > 0.1; y -= 0.05) {
+      for (let y = 0.92; y > 0.2; y -= 0.05) {
         await page.mouse.click(map.x + map.width * x, map.y + map.height * y);
         if (await done()) return;
       }
     assert.fail('no spot on the map would do');
   };
   const placing = page.locator('#placing');
+  await openWindow('traps');
   await page.locator('[data-do=place]').first().click();
   assert.match(await placing.innerText(), /where the trap should go/);
   await clickUntil(() => placing.isHidden());
-  assert.match(await text('#program'), /On the street/);
+  await says(/On the street/);
+  await openWindow('traps', 'Bowls');
   await page.locator('[data-do=bowl]').click();
   await clickUntil(async () => /inside the circle/.test(await placing.innerText()));
   await shoot('4-moving-a-bowl');
   await clickUntil(() => placing.isHidden());
-  assert.match(await text('#program'), /moved the next time someone fills it/);
+  await says(/moved the next time someone fills it/);
   await page.locator('[data-do=bowl]').click();
   await page.keyboard.press('Escape');
   assert.ok(await placing.isHidden(), 'Escape stops placing');
-  await page.locator('[data-known=neighbors] summary').click();
-  assert.ok((await page.locator('[data-do=talk]').count()) > 3, 'every neighbor is listed');
-  await page.evaluate(() => document.querySelector('.neighbor').scrollIntoView());
+  await openWindow('neighbors');
+  assert.ok((await page.locator('[data-home]').count()) > 3, 'every neighbor is listed');
+  await page.locator('[data-home]').first().click();
+  assert.equal(await page.locator('[data-do=talk]').count(), 1);
   await shoot('4-neighbors');
   // borrow from the one lender who asks no questions, and pay it back
-  await page.locator('[data-known=loans] summary').click();
+  await openWindow('money', 'Loans');
   const money = async () => Number((await text('#money')).replace(/\D/g, ''));
   const before$ = await money();
   await page.locator('[data-lender=quick][data-amount="1000"]').click();
   assert.ok((await money()) >= before$ + 999);
-  assert.match(await text('#program'), /\$1,250 due on day/);
+  await says(/\$1,250 due on day/);
   await page.locator('[data-do=repay]').scrollIntoViewIfNeeded();
   await shoot('4-loans');
   await page.locator('[data-do=repay]').click();
   assert.equal(await page.locator('[data-do=repay]').count(), 0);
 
   // staff have faces, and a click on them on the map opens their card
-  await page.locator('#speed8').click();
-  await page.locator('#notes .arrived').waitFor();
+  await page.locator('#fastest').click();
+  await page.locator('#notes button').waitFor();
   await page.locator('#pause').click();
   assert.ok(!/came to work/.test(await text('#news')), 'arrivals are not kept in the list of news');
-  // the panel is drawn a few times a second, so it can be a moment behind the note
-  await page
-    .locator('[data-person] .name', { hasText: 'At work since 9 am' })
-    .waitFor({ state: 'attached' });
-  assert.equal(
-    await page.locator('#office .face').count(),
-    await page.locator('#office .person').count(),
-  );
+  // the list says what they are doing
+  await page.locator('#staff small', { hasNotText: 'Starts at' }).waitFor({ timeout: 5000 });
+  await page.locator('#close').click();
+  assert.ok(await page.locator('#window').isHidden());
   const spots = [],
     door = await page.locator('#officeSign').boundingBox();
   for (let x = 10; x < map.width; x += 20)
@@ -127,18 +166,13 @@ try {
   );
   for (const spot of spots) {
     await page.mouse.click(...spot);
-    if (await page.locator('.person.chosen').count()) break;
+    if (await page.locator('[data-person]').count()) break;
   }
-  assert.ok(
-    await page.locator('.person.chosen').isVisible(),
-    'a click on someone opens their card',
-  );
-  await page.waitForTimeout(100);
-  for (const part of ['Their work so far', 'Priorities', 'Work hours', 'Their last days'])
-    assert.ok((await page.locator('.person.chosen').textContent()).includes(part), part);
-  assert.ok(await page.locator('.person.chosen details').evaluate(({ open }) => open));
+  assert.ok(await page.locator('[data-person]').isVisible(), 'a click on someone opens their card');
+  await page.locator('[data-tab=Work]').click();
+  await says(/Their work so far/);
   await shoot('5-staff');
-  await page.locator('#speed8').click();
+  await page.locator('#fastest').click();
   await page.waitForFunction(
     () => Number(/day (\d+)/.exec(document.getElementById('date').textContent)[1]) > 3,
     null,
@@ -147,23 +181,39 @@ try {
   await shoot('5-running');
   await page.locator('#pause').click();
   // the space bar pauses and plays, also right after a button was clicked
-  await page.locator('#speed8').click();
+  await page.locator('#fastest').click();
   await page.keyboard.press('Space');
   assert.ok(await page.locator('#paused').isVisible(), 'the space bar pauses');
   await page.keyboard.press('Space');
   assert.ok(await page.locator('#paused').isHidden(), 'the space bar plays');
   await page.keyboard.press('Space');
-  await page.locator('#catsTab').click();
+  await openWindow('cats');
   if (await page.locator('#back').isVisible()) await page.locator('#back').click(); // a cat clicked above
   // following is optional, and only for one cat at a time
   for (const row of [0, 2]) {
-    await page.locator('#cat .cats button').nth(row).click();
+    await page.locator('#content .cats button').nth(row).click();
     await page.locator('#follow').click();
     if (row) await shoot('6-cat');
     await page.locator('#back').click();
   }
   await page.waitForFunction(() => document.querySelectorAll('#tags span').length === 1);
   await shoot('7-following');
+  // the map gets closer with the wheel, and a drag moves it without opening anything
+  await page.locator('#close').click();
+  const sheet = () => page.locator('#sheet').boundingBox(),
+    far = await sheet();
+  await page.mouse.move(640, 380);
+  await page.mouse.wheel(0, -400);
+  const close = await sheet();
+  assert.ok(close.width > far.width * 1.3, 'the wheel zooms');
+  await page.mouse.down();
+  await page.mouse.move(540, 340, { steps: 4 });
+  await page.mouse.up();
+  const moved = await sheet();
+  assert.ok(Math.abs(moved.x - close.x + 100) < 2, 'a drag moves the map');
+  assert.ok(await page.locator('#window').isHidden());
+  await page.waitForTimeout(400); // drawn again at the new size
+  await shoot('8-closer');
   assert.ok((await page.locator('#news li').count()) > 0, 'there is news');
   assert.deepEqual(errors, []);
   console.log('smoke test passed:', await text('#date'), '|', await text('#count'));

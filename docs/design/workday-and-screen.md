@@ -1,0 +1,134 @@
+# The workday and the screen
+
+Status: built 2026-12-30, after Cho said yes to both parts and to the sketch of the new screen. Written with AI help.
+
+## In short
+
+- **Two problems, both reported by Cho while playing.** Staff got almost nothing done in a day. And the map was small, with
+  everything else in a sidebar that needed a lot of scrolling.
+- **The workday.** A day lasts three times as long to watch, staff walk three times as fast, and each job is shorter. There are four speeds,
+  the time of day is shown, and the clock keeps winter afternoons light until about 5.
+- **The screen.** The map fills the window. Money, confidence, the clock, and your staff stay in view. Everything else opens in one small window at a time.
+- **The result.** In a year played by a fixed plan, staff check on 8.5 cats a shift instead of 3.2. Confidence, money, and the number of cats did not clearly change. More cats starved, and the cause is not known.
+
+## Terms
+
+- **Step**: the simulator moves everything once. A day is 1,200 steps, so an hour is 50.
+- **1x**: 20 steps a second here. It was 60 before.
+- **Check**: someone on your staff spends time with one cat. They may notice that it is ill, and you learn about the cat.
+- **Fact**: one of the hidden things about a cat that you can find out, such as whether it is bold.
+- **±**: standard error over the streets played.
+
+## What was wrong
+
+`tools/workday-check.mjs` followed one person who never misses a day for 9 days on each of 4 streets (1001 to 1004). Of an 8-hour shift, 4.2 hours went to
+walking on average. They filled 2 bowls and checked on 2.6 cats a day. On street 1002 they were also asked to trap, and then checked on none. There were two causes:
+
+- The simulator's caretaker walks 6 px a step, or 300 px an hour, so crossing the 1,000 px map takes over 3 hours. That is no problem for
+  one round a day, which is all the simulator asks. The game gives people a whole shift.
+- A day lasted 20 seconds at 1x, so all of that went by in 7 seconds.
+
+## 1. How long is a day?
+
+- **A minute at 1x (chosen).** A year is 56 minutes at 1x, 19 at 3x, and 7 at 8x.
+- Keep 20 seconds, with the same faster walking and shorter jobs. Staff would get as much done, but would cross the map in about a second, too fast to follow.
+- Keep 20 seconds and the walking speed, and only shorten the jobs. Crossing the map would take 2.8 seconds and still over 3 hours of the shift.
+
+The pictures are drawn between two steps, so that people and cats still move smoothly at 13 steps a second.
+
+## 2. How much can someone do in a shift?
+
+| | Before | Now |
+|---|---|---|
+| Walking | 300 px an hour | up to 900 px an hour |
+| Filling a bowl | 24 minutes | 15 minutes |
+| Checking on a cat | 1 hour | 30 minutes |
+
+With these, the same person on the same 4 streets walks 3.2 hours a shift, fills 2 bowls, and checks on 8.3 cats a day. When they also trap on street 1002, they check on 3 to 4.
+The numbers are guesses. The extra walking is done in `src/colony.js`, with the simulator's own rule for going around things, so the simulator's copy is unchanged.
+People still do one job at a time, in the order you set.
+
+## 3. What time is it?
+
+In the simulator it gets light at the same time all year, and the evening comes earlier in winter. With a clock that starts every day at 6, the
+shortest days would be dark by 3 in the afternoon. So the game's clock slowly moves against the simulator's, by a few minutes a day, and keeps the middle of the day at 12:15.
+
+| | First light | Last light |
+|---|---|---|
+| Day 1 (spring) | 5:45 am | 6:45 pm |
+| Day 15 (summer) | 4:15 am | 8:15 pm |
+| Day 29 (fall) | 5:45 am | 6:45 pm |
+| Day 43 (winter) | 7:15 am | 5:15 pm |
+
+The times are rounded to 5 minutes.
+
+Work hours follow the clock. The date at the top right follows the simulator's own day, on which food and money are counted. It now changes between 5 and 8 in the morning, so at 7:30 on a winter morning the page still shows the day before.
+
+## 4. Speeds
+
+Cho asked for pause and four speeds, with the symbols of a video recorder: 0.66x, 1x, 3x, and 8x. They have one to four triangles, from slow to fast.
+The game starts at 0.66x, where a day lasts 91 seconds and a year 85 minutes. The space bar still pauses and plays.
+
+Cho's message drew three play symbols for four speeds. The fourth, for the fastest, is an addition.
+
+## 5. The screen
+
+- **The map fills the window.** Drag it, and zoom with the wheel, the + and − buttons, or the same keys. The arrow keys move it too.
+- **The top left** shows confidence, money, and the number of cats. Each opens its window.
+- **The top right** shows the time, the date, and the speeds. A bar shows the night, the day, and where you are in it.
+- **The left side** lists you and your staff, with what each is doing. Your own row turns orange when you are free. Under them are the people who ask for a job.
+- **The bottom** has buttons for Your time, Staff, Food, Traps & bowls, Neighbors, Money, and Cats. One window is open at a time, and Esc closes it.
+- **The longest windows have tabs,** so that there is less to scroll. A person on your staff has Priorities, Hours, Work, and About. Traps & bowls has one tab for each. Money has Yesterday, Loans, and The city.
+- **A click on the map** opens the window of the person, cat, trap, bowl, or house that was clicked.
+- **The bottom left** shows the last four things that happened. A click on one opens the window it is about.
+
+The sketch had "You are free" at the bottom right. It is now in your own row, above the staff.
+
+It is made for a desktop browser. It was looked at in windows of 1440 × 810, 1280 × 760, and 1024 × 640 px. A long list of cats and the Loans tab still scroll, and so does the Traps tab in the smallest of these windows.
+
+## 6. Jobs in any order (added 2026-12-30)
+
+After seeing the new screen, Cho asked for every job to be optional and in any order, on cards that can be dragged. Before, three jobs were always on the list and only trapping could be left out.
+
+- Each person has two outlined lists: the jobs they do, and the jobs they do not do. Cards can be dragged within the first list and between the two. The buttons on each card do the same with the keyboard.
+- Someone new fills bowls, checks on cats, and guards the bowls. Trapping starts in the second list, because traps have to be placed first.
+- Someone with no jobs does nothing and is still paid. The list says so when it is empty.
+- When a job is taken away, the person finishes what they are doing. If it is trapping, they close the traps at once.
+
+## What came of it (2026-12-30)
+
+`tools/play-check.mjs` played the same years with the old workday and with the new one, on the same streets and with the same people. The results are in `results/workday-play-2026-12-30.jsonl`.
+In the main plan two people work, and one of them traps on days 2 to 20. You raise money, talk to neighbors, and move bowls. These are the averages of 20 streets (1001 to 1020):
+
+| | Old workday | New workday | Difference |
+|---|---|---|---|
+| Checks on cats, per shift | 3.2 ± 0.1 | 8.5 ± 0.2 | +5.4 ± 0.1 |
+| Confidence at the end | 85 ± 5 | 82 ± 3 | −2 ± 4 |
+| Money at the end | $878 ± 93 | $850 ± 146 | −$28 ± 107 |
+| Cats at the end | 52.2 ± 2.9 | 52.6 ± 4.0 | +0.4 ± 3.0 |
+| Cats neutered | 7.0 ± 0.7 | 7.0 ± 0.6 | 0.0 ± 0.8 |
+| Complaints | 1.4 ± 0.7 | 1.7 ± 0.5 | +0.3 ± 0.6 |
+| Cats starved | 3.0 ± 0.8 | 7.8 ± 1.5 | +4.8 ± 1.4 |
+
+- **Prices, wages, and penalties stay as they were.** The new workday did not make these plans clearly easier or harder, and two people still leave you short: the $850 at the end comes with about 3 fundraisers.
+  With one person, or with two who do not trap, no clear change in confidence was seen either, but only 4 to 12 streets were played.
+- **What a check teaches you was halved.** With the new day you learned 4.8 facts a cat in a year instead of 1.4 (two people, no trapping, 4 streets), which gives the cats' hidden traits away fast. A check
+  is now half as long, so it now teaches half as much. With that change it was 2.6 ± 0.4 facts a cat, against 1.5 ± 0.3 with the old workday (the main plan, streets 1005 to 1020).
+- **More cats starve, and the cause is not known.** The review found this on the first 10 streets, and 10 new streets gave about the same (+4.6 ± 1.2 and +5.0 ± 2.5). In 3 games looked at one death at a time, 26 of the 30 were kittens, and most died in winter.
+  With two people who do not trap the difference was +1.4 ± 2.3 on 12 streets. Putting back the old walking, the old clock, or the old job lengths, one at a time on 8 streets, left +4.4 ± 4.3, +2.4 ± 2.3, and +3.1 ± 1.5, against
+  +4.1 ± 2.6 with everything new. That is too uncertain to blame one of them. The number of cats at the end is the same, so nothing was changed for it. It is now part of [#9](https://github.com/choyun1/clowder-city/issues/9).
+- **These are fixed plans, not a player.** A player who uses the extra time better may find the game easier. Whether the game is too easy with every tool is still [#6](https://github.com/choyun1/clowder-city/issues/6).
+
+## Review (2026-12-30)
+
+A new agent, given only this note, the data, and the code, tried to break it. It found:
+
+- the extra starving, which the note had left out (now in the table above)
+- a click on staff news that opened the wrong person's card (fixed)
+- shifts starting at 5, 6, or 7 that were listed under the wrong day twice a year (fixed, with a test)
+- an option in section 1 described in its weaker form (both forms are now there)
+- clock times rounded in different ways, two missing conditions of the test games, and windows that still scroll (corrected)
+- a reason given for why the game is not easier, which nothing had measured (removed)
+- that street 1002 flattered the result for walking (now the average of 4 streets)
+
+No point is disputed. The numbers in the table, the arithmetic, and three repeated games held up. Section 6 and the last 60 games came after the review. It is Claude checking Claude, and does not replace a review by Cho.

@@ -5,7 +5,7 @@
 //
 // "never" has cats stay away from traps for good once caught, as before
 // 2026-12-30. The first two applicants are hired on day 1. The first of them
-// traps every day, with 3 traps beside 3 bowls. They always turn up, and there
+// traps every day, with a trap beside each of the 2 bowls. They always turn up, and there
 // is always money, so that the traps decide how many cats are neutered.
 // Prints one JSON line.
 import * as colony from '../src/colony.js';
