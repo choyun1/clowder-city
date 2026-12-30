@@ -16,7 +16,7 @@ export const OPENING = {
   paragraphs: [
     'For years, someone on this street put food out for the neighborhood cats. Yesterday they moved away.',
     'The bowls are empty. 36 cats are still coming to them.',
-    'The city has asked you to run the cat program. Three people would like to work for you. You can talk to them at the office, or fill the bowls yourself, but you can only do one thing at a time.',
+    'You are the director of a small nonprofit that looks after them, under an agreement with the city. It runs on donations and a city grant each season. Three people would like to work for you. You can talk to them at the office, or fill the bowls yourself, but you can only do one thing at a time.',
   ],
   begin: 'Look around',
 };
@@ -394,7 +394,7 @@ export const LOANS = {
    * @param {number} until
    */
   collectors: (owed, until) =>
-    `You are bankrupt. You owe ${dollars(owed)}, and the collectors take all your money at the end of each day. If it is not paid by the end of day ${until}, the program closes. You cannot hire or borrow, but you can still run fundraisers.`,
+    `You are bankrupt. You owe ${dollars(owed)}, and the collectors take all your money at the end of each day. If it is not paid by the end of day ${until}, the nonprofit closes. You cannot hire or borrow, but you can still run fundraisers.`,
   /** @param {Loan} loan */
   status: ({ owed, due, coming, comes, missed }) =>
     `${dollars(owed)} ${missed > 1 ? `left. Half of your donations and grants go to them, and collectors come after day ${due}` : `due on day ${due}`}.${coming ? ` The money comes on day ${comes}.` : ''}`,
@@ -426,10 +426,10 @@ export const signed = amount => (amount < 0 ? `−${-amount}` : `+${amount}`);
 /** @param {number} confidence */
 export const verdict = confidence =>
   confidence >= 70
-    ? 'The city is delighted with your work and asks you to stay.'
+    ? 'The city is delighted with your work and renews the agreement.'
     : confidence >= 30
-      ? 'The city is satisfied and keeps you on.'
-      : 'The city thanks you for your work and will look for someone else.';
+      ? 'The city is satisfied and renews the agreement.'
+      : 'The city thanks you for your work and will not renew the agreement.';
 
 // Why confidence changed. Also used inside a sentence, so without a capital.
 export const REASONS = {
@@ -438,7 +438,7 @@ export const REASONS = {
   fedSeason: 'a season of filled bowls',
   council: 'you asked for emergency money',
   lateLoan: 'you did not pay back a loan in time',
-  bankrupt: 'the program went bankrupt',
+  bankrupt: 'the nonprofit went bankrupt',
   debt: 'you still owed money when the year ended',
   inspectorIgnored: 'nobody met the inspector',
   inspectorPleased: 'a good inspection',
@@ -448,11 +448,11 @@ export const REASONS = {
 export const CLOSING = {
   dismissed: {
     title: 'You have been dismissed',
-    text: 'The city has lost confidence in you and is looking for someone else.',
+    text: 'The city has lost confidence in you. It has ended the agreement, and the nonprofit is looking for a new director.',
   },
   ruined: {
-    title: 'The program is bankrupt',
-    text: 'The collectors took everything and it was not enough. The city has closed the program. The cats are still out there.',
+    title: 'The nonprofit is bankrupt',
+    text: 'The collectors took everything and it was not enough. The nonprofit has closed. The cats are still out there.',
   },
   empty: { title: 'The last cat is gone', text: 'There is nobody left to feed on this street.' },
   /**

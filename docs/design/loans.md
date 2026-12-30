@@ -15,6 +15,17 @@ whether the player should be able to borrow from about 3 lenders, in small to la
 - **Fee**: what a loan costs in all, as a share of the amount borrowed, however long it runs.
 - **Due day**: when the amount and the fee are paid back, all at once.
 
+## Who is borrowing? (Cho, 2026-12-30)
+
+Cho asked whether loans and a cat cafe suit a cat program. The player directs a small nonprofit with a city agreement, and the game now says so. How true to life the parts are:
+
+- **Nonprofits do this work for cities.** A volunteer group in [Fairborn, Ohio](https://www.daytondailynews.com/local/cat-control-group-concerned-about-fairborn-contract-talks-with-greene-county/IX553KWQLFBCXALKP26646O5QE) works with the city on about $20,000 a year, which is not guaranteed.
+- **Nonprofit cat cafes exist,** such as [Tail Town Cats](https://www.idealist.org/en/nonprofit/d4374c8b754c4414b281ef81be43161e-tail-town-cats-pasadena) in Pasadena.
+- **Nonprofits take [bridge loans](https://denverfoundation.org/wp-content/uploads/2025/10/Nonprofit-Bridge-Loan-Final.pdf)** while they wait for government money. No example was found of a cat charity using a lender like QuickCash.
+- **The collectors are invented.** In the US, creditors [generally cannot force a charity into bankruptcy](https://pillsburylaw.com/en/news-and-insights/creditors-face-limits-on-involuntary-bankruptcy-petitions.html).
+
+These come from search summaries of the pages, not a full reading.
+
 ## 1. The lenders
 
 |                | Neighborhood fund        | City bank                                   | QuickCash                |
