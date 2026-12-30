@@ -1,0 +1,27 @@
+# Checks every pull request: the built page matches src/, the code keeps its
+# format and has no type errors, and the tests and a short game pass.
+name: Check the game
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npm run build -- --check
+      - run: npm run format:check
+      - run: npm run types:check
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run smoke

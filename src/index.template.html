@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clowder City</title>
+<meta name="claude:search" content="A cat colony game in the browser, in an early version. You watch a suburban street of stray cats after their feeder leaves, change the speed or pause, and read each cat's life story. A top-down map with a side panel of news; a management or colony simulation game, like a small Cities: Skylines for cats.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap">
+<style>
+/* @include styles.css */
+</style>
+</head>
+<body>
+<header>
+  <h1>Clowder City</h1>
+  <p id="date"></p>
+  <p id="count"></p>
+  <div class="speeds" role="group" aria-label="Speed">
+    <button id="pause" type="button">Play</button>
+    <button id="speed1" type="button" data-speed="1">1×</button>
+    <button id="speed3" type="button" data-speed="3">3×</button>
+    <button id="speed8" type="button" data-speed="8">8×</button>
+  </div>
+</header>
+<main>
+  <section class="street" aria-label="Map">
+    <div class="map">
+      <canvas id="map"></canvas>
+      <div id="tags"></div>
+      <p id="paused" hidden>Paused</p>
+    </div>
+  </section>
+  <aside>
+    <section id="cat" aria-label="The cats"></section>
+    <section class="news" aria-label="News">
+      <h2>On the street</h2>
+      <ol id="news"></ol>
+    </section>
+  </aside>
+</main>
+<dialog id="card"></dialog>
+<script>
+// @include script
+</script>
+</body>
+</html>
