@@ -90,18 +90,19 @@ cars; rain, floods, snow and heat; disease.
 - **Neutering does not clearly shrink a colony that newcomers can join.** On 24 suburban maps,
   neutering half the intact adults every half year for 20 years left 93 ± 7% of the cats of
   untreated maps (± standard error). What it does change is births, from 135 to 26 a year,
-  and adult deaths, from 30.6 to 16.5 per 100 adult-years (one adult living one year). So reward neutering with
-  fewer kittens and longer lives. If the goal is "fewer cats", the player will feel cheated.
+  and adult deaths, from 30.6 to 16.5 per 100 adult-years (one adult
+  living one year). So reward neutering with fewer kittens and longer lives. If the goal is "fewer cats", the player will feel cheated.
 - **Losing the caretaker is the real crisis.** I ran 4 suburban maps for a year with the
   caretaker gone from the first day, nobody taking over, and neutering traps and adopters off.
-  They went from 36 cats to 3, 1, 3 and 7. With a caretaker, the same maps ended with
+  They went from 36 cats to 7, 1, 3 and 3. With a caretaker, the same maps ended with
   47, 68, 76 and 71.
 - **A colony left alone does not fall apart in its first year.** Those
   47, 68, 76 and 71 cats had no neutering traps or adopters. With both on, the maps ended with
   45, 67, 93 and 68, no clear difference. A player who does nothing would see little go wrong, so
   a level needs a crisis built in. (4 maps is a small sample.)
 - **Neighbors are quiet.** The maps with a caretaker but no traps or adopters had 6, 2, 1
-  and 1 complaints in the year, and the maps with no caretaker had none. The game probably needs more, or needs to show annoyance building up.
+  and 1 complaints in the year, and the maps with no caretaker had none. The game probably needs more, or needs
+  to show annoyance building up.
 - **More food means more cats.** Caretakers put out more as they see more cats. "Just feed
   them" works at first and costs more later, which is a natural budget trap.
 - **Removing cats draws new ones in.** Each cat animal control removes leaves a gap that
