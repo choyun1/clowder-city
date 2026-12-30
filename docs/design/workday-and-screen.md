@@ -86,6 +86,7 @@ Cho's message drew three play symbols for four speeds. The fourth, for the faste
 - **The bottom** has buttons for Your time, Staff, Food, Traps & bowls, Neighbors, Money, and Cats. One window is open at a time, and Esc closes it.
 - **The longest windows have tabs,** so that there is less to scroll. A person on your staff has Priorities, Hours, Work, and About. Traps & bowls has one tab for each. Money has Yesterday, Loans, and The city.
 - **A click on the map** opens the window of the person, cat, trap, bowl, or house that was clicked.
+- **A sign over each food bowl** shows how full it is (added 2026-12-30, after Cho found the bowls hard to see). A click on the sign opens the Bowls tab.
 - **The bottom left** shows the last four things that happened. A click on one opens the window it is about.
 
 The sketch had "You are free" at the bottom right. It is now in your own row, above the staff.

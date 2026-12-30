@@ -778,6 +778,12 @@ export function placeNear([x, y], far) {
 }
 const FINDS_BOWL = 400; // px; a guess
 export const bowlsOut = () => bowlsNow();
+const LOOKS_FULL = 500; // energy at which the simulator draws a bowl as full (its draw.js)
+/**
+ * @param {Bowl} bowl
+ * @returns {number} 0 to 1
+ */
+export const howFull = bowl => Math.min(1, Math.max(0, bowl.stock) / LOOKS_FULL);
 /**
  * @param {Bowl} bowl
  * @returns {number} the step it was last filled, or 0

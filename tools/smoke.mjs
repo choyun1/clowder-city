@@ -44,6 +44,14 @@ try {
   assert.match(before, /day 1 of 56/);
   assert.ok(await page.locator('#paused').isVisible(), 'the game starts paused');
 
+  // a sign shows where each bowl is and that it is empty, and a click on it opens the bowls
+  const signs = page.locator('#marks .bowlSign');
+  assert.equal(await signs.count(), 2);
+  assert.equal(await signs.first().getAttribute('data-food'), '0');
+  const sign = await signs.first().boundingBox();
+  await page.mouse.click(sign.x + sign.width / 2, sign.y + 8);
+  assert.equal(await page.locator('[data-do=bowl]').count(), 1);
+
   // an interview takes a day, and the game goes on when it is over
   assert.match(await text('#time'), /^\d+:\d0 am$/, 'the time of day is shown');
   await page.locator('#officeSign').click();
@@ -117,7 +125,7 @@ try {
     assert.fail('no spot on the map would do');
   };
   const placing = page.locator('#placing');
-  await openWindow('traps');
+  await openWindow('traps', 'Traps');
   await page.locator('[data-do=place]').first().click();
   assert.match(await placing.innerText(), /where the trap should go/);
   await clickUntil(() => placing.isHidden());
