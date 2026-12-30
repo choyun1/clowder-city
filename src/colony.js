@@ -299,13 +299,13 @@ export function standStill(person, wait) {
   Object.assign(person, { age: 0, wait, best: null });
   person.route = [[person.home[0], person.home[1], null]];
 }
-// The simulator's caretaker walks 6 px a step, which takes over 3 hours to cross
-// the map: fine for one round a day, but staff spent nearly half their shift
-// walking. It also heads straight for the next stop and follows the bank where
-// there is water, which can lead into a bend with no way out, and it takes no
-// notice of cars. So people's steps are taken here instead: three times as fast,
-// along a way round the water planned as the simulator's cats plan theirs.
-const WALKS = { times: 3, px: 6 },
+// The simulator's caretaker heads straight for the next stop and follows the bank
+// where there is water, which can lead into a bend with no way out, and it takes
+// no notice of cars. So people's steps are taken here instead, along a way round
+// the water planned as the simulator's cats plan theirs. They keep the simulator's
+// pace of 6 px a step, about 3 times that of a walking cat: at 18 px they got more
+// done, but looked far too fast.
+const WALKS = { times: 1, px: 6 },
   ARRIVED = 3, // px; the simulator counts a stop this close as reached
   STOP_MOVED = 32; // px; once a stop (a cat, say) has moved this far, plan again
 // The turns still ahead of each person, and the stop that they lead to.

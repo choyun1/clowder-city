@@ -6,7 +6,7 @@ Status: built 2026-12-30, after Cho said yes to both parts and to the sketch of 
 
 - **Two problems, both reported by Cho while playing.** Staff got almost nothing done in a day. And the map was small, with
   everything else in a sidebar that needed a lot of scrolling.
-- **The workday.** A day lasts three times as long to watch, staff walk three times as fast, and each job is shorter. There are four speeds,
+- **The workday.** A day lasts three times as long to watch, each job is shorter, and staff check on cats that are close by first. (Staff also walked three times as fast at first; see section 2.) There are four speeds,
   the time of day is shown, and the clock keeps winter afternoons light until about 5.
 - **The screen.** The map fills the window. Money, confidence, the clock, and your staff stay in view. Everything else opens in one small window at a time.
 - **The result.** In a year played by a fixed plan, staff check on 8.5 cats a shift instead of 3.2. Confidence, money, and the number of cats did not clearly change. More cats starved, and the cause is not known.
@@ -52,6 +52,23 @@ People still do one job at a time, in the order you set.
 follows the bank, which can lead into a bend with no way out. `src/colony.js` now plans a way round the water with the simulator's route finder, which its cats
 already use. People also never wait in the road: they go to the side of it, wait at the curb while a car is coming, and step aside if one comes while they are crossing.
 Cars still take no notice of people.
+
+**Slower walking (2026-12-30).** Cho found that staff walk far too fast. On street 1002 they moved 18 px a step, and a typical walking cat 2.1. They now walk at the simulator's own 6 px, which is what they did before this note.
+To still leave them a useful day, they choose which cat to check in another way: of the half that nobody has checked for longest, they take the nearest. Before, they went to the one unchecked for longest, wherever it was.
+A cat close by also no longer counts as a reason to put off a bowl. The table shows averages a shift for one person who never misses a day, over 9 days (`tools/workday-check.mjs`):
+
+| | Checks, streets 1001 to 1004 | Checks, street 1002 | Checks when also trapping, street 1002 |
+|---|---|---|---|
+| 18 px a step | 8.3 | 8.8 | 3.4 |
+| 6 px a step, nothing else changed | 4.0 | 5.3 | 0.9 |
+| 6 px a step, nearer cats first (chosen) | 8.0 | 10.3 | 2.4 |
+
+They fill both bowls every day in all of these on street 1002, the one in the game. On some other streets, someone who also traps now fills only one of the two (1.5 a day on average, against 2.0).
+In 6 test years of the main plan (streets 1001 to 1006), confidence changed by +3 ± 6, money by +$43 ± 221, and starved cats by +0.2 ± 3.0, so no clear change was seen. The results are in `results/pace-play-2026-12-30.jsonl`.
+
+**Bowls closer together (2026-12-30, not built).** Cho asked if the bowls are too far apart. On street 1002 they are 161 px apart, about half an hour's walk. On streets 1001 to 1010 the distance is between 103 and 549 px.
+With the second bowl moved to about 60 px from the first, one person checked on 11.2 cats a shift on street 1002 instead of 10.9, and on 11.0 instead of 8.6 on average over streets 1001 to 1004. In 6 test years, complaints changed by −0.8 ± 1.4.
+So it would save little on the street in the game, but it would matter on others. These trials were made just before the last change to how jobs are chosen.
 
 ## 3. What time is it?
 

@@ -83,6 +83,27 @@ test('one person can fill both bowls and check on several cats in a day', () => 
   assert.ok(checks >= 12, `${checks} checks in 3 shifts`);
 });
 
+test("staff walk at a person's pace, and still get round to most cats", () => {
+  colony.startColony(SEED);
+  const program = createProgram(SEED),
+    [applicant] = program.applicants;
+  Object.assign(applicant.person, { rel: 1, hardy: 1 });
+  program.hire(applicant);
+  const { person } = program.staff[0],
+    checked = new Set(),
+    cats = colony.livingCats().length;
+  let before = null;
+  for (let step = 0; step < 8 * colony.STEPS_PER_DAY; step++) {
+    if (step % 100 === 0 && program.stock < 640 && !program.ordered) program.orderFood(1);
+    program.step();
+    for (const { cat } of program.collectChecked()) checked.add(cat);
+    const at = colony.isOut(person) ? { ...colony.positionOf(person) } : null;
+    if (at && before) assert.ok(Math.hypot(at.x - before.x, at.y - before.y) < 6.5);
+    before = at;
+  }
+  assert.ok(checked.size > cats * 0.7, `${checked.size} of ${cats} cats checked in a week`);
+});
+
 test('drawing between two steps leaves everyone where they were', () => {
   colony.startColony(SEED);
   for (let i = 0; i < 300; i++) {

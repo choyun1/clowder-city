@@ -344,7 +344,9 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       const liking = RULES.liking * worker.likes * { feed: -1, watch: 1, guard: 0, trap: 0 }[job],
         /** @type {(place: Point, bowl: Bowl | null, cat: Cat | null, opens?: TrapPlace | null) => void} */
         add = (place, bowl, cat, opens = null) => {
-          const near = nearness(place);
+          // There is nearly always a cat close by, and that must not keep anyone
+          // from the empty bowl they are standing next to.
+          const near = cat ? 0 : nearness(place);
           options.push({
             job,
             place,
@@ -369,16 +371,16 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
           if (!others.some(other => other !== worker && other.doing?.guards === bowl))
             add(place, bowl, null);
       } else {
-        // the cat nobody has looked at for longest, not the nearest one, so that every cat gets a turn
-        let longest = null,
-          when = Infinity;
-        for (const cat of colony.livingCats()) {
-          const last = lastChecked.get(cat.id) ?? -1;
-          if (last >= when || !colony.isAbout(cat)) continue;
-          if (others.some(other => other.doing?.cat === cat)) continue;
-          [longest, when] = [cat, last];
-        }
-        if (longest) add([longest.x, longest.y], null, longest);
+        // Of the half that nobody has looked at for longest, the nearest one: every
+        // cat gets a turn, without a walk across the map for each.
+        const lastSeen = (/** @type {Cat} */ cat) => lastChecked.get(cat.id) ?? -1,
+          away = (/** @type {Cat} */ cat) => Math.hypot(cat.x - here.x, cat.y - here.y),
+          free = colony
+            .livingCats()
+            .filter(cat => colony.isAbout(cat) && !others.some(({ doing }) => doing?.cat === cat))
+            .sort((a, b) => lastSeen(a) - lastSeen(b)),
+          due = free.slice(0, Math.ceil(free.length / 2)).sort((a, b) => away(a) - away(b));
+        if (due.length) add([due[0].x, due[0].y], null, due[0]);
       }
     });
     if (!options.length) return null;
