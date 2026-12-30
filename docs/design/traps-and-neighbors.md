@@ -1,6 +1,6 @@
 # Step 3: traps, bowls and neighbors
 
-Status: proposed. Nothing here is built. Written 2026-12-30 with AI help, for Cho to answer. It replaces the parts of
+Status: built on 2026-12-30, after Cho chose "Build all of it". What came of it is at the end, with what differs from the plan. Written with AI help. It replaces the parts of
 `first-playable-version.md` (sections 4 and 7) about traps, bowls and neighbors, whose prices were set before staff had hourly pay.
 
 ## In short
@@ -15,7 +15,7 @@ Step 3 gives you three ways to act on the street, and people who judge the resul
 Four test games suggest that no single tool is enough. Left alone, neighbors complained 7.5 times a year on average. Traps, moves or
 talks alone left 4 to 6 complaints. All three together left 1.
 
-**A problem in the current game:** animal control already comes, and you are never told why. Over a year with two staff on 4 streets, it took 13, 3, 0
+**A problem in the game before this step:** animal control already came, and you were never told why. Over a year with two staff on 4 streets, it took 13, 3, 0
 and 2 cats. The simulator does this by itself, and also moves bowls. Step 3 takes both over, so that you see them coming.
 
 ## Terms
@@ -134,7 +134,7 @@ One pull request, in three parts you can play in turn: neighbors and complaints,
 
 **Not in this step:** vets, cleaning up, adoption drives, deterrents such as sprinklers, the ultimatum (step 4), and the cats' stress meter, which is still being built in the simulator.
 
-## 7. Questions for Cho
+## 7. Questions for Cho (all answered yes, 2026-12-30)
 
 1. **Staff set the traps you place?** Recommended: yes, as a fourth job.
 2. **Is a neighbor's reason hidden until you talk to them?** Recommended: yes.
@@ -148,3 +148,35 @@ One pull request, in three parts you can play in turn: neighbors and complaints,
   [study of 107 cats](https://pubmed.ncbi.nlm.nih.gov/15552316), it took about 9 trap-nights a cat. So ours are more generous than life.
 - The sources were read as search summaries, not in full.
 - Prices, distances, waiting times and scores are guesses unless a source is given.
+
+## What came of it (2026-12-30)
+
+All of it is built, in PR 4: `src/neighbors.js`, `src/traps.js`, and the street part of `src/program.js`.
+
+One year each on 4 streets by script (`tools/play-check.mjs`, results in `results/step3-play-2026-12-30.jsonl`). Two staff work 9 to 5, the
+storeroom is kept filled, and a fundraiser runs when money is under $600.
+
+| Plan                                     | Seed 1001         | 1002    | 1003    | 1004    |
+| ---------------------------------------- | ----------------- | ------- | ------- | ------- |
+| Ignore the neighbors: confidence         | dismissed, day 28 | 26      | 76      | 77      |
+| complaints; cats taken                   | 9; 4              | 8; 9    | 2; 2    | 2; 0    |
+| Trap on days 2 to 20: confidence         | dismissed, day 38 | 86      | 80      | 83      |
+| complaints; cats taken                   | 10; 4             | 1; 0    | 2; 1    | 1; 0    |
+| Trap, move bowls and talk: confidence    | 93                | 95      | 98      | 92      |
+| complaints; cats taken                   | 0; 0              | 0; 0    | 0; 0    | 0; 0    |
+| cats at the end (ignoring the neighbors) | 31 (63 on day 28) | 69 (65) | 49 (73) | 63 (58) |
+
+- **Ignoring the neighbors is now risky, and dealing with them works.** It may work too well: the script that uses every tool never had a complaint.
+- **It costs little time:** 1 to 8 talks and 2 to 7 bowl moves a year. A player who does not check every day, as the script does, will do worse.
+- **Seed 1001 ended with 31 cats** after 7 bowl moves, more than on any other street. Whether the moves caused it was not tested.
+
+**What differs from the plan**
+
+- **Traps needed a stronger lure.** With real people walking to them, 3-hour traps caught a cat 7% of the time. So the game adds its own chance that a hungry cat
+  within 200 px goes to look. Traps then caught a cat about 3 times in 10. That is far better than life, so that trapping is worth a day's wages. The rate is a guess.
+- **A bowl is not filled while a trap is open beside it.** Otherwise the second person feeds the cats while the first waits for them.
+- **Cats that live or are within 400 px of a bowl's new spot know it at once.** An earlier version, in which every cat had to find it again and leftovers were taken in before trapping, starved 23 cats over the 4 streets instead of 3.
+- **"Trap cats" goes to the top of someone's list** when you add it, since anything below checking on cats would never be reached.
+- **No trap opens without $75 in hand** for each cat it could catch.
+
+**Not tested:** a full year played on the page, other hours for trapping, and other browsers than Chromium.

@@ -6,6 +6,8 @@ import * as say from './messages.js';
 import { createStories } from './stories.js';
 import { createProgram, wageFor, RULES, TASK_DAYS } from './program.js';
 import { LENDERS, toPayBack } from './loans.js';
+import { NEIGHBORS } from './neighbors.js';
+import { TRAPS } from './traps.js';
 import { portrait } from './portrait.js';
 import { draw } from '../vendor/cat-colony-sim/src/ui/draw.js';
 import { resize, seasonRepaint } from '../vendor/cat-colony-sim/src/ui/paint.js';
@@ -23,6 +25,7 @@ const map = $('map'),
 let stories,
   program,
   viewed, // the life (stories.js) shown in the side panel, or null for the list of cats
+  placing = null, // { trap }, { bowl: null } or { bowl }: what a click on the map puts down
   running = false,
   speed = 1,
   over = false,
@@ -36,7 +39,7 @@ const logHtml = entries =>
   `<ol class="log">${entries.map(({ day, text, ids }) => `<li${ids && ids.some(id => stories.followed && stories.followed.id === id) ? ' class="mine"' : ''}><span>Day ${day}</span>${escapeHtml(text)}</li>`).join('')}</ol>`;
 const looksOf = life => {
   const kind = colony.isKitten(life.cat) ? 'kitten' : colony.isFemale(life.cat) ? 'female' : 'male';
-  return `${say.cap(colony.coatOf(life.cat).name)}, ${kind}`;
+  return `${say.cap(colony.coatOf(life.cat).name)}, ${kind}${colony.isNeutered(life.cat) ? ', neutered' : ''}`;
 };
 
 // ---------- the clock ----------
@@ -113,6 +116,7 @@ function frame(now) {
   if (running) advance(elapsed);
   draw();
   placeTags();
+  showMarks();
   if (++frames % 8 === 0) {
     seasonRepaint();
     showPanels();
@@ -139,11 +143,72 @@ function placeTags() {
     tag.style.transform = `translate(${left}px, ${y * scale - 16}px) translate(-50%, -100%)`;
   });
 }
+// The traps, the houses of annoyed neighbors, a bowl about to be moved, and
+// what helps the player choose a spot. Drawn over the simulator's own map.
+let shownMarks = '';
+function showMarks() {
+  const width = colony.mapWidth(),
+    size = (15 * width) / map.clientWidth, // map px for 15 px on the screen
+    label = (x, y, text) =>
+      `<text x="${x}" y="${y}" font-size="${size.toFixed(1)}">${escapeHtml(text)}</text>`,
+    circle = (x, y, r, look) => `<circle cx="${x}" cy="${y}" r="${r}" ${look}/>`,
+    line = 'stroke="#fff" stroke-width="3" stroke-dasharray="9 7"',
+    { residents, isAnnoyed } = program.neighbors,
+    { bowlMove } = program;
+  let html = '';
+  if (placing?.bowl) {
+    for (const { neighbor } of residents)
+      html += circle(neighbor.x, neighbor.y, NEIGHBORS.hears, 'fill="#b3202c" fill-opacity="0.22"');
+    html += circle(placing.bowl.x, placing.bowl.y, RULES.bowlRange, `fill="none" ${line}`);
+  } else if (placing && 'bowl' in placing)
+    for (const { x, y } of colony.bowlsOut()) html += circle(x, y, 30, `fill="none" ${line}`);
+  if (bowlMove) {
+    const { bowl, spot } = bowlMove;
+    html += `<line x1="${bowl.x}" y1="${bowl.y}" x2="${spot[0]}" y2="${spot[1]}" ${line}/>${circle(...spot, 16, `fill="#3d7cc9" fill-opacity="0.6" ${line}`)}`;
+  }
+  for (const { id, spot, open } of program.traps.places)
+    if (spot)
+      html += `<rect x="${spot[0] - 13}" y="${spot[1] - 8}" width="26" height="16" rx="3" fill="${open ? 'none' : '#28303466'}" stroke="${open ? '#fff' : '#d5dde2'}" stroke-width="3"/>${label(spot[0], spot[1] - 14, `Trap ${id}`)}`;
+  for (const resident of residents)
+    if (isAnnoyed(resident))
+      html += label(resident.neighbor.x, resident.neighbor.y - 12, `${resident.name} !`);
+  if (html !== shownMarks) {
+    $('marks').setAttribute('viewBox', `0 0 ${width} ${colony.mapHeight()}`);
+    $('marks').innerHTML = html;
+  }
+  shownMarks = html;
+}
+// Starts or stops choosing a spot on the map.
+function place(what, note = '') {
+  placing = what;
+  $('placing').hidden = !what;
+  $('corner').hidden = Boolean(what); // the notes would cover part of the map
+  if (what)
+    $('placing').textContent =
+      `${note || (what.trap ? say.STREET.placeTrap : what.bowl ? say.STREET.placeBowl : say.STREET.pickBowl)} ${say.STREET.stop}.`;
+  showMarks();
+}
+function putDown(x, y) {
+  if (placing.trap) {
+    if (!colony.canStandAt([x, y])) return place(placing, say.STREET.ground);
+    program.traps.put(placing.trap, [x, y]);
+  } else if (!placing.bowl) {
+    const bowl = colony.bowlsOut().find(bowl => Math.hypot(bowl.x - x, bowl.y - y) < 40);
+    return bowl ? place({ bowl }) : place(placing, say.STREET.noBowl);
+  } else {
+    const refused = program.bowlRefusal(placing.bowl, [x, y]);
+    if (refused) return place(placing, say.STREET[refused]);
+    program.moveBowl(placing.bowl, [x, y]);
+  }
+  place(null);
+  showPanels();
+}
 map.addEventListener('click', event => {
   const scale = colony.mapWidth() / map.clientWidth,
     box = map.getBoundingClientRect(),
     x = (event.clientX - box.left) * scale,
     y = (event.clientY - box.top) * scale;
+  if (placing) return over || putDown(x, y);
   const office = colony.officeAt();
   if (Math.abs(x - office.x) < 72 && Math.abs(y - office.y) < 46) return showTab('office');
   let nearest = null,
@@ -153,7 +218,15 @@ map.addEventListener('click', event => {
       away = Math.hypot(at.x - x, at.y - y);
     if (away < distance && !cat.held) [nearest, distance] = [cat, away];
   }
-  if (nearest) view(stories.lifeOf(nearest.id));
+  if (nearest) return view(stories.lifeOf(nearest.id));
+  const home = program.neighbors.residents.findIndex(
+    ({ neighbor }) => Math.hypot(neighbor.x - x, neighbor.y - y) < CLICK_RANGE,
+  );
+  if (home < 0) return;
+  showTab('program');
+  opened.add('neighbors');
+  showPanels();
+  document.querySelector(`[data-home="${home}"]`).scrollIntoView({ block: 'center' });
 });
 
 // ---------- the side panel ----------
@@ -271,22 +344,21 @@ function applicantHtml(applicant, i) {
 function employeeHtml(employee, i) {
   const who = `data-employee="${i}"`,
     { name, age, from, hours, jobs, came, missed, startsDay } = employee,
-    ranks = ['First', 'Then', 'Last'],
     list = jobs
       .map(
         (job, rank) =>
-          `<li><span>${ranks[rank]}</span>${say.PANEL.jobs[job]}${rank ? `<button type="button" data-do="raise" data-job="${job}" ${who} aria-label="${say.PANEL.jobs[job]}: more important">↑</button>` : ''}</li>`,
+          `<li><span>${rank ? (rank === jobs.length - 1 ? 'Last' : 'Then') : 'First'}</span>${say.PANEL.jobs[job]}${rank ? `<button type="button" data-do="raise" data-job="${job}" ${who} aria-label="${say.PANEL.jobs[job]}: more important">↑</button>` : ''}</li>`,
       )
       .join('');
-  return `<div class="person"><h3>${escapeHtml(name)}, ${age}</h3><p data-doing="${i}"></p><p>${say.PANEL.record(came, missed, startsDay)} ${dollars(wageFor(from, hours))} a day.</p>${stepper('from', 'Starts at', say.clock(from), who)}${stepper('hours', `Works until ${say.clock((from + hours) % 24)}`, plural(hours, 'hour'), who)}<ol class="jobs">${list}</ol><details data-known="${escapeHtml(name)}" ${opened.has(name) ? 'open' : ''}><summary>What you know about ${escapeHtml(name)}</summary>${knownHtml(employee)}</details>${choice('letGo', `Let ${name} go`, 'free', false, who)}</div>`;
+  return `<div class="person"><h3>${escapeHtml(name)}, ${age}</h3><p data-doing="${i}"></p><p>${say.PANEL.record(came, missed, startsDay)} ${dollars(wageFor(from, hours))} a day.</p>${stepper('from', 'Starts at', say.clock(from), who)}${stepper('hours', `Works until ${say.clock((from + hours) % 24)}`, plural(hours, 'hour'), who)}<ol class="jobs">${list}</ol>${choice('trapping', jobs.includes('trap') ? 'Stop trapping cats' : 'Also trap cats', '', false, who)}<details data-known="${escapeHtml(name)}" ${opened.has(name) ? 'open' : ''}><summary>What you know about ${escapeHtml(name)}</summary>${knownHtml(employee)}</details>${choice('letGo', `Let ${name} go`, 'free', false, who)}</div>`;
 }
-const opened = new Set(); // which details are open: names of staff, or loans
+const opened = new Set(); // which details are open: names of staff, loans, or neighbors
+// Noted at the click, before the browser opens it: the panel may be rebuilt in between.
 for (const id of ['office', 'program'])
-  $(id).addEventListener(
-    'toggle',
-    ({ target }) => opened[target.open ? 'add' : 'delete'](target.dataset.known),
-    true,
-  );
+  $(id).addEventListener('click', ({ target }) => {
+    const details = target.closest('summary')?.parentElement;
+    if (details) opened[details.open ? 'delete' : 'add'](details.dataset.known);
+  });
 
 function officeHtml() {
   const { staff, applicants } = program;
@@ -309,6 +381,31 @@ function foodHtml() {
       ? `<p>${say.PANEL.foodYesterday(pounds(foodYesterday.out), foodYesterday.cats, pounds(foodYesterday.stolen))}</p>`
       : ''
   }${stepper('portion', 'Ask staff for, per cat a day', `${portion} oz`)}${order(1)}${order(5)}<p class="known">${say.PANEL.bag(RULES.bag / 16)}</p></section>`;
+}
+
+function bowlsHtml() {
+  const wait = program.bowlWait();
+  return `<section><h2>Bowls</h2><p class="known">${program.bowlMove ? say.STREET.bowlWaiting : wait ? say.STREET.bowlWait(wait) : say.STREET.bowls}</p>${choice('bowl', program.bowlMove ? 'Choose again' : 'Move a bowl', 'free', wait > 0)}</section>`;
+}
+function trapsHtml() {
+  const rows = program.traps.places
+    .map(({ id, spot, open }, i) => {
+      const which = `data-trap="${i}"`;
+      return `<p><b>Trap ${id}.</b> ${open ? 'Open now.' : spot ? 'On the street.' : 'In the storeroom.'}</p>${choice('place', spot ? 'Move it' : 'Place it on the map', '', open, which)}${spot ? choice('store', 'Take it in', '', open, which) : ''}`;
+    })
+    .join('');
+  return `<section><h2>Traps</h2><p>${say.STREET.neutered(program.neutered, TRAPS.surgery)}</p>${rows}<p class="known">${say.STREET.traps}</p></section>`;
+}
+function neighborsHtml() {
+  const { residents, isAnnoyed, isClose } = program.neighbors,
+    row = resident => {
+      const { name, reason, talkedDay } = resident,
+        i = residents.indexOf(resident);
+      return `<div class="neighbor" data-home="${i}"><h3>${escapeHtml(name)}</h3><p>${isClose(resident) ? say.STREET.close : isAnnoyed(resident) ? say.STREET.annoyed : say.STREET.isCalm}. ${reason ? `${say.STREET.said(talkedDay)} ${say.THEY_SAY[reason]}` : isAnnoyed(resident) ? say.STREET.notAsked : ''}</p>${reason && say.HELPS[reason] ? `<p class="known">${say.HELPS[reason]}</p>` : ''}${choice('talk', `Talk with ${name}`, plural(TASK_DAYS.talk, 'day'), program.task, `data-resident="${i}"`)}</div>`;
+    },
+    annoyed = residents.filter(isAnnoyed),
+    calm = residents.filter(resident => !isAnnoyed(resident));
+  return `<section><h2>Neighbors</h2>${annoyed.map(row).join('')}${calm.length ? `<details data-known="neighbors" ${opened.has('neighbors') ? 'open' : ''}><summary>${say.STREET.calm(calm.length)}</summary>${calm.map(row).join('')}</details>` : ''}</section>`;
 }
 
 function loansHtml() {
@@ -346,7 +443,7 @@ function programHtml() {
   const { task, changes, yesterday } = program,
     raised = program.fundraiserIsSoon ? RULES.fundraiser / 2 : RULES.fundraiser;
   const now = task
-    ? `<section class="task"><h2>${escapeHtml(say.PANEL.doing[task.kind](task.applicant?.name))}</h2><div class="bar"><i id="progress"></i></div><p>${plural(program.daysLeft(), 'day')} left</p>${choice('stop', 'Stop', 'loses the time spent', false)}</section>`
+    ? `<section class="task"><h2>${escapeHtml(say.PANEL.doing[task.kind](task.applicant?.name ?? task.resident?.name))}</h2><div class="bar"><i id="progress"></i></div><p>${plural(program.daysLeft(), 'day')} left</p>${choice('stop', 'Stop', 'loses the time spent', false)}</section>`
     : '';
   const actions = [
     choice(
@@ -362,6 +459,14 @@ function programHtml() {
       task || program.stock < 1,
     ),
     choice('watch', 'Check on cats yourself', plural(TASK_DAYS.watch, 'day'), task),
+    choice(
+      'trap',
+      'Trap cats yourself',
+      program.traps.places.some(({ spot }) => spot)
+        ? plural(TASK_DAYS.trap, 'day')
+        : say.STREET.noTrapsOut,
+      task || !program.traps.places.some(({ spot }) => spot),
+    ),
   ];
   if (program.visitDay === colony.today())
     actions.unshift(
@@ -382,19 +487,20 @@ function programHtml() {
       ({ day, amount, reason }) =>
         `<li><b>${say.signed(amount)}</b><span>${say.cap(reason)} (day ${day})</span></li>`,
     );
-  const { food, wages, donations, loans, other } = yesterday,
+  const { food, wages, clinic, donations, loans, other } = yesterday,
     money = [
       ['Donations', donations],
       ['Grants, fundraisers and hiring', other],
       ['Loans', loans],
       ['Wages', -wages],
       ['Food', -food],
+      ['Neutering', -clinic],
     ].filter(([, amount]) => Math.round(amount));
   const visit =
     program.visitDay > colony.today()
       ? `<p>${say.PROGRAM.inspectorComing(program.visitDay)}</p>`
       : '';
-  return `${now}<section><h2>${task ? 'Your time after this' : say.PANEL.idle}</h2>${visit}${actions.join('')}</section>${foodHtml()}${loansHtml()}${
+  return `${now}<section><h2>${task ? 'Your time after this' : say.PANEL.idle}</h2>${visit}${actions.join('')}</section>${foodHtml()}${bowlsHtml()}${trapsHtml()}${neighborsHtml()}${loansHtml()}${
     money.length
       ? `<section><h2>Money yesterday</h2><ul class="ledger">${money.map(([label, amount]) => `<li><span>${label}</span><b>${amount < 0 ? '−' : '+'}${dollars(Math.abs(amount) + 0.5)}</b></li>`).join('')}</ul></section>`
       : ''
@@ -414,6 +520,11 @@ const actions = {
   from: ({ employee, by }) => program.setHours(employee, employee.from + by, employee.hours),
   hours: ({ employee, by }) => program.setHours(employee, employee.from, employee.hours + by),
   raise: ({ employee, job }) => program.raiseJob(employee, job),
+  trapping: ({ employee }) => program.toggleTrapping(employee),
+  talk: ({ resident }) => program.begin('talk', undefined, resident),
+  place: ({ trap }) => place({ trap }),
+  store: ({ trap }) => program.traps.put(trap, null),
+  bowl: () => place({ bowl: null }),
   portion: ({ by }) => program.setPortion(program.portion + by * RULES.portionStep),
   order: ({ bags }) => program.orderFood(bags),
   borrow: ({ lender, amount }) => program.borrow(lender, amount),
@@ -424,7 +535,19 @@ const actions = {
 function press(event) {
   const button = event.target.closest('button');
   if (!button || over) return;
-  const { do: action, applicant, employee, by, bags, job, loan, lender, amount } = button.dataset;
+  const {
+    do: action,
+    applicant,
+    employee,
+    by,
+    bags,
+    job,
+    loan,
+    lender,
+    amount,
+    trap,
+    resident,
+  } = button.dataset;
   if (actions[action])
     actions[action]({
       applicant: program.applicants[Number(applicant)],
@@ -432,6 +555,8 @@ function press(event) {
       by: Number(by),
       bags: Number(bags),
       loan: program.loans.open[Number(loan)],
+      trap: program.traps.places[Number(trap)],
+      resident: program.neighbors.residents[Number(resident)],
       lender,
       amount: Number(amount),
       job,
@@ -526,6 +651,7 @@ card.addEventListener('cancel', event => event.preventDefault()); // a choice is
 
 function finish({ title, text }) {
   over = true;
+  place(null);
   setRunning(false);
   showPanels();
   openCard(
@@ -542,6 +668,7 @@ function start() {
   program = createProgram(SEED);
   $('notes').replaceChildren();
   opened.clear();
+  place(null);
   showTab('program');
   resize();
   setSpeed(1);
@@ -559,6 +686,7 @@ for (const button of document.querySelectorAll('[data-speed]'))
     setRunning(true);
   };
 addEventListener('keydown', event => {
+  if (event.code === 'Escape' && placing) place(null);
   if (event.code !== 'Space' || card.open) return;
   event.preventDefault();
   if (!event.repeat) setRunning(!running);

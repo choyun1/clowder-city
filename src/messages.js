@@ -123,15 +123,25 @@ const SCRATCHED = 'Turned up with fresh scratches.';
 export const EVENTS = {
   kit: { news: true, known: true },
   lostkits: { known: true },
-  tnr: { known: true },
+  tnr: { known: true, news: true, text: () => 'Was neutered and vaccinated, and is back.' },
+  retrap: { known: true, text: () => 'Walked into a trap again and was let go.' },
+  acrel: {
+    known: true,
+    news: true,
+    text: () => 'Was caught by animal control and let go, because of the tipped ear.',
+  },
   vetback: { known: true },
   foster: {},
   infant: {},
   wean: { text: () => `Left the nest for the first time.` },
   movenest: {},
   defend: { noisy: NOISY },
-  trapped: { known: true },
-  trapnurse: { known: true },
+  trapped: { known: true, news: true },
+  trapnurse: {
+    known: true,
+    news: true,
+    text: () => 'Was trapped, but let go to get back to her kittens.',
+  },
   carhurt: { trace: () => 'Came back limping.' },
   carx: {},
   dodge: {},
@@ -267,6 +277,24 @@ export const LENDER_NAMES = {
   bank: 'the city bank',
   quick: 'QuickCash',
 };
+// What a neighbor tells you is the matter, in their words.
+/** @type {Record<Annoyance, string>} */
+export const THEY_SAY = {
+  noise: '“They yowl and fight all night.”',
+  mess: '“They spray and dig, and it draws raccoons.”',
+  crowd: '“There are just too many cats around my house.”',
+  body: '“There was a dead cat near my house.”',
+  nothing: '“They don’t bother me much.”',
+};
+// and what helps
+/** @type {Record<Annoyance, string>} */
+export const HELPS = {
+  noise: 'Females in heat and fighting males make the noise. Neutering helps.',
+  mess: 'Mostly males that are not neutered, and raccoons. Neutering helps, and so does guarding the bowls at night.',
+  crowd: 'Many cats live near this house. Moving a bowl can draw them elsewhere.',
+  body: 'Fewer cats die where there is enough food.',
+  nothing: '',
+};
 export const PROGRAM = {
   /**
    * @param {string} name
@@ -318,6 +346,24 @@ export const PROGRAM = {
     missed > 1
       ? `Collectors come if you have not paid ${LENDER_NAMES[lender]} ${dollars(owed)} by the end of day ${due}.`
       : `You owe ${LENDER_NAMES[lender]} ${dollars(owed)} on day ${due}.`,
+  bowlMoved: 'A bowl was moved. Cats that live farther off have to find it again.',
+  /** @param {string} name */
+  closeToComplaining: name => `Your neighbor ${name} is close to complaining to the city.`,
+  /** @param {string} name */
+  complained: name => `Your neighbor ${name} complained to the city about the cats.`,
+  /** @param {string} name */
+  controlComing: name =>
+    `Animal control is coming tomorrow morning, to ${name}’s house. They let cats go that are neutered, and take the others.`,
+  /**
+   * @param {number} annoyed
+   * @param {number} calm
+   */
+  askedNeighbors: (annoyed, calm) =>
+    `The city asked your neighbors about the cats. ${annoyed} of ${annoyed + calm} ${annoyed === 1 ? 'was' : 'were'} annoyed.`,
+  /** @param {Resident} resident */
+  talked: ({ name, reason }) => `You talked with ${name}. ${THEY_SAY[reason ?? 'nothing']}`,
+  trapped: 'You spent the day with the traps.',
+  nothingCaught: 'The traps are closed. No cat went in today.',
   outOfFood: 'The storeroom is out of food.',
   /** @param {number} days */
   lowFood: days =>
@@ -343,12 +389,19 @@ export const PANEL = {
     watch: () => 'Checking on cats',
     fundraiser: () => 'Running a fundraiser',
     inspector: () => 'Showing the inspector round',
+    trap: () => 'Trapping cats',
+    talk: name => `Talking with ${name}`,
   },
   notMet: 'You have not talked with them yet.',
   noStaff: 'Nobody works for you yet.',
   noApplicants: 'Nobody right now.',
   /** @type {Record<Job, string>} */
-  jobs: { feed: 'Fill the bowls', watch: 'Check on cats', guard: 'Guard the bowls at night' },
+  jobs: {
+    feed: 'Fill the bowls',
+    watch: 'Check on cats',
+    guard: 'Guard the bowls at night',
+    trap: 'Trap cats',
+  },
   /**
    * @param {number} came
    * @param {number} missed
@@ -372,6 +425,38 @@ export const PANEL = {
     `For the next ${days} days the city would then have to approve each hire, which takes an extra day.`,
   /** @param {number} day */
   approval: day => `Until day ${day} the city must approve each hire, which takes an extra day.`,
+};
+// What the player reads about the street: traps, bowls and neighbors.
+export const STREET = {
+  traps:
+    'Hungry cats walk into traps, so trap before the bowls are filled. A cat caught once never goes in again. Someone at the office needs trapping on their list, or do it yourself.',
+  /**
+   * @param {number} count
+   * @param {number} price
+   */
+  neutered: (count, price) =>
+    `${count} ${count === 1 ? 'cat' : 'cats'} neutered so far. Each one costs ${dollars(price)}.`,
+  noTrapsOut: 'Place a trap first.',
+  placeTrap: 'Click where the trap should go.',
+  pickBowl: 'Click the bowl to move.',
+  placeBowl:
+    'Click where the bowl should go, inside the circle. Shaded areas are close to a house.',
+  far: 'That is too far. Pick a spot inside the circle.',
+  ground: 'Pick a spot on dry ground, off the road.',
+  noBowl: 'There is no bowl there.',
+  stop: 'Esc to stop',
+  bowls: 'Cats gather near bowls. Whoever fills it next moves it.',
+  bowlWaiting: 'A bowl is moved the next time someone fills it.',
+  /** @param {number} days */
+  bowlWait: days => `You can move another bowl in ${days} ${days === 1 ? 'day' : 'days'}.`,
+  /** @param {number} calm */
+  calm: calm => `${calm === 1 ? '1 neighbor is' : `${calm} neighbors are`} calm.`,
+  annoyed: 'Annoyed',
+  close: 'Close to complaining',
+  isCalm: 'Calm',
+  /** @param {number} day */
+  said: day => `On day ${day} they said:`,
+  notAsked: 'You do not know why. Talk to them to find out.',
 };
 // What the player reads about borrowing.
 export const LOANS = {
@@ -411,6 +496,7 @@ export function staffDoing({ working, doing }, catName) {
       feed: 'Filling a bowl',
       watch: `Checking on ${catName}`,
       guard: 'Guarding a bowl',
+      trap: doing.opens ? 'Going to open a trap' : 'Waiting near the traps',
     }[doing.job],
     why = {
       near: ', because it was close by',
@@ -436,6 +522,14 @@ export const REASONS = {
   empty: 'the bowls were empty all day',
   thin: 'many of the cats look thin',
   fedSeason: 'a season of filled bowls',
+  /** @param {string} name */
+  complaint: name => `${name} complained about the cats`,
+  /** @param {number} cats */
+  catsTaken: cats => `animal control took ${cats === 1 ? 'a cat' : `${cats} cats`}`,
+  /** @param {number} cats */
+  neutered: cats => `${cats} cats have been neutered`,
+  quietSeason: 'a season without complaints',
+  askedNeighbors: 'what the neighbors told the city',
   council: 'you asked for emergency money',
   lateLoan: 'you did not pay back a loan in time',
   bankrupt: 'the nonprofit went bankrupt',

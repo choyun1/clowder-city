@@ -65,8 +65,8 @@
  * @typedef {{ x: number, y: number, eye: number }} Onlooker
  */
 
-/** @typedef {'interview' | 'feed' | 'watch' | 'fundraiser' | 'inspector'} TaskKind */
-/** @typedef {'feed' | 'watch' | 'guard'} Job */
+/** @typedef {'interview' | 'feed' | 'watch' | 'fundraiser' | 'inspector' | 'trap' | 'talk'} TaskKind */
+/** @typedef {'feed' | 'watch' | 'guard' | 'trap'} Job */
 /** @typedef {'missed' | 'rain' | 'food' | 'eye' | 'likes'} Trait */
 /** @typedef {[number, number]} Span */
 
@@ -91,6 +91,7 @@
  * @property {number} likes from -1 (would rather feed) to 1 (would rather watch cats)
  * @property {Job[]} jobs what they may do, the most important first
  * @property {number} portion how much food they put out today, as a share of what was asked
+ * @property {boolean} [minding] they opened traps and stay with them until all are closed
  * @property {Doing | null} doing
  */
 
@@ -100,6 +101,7 @@
  * @property {Job} job
  * @property {Cat | null} cat
  * @property {Bowl | null} guards the bowl they are guarding
+ * @property {TrapPlace | null} opens the trap they are about to open
  * @property {number} until the step at which they give up on getting there
  * @property {'near' | 'likes' | 'nothing' | null} why
  */
@@ -126,6 +128,7 @@
  * @property {number} began
  * @property {number} ends
  * @property {Applicant} [applicant]
+ * @property {Resident} [resident] whom they talk to
  */
 
 /**
@@ -154,7 +157,7 @@
  */
 /**
  * Money in and out during one day.
- * @typedef {{ food: number, wages: number, donations: number, loans: number, other: number }} Ledger
+ * @typedef {{ food: number, wages: number, clinic: number, donations: number, loans: number, other: number }} Ledger
  */
 
 /**
@@ -163,3 +166,31 @@
  */
 
 /** @typedef {{ day: number, amount: number, reason: string }} ConfidenceChange */
+
+/**
+ * What bothers a neighbor most; "nothing" if they are hardly bothered.
+ * @typedef {'noise' | 'mess' | 'crowd' | 'body' | 'nothing'} Annoyance
+ */
+/**
+ * Someone who lives on the street (neighbors.js).
+ * @typedef {object} Resident
+ * @property {Neighbor} neighbor the simulator's record
+ * @property {string} name
+ * @property {Annoyance | null} reason what they said when the player last talked to them
+ * @property {number} talkedDay 0 if never
+ * @property {number} lastComplaint day
+ * @property {boolean} warned the player has been told that they are close to complaining
+ */
+/**
+ * One of the player's traps (traps.js).
+ * @typedef {object} TrapPlace
+ * @property {number} id 1 for the first
+ * @property {Point | null} spot null while it is in the storeroom
+ * @property {Trap | null} open the simulator's trap, while it is open
+ * @property {number} openedDay the last day it was opened
+ */
+/**
+ * What became of the cat in a trap: neutered, already neutered before, a
+ * nursing mother let go, or a kitten that found a home.
+ * @typedef {'empty' | 'neutered' | 'before' | 'nursing' | 'home'} Catch
+ */

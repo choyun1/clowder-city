@@ -31,10 +31,12 @@
   <section class="street" aria-label="Map">
     <div class="map">
       <canvas id="map"></canvas>
+      <svg id="marks" aria-hidden="true"></svg>
       <div id="tags"></div>
+      <p id="placing" role="status" hidden></p>
       <button id="officeSign" type="button">Office</button>
       <p id="paused" hidden>Paused</p>
-      <div class="notes">
+      <div class="notes" id="corner">
         <div id="notes" role="status"></div>
         <button id="idle" type="button" hidden></button>
       </div>

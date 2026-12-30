@@ -1,7 +1,7 @@
 # First playable version: "The feeder quit"
 
 Status: steps 1 and 2 are built (section 8). After playing step 2, Cho asked for changes to people, interviews and
-season length: `staff.md` has them, is built, and replaces parts of sections 4 to 6. Step 3 is proposed in `traps-and-neighbors.md`. Steps 4 and 5 are not started.
+season length: `staff.md` has them, is built, and replaces parts of sections 4 to 6. Step 3 is built; see `traps-and-neighbors.md`, which replaces the parts about traps and neighbors. Steps 4 and 5 are not started.
 Written 2026-12-29 with AI help and revised that evening after discussion with Cho, who has not
 reviewed this version.
 
@@ -318,7 +318,7 @@ cats, adoptions, talks and the ultimatum.
 |---|---|---|
 | 1. Colony on a page (**built**) | Watch the empty-bowl opening, pause it, change speed, and read any cat's story | Small |
 | 2. Time, hiring and food (**built**) | Interview, hire, feed and pay, one task at a time | Medium |
-| 3. Traps, bowls and neighbors | Use placement and timing; see confidence move | Medium |
+| 3. Traps, bowls and neighbors (**built**) | Use placement and timing; see confidence move | Medium |
 | 4. Everything else | Vet, cleanup, fundraisers, adoption, firing, events, the ultimatum, the year-end review | Large |
 | 5. Tuning | Play it and change numbers | Until it is fun, or clearly is not |
 

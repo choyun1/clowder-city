@@ -3,8 +3,8 @@
 A game about running a neighborhood's cat program. It is built on
 [cat-colony-sim](https://github.com/choyun1/cat-colony-sim), a simulator of a feral cat colony.
 
-**To play:** open `dist/clowder-city.html` in a desktop browser. This is step 2 of 5: you interview and
-hire and direct staff, buy food and keep the city's confidence. Traps and neighbors come next.
+**To play:** open `dist/clowder-city.html` in a desktop browser. This is step 3 of 5: you hire and
+direct staff, buy food, trap and neuter cats, deal with the neighbors and keep the city's confidence.
 
 | Folder | What it holds |
 |---|---|

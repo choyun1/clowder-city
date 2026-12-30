@@ -19,7 +19,12 @@ import {
   updateBowls,
   bowlsInUse,
 } from '../vendor/cat-colony-sim/src/sim/caretaker-lives.js';
-import { makeCarer } from '../vendor/cat-colony-sim/src/sim/people.js';
+import {
+  makeCarer,
+  annoyanceTotal,
+  complaintThreshold,
+} from '../vendor/cat-colony-sim/src/sim/people.js';
+import { HUMAN_NAMES } from '../vendor/cat-colony-sim/src/sim/names.js';
 import { water, inRoad } from '../vendor/cat-colony-sim/src/sim/routing.js';
 import { nearestDry } from '../vendor/cat-colony-sim/src/sim/movement.js';
 import {
@@ -29,7 +34,7 @@ import {
 } from '../vendor/cat-colony-sim/src/sim/disease-and-life-cycle.js';
 import { WILD } from '../vendor/cat-colony-sim/src/sim/wildlife.js';
 import { standing } from '../vendor/cat-colony-sim/src/sim/contests.js';
-import { W, LY } from '../vendor/cat-colony-sim/src/sim/map/tiles.js';
+import { W, H, LY } from '../vendor/cat-colony-sim/src/sim/map/tiles.js';
 
 export { CAT_NAMES } from '../vendor/cat-colony-sim/src/sim/names.js';
 export const STEPS_PER_DAY = DAY,
@@ -69,12 +74,15 @@ export function startColony(seed) {
   vacateHouse(empty, 'Moved away');
   empty.noRepl = true; // nobody takes over unless the player hires them
   for (const bowl of S.stn) bowl.stock = 0;
+  meetNeighbors();
   you = null;
   daysWorked = 0;
   lastWorkDay = 0;
   catsSeen = new Map();
   filledOn = new Map();
+  filledAt = new Map();
   stolen = 0;
+  lureRandom = mulberry(seed + 9);
 }
 
 export const randomFrom = mulberry; // a seeded random number function, separate from the simulator's
@@ -94,6 +102,9 @@ let daysWorked = 0, // days on which anyone was out
 let catsSeen = new Map(); // by cat id, the last working day anyone saw it
 /** @type {Map<Bowl, number>} */
 let filledOn = new Map(); // the day each bowl was last filled
+
+/** @type {Map<Bowl, number>} */
+let filledAt = new Map(); // the step each bowl was last filled
 
 let stolen = 0; // ounces wild animals have eaten from the bowls since stolenFood() was last called
 
@@ -128,11 +139,15 @@ export function runStep(stock = Infinity) {
       const back = Math.min(excess, Math.max(0, gained(bowl)));
       bowl.stock -= back;
       excess -= back;
-      if (gained(bowl) > FILL) filledOn.set(bowl, dayNumber());
+      if (gained(bowl) > FILL) {
+        filledOn.set(bowl, dayNumber());
+        filledAt.set(bowl, S.tick);
+      }
     }
   }
   letRaidersEat();
   scareRaiders();
+  lureToTraps();
   return added > FILL ? Math.min(added, affordable) / ENERGY_PER_OUNCE : 0;
 }
 // The simulator's raccoons fill up on 0.6 ounces a night, since they matter
@@ -363,18 +378,186 @@ export const tallies = () => ({
   vetTrips: S.vetTrips || 0,
   left: S.adD.Dispersed || 0,
   starved: S.deaths.Starved,
+  neutered: S.neutered.reduce((sum, count) => sum + count, 0),
+  births: S.births,
+  removed: S.acRemoved,
 });
 
 export const today = () => dayNumber();
 export const seasonIndex = () => seas(); // 0 is spring
 export const isNight = () => night();
 export const mapWidth = () => W;
+export const mapHeight = () => H;
 // the drawing code reads the speed to pace its own animations; its scale is
 // 0.5x, 1x, 3x, 8x, 20x
 /** @param {number} speed */
 export const tellDrawingSpeed = speed => setSpdIx(speed >= 8 ? 3 : speed >= 3 ? 2 : 1);
 /** @param {Cat} cat */
 export const outlineOnMap = cat => setSEL(cat);
+
+// ---------- neighbors ----------
+// The simulator works out how annoyed each neighbor is. What happens when one
+// has had enough is up to the game (neighbors.js), so the simulator is kept from
+// letting them complain itself, which would bring animal control unannounced.
+function meetNeighbors() {
+  /** @type {Set<string>} */
+  const taken = new Set();
+  for (const neighbor of S.nbrs) {
+    neighbor.lastC = Infinity;
+    // two people on one street with the same name would be confusing
+    let i = HUMAN_NAMES.indexOf(neighbor.name);
+    while (taken.has(HUMAN_NAMES[i])) i = (i + 1) % HUMAN_NAMES.length;
+    neighbor.name = HUMAN_NAMES[i];
+    taken.add(neighbor.name);
+  }
+}
+/** @returns {Neighbor[]} */
+export const neighbors = () => S.nbrs;
+// 1 is when they complain
+/** @param {Neighbor} neighbor */
+export const annoyanceOf = neighbor => annoyanceTotal(neighbor) / complaintThreshold(neighbor);
+/**
+ * @param {Neighbor} neighbor
+ * @returns {Annoyance}
+ */
+export function whatAnnoys(neighbor) {
+  if (annoyanceOf(neighbor) < HARDLY) return 'nothing';
+  const causes = /** @type {[Annoyance, number][]} */ (Object.entries(neighbor.c));
+  return causes.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+}
+const HARDLY = 0.15; // of the way to complaining
+/**
+ * @param {Neighbor} neighbor
+ * @param {number} share of the annoyance to take away
+ */
+export function calm(neighbor, share) {
+  for (const cause in neighbor.c) neighbor.c[cause] *= 1 - share;
+}
+// Having complained, they feel heard for now but put up with less from then
+// on, by the simulator's own numbers (neighborComplains).
+/** @param {Neighbor} neighbor */
+export function complain(neighbor) {
+  neighbor.grudge = Math.min(0.6, neighbor.grudge + 0.12);
+  calm(neighbor, 0.7);
+}
+// Animal control sets 5 traps the next morning, 3 of them by this house.
+/** @param {Neighbor} neighbor */
+export const sendAnimalControl = ({ x, y }) => S.acDue.push({ ti: 0, x, y });
+// cats animal control has taken since the start
+export const catsTaken = () => S.acRemoved;
+
+// ---------- traps and moving bowls ----------
+/**
+ * @param {Point} spot
+ * @param {number} steps how long it stays open
+ * @returns {Trap}
+ */
+export function openTrap([x, y], steps) {
+  /** @type {Trap} */
+  const trap = { x, y, ti: 0, kind: 'tnr', pol: 'std', until: S.tick + steps, id: S.nid++ };
+  S.traps.push(trap);
+  return trap;
+}
+// In the simulator a trap stands for many hours and tempts cats rarely. Here
+// someone baits it with strong-smelling food for a short while, so the game
+// adds its own chance that a hungry cat in smelling distance goes to look: less
+// for careful cats, none for one that was caught before. How likely is a guess,
+// set so that about 3 traps in 10 catch a cat; in life it is nearer 1 in 9.
+const SMELL = 200, // px
+  LURE = { every: 10, chance: 0.05 }; // steps between chances, and each chance
+let lureRandom = mulberry(0);
+function lureToTraps() {
+  if (!S.traps.length || S.tick % LURE.every) return;
+  const baited = S.traps.filter(trap => trap.kind === 'tnr' && !trap.caught && !trap.done);
+  for (const trap of baited)
+    for (const cat of S.cats) {
+      if (Math.hypot(cat.x - trap.x, cat.y - trap.y) > SMELL) continue;
+      if (cat.trapShy || cat.sleep || cat.nest || cat.leaving || cat.inTrap || cat.dead) continue;
+      if (cat.age < WEAN_A || cat.E > HUNGRY || cat.tgt?.k === 'trap') continue;
+      if (lureRandom() > LURE.chance * (1 - 0.8 * cat.tr.cau)) continue;
+      cat.tgt = { k: 'trap', t: trap, x: trap.x, y: trap.y };
+      cat.dec = 60; // steps before it thinks again, enough to walk there
+    }
+}
+const HUNGRY = 85; // energy, of 100; the simulator's own limit for traps
+// Whether a trap is open close enough to this bowl for cats to smell both.
+/** @param {Bowl} bowl */
+export const isTrappedAt = bowl =>
+  S.traps.some(
+    trap =>
+      trap.kind === 'tnr' && !trap.done && Math.hypot(trap.x - bowl.x, trap.y - bowl.y) < SMELL,
+  );
+/** @param {Trap} trap */
+export function closeTrap(trap) {
+  trap.until = Math.min(trap.until, S.tick);
+}
+// what the simulator did with the cat, or null while the trap is still open
+/**
+ * @param {Trap} trap
+ * @returns {Catch | null}
+ */
+export function whatTrapDid({ done, caught }) {
+  if (!done) return null;
+  if (!caught) return 'empty';
+  if (caught.held) return 'neutered';
+  if (caught.dead) return caught.dead === 'Adopted' ? 'home' : 'empty';
+  return caught.neut ? 'before' : 'nursing';
+}
+/** @param {Cat} cat */
+export const isNeutered = cat => cat.neut;
+
+const EDGE = 10; // px
+// dry ground, off the road
+/** @param {Point} spot */
+export const canStandAt = ([x, y]) =>
+  x > EDGE && y > EDGE && x < W - EDGE && y < H - EDGE && !water(x, y) && !inRoad(x, y);
+// somewhere to wait about this far from a spot
+/**
+ * @param {Point} spot
+ * @param {number} far px
+ * @returns {Point}
+ */
+export function placeNear([x, y], far) {
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * 2 * Math.PI;
+    /** @type {Point} */
+    const place = [x + Math.cos(angle) * far, y + Math.sin(angle) * far];
+    if (canStandAt(place)) return place;
+  }
+  return [x, y];
+}
+const FINDS_BOWL = 400; // px; a guess
+export const bowlsOut = () => bowlsNow();
+/**
+ * @param {Bowl} bowl
+ * @returns {number} the step it was last filled, or 0
+ */
+export const lastFilled = bowl => filledAt.get(bowl) ?? 0;
+export const stepNow = () => S.tick;
+// Cats that live or are near the new spot soon know it; the others have to find
+// the bowl again. One on its way there drops that trip, or it would wait at
+// the old spot.
+/**
+ * @param {Bowl} bowl
+ * @param {Point} spot
+ */
+export function moveBowl(bowl, [x, y]) {
+  Object.assign(bowl, { x, y });
+  for (const cat of S.cats) {
+    const near = Math.min(
+      Math.hypot(cat.x - x, cat.y - y),
+      cat.hx == null ? Infinity : Math.hypot(cat.hx - x, /** @type {number} */ (cat.hy) - y),
+    );
+    if (near > FINDS_BOWL) {
+      cat.kn.delete(bowl);
+      cat.mem.delete(bowl);
+    }
+    if (cat.tgt && cat.tgt.s === bowl) {
+      cat.tgt = null;
+      cat.dec = 0;
+    }
+  }
+}
 
 // every cat alive, with those away at the clinic
 export const livingCats = () =>
