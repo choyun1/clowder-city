@@ -42,7 +42,7 @@
 
 /**
  * A line of news. ids and names are the cats it is about.
- * @typedef {{ day: number, text: string, kind: string, ids: number[], names: string[] }} NewsEntry
+ * @typedef {{ day: number, text: string, kind: string, ids: number[], names: string[], place?: string, about?: Employee | Applicant }} NewsEntry
  */
 
 /**
@@ -167,7 +167,7 @@
  * News from the program. place is what a click on it should open.
  * arrived is set when it only says that this person came to work, which happens
  * too often to be kept in the list of news.
- * @typedef {{ text: string, place: 'program' | 'office', arrived?: Employee }} Notice
+ * @typedef {{ text: string, place: 'you' | 'staff' | 'food' | 'traps' | 'neighbors' | 'money', arrived?: Employee, about?: Employee | Applicant }} Notice
  */
 /** @typedef {'fund' | 'bank' | 'quick'} LenderId */
 /**

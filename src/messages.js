@@ -401,7 +401,10 @@ export const PANEL = {
   notMet: 'You have not talked with them yet.',
   noStaff: 'Nobody works for you yet.',
   noApplicants: 'Nobody right now.',
-  priorities: 'Priorities',
+  /** @param {number} count */
+  waiting: count => `${count === 1 ? 'person asks' : 'people ask'} for a job`,
+  noMoneyYet: 'Nothing yet.',
+  nothingNoticed: 'Nothing yet.',
   prioritiesMean:
     'The job at the top usually comes first. They may still take another one that is close by, or that they like better.',
   /** @type {Record<Job, string>} */
@@ -411,6 +414,10 @@ export const PANEL = {
     guard: 'Guard the bowls at night',
     trap: 'Trap cats',
   },
+  jobsTitle: 'Does these jobs',
+  notJobs: 'Does not do these',
+  noJobs: 'Drag a job here. Without one they do nothing, and are still paid.',
+  allJobs: 'Drag a job here to stop it.',
   soFar: 'Their work so far',
   workHours: 'Work hours',
   lastDays: 'Their last days',
@@ -525,6 +532,7 @@ export const LOANS = {
       `They lend only if the city's confidence in you is ${confidence} or more.`,
     other: () => 'They lend only if you have no other loan.',
   },
+  lateTitle: 'If you cannot pay on time',
   late: 'If you cannot pay on the day, 10% is added, you lose 5 confidence, and you have 7 more days. After that, half of your donations and grants go to the lender. If anything is left 7 days later, collectors come. Every $100 still owed when the year ends costs 1 confidence.',
   /**
    * @param {number} owed
@@ -536,6 +544,36 @@ export const LOANS = {
   status: ({ owed, due, coming, comes, missed }) =>
     `${dollars(owed)} ${missed > 1 ? `left. Half of your donations and grants go to them, and collectors come after day ${due}` : `due on day ${due}`}.${coming ? ` The money comes on day ${comes}.` : ''}`,
 };
+// The same in a few words, for the list beside the map.
+/**
+ * @param {Employee} employee
+ * @param {Attendance} attendance
+ * @param {string} catName
+ */
+export function staffShort({ doing, from }, attendance, catName) {
+  if (attendance === 'missed') return 'Did not come today';
+  if (attendance === 'unpaid') return 'Waiting to be paid';
+  if (attendance === 'off') return `Starts at ${clock(from)}`;
+  return doing ? jobNow(doing, catName) : 'Nothing to do';
+}
+/**
+ * @param {Doing} doing
+ * @param {string} catName
+ */
+const jobNow = (doing, catName) =>
+  ({
+    feed: 'Filling a bowl',
+    watch: `Checking on ${catName}`,
+    guard: 'Guarding a bowl',
+    trap: doing.opens ? 'Going to open a trap' : 'Waiting near the traps',
+  })[doing.job];
+// the time to 10 minutes, as in "2:40 pm"
+/** @param {number} hour 0 to 24 */
+export function time(hour) {
+  const minutes = Math.floor(hour * 6 + 1e-6) * 10,
+    whole = Math.floor(minutes / 60) % 24;
+  return `${whole % 12 || 12}:${String(minutes % 60).padStart(2, '0')} ${whole < 12 ? 'am' : 'pm'}`;
+}
 // Whether a staff member is at work, what they are doing, and why if it is not
 // their first job.
 /**
@@ -549,12 +587,7 @@ export function staffDoing({ doing, since, from }, attendance, catName) {
   if (attendance === 'off') return `Not at work. Starts at ${clock(from)}.`;
   const here = `At work since ${clock(since)}.`;
   if (!doing) return `${here} Nothing to do right now.`;
-  const what = {
-      feed: 'Filling a bowl',
-      watch: `Checking on ${catName}`,
-      guard: 'Guarding a bowl',
-      trap: doing.opens ? 'Going to open a trap' : 'Waiting near the traps',
-    }[doing.job],
+  const what = jobNow(doing, catName),
     why = {
       near: ', because it was close by',
       likes: ', because they like it better',

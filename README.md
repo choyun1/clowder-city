@@ -24,7 +24,7 @@ npm ci
 npm run build                     # writes dist/clowder-city.html
 npm run format:check              # Prettier
 npm run types:check               # TypeScript, for files that start with // @ts-check
-npm test                          # about 15 seconds
+npm test                          # about a minute
 npm run smoke                     # plays the page in Chromium
 node tools/copy-simulator.mjs <cat-colony-sim folder> <commit>   # updates the simulator copy
 ```

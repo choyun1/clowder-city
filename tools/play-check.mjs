@@ -17,7 +17,7 @@
 // Adding "l" borrows as much as it can from QuickCash whenever it has no loan
 // there, and "k" from the fund, or the bank if it lends more.
 // Adding "t" has the first person hired trap cats before anything else on days
-// 2 to 20, with 3 traps beside 3 bowls. "m" moves the bowl nearest to an annoyed
+// 2 to 20, with a trap beside each of the 2 bowls. "m" moves the bowl nearest to an annoyed
 // neighbor away from the houses, and "a" talks to whoever is close to complaining.
 // Adding "f" keeps the portion fixed; otherwise
 // it goes up while more than 12% of the cats are thin.

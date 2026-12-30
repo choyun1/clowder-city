@@ -35,6 +35,7 @@ The simulator itself is used unchanged.
 - **Trapping does not pay for itself in food.** At the new prices and season length, traps changed the year's food by −1 ± 11 lb of
   about 200 lb on 4 streets (`traps-and-neighbors.md`). Point 3 holds only for the old prices and a 40-day year.
 - The game no longer pauses when a task ends, and you hire several staff instead of one caretaker (`staff.md`).
+- A day lasts a minute at 1x, and the page is laid out around the map (`workday-and-screen.md`).
 
 ## Terms
 

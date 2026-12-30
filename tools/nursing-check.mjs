@@ -4,7 +4,7 @@
 //   node tools/nursing-check.mjs <street seed>
 //
 // The first two applicants are hired on day 1. The first of them traps every
-// day, with 3 traps beside 3 bowls, and you raise money when it is under $600.
+// day, with a trap beside each of the 2 bowls, and you raise money when it is under $600.
 // Prints one JSON line.
 import * as colony from '../src/colony.js';
 import { createProgram } from '../src/program.js';
