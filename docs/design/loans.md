@@ -107,3 +107,18 @@ A year each on 2 streets by script (`tools/play-check.mjs`, results in `results/
 **Bankruptcy** was built the same day, also in PR 3. Tests cover the third missed payment, the food sale, the closing after 7 days, and paying a small debt off. On the page, the collectors and the ending were checked with a much harsher QuickCash (a fee of 900% and 1 day to pay), so that they came on day 5.
 
 In three scripted games (`results/bankruptcy-play-2026-12-30.jsonl`) that took the largest QuickCash loan whenever possible, collectors never came: two were dismissed first, on days 47 and 53, and one finished the year. So bankruptcy may be rare in play. It needs three missed payments in a row, 14 days from the first to the last, and by then confidence is often gone.
+
+## Played again with neighbors (2026-12-30)
+
+The games above were played before neighbors could complain. These are one year each on 4 streets with the game after step 3. The script also moves bowls and talks to
+neighbors, but does not trap (`tools/play-check.mjs` at commit `c315845`, results in `results/loans-with-neighbors-2026-12-30.jsonl`).
+
+| Borrowing: confidence at the end       | Seed 1001         | 1002              | 1003 | 1004                 |
+| --------------------------------------- | ----------------- | ----------------- | ---- | -------------------- |
+| None                                    | 35                | 86                | 98   | 86                   |
+| The fund or the bank, one after another | 56                | 81                | 98   | 86                   |
+| $5,000 from QuickCash whenever possible | dismissed, day 46 | dismissed, day 51 | 63   | 71, still owing $420 |
+
+- **The conclusions above still hold.** Loans from the fund and the bank were always paid back on time. QuickCash loans were paid back late twice on every street, and confidence ended lower than without them.
+- **Collectors still never came,** in 4 more games that leaned on QuickCash. All bankruptcies so far were made on purpose, in tests.
+- One game per street, so the difference between 35 and 56 on seed 1001 may be chance.

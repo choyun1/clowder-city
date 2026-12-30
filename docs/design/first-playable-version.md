@@ -11,7 +11,7 @@ You run the cat program for one suburban colony. The person who fed the cats has
 away. You have one year (40 game days) and three things to manage:
 
 - **The city's confidence in you.** This is the score. If it runs out, you are dismissed.
-- **Money.** You start with $500, and feeding cats gets dearer every season.
+- **Money.** You start with $500, and feeding cats costs more every season.
 - **Your own time.** You can do one task at a time, and there is always more to do than time for.
 
 The skill is in where you spend your time, and in doing each task well: where a trap goes, when you
@@ -28,6 +28,13 @@ I played the opening in the simulator on 4 maps, with no player. What shaped the
    from 66 cats to 37, with no warning. The game should announce such events and offer a way out.
 
 The simulator itself is used unchanged.
+
+**What changed since (2026-12-30).** The text above is kept as it was written. In the game now:
+
+- A season is 14 days and a year 56, you start with $3,000, and prices are higher (`staff.md`).
+- **Trapping does not pay for itself in food.** At the new prices and season length, traps changed the year's food by −1 ± 11 lb of
+  about 200 lb on 4 streets (`traps-and-neighbors.md`). Point 3 holds only for the old prices and a 40-day year.
+- The game no longer pauses when a task ends, and you hire several staff instead of one caretaker (`staff.md`).
 
 ## Terms
 
@@ -349,6 +356,9 @@ planned, so that there is something to do after hiring: fundraisers, the city's 
 
 "Ask one" asks about missed days and takes the next person if the first misses more than a quarter. "Ask three" hires the most
 reliable of three. These are one game per street, so small differences between plans mean nothing.
+
+**Tickets (2026-12-30):** step 4 is [#5](https://github.com/choyun1/clowder-city/issues/5). For tuning: [#6](https://github.com/choyun1/clowder-city/issues/6) (perhaps too easy)
+and [#7](https://github.com/choyun1/clowder-city/issues/7) (bankruptcy may never happen).
 
 If step 3 is dull, we stop and rethink before step 4.
 

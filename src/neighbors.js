@@ -1,7 +1,8 @@
 // @ts-check
 // The people who live on the street: how annoyed each is, who complains, and
 // when animal control comes. program.js decides what that does to confidence.
-// The rules are from docs/design/traps-and-neighbors.md.
+// The rules are from docs/design/traps-and-neighbors.md. Every number is a guess,
+// except those that say they are the simulator's.
 import * as colony from './colony.js';
 
 export const NEIGHBORS = {
