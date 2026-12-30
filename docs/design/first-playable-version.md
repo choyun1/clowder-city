@@ -357,6 +357,9 @@ planned, so that there is something to do after hiring: fundraisers, the city's 
 "Ask one" asks about missed days and takes the next person if the first misses more than a quarter. "Ask three" hires the most
 reliable of three. These are one game per street, so small differences between plans mean nothing.
 
+**Tickets (2026-12-30):** step 4 is [#5](https://github.com/choyun1/clowder-city/issues/5). For tuning: [#6](https://github.com/choyun1/clowder-city/issues/6) (perhaps too easy)
+and [#7](https://github.com/choyun1/clowder-city/issues/7) (bankruptcy may never happen).
+
 If step 3 is dull, we stop and rethink before step 4.
 
 **Automatic checks:** the same seed and the same choices give the same game; doing nothing gets you

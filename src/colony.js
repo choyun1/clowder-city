@@ -471,7 +471,7 @@ export function openTrap([x, y], steps) {
 // someone baits it with strong-smelling food for a short while, so the game
 // adds its own chance that a hungry cat in smelling distance goes to look: less
 // for careful cats, none for one that was caught before. How likely is a guess,
-// set so that about 3 traps in 10 catch a cat; in life it is nearer 1 in 9.
+// set so that about 3 traps in 10 catch a cat.
 const SMELL = 200, // px
   LURE = { every: 10, chance: 0.05 }; // steps between chances, and each chance
 let lureRandom = mulberry(0);

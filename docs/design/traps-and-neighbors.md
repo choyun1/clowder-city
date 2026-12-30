@@ -3,6 +3,8 @@
 Status: built on 2026-12-30, after Cho chose "Build all of it". What came of it is at the end, with what differs from the plan. Written with AI help. It replaces the parts of
 `first-playable-version.md` (sections 4 and 7) about traps, bowls and neighbors, whose prices were set before staff had hourly pay.
 
+**Corrected 2026-12-30.** Several statements below went further than the test runs. They are marked "see Review", and the last section says what is right.
+
 ## In short
 
 Step 3 gives you three ways to act on the street, and people who judge the result.
@@ -13,7 +15,7 @@ Step 3 gives you three ways to act on the street, and people who judge the resul
 - **Complaints** cost confidence. A second one within 14 days brings animal control, which takes cats that are not neutered.
 
 Four test games suggest that no single tool is enough. Left alone, neighbors complained 7.5 times a year on average. Traps, moves or
-talks alone left 4 to 6 complaints. All three together left 1.
+talks alone left 4 to 6 complaints. All three together left 1. (See Review, point 2.)
 
 **A problem in the game before this step:** animal control already came, and you were never told why. Over a year with two staff on 4 streets, it took 13, 3, 0
 and 2 cats. The simulator does this by itself, and also moves bowls. Step 3 takes both over, so that you see them coming.
@@ -68,11 +70,11 @@ Trapping before the bowls are filled still catches about twice as many as in the
 | Talking, 8 to 31 days a year      | −3.5 ± 1.5        | −2.8 ± 2.1                   | −3.0 ± 5.6      | +6.8 ± 3.1         |
 | All three                         | **−6.5 ± 3.1**    | −5.0 ± 2.3                   | −22.5 ± 5.4     | −8.8 ± 9.4         |
 
-- **Traps mean fewer kittens,** clearly. Their effect on complaints within one year is unclear.
+- **Traps mean fewer kittens,** clearly. Their effect on complaints within one year is unclear. (See Review, point 4.)
 - **Traps do not pay for themselves in food** (−1 ± 11 lb of about 200). An earlier note said they roughly do; at today's prices and season length they do not. They have
   to earn their cost through confidence and through safety from animal control.
 - **Streets differ a lot.** Seed 1001 had 18 complaints with nothing done and 16 with talks alone, because one or two neighbors there put up with little.
-- **Talks help most** but take up to 31 of your 56 days on that street, so they are a stopgap.
+- **Talks help most** but take up to 31 of your 56 days on that street, so they are a stopgap. (See Review, point 2.)
 
 ## 1. Who sets the traps?
 
@@ -81,7 +83,7 @@ Trapping before the bowls are filled still catches about twice as many as in the
 - Click "Place a trap", then the map. You own 3 traps, and they stay where you put them until you move them.
 - **"Trap" becomes a fourth job** that staff can have, beside feeding, checking on cats and guarding. It is off at first.
 - Someone with that job baits the traps and stays with them for up to 3 hours. Trapping guides say
-  [never to leave a trap alone](https://thinkingoutsidethecage.org/trapping-tips-and-tricks/). So trapping costs wages: 3 hours is $45.
+  [never to leave a trap alone](https://www.sfspca.org/wp-content/uploads/2024/06/sfspca-community-cats-cat-trapping-101-r3.pdf). So trapping costs wages: 3 hours is $45.
 - **The order of jobs becomes a real choice.** Trap first, then feed: more cats caught, but breakfast is late. Feed first: the traps catch about half as many. Guides also
   say to [hold back food for a day](https://www.sfspca.org/wp-content/uploads/2024/06/sfspca-community-cats-cat-trapping-101-r3.pdf) first.
 - You can also trap for a day yourself, before you have staff or money.
@@ -94,18 +96,18 @@ _Another option:_ only you trap. Simpler, but you wanted staff work to become a 
   [$46](https://minerva.oh.us/tnr/) to $150.
 - **Already neutered:** let go, free. **Nursing mother:** let go, so her kittens survive. Trapping guides say to wait
   about 8 weeks. That makes early spring the best time.
-- **Tame kittens** find a home, as the simulator already does. It did not happen in these runs.
+- **Tame kittens** find a home, as the simulator already does. It did not happen in these runs. (See Review, point 6.)
 - The cat's story says what you did: "You had her neutered on day 6." You are not told beforehand which cats are wary of traps.
 
 **Worked example.** Trapping on 12 days in spring costs about 12 × $45 = $540 in wages and 9 cats × $75 = $675, so about $1,215, or two fundraisers. Two staff already
-leave you about $1,065 short. So you cannot do everything in the first spring. Whether that is too harsh is the first thing to tune.
+leave you about $1,065 short. So you cannot do everything in the first spring. Whether that is too harsh is the first thing to tune. (See Review, point 3.)
 
 ## 3. Moving a bowl
 
 **Recommended: pick a bowl, then a new spot within 250 px (about a quarter of the map's width). Whoever fills it next moves it. Free, but only one move every 7 days.**
 
 - Away from houses, roads and other bowls is best. The map shows which houses are near enough to be bothered.
-- Cats forget the bowl and have to find it again. In the test, nobody went thin because of it.
+- Cats forget the bowl and have to find it again. In the test, nobody went thin because of it. (See Review, point 6.)
 - The script picked the spot farthest from every house.
 
 _Another option:_ it takes a day of your time. The test says 1 to 3 moves a year are enough, so that would hardly matter.
@@ -139,7 +141,7 @@ This is a director's job: only you can do it. It is also real that neutering low
 - **Animal control comes the morning after a second complaint within 14 days,** at most once a week, with 5 traps by that house and the bowls. You are told
   the evening before. Cats with a tipped ear are let go, so **neutering protects them**. The rest are gone for good.
 - **What this would do** to someone who ignores it: on average 7.5 × 5 + 5.2 × 4 = about 58 confidence a year. By street that is 130, 76, 18 and 10. The
-  first two would be dismissed. That is harsh on those streets and mild on the others, so the numbers need tuning.
+  first two would be dismissed. That is harsh on those streets and mild on the others, so the numbers need tuning. (See Review, point 1.)
 
 _Another option:_ a fine instead of cats taken. Gentler, but you chose cats taken on 2026-12-29.
 
@@ -160,7 +162,7 @@ One pull request, in three parts you can play in turn: neighbors and complaints,
 - **Not tested:** staff setting traps from 9 am, three-hour trapping, trapping yourself, holding food back, traps later in the year, the costs in money, and the confidence numbers in play.
 - In the script, traps were set at the stated hour without anyone walking to them, so real catches will probably be lower.
 - In the simulator a trap catches a cat about 1 time in 3 to 8. In one
-  [study of 107 cats](https://pubmed.ncbi.nlm.nih.gov/15552316), it took about 9 trap-nights a cat. So ours are more generous than life.
+  [study of 107 cats](https://pubmed.ncbi.nlm.nih.gov/15552316), it took about 9 trap-nights a cat. So ours are more generous than life. (See Review, point 7.)
 - The sources were read as search summaries, not in full.
 - Prices, distances, waiting times and scores are guesses unless a source is given.
 
@@ -198,3 +200,33 @@ storeroom is kept filled, and a fundraiser runs when money is under $600.
 The 7% and the 23 cats come from versions that were not saved, so they cannot be checked now (added 2026-12-30).
 
 **Not tested:** a full year played on the page, other hours for trapping, and other browsers than Chromium.
+
+## Review (2026-12-30)
+
+A second Claude, which had not seen how this note was written, tried to break it. It read the note, the code, the results and some of the sources. This is still Claude
+checking Claude, so it can share blind spots with the author. It does not replace a review by Cho. What it found, corrected here:
+
+1. **Only one street, not two, is dismissed for ignoring the neighbors.** Section 5 took the losses from the 50 points at the start and forgot what is gained in a year. In the built
+   game, seed 1002 lost the same 76 points and ended at 26. Only seed 1001 was dismissed.
+2. **"No single tool is enough" holds only for seed 1001.** With talks alone, the four streets had 16, 0, 0 and 0 complaints. Nor do talks clearly help most: −3.5 ± 1.5 complaints
+   against −2.8 ± 1.0 for bowl moves. The talks in that test also took no time and followed a neighbor's exact annoyance, which a player cannot see, so they show the most that talks could do. The games in
+   "What came of it" do charge a day for each talk.
+3. **The worked example mixes two plans.** The 9 cats come from traps open 12 hours a day, and the $45 from 3 hours of waiting. In the built game, trapping alone on days 2 to 20 neutered 5 to 8 cats a
+   street. A script that used every tool finished the year on all 4 streets with money left, after 2 to 5 fundraisers.
+4. **Fewer kittens is not clear in the built game.** The −19.5 ± 3.7 births is for 12-hour traps. With the built 3-hour traps and nothing else, births changed by −9, −16 and +8 on seeds 1002 to 1004.
+   Seed 1001 cannot be compared, because both games ended early.
+5. **Trapping before feeding was tested from 6 am, but staff start at 9.** They filled most bowls between 9 and noon, while the traps were open, and 17 of the 26 cats were caught before 9. So the test cannot tell hunger from the hour of the day,
+   and "the traps catch about half as many" after feeding is a guess for a 9-to-5 worker. On 9 more streets (seeds 1005 to 1013, 35 of 48 planned games finished, results not saved) morning traps by a bowl again caught about twice as many as afternoon ones.
+6. **Two claims about the test were wrong.** One tame kitten did find a home (seed 1001, all three tools). And the script did not record single thin cats after a bowl move, only days on which more than a third were thin; there were no more of
+   those days than without moves.
+7. **Traps are not shown to be more generous than life.** The study's 9 trap-nights a cat is the effort to catch 90% of a colony, which includes the hardest cats. The game's figure covers the first days, when catching is easiest. The rate
+   before the game's own lure was about 1 in 4 to 1 in 11 in the repeated runs, not 1 in 3 to 8.
+8. **A source did not say what it was linked for.** The advice never to leave a trap alone is in the San Francisco SPCA guide, and the link now goes there. The town behind the $46 package also offers one for $25 to its residents.
+
+It also found differences between this note and the game, which are now tickets: a nursing mother let go can never be caught again ([#8](https://github.com/choyun1/clowder-city/issues/8)),
+more cats may starve when staff only trap ([#9](https://github.com/choyun1/clowder-city/issues/9)), and four small ones ([#10](https://github.com/choyun1/clowder-city/issues/10)).
+
+**One point was not accepted as given.** The review said 19 cats starved with trapping alone. The saved results say 11 (0, 0, 8 and 3), against 4 when ignoring the neighbors, and most of that is one street.
+
+**Held up:** the averages and errors in the tables, 4 year-long games played again, the final table, "27 of 86 openings", and that traps do not pay for themselves in food.
+**Not checked:** the other 16 year-long planning games, and the page in a browser.
