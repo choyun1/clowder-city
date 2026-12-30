@@ -1,7 +1,7 @@
 # First playable version: "The feeder quit"
 
-Status: steps 1 and 2 are built (section 8). After playing step 2, Cho asked for changes to people, interviews and
-season length: `staff.md` has them, is built, and replaces parts of sections 4 to 6. Step 3 is built; see `traps-and-neighbors.md`, which replaces the parts about traps and neighbors. Steps 4 and 5 are not started.
+Status: steps 1 and 2 are built (section 8). After playing step 2, Cho asked for changes to people, interviews, and
+season length: `staff.md` has them, is built, and replaces parts of sections 4 to 6. Step 3 is built; see `traps-and-neighbors.md`, which replaces the parts about traps and neighbors. `workday-and-screen.md` replaces the length of a day and the layout of the page. Steps 4 and 5 are not started.
 Written 2026-12-29 with AI help and revised that evening after discussion with Cho, who has not
 reviewed this version.
 
@@ -26,6 +26,7 @@ I played the opening in the simulator on 4 maps, with no player. What shaped the
    by 19%, a little more than the traps cost at the prices below.
 4. **The simulator's surprises are too harsh.** Four days with nobody feeding took one colony
    from 66 cats to 37, with no warning. The game should announce such events and offer a way out.
+   (See Review, point 1.)
 
 The simulator itself is used unchanged.
 
@@ -33,7 +34,7 @@ The simulator itself is used unchanged.
 
 - A season is 14 days and a year 56, you start with $3,000, and prices are higher (`staff.md`).
 - **Trapping does not pay for itself in food.** At the new prices and season length, traps changed the year's food by −1 ± 11 lb of
-  about 200 lb on 4 streets (`traps-and-neighbors.md`). Point 3 holds only for the old prices and a 40-day year.
+  about 200 lb on 4 streets (`traps-and-neighbors.md`). Point 3 does not hold there. (See Review, point 4.)
 - The game no longer pauses when a task ends, and you hire several staff instead of one caretaker (`staff.md`).
 - A day lasts a minute at 1x, and the page is laid out around the map (`workday-and-screen.md`).
 
@@ -92,7 +93,7 @@ With no caretaker, about 35 cats a map **left** over the year and 13 starved. Th
 moved on to look for food."
 
 The bold 15 is the map where the new caretaker was sick twice, 4 days each time, with nobody
-filling in. It had 66 cats on day 10, 37 on day 15 and 10 on day 20.
+filling in. It had 66 cats on day 10, 37 on day 15, and 10 on day 20.
 
 **Does neutering pay?** Here caretakers never left at random and only the player neutered. The new
 caretaker started on day 3. "Traps" means 3 a day for 10 days.
@@ -109,8 +110,8 @@ On one of the 4 maps the traps saved no food. Of 30 traps, 9 to 15 caught a cat.
 No. That was 20 years with newcomers filling the gaps. This is the first year, when most growth
 is kittens. The game should still never promise "fewer cats forever".
 
-**Do neighbors matter?** Hardly, as the simulator stands: 6, 0, 1 and 0 complaints in the year
-without traps. With every neighbor putting up with half as much, there were 8, 12, 4 and 12.
+**Do neighbors matter?** Hardly, as the simulator stands (see Review, point 3): 6, 0, 1, and 0 complaints in the year
+without traps. With every neighbor putting up with half as much, there were 8, 12, 4, and 12.
 
 ## 3. How a game goes
 
@@ -209,11 +210,11 @@ feed the cats yourself in between, which costs the days you wanted for interview
 
 RimWorld's designer calls it
 [a story generator rather than a game](https://gdcvault.com/play/1024686/-RimWorld-Contrarian-Ridiculous-and): the
-game supplies names, relationships and events, and players make the story. The simulator already produces the events. The
+game supplies names, relationships, and events, and players make the story. The simulator already produces the events. The
 game's job is to keep them and tell them well.
 
 - **Every cat has a name,** and a page with its life story: the big moments only.
-- **You start with what you could see from the porch:** name, sex and coat. Impressions such as "Often pushes others off
+- **You start with what you could see from the porch:** name, sex, and coat. Impressions such as "Often pushes others off
   the food" appear once you have seen the cat do it several times. There are no numbers and no labels like "Bully".
 - **Events remember the past:** "Lost a fight to Gus. That makes 3 losses to Gus."
 - **Your part is in it** (from step 3): "You set the trap that caught her."
@@ -246,7 +247,7 @@ little lower, since some caught cats are let go).
 
 **What this says.** Only feeding feels comfortable until fall, then runs out in the last days of winter.
 Trapping early leaves you short in spring but ends just above zero. Either way there is nothing for vets,
-stand-ins or a trapper unless you give up 3 days for a fundraiser. That trade is the heart of the game.
+stand-ins, or a trapper unless you give up 3 days for a fundraiser. That trade is the heart of the game.
 
 **What it does not say.** Food varied a lot by map: $825 to $1,197 for the year without traps.
 A fixed budget will be easy on some maps and hard on others, so start with one hand-picked map.
@@ -294,7 +295,7 @@ you gain 10. Fail, or reach 0, and you are dismissed.
 ### Do the numbers behave?
 
 I applied these rules on paper to the saved runs, leaving out what was not recorded: bodies in view, sick
-cats, adoptions, talks and the ultimatum.
+cats, adoptions, talks, and the ultimatum.
 
 | Run, nobody managing neighbors | Confidence at year's end, by map |
 |---|---|
@@ -325,17 +326,17 @@ cats, adoptions, talks and the ultimatum.
 | Step | You can | Size |
 |---|---|---|
 | 1. Colony on a page (**built**) | Watch the empty-bowl opening, pause it, change speed, and read any cat's story | Small |
-| 2. Time, hiring and food (**built**) | Interview, hire, feed and pay, one task at a time | Medium |
-| 3. Traps, bowls and neighbors (**built**) | Use placement and timing; see confidence move | Medium |
+| 2. Time, hiring, and food (**built**)      | Interview, hire, feed, and pay, one task at a time                                      | Medium                             |
+| 3. Traps, bowls, and neighbors (**built**) | Use placement and timing; see confidence move                                           | Medium                             |
 | 4. Everything else | Vet, cleanup, fundraisers, adoption, firing, events, the ultimatum, the year-end review | Large |
 | 5. Tuning | Play it and change numbers | Until it is fun, or clearly is not |
 
 **What step 1 showed (2026-12-29).** With the bowls truly empty from the first minute, the emergency is faster than in
-section 2, where the bowls started with half a day's food. Cats still here at the end of day 7: 10, 14, 4 and 15 on the
+section 2, where the bowls started with half a day's food. Cats still here at the end of day 7: 10, 14, 4, and 15 on the
 4 maps, against about 15 before. On 3 of the 4 maps the first cats leave on day 3. So the hiring window is probably shorter than section 5
 says, and step 2 has to measure it before the interview length is fixed.
 
-**What came of step 2 (2026-12-30).** You interview, hire, let go, fill the bowls yourself and pay for food, one task at a
+**What came of step 2 (2026-12-30).** You interview, hire, let go, fill the bowls yourself, and pay for food, one task at a
 time. The city's confidence moves for empty bowls, many thin cats, and a season of filled bowls. Neighbor complaints and
 animal control do not count yet, because there is nothing you can do about them before step 3. Three things came earlier than
 planned, so that there is something to do after hiring: fundraisers, the city's emergency money, and letting a caretaker go.
@@ -343,9 +344,9 @@ planned, so that there is something to do after hiring: fundraisers, the city's 
 - **How long you have:** with truly empty bowls, 36 cats are nearly all still here on day 3 (32 to 37 on 4 streets) and
   leave from about then: 24 to 30 on day 4, 16 to 23 on day 5. A new caretaker starts the morning after you hire them. So one
   question is nearly free, and three cost you cats. One question a day therefore stays.
-- **Reliability matters most.** Candidates turn up on 50% to 100% of dry days. The simulator's own caretakers are at 75% to
-  100%; the wider range is ours, because nobody has vetted these people. On 3 streets, someone at 50% left 27, 41 and 12 cats after a
-  year if they also hated rain, against 85, 81 and 71 with someone who never missed.
+- **Reliability matters most.** (See Review, point 2.) Candidates turn up on 50% to 100% of dry days. The simulator's own caretakers are at 75% to
+  100%; the wider range is ours, because nobody has vetted these people. On 3 streets, someone at 50% left 27, 41, and 12 cats after a
+  year if they also hated rain, against 85, 81, and 71 with someone who never missed.
 - **Fixed plans on 4 streets** (`tools/play-check.mjs`, `results/play-check-2026-12-30.jsonl`). A plan does nothing after hiring:
 
 | Plan | Cats after a week | Confidence at year's end | Money at year's end |
@@ -399,7 +400,7 @@ Fencing that keeps raccoons or coyotes out does not, and would need a change to 
 ## 10. What this rests on
 
 - Test script: `tools/opening-check.mjs`. Results: `results/opening-check-2026-12-29.jsonl`, 36
-  runs on simulator commit `61ca3e0`, in Node 22. Food is left out for the day 5, 8 and 15 runs,
+  runs on simulator commit `61ca3e0`, in Node 22. Food is left out for the day 5, 8, and 15 runs,
   because an early version of the script counted it wrongly. The runs were made with working
   versions of the script; I re-ran 5 of the 36 with later versions and they matched.
 - The confidence table: `tools/confidence-check.mjs`, on the same results. It reads the cats' condition
@@ -407,3 +408,19 @@ Fencing that keeps raccoons or coyotes out does not, and would need a change to 
 - **Not tested:** moving bowls, paid vet visits, talks, stand-ins, adoption drives, player-chosen trap spots,
   feeding by the player, and every price and length of time. Halved patience together with traps was not run.
 - **Not known:** whether any of it is fun. Only playing it can tell.
+
+## Review (2026-12-30)
+
+A second Claude, which had not seen how this note was written, tried to break it. It looked at the measurements, and at what later notes do not replace. This is still Claude checking
+Claude, so it can share blind spots with the author, and it does not replace a review by Cho.
+
+1. **The colony that shrank from 66 cats to 37 went unfed for longer than four days.** The two illnesses of 4 days each came one after the other, and no food was put out from day 10 to day 18. The 37 cats were counted on day 15, after about six
+   days without food. After four days there were 54. The saved results show the same amount of food on day 10 and day 15. The event is still harsh and comes without warning, so the decision to announce such events stands.
+2. **"Reliability matters most" was not shown.** The people compared differed in two ways, in missed days and in how much they mind rain, and nothing was compared with how generous they are. The numbers (27, 41, and 12 cats against 85, 81, and 71) were not
+   saved. A later test points the same way: among 12 random people, missed days and confidence at the end went closely together (`staff.md`, Review, point 3).
+3. **Neighbors complain up to 10 times a year in the simulator, not 6.** The runs quoted had random absences and neutering by caretakers switched off. With both on, there were 10, 1, 1, and 0 complaints when a new caretaker started on day 3, and
+   8, 1, 1, and 2 when the first one stayed. Only street 1001 has many.
+4. **Why trapping stopped paying for itself is not known.** Prices cannot explain why the food saved fell from 19% to about nothing. The later test also had other staff, another way of feeding, and other days for trapping. The first result was weak
+   too: after the cost of the traps, the four streets came out at +$111, +$109, −$168, and +$109.
+
+**Held up:** the tables in section 2, the worked year, the 45-day plan, and the confidence table. **Not checked:** the articles on RimWorld, Frostpunk, and Prison Architect, and the page in a browser.

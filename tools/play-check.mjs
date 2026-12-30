@@ -1,5 +1,5 @@
 // Plays a year of the game without a page, following a fixed plan, to see how
-// money, confidence and the colony turn out. Used for docs/design/staff.md.
+// money, confidence, and the colony turn out. Used for docs/design/staff.md.
 //
 //   node tools/play-check.mjs <street seed> <plan> [<people> [<first>]]
 //

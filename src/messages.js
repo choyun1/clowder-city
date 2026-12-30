@@ -216,7 +216,7 @@ export const NOTHING_KNOWN =
  */
 export const howMuchKnown = (known, all) => `${known} of ${all} things known.`;
 
-// ---------- the program: people, money and the city ----------
+// ---------- the program: people, money, and the city ----------
 /** @type {Trait[]} */
 export const TRAITS = ['missed', 'rain', 'food', 'eye', 'likes'];
 /** @type {Trait[]} */
@@ -438,7 +438,7 @@ export const PANEL = {
       ].filter(Boolean),
       last = done.pop();
     if (!last) return 'Came, but finished nothing.';
-    return `${cap(done.length ? `${done.join(', ')} and ${last}` : String(last))}.`;
+    return `${cap(done.length ? `${done.join(', ')}${done.length > 1 ? ',' : ''} and ${last}` : String(last))}.`;
   },
   /**
    * What their work has shown so far.
@@ -485,7 +485,7 @@ export const PANEL = {
   /** @param {number} day */
   approval: day => `Until day ${day} the city must approve each hire, which takes an extra day.`,
 };
-// What the player reads about the street: traps, bowls and neighbors.
+// What the player reads about the street: traps, bowls, and neighbors.
 export const STREET = {
   traps:
     'Hungry cats walk into traps, so trap before the bowls are filled. A cat that was caught stays away from traps for a while, and some never go in again. When a neutered cat walks in, it is let go for free, but nothing else goes into that trap for the day. Someone at the office needs trapping on their list, or do it yourself.',
@@ -657,6 +657,7 @@ export const cap = text => text[0].toUpperCase() + text.slice(1);
 /** @param {string[]} names */
 export function list(names) {
   if (names.length === 1) return names[0];
-  if (names.length <= 3) return names.slice(0, -1).join(', ') + ' and ' + names.at(-1);
-  return `${names[0]}, ${names[1]} and ${names.length - 2} others`;
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  if (names.length === 3) return `${names[0]}, ${names[1]}, and ${names[2]}`;
+  return `${names[0]}, ${names[1]}, and ${names.length - 2} others`;
 }

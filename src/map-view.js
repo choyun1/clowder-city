@@ -1,5 +1,5 @@
 // Moving around the map: it fills the window, can be dragged, and gets closer
-// with the wheel, a pinch, the buttons or the keys. The map is one element, `map`, inside a
+// with the wheel, a pinch, the buttons, or the keys. The map is one element, `map`, inside a
 // frame that hides what sticks out. The canvas is only drawn at a new size once
 // the zoom has settled, since that repaints the whole street; until then the
 // picture is stretched.

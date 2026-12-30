@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Clowder City</title>
-<meta name="claude:search" content="A cat colony game in the browser, in an early version. You run a suburban street's cat program after its feeder leaves: interview and hire a caretaker, pay for food, and keep the city's confidence. Every cat has a name and a life story. A top-down map with a side panel of news; a management or colony simulation game, like a small Cities: Skylines for cats.">
+<meta name="claude:search" content="A cat colony game in the browser, in an early version. You run a suburban street's cat program after its feeder leaves: interview and hire a caretaker, pay for food, and keep the city's confidence. Every cat has a name and a life story. A top-down map that fills the window, with news in a corner; a management or colony simulation game, like a small Cities: Skylines for cats.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap">
 <style>
@@ -12127,7 +12127,7 @@ dialog .log {
         trap && `opened ${count(trap, "trap")}`
       ].filter(Boolean), last = done.pop();
       if (!last) return "Came, but finished nothing.";
-      return `${cap(done.length ? `${done.join(", ")} and ${last}` : String(last))}.`;
+      return `${cap(done.length ? `${done.join(", ")}${done.length > 1 ? "," : ""} and ${last}` : String(last))}.`;
     },
     /**
      * What their work has shown so far.
@@ -12289,8 +12289,9 @@ dialog .log {
   var cap = (text) => text[0].toUpperCase() + text.slice(1);
   function list(names) {
     if (names.length === 1) return names[0];
-    if (names.length <= 3) return names.slice(0, -1).join(", ") + " and " + names.at(-1);
-    return `${names[0]}, ${names[1]} and ${names.length - 2} others`;
+    if (names.length === 2) return `${names[0]} and ${names[1]}`;
+    if (names.length === 3) return `${names[0]}, ${names[1]}, and ${names[2]}`;
+    return `${names[0]}, ${names[1]}, and ${names.length - 2} others`;
   }
 
   // src/stories.js
@@ -12941,7 +12942,7 @@ dialog .log {
     fundraiserRest: 10,
     // days; sooner than this it brings in half
     hireCost: 200,
-    // The wage, hours and extra pay follow real ones; sources are in
+    // The wage, hours, and extra pay follow real ones; sources are in
     // docs/design/staff.md, section 2.
     wage: 15,
     // dollars an hour
@@ -12969,7 +12970,7 @@ dialog .log {
     // `liking` more or less for how they feel about it, up to `nearness` more for
     // being right beside it and none from `nearRange` px away.
     jobPoints: [100, 60, 35, 20],
-    // first, second, third and fourth
+    // first, second, third, and fourth
     liking: 15,
     nearness: 50,
     nearRange: 400,

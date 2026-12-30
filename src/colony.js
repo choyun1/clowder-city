@@ -90,7 +90,7 @@ export function startColony(seed) {
 export const randomFrom = mulberry; // a seeded random number function, separate from the simulator's
 
 // ---------- people and food ----------
-// The simulator has one caretaker, S.carers[0], who goes round the bowls once
+// The simulator has one caretaker, S.carers[0], who goes around the bowls once
 // a day by themselves. Here the game sends people from place to place instead.
 // Whoever filled a bowl last stands in as the simulator's caretaker, which only
 // matters for small things, such as tame cats waiting for breakfast.
@@ -173,7 +173,7 @@ export function stolenFood() {
   stolen = 0;
   return amount;
 }
-// Raccoons, opossums and skunks leave when someone comes close.
+// Raccoons, opossums, and skunks leave when someone comes close.
 function scareRaiders() {
   if (!S.wild.length || !S.hum.length) return;
   for (const animal of S.wild)
@@ -343,7 +343,7 @@ function carry(person, ounces) {
     person.today = before.today;
     S.carers[0] = person;
   }
-  // the simulator puts out a normal fill, times gen, foodScale and the season
+  // the simulator puts out a normal fill, times gen, foodScale, and the season
   const normal =
     ((7 * P.food * P.share) / bowlsInUse(person.ti)) *
     DAY *
@@ -705,7 +705,7 @@ export const coatOf = cat => cat.coat;
 export const motherOf = cat => cat.mom;
 /** @param {{ x: number, y: number }} thing a cat or a person */
 export const positionOf = thing => ({ x: thing.x, y: thing.y });
-// not in a nest, at the clinic or in a trap
+// not in a nest, at the clinic, or in a trap
 /** @param {Cat} cat */
 export const isAbout = cat => !cat.nest && !cat.held && !cat.inTrap && !cat.dead;
 

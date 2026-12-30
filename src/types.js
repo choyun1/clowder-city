@@ -94,7 +94,7 @@
  * @property {boolean} glasses
  * @property {string} clothes
  */
-/** @typedef {[number, number, number, number]} Layer red, green and blue from 0 to 255, opacity from 0 to 1 */
+/** @typedef {[number, number, number, number]} Layer red, green, and blue from 0 to 255, opacity from 0 to 1 */
 /** @typedef {'working' | 'missed' | 'unpaid' | 'off'} Attendance */
 
 /**
