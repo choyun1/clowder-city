@@ -52,3 +52,41 @@
  * @property {(who: Life) => string} [text] replaces the simulator's words
  * @property {'won' | 'lost'} [versus] counted against the other cat
  */
+
+/** @typedef {'interview' | 'feed' | 'fundraiser'} TaskKind */
+/** @typedef {'reliability' | 'hardiness' | 'generosity'} Trait */
+
+/**
+ * What a caretaker is really like.
+ * @typedef {object} CaretakerTraits
+ * @property {number} reliability share of dry days they turn up
+ * @property {number} hardiness 0 (stays home when it is wet) to 1 (never does)
+ * @property {number} generosity food they put out, as a multiple of the player's
+ */
+
+/**
+ * Someone who would take over the feeding.
+ * @typedef {object} Candidate
+ * @property {Caretaker} person
+ * @property {string} name
+ * @property {number} age
+ * @property {Trait} claim what they say they are good at, true or not
+ * @property {Trait[]} known what the player has asked about
+ */
+
+/**
+ * The caretaker the player has hired.
+ * @typedef {Candidate & { since: number, fed: number, missed: number }} Employee
+ */
+
+/**
+ * What the player is doing. began and ends are steps since the start.
+ * @typedef {object} Task
+ * @property {TaskKind} kind
+ * @property {number} began
+ * @property {number} ends
+ * @property {Candidate} [candidate]
+ * @property {Trait} [question]
+ */
+
+/** @typedef {{ day: number, amount: number, reason: string }} ConfidenceChange */

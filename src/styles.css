@@ -146,13 +146,120 @@ aside {
   flex-direction: column;
   min-height: 0;
 }
+#program,
 #cat {
-  flex: 1 1 58%;
+  flex: 1 1 70%;
   overflow-y: auto;
   padding: 18px 20px;
 }
+[hidden] {
+  display: none !important;
+}
+.confidence {
+  width: 230px;
+}
+.confidence p {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 700;
+}
+#confidence {
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1;
+}
+.bar {
+  height: 12px;
+  margin-top: 4px;
+  border-radius: 6px;
+  background: #57395c;
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--marmalade);
+}
+#money {
+  font-size: 22px;
+  font-weight: 900;
+}
+.tabs {
+  display: flex;
+  gap: 6px;
+  padding: 10px 20px 0;
+}
+.tabs button {
+  flex: 1;
+  background: none;
+}
+.tabs button[aria-selected='true'] {
+  background: var(--blush);
+}
+.report {
+  margin-bottom: 6px;
+}
+.task .bar {
+  margin: 8px 0;
+  background: var(--blush);
+}
+#program > section {
+  margin-bottom: 20px;
+}
+#program button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px 14px;
+  text-align: left;
+  line-height: 1.25;
+}
+#program button small {
+  flex: none;
+  font-size: 14px;
+}
+#program button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#program .asks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+#program .asks button {
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 12px;
+}
+.asks span {
+  flex: 1 0 100%;
+}
+#program .person {
+  margin-top: 16px;
+}
+#program .person h3 {
+  margin: 0;
+}
+.known {
+  color: var(--plum-soft);
+}
+.changes li {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+}
+.changes b {
+  font-weight: 900;
+}
 .news {
-  flex: 1 1 42%;
+  flex: 1 1 30%;
   overflow-y: auto;
   padding: 14px 20px;
   background: var(--blush);

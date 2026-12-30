@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Clowder City</title>
-<meta name="claude:search" content="A cat colony game in the browser, in an early version. You watch a suburban street of stray cats after their feeder leaves, change the speed or pause, and read each cat's life story. A top-down map with a side panel of news; a management or colony simulation game, like a small Cities: Skylines for cats.">
+<meta name="claude:search" content="A cat colony game in the browser, in an early version. You run a suburban street's cat program after its feeder leaves: interview and hire a caretaker, pay for food, and keep the city's confidence. Every cat has a name and a life story. A top-down map with a side panel of news; a management or colony simulation game, like a small Cities: Skylines for cats.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap">
 <style>
@@ -155,13 +155,120 @@ aside {
   flex-direction: column;
   min-height: 0;
 }
+#program,
 #cat {
-  flex: 1 1 58%;
+  flex: 1 1 70%;
   overflow-y: auto;
   padding: 18px 20px;
 }
+[hidden] {
+  display: none !important;
+}
+.confidence {
+  width: 230px;
+}
+.confidence p {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 700;
+}
+#confidence {
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1;
+}
+.bar {
+  height: 12px;
+  margin-top: 4px;
+  border-radius: 6px;
+  background: #57395c;
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--marmalade);
+}
+#money {
+  font-size: 22px;
+  font-weight: 900;
+}
+.tabs {
+  display: flex;
+  gap: 6px;
+  padding: 10px 20px 0;
+}
+.tabs button {
+  flex: 1;
+  background: none;
+}
+.tabs button[aria-selected='true'] {
+  background: var(--blush);
+}
+.report {
+  margin-bottom: 6px;
+}
+.task .bar {
+  margin: 8px 0;
+  background: var(--blush);
+}
+#program > section {
+  margin-bottom: 20px;
+}
+#program button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px 14px;
+  text-align: left;
+  line-height: 1.25;
+}
+#program button small {
+  flex: none;
+  font-size: 14px;
+}
+#program button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#program .asks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+#program .asks button {
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 12px;
+}
+.asks span {
+  flex: 1 0 100%;
+}
+#program .person {
+  margin-top: 16px;
+}
+#program .person h3 {
+  margin: 0;
+}
+.known {
+  color: var(--plum-soft);
+}
+.changes li {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+}
+.changes b {
+  font-weight: 900;
+}
 .news {
-  flex: 1 1 42%;
+  flex: 1 1 30%;
   overflow-y: auto;
   padding: 14px 20px;
   background: var(--blush);
@@ -311,6 +418,11 @@ dialog .log {
 <body>
 <header>
   <h1>Clowder City</h1>
+  <div class="confidence">
+    <p><span id="confidenceLabel">City's confidence</span> <b id="confidence"></b></p>
+    <div class="bar" role="meter" aria-labelledby="confidenceLabel" aria-valuemin="0" aria-valuemax="100" id="confidenceBar"><i></i></div>
+  </div>
+  <p id="money"></p>
   <p id="date"></p>
   <p id="count"></p>
   <div class="speeds" role="group" aria-label="Speed">
@@ -329,7 +441,12 @@ dialog .log {
     </div>
   </section>
   <aside>
-    <section id="cat" aria-label="The cats"></section>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="programTab" aria-controls="program">Program</button>
+      <button type="button" role="tab" id="catsTab" aria-controls="cat">Cats</button>
+    </div>
+    <section id="program" role="tabpanel" aria-labelledby="programTab"></section>
+    <section id="cat" role="tabpanel" aria-labelledby="catsTab" hidden></section>
     <section class="news" aria-label="News">
       <h2>On the street</h2>
       <ol id="news"></ol>
@@ -10757,13 +10874,17 @@ dialog .log {
   }
 
   // src/colony.js
+  var STEPS_PER_DAY = DAY;
   var STEPS_PER_SECOND = 60;
-  var YEAR_DAYS = 40;
+  var SEASON_DAYS = 10;
+  var YEAR_DAYS = 4 * SEASON_DAYS;
+  var RAIN_KEEPS_HOME = 0.6;
   var THIN = 0.8;
   for (const type of TY) type.col = "#3a3230";
   function startColony(seed) {
     Object.assign(P, {
       seed,
+      slen: SEASON_DAYS,
       rix: 0,
       k: 1,
       land: "Suburban edge",
@@ -10778,8 +10899,88 @@ dialog .log {
     vacateHouse(S.carers[0], "Moved away");
     S.carers[0].noRepl = true;
     for (const bowl of S.stn) bowl.stock = 0;
+    you = null;
   }
-  var runStep = () => step();
+  var randomFrom = mulberry;
+  var you = null;
+  var foodOut = () => S.stn.reduce((sum, bowl) => sum + bowl.stock + (bowl.stash || 0), 0);
+  var foodInBowls = () => S.act.reduce((sum, bowl) => sum + bowl.stock, 0);
+  var FILL = 5;
+  function runStep(affordable = Infinity) {
+    const before = S.act.map((bowl) => bowl.stock), total = foodOut();
+    step();
+    let added = foodOut() - total;
+    if (added <= FILL) return 0;
+    if (added > affordable) {
+      let excess = added - affordable;
+      S.act.forEach((bowl, i) => {
+        const back = Math.min(excess, Math.max(0, bowl.stock - (before[i] ?? 0)));
+        bowl.stock -= back;
+        excess -= back;
+      });
+      added = affordable;
+    }
+    return added;
+  }
+  function makePerson(n, leastReliable) {
+    const nextId = S.nid, carer = makeCarer(0, n);
+    S.nid = nextId;
+    carer.rel = 1 - (1 - carer.rel) / 0.25 * (1 - leastReliable);
+    return carer;
+  }
+  var traitsOf = (carer) => ({
+    reliability: carer.rel,
+    hardiness: carer.hardy,
+    generosity: carer.gen / 1.2
+  });
+  var roundsOf = (carer) => carer.rounds;
+  var daysMissed = (carer) => carer.missed;
+  function hire(carer) {
+    carer.id = S.nid++;
+    carer.today = dayNumber();
+    carer.went = true;
+    carer.went2 = true;
+    S.carers[0] = carer;
+  }
+  function letGo(carer) {
+    S.hum = S.hum.filter((person) => person !== carer);
+    vacateHouse(carer, "Let go");
+    carer.noRepl = true;
+  }
+  function feedYourself() {
+    const bowls = S.stn.filter((bowl) => bowl.q < bowlsInUse(bowl.ti));
+    if (!you) {
+      you = makePerson(0, 1);
+      Object.assign(you, { id: S.nid++, name: "You", gen: 1.2, pat: 20 });
+    }
+    you.rounds++;
+    updateFoodScale(you);
+    Object.assign(you, {
+      x: you.home[0],
+      y: you.home[1],
+      inside: false,
+      done: false,
+      clk: 0,
+      age: 0,
+      wait: 0,
+      best: null,
+      treats: 25,
+      seenToday: /* @__PURE__ */ new Set(),
+      seen2: /* @__PURE__ */ new Set(),
+      route: [
+        ...bowls.map((bowl) => {
+          const x = bowl.x + 22, y = bowl.y - 6;
+          const [standX, standY] = water(x, y) || inRoad(x, y) ? nearestDry(x, y) : [x, y];
+          return [standX, standY, bowl];
+        }),
+        [...you.home, null]
+      ]
+    });
+    S.hum.push(you);
+  }
+  function stopFeeding() {
+    if (you) S.hum = S.hum.filter((person) => person !== you);
+  }
   var today = () => dayNumber();
   var mapWidth = () => W;
   var tellDrawingSpeed = (speed2) => setSpdIx(speed2 >= 8 ? 3 : speed2 >= 3 ? 2 : 1);
@@ -10832,7 +11033,8 @@ dialog .log {
     title: "The feeder quit",
     paragraphs: [
       "For years, someone on this street put food out for the neighborhood cats. Yesterday they moved away.",
-      "The bowls are empty. 36 cats are still coming to them."
+      "The bowls are empty. 36 cats are still coming to them.",
+      "The city has asked you to run the cat program. Three people would take over the feeding. You can talk to them, or fill the bowls yourself, but you can only do one thing at a time."
     ],
     begin: "Look around"
   };
@@ -10943,11 +11145,94 @@ dialog .log {
     { events: ["cross", "nearmiss", "dodge"], times: 6, text: "Crosses the road a lot" }
   ];
   var NO_IMPRESSION = "You don't know much about this cat yet.";
+  var TRAITS2 = ["reliability", "hardiness", "generosity"];
+  var CLAIMS = {
+    reliability: "“I never miss a day.”",
+    hardiness: "“A bit of rain won’t stop me.”",
+    generosity: "“I know how much cats need.”"
+  };
+  var QUESTIONS = {
+    reliability: "missed days",
+    hardiness: "rain",
+    generosity: "food"
+  };
+  function answer(trait, traits, rainKeepsHome) {
+    if (trait === "reliability") {
+      const missed = Math.round((1 - traits.reliability) * 10);
+      return missed ? `Misses about ${missed} ${missed === 1 ? "day" : "days"} in 10, even when it is dry.` : "Hardly ever misses a dry day.";
+    }
+    if (trait === "hardiness") {
+      const stays = Math.round(rainKeepsHome * (1 - traits.hardiness) * 10);
+      return stays ? `In heavy rain, stays home about ${stays} ${stays === 1 ? "day" : "days"} in 10 on top of that.` : "Goes out in any weather.";
+    }
+    const percent = Math.round(traits.generosity * 10 - 10) * 10;
+    if (!percent) return "Puts out about as much food as you would.";
+    return percent > 0 ? `Puts out about ${percent}% more food than you would, which costs more.` : `Puts out about ${-percent}% less food than you would, which costs less.`;
+  }
+  var PROGRAM = {
+    /** @param {string} name */
+    hired: (name) => `${name} is the new caretaker and starts tomorrow morning.`,
+    /** @param {string} name */
+    letGo: (name) => `You let ${name} go.`,
+    /** @param {string} name */
+    missed: (name) => `${name} did not come today.`,
+    /** @param {string} name */
+    newCandidate: (name) => `${name} would like to be the caretaker.`,
+    /**
+     * @param {string} name
+     * @param {string} truth
+     */
+    interviewed: (name, truth) => `You talked with ${name}. ${truth}`,
+    fed: "You filled the bowls.",
+    /**
+     * @param {number} amount
+     * @param {boolean} soon
+     */
+    raised: (amount, soon) => `The fundraiser brought in $${amount}.${soon ? " People gave less so soon after the last one." : ""}`,
+    /** @param {number} amount */
+    grant: (amount) => `The city paid its grant for the season: $${amount}.`,
+    broke: "The money has run out, and with it the food.",
+    /** @param {string} reason */
+    worried: (reason) => `The council is losing patience with you. Latest trouble: ${reason}.`
+  };
+  var PANEL = {
+    first: "Nobody is feeding the cats. What will you do first?",
+    next: "What next?",
+    idle: "You are free.",
+    /** @type {Record<TaskKind, (name: string) => string>} */
+    doing: {
+      interview: (name) => `Talking with ${name}`,
+      feed: () => "Filling the bowls",
+      fundraiser: () => "Running a fundraiser"
+    },
+    ask: "Takes a day. Ask about:",
+    /**
+     * @param {number} fed
+     * @param {number} missed
+     */
+    record: (fed, missed) => fed + missed ? `Came ${fed} of ${fed + missed} days.` : "Starts tomorrow morning."
+  };
+  var signed = (amount) => amount < 0 ? `−${-amount}` : `+${amount}`;
+  var verdict = (confidence) => confidence >= 70 ? "The city is delighted with your work and asks you to stay." : confidence >= 30 ? "The city is satisfied and keeps you on." : "The city thanks you for your work and will look for someone else.";
+  var REASONS = {
+    empty: "the bowls were empty all day",
+    thin: "many of the cats look thin",
+    fedSeason: "a season of filled bowls",
+    council: "you asked for emergency money"
+  };
   var CLOSING = {
+    dismissed: {
+      title: "You have been dismissed",
+      text: "The city has lost confidence in you and is looking for someone else."
+    },
     empty: { title: "The last cat is gone", text: "There is nobody left to feed on this street." },
-    year: (count) => ({
+    /**
+     * @param {number} count
+     * @param {number} confidence
+     */
+    year: (count, confidence) => ({
       title: "A year has passed",
-      text: count === 1 ? "One cat is still here." : `${count} cats are still here.`
+      text: `${count === 1 ? "One cat is" : `${count} cats are`} still here. The city's confidence in you is ${confidence} out of 100. ${verdict(confidence)}`
     })
   };
   var cap = (text) => text[0].toUpperCase() + text.slice(1);
@@ -10958,7 +11243,7 @@ dialog .log {
   }
 
   // src/stories.js
-  function randomFrom(seed) {
+  function randomFrom2(seed) {
     let state = seed >>> 0;
     return () => {
       state = Math.imul(state, 1664525) + 1013904223 >>> 0;
@@ -10966,7 +11251,7 @@ dialog .log {
     };
   }
   function createStories(seed) {
-    const random = randomFrom(seed + 1), names = [...CAT_NAMES];
+    const random = randomFrom2(seed + 1), names = [...CAT_NAMES];
     for (let i = names.length - 1; i > 0; i--) {
       const j = Math.floor(random() * (i + 1));
       [names[i], names[j]] = [names[j], names[i]];
@@ -11090,6 +11375,12 @@ dialog .log {
     return {
       news,
       followed,
+      // news that is not about a cat
+      /** @param {string} text */
+      announce(text) {
+        news.unshift({ day: today(), text, kind: "program", ids: [], names: [] });
+        if (news.length > 80) news.pop();
+      },
       look: look2,
       nameOf,
       lifeOf: (id) => lives.get(id),
@@ -11099,6 +11390,211 @@ dialog .log {
         ({ events, times }) => events.reduce((sum, key) => sum + (life.counts[key] || 0), 0) >= times
       ).map(({ text }) => text)
     };
+  }
+
+  // src/program.js
+  var RULES = {
+    money: 500,
+    // dollars at the start
+    energyPerDollar: 100,
+    // how much food, in the simulator's energy points, $1 buys
+    grant: 170,
+    // dollars at the start of each later season, at 60 confidence
+    grantMiddle: 60,
+    // each point of confidence above or below this is worth $1 more or less
+    donors: 20,
+    // points of confidence that bring in $1 a day
+    hireCost: 100,
+    candidates: 3,
+    // people willing to take over at any time
+    newCandidateDays: 4,
+    // wait before a free place among them is filled
+    leastReliable: 0.5,
+    // share of days the worst candidate turns up in dry weather
+    confidence: 50,
+    // at the start; the game is lost at 0
+    emptyDay: -3,
+    // nobody fed the cats and nothing is left in the bowls
+    thinDay: -1,
+    // more than a third of the cats look thin
+    thinShare: 1 / 3,
+    fedSeason: 8,
+    // a season with at most `emptyDaysAllowed` days of empty bowls
+    emptyDaysAllowed: 2,
+    worried: 20,
+    // below this the council says so
+    fundraiser: 80,
+    fundraiserRest: 10,
+    // days; sooner than this it brings in half
+    councilMoney: 100,
+    // once a year
+    councilPrice: -10
+    // confidence
+  };
+  var TASK_DAYS = { interview: 1, feed: 1, fundraiser: 3 };
+  var EMPTY = 50;
+  function createProgram(seed) {
+    const random = randomFrom(seed + 2);
+    const candidates = [];
+    const changes = [];
+    const news = [];
+    let money = RULES.money, confidence = RULES.confidence, steps = 0, peopleSeen = 0, nextCandidateDay = 0, foodToday = 0, emptyDays = 0, fundraiserDay = -Infinity, brokeDay = 0, askedCouncil = false, worried = false;
+    let task = null;
+    let caretaker = null;
+    function findCandidate() {
+      let person;
+      const taken = [...candidates, ...caretaker ? [caretaker] : []].map(({ name }) => name);
+      do
+        person = makePerson(++peopleSeen, RULES.leastReliable);
+      while (taken.includes(person.name));
+      const traits = traitsOf(person);
+      const best = TRAITS2.reduce((a, b) => goodness(traits, b) > goodness(traits, a) ? b : a);
+      const claim = random() < 2 / 3 ? best : TRAITS2[Math.floor(random() * TRAITS2.length)];
+      candidates.push({ person, name: person.name, age: person.age0, claim, known: [] });
+    }
+    function changeConfidence(amount, reason) {
+      confidence = Math.max(0, Math.min(100, confidence + amount));
+      changes.unshift({ day: today(), amount, reason });
+      if (confidence < RULES.worried && !worried) news.push(PROGRAM.worried(reason));
+      worried = confidence < RULES.worried;
+    }
+    function endDay(day) {
+      const cats = livingCats();
+      money += confidence / RULES.donors;
+      if (!foodToday && foodInBowls() < EMPTY) {
+        emptyDays++;
+        changeConfidence(RULES.emptyDay, REASONS.empty);
+      }
+      if (cats.filter(isThin).length > cats.length * RULES.thinShare)
+        changeConfidence(RULES.thinDay, REASONS.thin);
+      foodToday = 0;
+      if (day % SEASON_DAYS === 0) {
+        if (emptyDays <= RULES.emptyDaysAllowed)
+          changeConfidence(RULES.fedSeason, REASONS.fedSeason);
+        emptyDays = 0;
+        if (day < YEAR_DAYS) {
+          const grant = Math.round(RULES.grant + confidence - RULES.grantMiddle);
+          money += grant;
+          news.push(PROGRAM.grant(grant));
+        }
+      }
+      if (candidates.length < RULES.candidates && day >= nextCandidateDay) {
+        findCandidate();
+        nextCandidateDay = day + RULES.newCandidateDays;
+        news.push(PROGRAM.newCandidate(candidates[candidates.length - 1].name));
+      }
+    }
+    function finishTask(done) {
+      if (done.kind === "interview" && done.candidate && done.question) {
+        done.candidate.known.push(done.question);
+        return PROGRAM.interviewed(
+          done.candidate.name,
+          answer(done.question, traitsOf(done.candidate.person), RAIN_KEEPS_HOME)
+        );
+      }
+      if (done.kind === "fundraiser") {
+        const soon = today() - fundraiserDay < RULES.fundraiserRest, raised = soon ? RULES.fundraiser / 2 : RULES.fundraiser;
+        fundraiserDay = today();
+        money += raised;
+        return PROGRAM.raised(raised, soon);
+      }
+      return PROGRAM.fed;
+    }
+    function step2() {
+      const day = today(), food = runStep(money * RULES.energyPerDollar);
+      steps++;
+      if (food) {
+        money = Math.max(0, money - food / RULES.energyPerDollar);
+        foodToday += food;
+        if (money < 1 && brokeDay !== day) {
+          brokeDay = day;
+          news.push(PROGRAM.broke);
+        }
+      }
+      if (caretaker) {
+        const missed = daysMissed(caretaker.person);
+        if (missed > caretaker.missed) news.push(PROGRAM.missed(caretaker.name));
+        caretaker.missed = missed;
+        caretaker.fed = roundsOf(caretaker.person);
+      }
+      if (steps % STEPS_PER_DAY === 0) endDay(day);
+      if (!task || steps < task.ends) return null;
+      const done = task;
+      task = null;
+      return finishTask(done);
+    }
+    function begin(kind, about) {
+      if (task) return;
+      task = { kind, began: steps, ends: steps + TASK_DAYS[kind] * STEPS_PER_DAY, ...about };
+      if (kind === "feed") feedYourself();
+    }
+    while (candidates.length < RULES.candidates) findCandidate();
+    return {
+      candidates,
+      changes,
+      step: step2,
+      begin,
+      get money() {
+        return money;
+      },
+      get confidence() {
+        return confidence;
+      },
+      get dismissed() {
+        return confidence <= 0;
+      },
+      get task() {
+        return task;
+      },
+      get caretaker() {
+        return caretaker;
+      },
+      get askedCouncil() {
+        return askedCouncil;
+      },
+      get fundraiserIsSoon() {
+        const ends = today() + TASK_DAYS.fundraiser;
+        return ends - fundraiserDay < RULES.fundraiserRest;
+      },
+      // share of the task that is done, 0 to 1
+      progress: () => task ? (steps - task.began) / (task.ends - task.began) : 0,
+      daysLeft: () => task ? Math.ceil((task.ends - steps) / STEPS_PER_DAY) : 0,
+      collectNews: () => news.splice(0),
+      // Stops the task. The time already spent on it is lost.
+      cancel() {
+        if (task && task.kind === "feed") stopFeeding();
+        task = null;
+      },
+      /** @param {Candidate} candidate */
+      hire(candidate) {
+        if (money < RULES.hireCost || !candidates.includes(candidate)) return;
+        if (caretaker) this.letGo();
+        if (task && task.candidate === candidate) task = null;
+        money -= RULES.hireCost;
+        candidates.splice(candidates.indexOf(candidate), 1);
+        nextCandidateDay = today() + RULES.newCandidateDays;
+        hire(candidate.person);
+        caretaker = { ...candidate, since: today(), fed: 0, missed: 0 };
+        news.push(PROGRAM.hired(candidate.name));
+      },
+      letGo() {
+        if (!caretaker) return;
+        letGo(caretaker.person);
+        news.push(PROGRAM.letGo(caretaker.name));
+        caretaker = null;
+      },
+      askCouncil() {
+        if (askedCouncil) return;
+        askedCouncil = true;
+        money += RULES.councilMoney;
+        changeConfidence(RULES.councilPrice, REASONS.council);
+      }
+    };
+  }
+  function goodness(traits, trait) {
+    if (trait === "reliability")
+      return (traits.reliability - RULES.leastReliable) / (1 - RULES.leastReliable);
+    return trait === "hardiness" ? traits.hardiness : (traits.generosity - 0.7) / 0.6;
   }
 
   // src/portrait.js
@@ -13495,6 +13991,8 @@ dialog .log {
   var map2 = $2("map");
   var card = $2("card");
   var stories;
+  var program;
+  var report = "";
   var viewed;
   var running = false;
   var speed = 1;
@@ -13529,15 +14027,25 @@ dialog .log {
     stepsOwed += elapsed / 1e3 * STEPS_PER_SECOND * speed;
     const started = performance.now();
     while (stepsOwed >= 1 && running) {
-      runStep();
+      const done = program.step();
       stories.look();
+      program.collectNews().forEach(stories.announce);
       stepsOwed--;
+      if (program.dismissed) return finish(CLOSING.dismissed);
       if (!livingCats().length) return finish(CLOSING.empty);
       if (today() > YEAR_DAYS)
-        return finish(CLOSING.year(livingCats().length));
+        return finish(CLOSING.year(livingCats().length, Math.round(program.confidence)));
+      if (done) return askWhatNext(done);
       if (performance.now() - started > STEP_BUDGET_MS) break;
     }
     if (stepsOwed > speed * 15) stepsOwed = 0;
+  }
+  function askWhatNext(text) {
+    report = text;
+    setRunning(false);
+    showTab("program");
+    showPanels();
+    $2("program").scrollTop = 0;
   }
   function frame(now) {
     requestAnimationFrame(frame);
@@ -13575,6 +14083,7 @@ dialog .log {
   function view2(life) {
     viewed = life;
     outlineOnMap(life && !life.to ? life.cat : null);
+    showTab("cat");
     showPanels();
   }
   var shownCat = "";
@@ -13613,10 +14122,103 @@ dialog .log {
     }
     return html + `<h3>${escapeHtml(life.name)}'s story</h3>` + logHtml([...life.story].reverse());
   }
+  var dollars = (amount) => `$${Math.floor(amount).toLocaleString("en-US")}`;
+  var plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+  function choice(action, label, cost, disabled, data = "") {
+    return `<button type="button" data-do="${action}" ${data} ${disabled ? "disabled" : ""}>${escapeHtml(label)} <small>${escapeHtml(cost)}</small></button>`;
+  }
+  var answersHtml = (person) => person.known.map((trait) => {
+    const truth = answer(trait, traitsOf(person.person), RAIN_KEEPS_HOME);
+    return `<p class="known">${escapeHtml(truth)}</p>`;
+  }).join("");
+  function candidateHtml(candidate, i) {
+    const who = `data-candidate="${i}"`, { task, caretaker } = program, questions = TRAITS2.filter((trait) => !candidate.known.includes(trait)).map(
+      (trait) => `<button type="button" data-do="ask" ${who} data-question="${trait}" ${task ? "disabled" : ""}>${QUESTIONS[trait]}</button>`
+    ), hire2 = choice(
+      "hire",
+      caretaker ? `Hire instead of ${caretaker.name}` : `Hire ${candidate.name}`,
+      dollars(RULES.hireCost),
+      program.money < RULES.hireCost,
+      who
+    );
+    return `<div class="person"><h3>${escapeHtml(candidate.name)}, ${candidate.age}</h3><p>${CLAIMS[candidate.claim]}</p>${answersHtml(candidate)}${questions.length ? `<p class="asks"><span>${PANEL.ask}</span>${questions.join("")}</p>` : ""}${hire2}</div>`;
+  }
+  function programHtml() {
+    const { task, caretaker, candidates, changes } = program, raised = program.fundraiserIsSoon ? RULES.fundraiser / 2 : RULES.fundraiser;
+    const now = task ? `<section class="task"><h2>${escapeHtml(PANEL.doing[task.kind](task.candidate?.name))}</h2><div class="bar"><i id="progress"></i></div><p>${plural(program.daysLeft(), "day")} left</p>${choice("stop", "Stop", "loses the time spent", false)}</section>` : `<section>${report ? `<p class="report">${escapeHtml(report)}</p>` : ""}<h2>${report ? PANEL.next : PANEL.first}</h2></section>`;
+    const actions = [
+      choice(
+        "feed",
+        "Fill the bowls yourself",
+        `${plural(TASK_DAYS.feed, "day")}, food`,
+        task || program.money < 1
+      ),
+      choice(
+        "fundraiser",
+        "Run a fundraiser",
+        `${plural(TASK_DAYS.fundraiser, "day")}, brings ${dollars(raised)}`,
+        task
+      )
+    ];
+    if (!program.askedCouncil)
+      actions.push(
+        choice(
+          "council",
+          `Ask the city for ${dollars(RULES.councilMoney)}`,
+          `${signed(RULES.councilPrice)} confidence`,
+          false
+        )
+      );
+    const feeding = caretaker && `<p><b>${escapeHtml(caretaker.name)}.</b> ${PANEL.record(caretaker.fed, caretaker.missed)}</p>${answersHtml(caretaker)}${choice("letGo", `Let ${caretaker.name} go`, "free", false)}`;
+    const reasons = changes.slice(0, 5).map(
+      ({ day, amount, reason }) => `<li><b>${signed(amount)}</b><span>${cap(reason)} (day ${day})</span></li>`
+    );
+    const doing = `<section>${actions.join("")}</section>`, people = `<section><h2>Would take over</h2>${candidates.map(candidateHtml).join("") || "<p>Nobody right now.</p>"}</section>`, noticed = reasons.length ? `<section><h2>What the city noticed</h2><ul class="cats changes">${reasons.join("")}</ul></section>` : "";
+    return caretaker ? `${now}${doing}<section><h2>Caretaker</h2>${feeding}</section>${noticed}${people}` : `${now}${people}${doing}${noticed}`;
+  }
+  $2("program").addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button || over) return;
+    const candidate = program.candidates[Number(button.dataset.candidate)], action = button.dataset.do;
+    if (action === "hire") program.hire(candidate);
+    else if (action === "letGo") program.letGo();
+    else if (action === "council") program.askCouncil();
+    else if (action === "stop") {
+      program.cancel();
+      report = PANEL.idle;
+    } else {
+      if (action === "ask")
+        program.begin("interview", { candidate, question: button.dataset.question });
+      else program.begin(action);
+      report = PANEL.idle;
+      setRunning(true);
+    }
+    program.collectNews().forEach(stories.announce);
+    if (program.dismissed) return finish(CLOSING.dismissed);
+    showPanels();
+  });
+  function showTab(name) {
+    for (const id of ["program", "cat"]) $2(id).hidden = id !== name;
+    $2("programTab").setAttribute("aria-selected", String(name === "program"));
+    $2("catsTab").setAttribute("aria-selected", String(name === "cat"));
+  }
+  $2("programTab").onclick = () => showTab("program");
+  $2("catsTab").onclick = () => showTab("cat");
+  var shownProgram = "";
+  function showProgram() {
+    const confidence = Math.round(program.confidence);
+    $2("confidence").textContent = confidence;
+    $2("confidenceBar").setAttribute("aria-valuenow", confidence);
+    $2("confidenceBar").firstChild.style.width = `${confidence}%`;
+    $2("money").textContent = dollars(program.money);
+    shownProgram = put($2("program"), programHtml(), shownProgram);
+    if (program.task) $2("progress").style.width = `${program.progress() * 100}%`;
+  }
   function showPanels() {
     if (!stories) return;
+    showProgram();
     const day = Math.min(today(), YEAR_DAYS), cats = livingCats(), thin = cats.filter(isThin).length;
-    $2("date").textContent = `${SEASONS[Math.min(3, Math.floor((day - 1) / 10))]}, day ${day} of ${YEAR_DAYS}`;
+    $2("date").textContent = `${SEASONS[Math.min(3, Math.floor((day - 1) / SEASON_DAYS))]}, day ${day} of ${YEAR_DAYS}`;
     $2("count").textContent = `${cats.length} ${cats.length === 1 ? "cat" : "cats"}${thin ? `, ${thin} thin` : ""}`;
     if (viewed !== shownLife) $2("cat").scrollTop = 0;
     shownLife = viewed;
@@ -13650,6 +14252,7 @@ dialog .log {
   card.addEventListener("cancel", (event) => event.preventDefault());
   function finish({ title, text }) {
     over = true;
+    setRunning(false);
     showPanels();
     openCard(
       `<h2>${escapeHtml(title)}</h2><p>${escapeHtml(text)}</p><button class="main" type="button" autofocus>Start again</button>`,
@@ -13661,6 +14264,9 @@ dialog .log {
     viewed = null;
     startColony(SEED);
     stories = createStories(SEED);
+    program = createProgram(SEED);
+    report = "";
+    showTab("program");
     resize();
     setSpeed(1);
     showPanels();

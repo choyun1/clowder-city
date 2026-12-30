@@ -198,6 +198,12 @@ export function createStories(seed) {
   return {
     news,
     followed,
+    // news that is not about a cat
+    /** @param {string} text */
+    announce(text) {
+      news.unshift({ day: colony.today(), text, kind: 'program', ids: [], names: [] });
+      if (news.length > 80) news.pop();
+    },
     look,
     nameOf,
     lifeOf: (/** @type {number} */ id) => lives.get(id),

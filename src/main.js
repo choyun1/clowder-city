@@ -1,8 +1,10 @@
 // The page: the clock, the controls, the map and the side panel. It asks
-// colony.js about the colony and stories.js about the cats' lives.
+// colony.js about the colony, stories.js about the cats' lives, and
+// program.js about the player's money, time and standing.
 import * as colony from './colony.js';
 import * as say from './messages.js';
 import { createStories } from './stories.js';
+import { createProgram, RULES, TASK_DAYS } from './program.js';
 import { portrait } from './portrait.js';
 import { draw } from '../vendor/cat-colony-sim/src/ui/draw.js';
 import { resize, seasonRepaint } from '../vendor/cat-colony-sim/src/ui/paint.js';
@@ -16,6 +18,8 @@ const $ = id => document.getElementById(id);
 const map = $('map'),
   card = $('card');
 let stories,
+  program,
+  report = '', // what the player's last task came to
   viewed, // the life (stories.js) shown in the side panel, or null for the list of cats
   running = false,
   speed = 1,
@@ -56,16 +60,28 @@ function advance(elapsed) {
   stepsOwed += (elapsed / 1000) * colony.STEPS_PER_SECOND * speed;
   const started = performance.now();
   while (stepsOwed >= 1 && running) {
-    colony.runStep();
+    const done = program.step();
     stories.look();
+    program.collectNews().forEach(stories.announce);
     stepsOwed--;
+    if (program.dismissed) return finish(say.CLOSING.dismissed);
     if (!colony.livingCats().length) return finish(say.CLOSING.empty);
     if (colony.today() > colony.YEAR_DAYS)
-      return finish(say.CLOSING.year(colony.livingCats().length));
+      return finish(say.CLOSING.year(colony.livingCats().length, Math.round(program.confidence)));
+    if (done) return askWhatNext(done);
     if (performance.now() - started > STEP_BUDGET_MS) break;
   }
   // a slow computer runs slower instead of falling further behind
   if (stepsOwed > speed * 15) stepsOwed = 0;
+}
+
+// The player is free: stop the clock and ask.
+function askWhatNext(text) {
+  report = text;
+  setRunning(false);
+  showTab('program');
+  showPanels();
+  $('program').scrollTop = 0;
 }
 
 function frame(now) {
@@ -118,6 +134,7 @@ map.addEventListener('click', event => {
 function view(life) {
   viewed = life;
   colony.outlineOnMap(life && !life.to ? life.cat : null);
+  showTab('cat');
   showPanels();
 }
 
@@ -181,13 +198,138 @@ function catHtml(life) {
   return html + `<h3>${escapeHtml(life.name)}'s story</h3>` + logHtml([...life.story].reverse());
 }
 
+// ---------- the program: what to do next ----------
+const dollars = amount => `$${Math.floor(amount).toLocaleString('en-US')}`;
+const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+function choice(action, label, cost, disabled, data = '') {
+  return `<button type="button" data-do="${action}" ${data} ${disabled ? 'disabled' : ''}>${escapeHtml(label)} <small>${escapeHtml(cost)}</small></button>`;
+}
+const answersHtml = person =>
+  person.known
+    .map(trait => {
+      const truth = say.answer(trait, colony.traitsOf(person.person), colony.RAIN_KEEPS_HOME);
+      return `<p class="known">${escapeHtml(truth)}</p>`;
+    })
+    .join('');
+
+function candidateHtml(candidate, i) {
+  const who = `data-candidate="${i}"`,
+    { task, caretaker } = program,
+    questions = say.TRAITS.filter(trait => !candidate.known.includes(trait)).map(
+      trait =>
+        `<button type="button" data-do="ask" ${who} data-question="${trait}" ${task ? 'disabled' : ''}>${say.QUESTIONS[trait]}</button>`,
+    ),
+    hire = choice(
+      'hire',
+      caretaker ? `Hire instead of ${caretaker.name}` : `Hire ${candidate.name}`,
+      dollars(RULES.hireCost),
+      program.money < RULES.hireCost,
+      who,
+    );
+  return `<div class="person"><h3>${escapeHtml(candidate.name)}, ${candidate.age}</h3><p>${say.CLAIMS[candidate.claim]}</p>${answersHtml(candidate)}${
+    questions.length ? `<p class="asks"><span>${say.PANEL.ask}</span>${questions.join('')}</p>` : ''
+  }${hire}</div>`;
+}
+
+function programHtml() {
+  const { task, caretaker, candidates, changes } = program,
+    raised = program.fundraiserIsSoon ? RULES.fundraiser / 2 : RULES.fundraiser;
+  const now = task
+    ? `<section class="task"><h2>${escapeHtml(say.PANEL.doing[task.kind](task.candidate?.name))}</h2><div class="bar"><i id="progress"></i></div><p>${plural(program.daysLeft(), 'day')} left</p>${choice('stop', 'Stop', 'loses the time spent', false)}</section>`
+    : `<section>${report ? `<p class="report">${escapeHtml(report)}</p>` : ''}<h2>${report ? say.PANEL.next : say.PANEL.first}</h2></section>`;
+  const actions = [
+    choice(
+      'feed',
+      'Fill the bowls yourself',
+      `${plural(TASK_DAYS.feed, 'day')}, food`,
+      task || program.money < 1,
+    ),
+    choice(
+      'fundraiser',
+      'Run a fundraiser',
+      `${plural(TASK_DAYS.fundraiser, 'day')}, brings ${dollars(raised)}`,
+      task,
+    ),
+  ];
+  if (!program.askedCouncil)
+    actions.push(
+      choice(
+        'council',
+        `Ask the city for ${dollars(RULES.councilMoney)}`,
+        `${say.signed(RULES.councilPrice)} confidence`,
+        false,
+      ),
+    );
+  const feeding =
+    caretaker &&
+    `<p><b>${escapeHtml(caretaker.name)}.</b> ${say.PANEL.record(caretaker.fed, caretaker.missed)}</p>${answersHtml(caretaker)}${choice('letGo', `Let ${caretaker.name} go`, 'free', false)}`;
+  const reasons = changes
+    .slice(0, 5)
+    .map(
+      ({ day, amount, reason }) =>
+        `<li><b>${say.signed(amount)}</b><span>${say.cap(reason)} (day ${day})</span></li>`,
+    );
+  const doing = `<section>${actions.join('')}</section>`,
+    people = `<section><h2>Would take over</h2>${candidates.map(candidateHtml).join('') || '<p>Nobody right now.</p>'}</section>`,
+    noticed = reasons.length
+      ? `<section><h2>What the city noticed</h2><ul class="cats changes">${reasons.join('')}</ul></section>`
+      : '';
+  // whoever is needed most comes first
+  return caretaker
+    ? `${now}${doing}<section><h2>Caretaker</h2>${feeding}</section>${noticed}${people}`
+    : `${now}${people}${doing}${noticed}`;
+}
+
+$('program').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button || over) return;
+  const candidate = program.candidates[Number(button.dataset.candidate)],
+    action = button.dataset.do;
+  if (action === 'hire') program.hire(candidate);
+  else if (action === 'letGo') program.letGo();
+  else if (action === 'council') program.askCouncil();
+  else if (action === 'stop') {
+    program.cancel();
+    report = say.PANEL.idle;
+  } else {
+    if (action === 'ask')
+      program.begin('interview', { candidate, question: button.dataset.question });
+    else program.begin(action);
+    report = say.PANEL.idle;
+    setRunning(true); // choosing a task starts the clock
+  }
+  program.collectNews().forEach(stories.announce);
+  if (program.dismissed) return finish(say.CLOSING.dismissed);
+  showPanels();
+});
+
+function showTab(name) {
+  for (const id of ['program', 'cat']) $(id).hidden = id !== name;
+  $('programTab').setAttribute('aria-selected', String(name === 'program'));
+  $('catsTab').setAttribute('aria-selected', String(name === 'cat'));
+}
+$('programTab').onclick = () => showTab('program');
+$('catsTab').onclick = () => showTab('cat');
+
+let shownProgram = '';
+function showProgram() {
+  const confidence = Math.round(program.confidence);
+  $('confidence').textContent = confidence;
+  $('confidenceBar').setAttribute('aria-valuenow', confidence);
+  $('confidenceBar').firstChild.style.width = `${confidence}%`;
+  $('money').textContent = dollars(program.money);
+  shownProgram = put($('program'), programHtml(), shownProgram);
+  if (program.task) $('progress').style.width = `${program.progress() * 100}%`;
+}
+
 function showPanels() {
   if (!stories) return;
+  showProgram();
   const day = Math.min(colony.today(), colony.YEAR_DAYS),
     cats = colony.livingCats(),
     thin = cats.filter(colony.isThin).length;
   $('date').textContent =
-    `${say.SEASONS[Math.min(3, Math.floor((day - 1) / 10))]}, day ${day} of ${colony.YEAR_DAYS}`;
+    `${say.SEASONS[Math.min(3, Math.floor((day - 1) / colony.SEASON_DAYS))]}, day ${day} of ${colony.YEAR_DAYS}`;
   $('count').textContent =
     `${cats.length} ${cats.length === 1 ? 'cat' : 'cats'}${thin ? `, ${thin} thin` : ''}`;
   if (viewed !== shownLife) $('cat').scrollTop = 0;
@@ -225,6 +367,7 @@ card.addEventListener('cancel', event => event.preventDefault()); // a choice is
 
 function finish({ title, text }) {
   over = true;
+  setRunning(false);
   showPanels();
   openCard(
     `<h2>${escapeHtml(title)}</h2><p>${escapeHtml(text)}</p><button class="main" type="button" autofocus>Start again</button>`,
@@ -237,6 +380,9 @@ function start() {
   viewed = null;
   colony.startColony(SEED);
   stories = createStories(SEED);
+  program = createProgram(SEED);
+  report = '';
+  showTab('program');
   resize();
   setSpeed(1);
   showPanels();

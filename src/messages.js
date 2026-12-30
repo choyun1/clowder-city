@@ -16,6 +16,7 @@ export const OPENING = {
   paragraphs: [
     'For years, someone on this street put food out for the neighborhood cats. Yesterday they moved away.',
     'The bowls are empty. 36 cats are still coming to them.',
+    'The city has asked you to run the cat program. Three people would take over the feeding. You can talk to them, or fill the bowls yourself, but you can only do one thing at a time.',
   ],
   begin: 'Look around',
 };
@@ -188,11 +189,124 @@ export const IMPRESSIONS = [
 ];
 export const NO_IMPRESSION = "You don't know much about this cat yet.";
 
+// ---------- the program: people, money and the city ----------
+/** @type {Trait[]} */
+export const TRAITS = ['reliability', 'hardiness', 'generosity'];
+// What candidates say of themselves, true or not.
+export const CLAIMS = {
+  reliability: '“I never miss a day.”',
+  hardiness: '“A bit of rain won’t stop me.”',
+  generosity: '“I know how much cats need.”',
+};
+// What the player can ask in an interview. Each interview asks one.
+export const QUESTIONS = {
+  reliability: 'missed days',
+  hardiness: 'rain',
+  generosity: 'food',
+};
+// The truth about one trait, in days out of 10 or in food. `rainKeepsHome` is
+// the share of very wet days someone who hates rain stays home.
+/**
+ * @param {Trait} trait
+ * @param {CaretakerTraits} traits
+ * @param {number} rainKeepsHome
+ */
+export function answer(trait, traits, rainKeepsHome) {
+  if (trait === 'reliability') {
+    const missed = Math.round((1 - traits.reliability) * 10);
+    return missed
+      ? `Misses about ${missed} ${missed === 1 ? 'day' : 'days'} in 10, even when it is dry.`
+      : 'Hardly ever misses a dry day.';
+  }
+  if (trait === 'hardiness') {
+    const stays = Math.round(rainKeepsHome * (1 - traits.hardiness) * 10);
+    return stays
+      ? `In heavy rain, stays home about ${stays} ${stays === 1 ? 'day' : 'days'} in 10 on top of that.`
+      : 'Goes out in any weather.';
+  }
+  const percent = Math.round(traits.generosity * 10 - 10) * 10;
+  if (!percent) return 'Puts out about as much food as you would.';
+  return percent > 0
+    ? `Puts out about ${percent}% more food than you would, which costs more.`
+    : `Puts out about ${-percent}% less food than you would, which costs less.`;
+}
+export const PROGRAM = {
+  /** @param {string} name */
+  hired: name => `${name} is the new caretaker and starts tomorrow morning.`,
+  /** @param {string} name */
+  letGo: name => `You let ${name} go.`,
+  /** @param {string} name */
+  missed: name => `${name} did not come today.`,
+  /** @param {string} name */
+  newCandidate: name => `${name} would like to be the caretaker.`,
+  /**
+   * @param {string} name
+   * @param {string} truth
+   */
+  interviewed: (name, truth) => `You talked with ${name}. ${truth}`,
+  fed: 'You filled the bowls.',
+  /**
+   * @param {number} amount
+   * @param {boolean} soon
+   */
+  raised: (amount, soon) =>
+    `The fundraiser brought in $${amount}.${soon ? ' People gave less so soon after the last one.' : ''}`,
+  /** @param {number} amount */
+  grant: amount => `The city paid its grant for the season: $${amount}.`,
+  broke: 'The money has run out, and with it the food.',
+  /** @param {string} reason */
+  worried: reason => `The council is losing patience with you. Latest trouble: ${reason}.`,
+};
+// The panel where the player decides what to do.
+export const PANEL = {
+  first: 'Nobody is feeding the cats. What will you do first?',
+  next: 'What next?',
+  idle: 'You are free.',
+  /** @type {Record<TaskKind, (name: string) => string>} */
+  doing: {
+    interview: name => `Talking with ${name}`,
+    feed: () => 'Filling the bowls',
+    fundraiser: () => 'Running a fundraiser',
+  },
+  ask: 'Takes a day. Ask about:',
+  /**
+   * @param {number} fed
+   * @param {number} missed
+   */
+  record: (fed, missed) =>
+    fed + missed ? `Came ${fed} of ${fed + missed} days.` : 'Starts tomorrow morning.',
+};
+/** @param {number} amount */
+export const signed = amount => (amount < 0 ? `−${-amount}` : `+${amount}`);
+/** @param {number} confidence */
+export const verdict = confidence =>
+  confidence >= 70
+    ? 'The city is delighted with your work and asks you to stay.'
+    : confidence >= 30
+      ? 'The city is satisfied and keeps you on.'
+      : 'The city thanks you for your work and will look for someone else.';
+
+// Why confidence changed. Also used inside a sentence, so without a capital.
+export const REASONS = {
+  empty: 'the bowls were empty all day',
+  thin: 'many of the cats look thin',
+  fedSeason: 'a season of filled bowls',
+  council: 'you asked for emergency money',
+};
+
 export const CLOSING = {
+  dismissed: {
+    title: 'You have been dismissed',
+    text: 'The city has lost confidence in you and is looking for someone else.',
+  },
   empty: { title: 'The last cat is gone', text: 'There is nobody left to feed on this street.' },
-  year: (/** @type {number} */ count) => ({
+  /**
+   * @param {number} count
+   * @param {number} confidence
+   */
+  year: (count, confidence) => ({
     title: 'A year has passed',
-    text: count === 1 ? 'One cat is still here.' : `${count} cats are still here.`,
+    text: `${count === 1 ? 'One cat is' : `${count} cats are`} still here. The city's confidence in you is ${confidence} out of 100. ${verdict(confidence)}`,
   }),
 };
 /** @param {string} text */

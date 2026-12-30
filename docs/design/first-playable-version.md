@@ -316,7 +316,7 @@ cats, adoptions, talks and the ultimatum.
 | Step | You can | Size |
 |---|---|---|
 | 1. Colony on a page (**built**) | Watch the empty-bowl opening, pause it, change speed, and read any cat's story | Small |
-| 2. Time, hiring and food | Interview, hire, feed and pay, one task at a time | Medium |
+| 2. Time, hiring and food (**built**) | Interview, hire, feed and pay, one task at a time | Medium |
 | 3. Traps, bowls and neighbors | Use placement and timing; see confidence move | Medium |
 | 4. Everything else | Vet, cleanup, fundraisers, adoption, firing, events, the ultimatum, the year-end review | Large |
 | 5. Tuning | Play it and change numbers | Until it is fun, or clearly is not |
@@ -325,6 +325,29 @@ cats, adoptions, talks and the ultimatum.
 section 2, where the bowls started with half a day's food. Cats still here at the end of day 7: 10, 14, 4 and 15 on the
 4 maps, against about 15 before. On 3 of the 4 maps the first cats leave on day 3. So the hiring window is probably shorter than section 5
 says, and step 2 has to measure it before the interview length is fixed.
+
+**What came of step 2 (2026-12-30).** You interview, hire, let go, fill the bowls yourself and pay for food, one task at a
+time. The city's confidence moves for empty bowls, many thin cats, and a season of filled bowls. Neighbor complaints and
+animal control do not count yet, because there is nothing you can do about them before step 3. Three things came earlier than
+planned, so that there is something to do after hiring: fundraisers, the city's emergency money, and letting a caretaker go.
+
+- **How long you have:** with truly empty bowls, 36 cats are nearly all still here on day 3 (32 to 37 on 4 streets) and
+  leave from about then: 24 to 30 on day 4, 16 to 23 on day 5. A new caretaker starts the morning after you hire them. So one
+  question is nearly free, and three cost you cats. One question a day therefore stays.
+- **Reliability matters most.** Candidates turn up on 50% to 100% of dry days. The simulator's own caretakers are at 75% to
+  100%; the wider range is ours, because nobody has vetted these people. On 3 streets, someone at 50% left 27, 41 and 12 cats after a
+  year if they also hated rain, against 85, 81 and 71 with someone who never missed.
+- **Fixed plans on 4 streets** (`tools/play-check.mjs`, `results/play-check-2026-12-30.jsonl`). A plan does nothing after hiring:
+
+| Plan | Cats after a week | Confidence at year's end | Money at year's end |
+|---|---|---|---|
+| Do nothing | 10, 14, 4, 15 | dismissed on day 16, 16, 15, 15 | |
+| Hire the first at once | 34, 36, 27, 34 | 79, 56, 30, 59 | $4, 133, 397, 92 |
+| Ask one | 36, 35, 28, 35 | 70, 76, 61, 76 | $3, 14, 82, 3 |
+| Ask three | 30, 28, 18, 26 | 56, 58, 53, 54 | $2, 71, 373, 203 |
+
+"Ask one" asks about missed days and takes the next person if the first misses more than a quarter. "Ask three" hires the most
+reliable of three. These are one game per street, so small differences between plans mean nothing.
 
 If step 3 is dull, we stop and rethink before step 4.
 

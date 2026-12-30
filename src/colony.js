@@ -3,12 +3,19 @@
 // starts the colony, runs it one step at a time, and answers questions about
 // cats, so that nothing else in the game needs the simulator's own names.
 // When the simulator is updated, this is the file to fix.
-import { P, DAY, TY } from '../vendor/cat-colony-sim/src/sim/constants.js';
+import { P, DAY, TY, mulberry } from '../vendor/cat-colony-sim/src/sim/constants.js';
 import { S, setSEL, setSpdIx } from '../vendor/cat-colony-sim/src/sim/shared-state.js';
 import { reset } from '../vendor/cat-colony-sim/src/sim/reset.js';
 import { step } from '../vendor/cat-colony-sim/src/sim/step.js';
 import { seas, night, dayNumber } from '../vendor/cat-colony-sim/src/sim/weather.js';
-import { vacateHouse } from '../vendor/cat-colony-sim/src/sim/caretaker-lives.js';
+import {
+  vacateHouse,
+  updateFoodScale,
+  bowlsInUse,
+} from '../vendor/cat-colony-sim/src/sim/caretaker-lives.js';
+import { makeCarer } from '../vendor/cat-colony-sim/src/sim/people.js';
+import { water, inRoad } from '../vendor/cat-colony-sim/src/sim/routing.js';
+import { nearestDry } from '../vendor/cat-colony-sim/src/sim/movement.js';
 import {
   ADULT,
   WEAN_A,
@@ -20,7 +27,11 @@ import { W } from '../vendor/cat-colony-sim/src/sim/map/tiles.js';
 export { CAT_NAMES } from '../vendor/cat-colony-sim/src/sim/names.js';
 export const STEPS_PER_DAY = DAY,
   STEPS_PER_SECOND = 60,
-  YEAR_DAYS = 40;
+  SEASON_DAYS = 10,
+  YEAR_DAYS = 4 * SEASON_DAYS;
+// how much likelier someone who minds rain is to stay home in the heaviest
+// rain (runCaretakerDay in the simulator)
+export const RAIN_KEEPS_HOME = 0.6;
 const THIN = 0.8; // body condition: 1 is normal
 
 // The simulator draws each cat's collar in the color of its personality type.
@@ -34,6 +45,7 @@ for (const type of TY) type.col = '#3a3230';
 export function startColony(seed) {
   Object.assign(P, {
     seed,
+    slen: SEASON_DAYS,
     rix: 0,
     k: 1,
     land: 'Suburban edge',
@@ -48,9 +60,121 @@ export function startColony(seed) {
   vacateHouse(S.carers[0], 'Moved away');
   S.carers[0].noRepl = true; // nobody takes over unless the player hires them
   for (const bowl of S.stn) bowl.stock = 0;
+  you = null;
 }
 
-export const runStep = () => step();
+export const randomFrom = mulberry; // a seeded random number function, separate from the simulator's
+
+// ---------- people and food ----------
+/** @type {Caretaker | null} */
+let you = null; // the player on a feeding round, as one of the simulator's caretakers
+
+// what is in the bowls, with what a caretaker took in for the night
+const foodOut = () => S.stn.reduce((sum, bowl) => sum + bowl.stock + (bowl.stash || 0), 0);
+export const foodInBowls = () => S.act.reduce((sum, bowl) => sum + bowl.stock, 0);
+const FILL = 5; // more food than this appearing in one step is someone filling a bowl
+
+// Runs one step and returns the food put out during it, in energy points.
+// `affordable` is how much there is money for; anything put out beyond that
+// is taken back out of the bowls.
+/** @param {number} [affordable] */
+export function runStep(affordable = Infinity) {
+  const before = S.act.map(bowl => bowl.stock),
+    total = foodOut();
+  step();
+  let added = foodOut() - total;
+  if (added <= FILL) return 0;
+  if (added > affordable) {
+    let excess = added - affordable;
+    S.act.forEach((bowl, i) => {
+      const back = Math.min(excess, Math.max(0, bowl.stock - (before[i] ?? 0)));
+      bowl.stock -= back;
+      excess -= back;
+    });
+    added = affordable;
+  }
+  return added;
+}
+
+// Someone who could be hired. Number n on a street is always the same person.
+// The simulator draws their traits; reliability is spread out from its 0.75
+// to 1 down to `leastReliable`, since these are people nobody has vetted.
+/**
+ * @param {number} n
+ * @param {number} leastReliable share of dry days the worst of them turns up
+ */
+export function makePerson(n, leastReliable) {
+  const nextId = S.nid,
+    carer = makeCarer(0, n);
+  S.nid = nextId; // they only count as someone in the simulator once hired
+  carer.rel = 1 - ((1 - carer.rel) / 0.25) * (1 - leastReliable);
+  return carer;
+}
+/** @param {Caretaker} carer */
+export const traitsOf = carer => ({
+  reliability: carer.rel,
+  hardiness: carer.hardy,
+  generosity: carer.gen / 1.2,
+});
+/** @param {Caretaker} carer */
+export const roundsOf = carer => carer.rounds;
+/** @param {Caretaker} carer */
+export const daysMissed = carer => carer.missed;
+
+// They start with the next morning's round.
+/** @param {Caretaker} carer */
+export function hire(carer) {
+  carer.id = S.nid++;
+  carer.today = dayNumber();
+  carer.went = true;
+  carer.went2 = true;
+  S.carers[0] = carer;
+}
+/** @param {Caretaker} carer */
+export function letGo(carer) {
+  S.hum = S.hum.filter(person => person !== carer);
+  vacateHouse(carer, 'Let go');
+  carer.noRepl = true;
+}
+
+// The player goes round the bowls once, starting now, as a caretaker would.
+export function feedYourself() {
+  // the simulator's own list of bowls in use, S.act, is empty until the first step
+  const bowls = S.stn.filter(bowl => bowl.q < bowlsInUse(bowl.ti));
+  if (!you) {
+    you = makePerson(0, 1);
+    Object.assign(you, { id: S.nid++, name: 'You', gen: 1.2, pat: 20 });
+  }
+  you.rounds++;
+  updateFoodScale(you);
+  Object.assign(you, {
+    x: you.home[0],
+    y: you.home[1],
+    inside: false,
+    done: false,
+    clk: 0,
+    age: 0,
+    wait: 0,
+    best: null,
+    treats: 25,
+    seenToday: new Set(),
+    seen2: new Set(),
+    route: [
+      ...bowls.map(bowl => {
+        const x = bowl.x + 22,
+          y = bowl.y - 6; // beside the bowl, or the nearest dry ground
+        const [standX, standY] = water(x, y) || inRoad(x, y) ? nearestDry(x, y) : [x, y];
+        return [standX, standY, bowl];
+      }),
+      [...you.home, null],
+    ],
+  });
+  S.hum.push(you);
+}
+export function stopFeeding() {
+  if (you) S.hum = S.hum.filter(person => person !== you);
+}
+
 export const today = () => dayNumber();
 export const seasonIndex = () => seas(); // 0 is spring
 export const isNight = () => night();

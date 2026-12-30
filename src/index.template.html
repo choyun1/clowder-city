@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Clowder City</title>
-<meta name="claude:search" content="A cat colony game in the browser, in an early version. You watch a suburban street of stray cats after their feeder leaves, change the speed or pause, and read each cat's life story. A top-down map with a side panel of news; a management or colony simulation game, like a small Cities: Skylines for cats.">
+<meta name="claude:search" content="A cat colony game in the browser, in an early version. You run a suburban street's cat program after its feeder leaves: interview and hire a caretaker, pay for food, and keep the city's confidence. Every cat has a name and a life story. A top-down map with a side panel of news; a management or colony simulation game, like a small Cities: Skylines for cats.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap">
 <style>
@@ -13,6 +13,11 @@
 <body>
 <header>
   <h1>Clowder City</h1>
+  <div class="confidence">
+    <p><span id="confidenceLabel">City's confidence</span> <b id="confidence"></b></p>
+    <div class="bar" role="meter" aria-labelledby="confidenceLabel" aria-valuemin="0" aria-valuemax="100" id="confidenceBar"><i></i></div>
+  </div>
+  <p id="money"></p>
   <p id="date"></p>
   <p id="count"></p>
   <div class="speeds" role="group" aria-label="Speed">
@@ -31,7 +36,12 @@
     </div>
   </section>
   <aside>
-    <section id="cat" aria-label="The cats"></section>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="programTab" aria-controls="program">Program</button>
+      <button type="button" role="tab" id="catsTab" aria-controls="cat">Cats</button>
+    </div>
+    <section id="program" role="tabpanel" aria-labelledby="programTab"></section>
+    <section id="cat" role="tabpanel" aria-labelledby="catsTab" hidden></section>
     <section class="news" aria-label="News">
       <h2>On the street</h2>
       <ol id="news"></ol>
