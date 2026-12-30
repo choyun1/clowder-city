@@ -48,7 +48,7 @@ A "Borrow" part in the Program tab, closed until you open it, and a line with ea
 
 ## What came of it (2026-12-30)
 
-Built as above, in `src/loans.js`, in PR 2. Tests check that no loan is free, that none can be due after the year, and what happens when you fall behind.
+Built as above, in `src/loans.js`, in PR 3. Tests check that no loan is free, that none can be due after the year, and what happens when you fall behind.
 
 A year each on 2 streets by script (`tools/play-check.mjs`, results in `results/loans-play-2026-12-30.jsonl`), with two staff, and fundraisers when money is under $600:
 
