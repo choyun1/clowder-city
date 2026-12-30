@@ -229,3 +229,30 @@ The script hires the first two applicants on day 1 without an interview, keeps t
 - **Someone jumps their order** for a closer or nicer job in about 2% of the jobs they take, because most jobs are far away.
 
 Every number is a guess until played, apart from those with a source.
+
+## New people every game (2026-12-30)
+
+Every game used to have the same applicants. Cho asked for random ones, and for a choice between a balanced start and chance. Built in PR 4.
+
+- **New people each game,** on the same street. At the end, "Same people again" brings back the ones you had.
+- **Balanced start,** a box on the opening screen, ticked at first. The first three applicants get 3.2 points each: 3 for reliability, 1 for not minding
+  rain, 1 for noticing things about cats, each times how good they are, from 0 to 1. How much food they put out and what they like doing stay random.
+- **Without the box,** the first three are drawn at random. Later applicants are always random.
+
+**An example:** someone who misses 1 day in 10 has 0.8 × 3 = 2.4 points, so 0.8 is left. They may mind rain a lot and notice most things, or the other way round. Someone who misses
+2.5 in 10 has 1.5 points, so they are good at both.
+
+**Are balanced people equally good?** Each was the only person hired for a year on seed 1002, and the script moved bowls and talked to neighbors. Four groups of three each way:
+`tools/play-check.mjs`, results in `results/applicants-play-2026-12-30.jsonl`.
+
+| | Balanced, 12 people | Random, 12 people |
+|---|---|---|
+| Days missed in the year | 10.8 (3 to 16) | 16.2 (6 to 30) |
+| Cats at the end | 65.7 ± 3.4 (37 to 79) | 55.9 ± 5.0 (19 to 84) |
+| Confidence at the end | 76.8 ± 4.7 (39 to 95) | 72.8 ± 4.8 (39 to 95) |
+
+- **The worst hires are gone,** such as the one who missed 30 days and left 19 cats. The number of cats varied less (standard deviation 12 against 17).
+- **They are not perfectly equal.** Confidence varied as much either way, so much of what happens is luck, not the person.
+- **A balanced start is also a bit easier,** since nobody in it misses more than 2.5 days in 10.
+- The first try, with reliability counting double and no lower limit, still made reliable people the better choice, so it was changed.
+- One street, one game per person. The points are guesses.

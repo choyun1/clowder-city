@@ -1,7 +1,10 @@
 // Plays a year of the game without a page, following a fixed plan, to see how
 // money, confidence and the colony turn out. Used for docs/design/staff.md.
 //
-//   node tools/play-check.mjs <street seed> <plan>
+//   node tools/play-check.mjs <street seed> <plan> [<people> [<first>]]
+//
+// <people> is a number that picks who applies, 0 by default; with a "b" after it,
+// the first three are balanced. <first> is which applicant to hire first, 0 to 2.
 //
 // Plans:
 //   nothing   never does anything
@@ -24,11 +27,14 @@ import { createProgram, RULES } from '../src/program.js';
 import * as say from '../src/messages.js';
 import { createStories } from '../src/stories.js';
 
-const [seed, planName] = process.argv.slice(2),
+const [seed, planName, who = '0', first = '0'] = process.argv.slice(2),
   busy = planName.includes('+'),
   people = planName.startsWith('nothing') ? 0 : parseInt(planName);
 colony.startColony(Number(seed));
-const program = createProgram(Number(seed)),
+const program = createProgram(Number(seed), {
+    people: parseInt(who),
+    balanced: who.endsWith('b'),
+  }),
   stories = createStories(Number(seed)),
   totals = { food: 0, wages: 0, clinic: 0, donations: 0, loans: 0, other: 0 },
   seasons = [];
@@ -66,6 +72,7 @@ function decide() {
     program.setPortion(program.portion + more * RULES.portionStep);
   }
   if (program.staff.length < people && colony.today() === 1) {
+    program.hire(program.applicants[Number(first)]);
     while (program.staff.length < people) program.hire(program.applicants[0]);
     if (planName.includes('e')) {
       const last = program.staff.at(-1);
@@ -171,6 +178,8 @@ console.log(
   JSON.stringify({
     seed: Number(seed),
     plan: planName,
+    people: who,
+    first: Number(first),
     dismissed: program.dismissed ? colony.today() : null,
     ruined: program.ruined ? colony.today() : null,
     collectorsCame,
@@ -194,6 +203,8 @@ console.log(
       came,
       missed,
       truth: Number(truth.missed.toFixed(1)),
+      rain: Number(truth.rain.toFixed(1)),
+      eye: Number(truth.eye.toFixed(2)),
     })),
     caught,
     jobs,

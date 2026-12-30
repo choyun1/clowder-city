@@ -135,9 +135,25 @@ export function wageFor(from, hours) {
   return pay;
 }
 
-/** @param {number} seed */
-export function createProgram(seed) {
-  const random = colony.randomFrom(seed + 2);
+// In a balanced game the first applicants are equally good on the whole: how
+// reliable, how hardy in the rain and how observant they are, each from 0 to 1,
+// add up to the same for all of them. Reliability counts three times, and none
+// of them is very unreliable, since missed days are what hurts the cats most.
+// The numbers are guesses, checked by script (docs/design/staff.md).
+export const BALANCE = {
+  reliability: 3,
+  total: 3.2, // of 5 points
+  range: [0.5, 0.9], // of reliability: from 2.5 missed days in 10 down to half a day
+  apart: 0.1, // the least their reliability differs, so that they are different people
+};
+
+// `people` picks who applies: the same number always gives the same people.
+/**
+ * @param {number} seed
+ * @param {{ people?: number, balanced?: boolean }} [rules]
+ */
+export function createProgram(seed, { people = 0, balanced = false } = {}) {
+  const random = colony.randomFrom(seed + 2 + people * 7);
   /** @type {Applicant[]} */
   const applicants = [];
   /** @type {Employee[]} */
@@ -158,7 +174,7 @@ export function createProgram(seed) {
   let money = RULES.money,
     confidence = RULES.confidence,
     steps = 0,
-    peopleSeen = 0,
+    peopleSeen = people * 1000, // the number of the latest applicant; each number is one person
     nextApplicantDay = 0,
     stock = RULES.bag * RULES.bags, // ounces in the storeroom
     ordered = 0, // bags that come tomorrow morning
@@ -206,18 +222,20 @@ export function createProgram(seed) {
     low + random() * (high - low);
 
   // ---------- applicants ----------
-  function findApplicant() {
+  /** @param {boolean} [isBalanced] */
+  function findApplicant(isBalanced = false) {
     let person;
     const taken = [...applicants, ...staff].map(({ name }) => name);
     do person = colony.makePerson(++peopleSeen, RULES.leastReliable);
     while (taken.includes(person.name) && peopleSeen % 50); // give up when names run out
+    const eye = isBalanced ? shareOutPoints(person) : random();
     const { reliability, hardiness, generosity } = colony.traitsOf(person),
       /** @type {Record<Trait, number>} */
       truth = {
         missed: (1 - reliability) * 10,
         rain: colony.RAIN_KEEPS_HOME * (1 - hardiness) * 10,
         food: (generosity - 1) * 100,
-        eye: random(),
+        eye,
         likes: between(-1, 1),
       };
     // two in three praise what they are really best at; the rest just talk
@@ -233,6 +251,26 @@ export function createProgram(seed) {
       known: null,
       interviews: 0,
     });
+  }
+  // Gives someone the points every balanced applicant gets, spread by chance.
+  // Returns how observant that makes them.
+  /** @param {Caretaker} person */
+  function shareOutPoints(person) {
+    const others = applicants.map(({ truth }) => goodness(truth, 'missed'));
+    let reliability = 0,
+      hardiness = 0,
+      eye = 0;
+    do {
+      reliability = between(BALANCE.range[0], BALANCE.range[1]);
+      hardiness = random();
+      eye = BALANCE.total - BALANCE.reliability * reliability - hardiness;
+    } while (
+      eye < 0 ||
+      eye > 1 ||
+      others.some(other => Math.abs(other - reliability) < BALANCE.apart)
+    );
+    colony.setTraits(person, 1 - (1 - reliability) * (1 - RULES.leastReliable), hardiness);
+    return eye;
   }
   // a place among the applicants is free: someone new comes in a few days
   function awaitApplicant() {
@@ -809,7 +847,7 @@ export function createProgram(seed) {
     }
   }
 
-  while (applicants.length < RULES.applicants) findApplicant();
+  while (applicants.length < RULES.applicants) findApplicant(balanced);
 
   return {
     applicants,

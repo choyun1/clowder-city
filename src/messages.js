@@ -19,6 +19,9 @@ export const OPENING = {
     'You are the director of a small nonprofit that looks after them, under an agreement with the city. It runs on donations and a city grant each season. Three people would like to work for you. You can talk to them at the office, or fill the bowls yourself, but you can only do one thing at a time.',
   ],
   begin: 'Look around',
+  balanced: 'Balanced start',
+  balancedMeans:
+    'The first three applicants are equally good on the whole, in different ways. Without this, it is the luck of the draw.',
 };
 
 export const SEASONS = ['Spring', 'Summer', 'Fall', 'Winter'];
@@ -539,6 +542,7 @@ export const REASONS = {
   inspectorDispleased: 'a poor inspection',
 };
 
+export const AGAIN = { newPeople: 'Start again', samePeople: 'Same people again' };
 export const CLOSING = {
   dismissed: {
     title: 'You have been dismissed',

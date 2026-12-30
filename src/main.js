@@ -13,6 +13,9 @@ import { draw } from '../vendor/cat-colony-sim/src/ui/draw.js';
 import { resize, seasonRepaint } from '../vendor/cat-colony-sim/src/ui/paint.js';
 
 const SEED = 1002; // the hand-picked street; the same seed always plays out the same way
+// Which people apply: a new number each game, unless the player asks for the same
+// again. It only picks the game; everything inside the game follows from it.
+const newPeople = () => crypto.getRandomValues(new Uint16Array(1))[0];
 const FRAME_MS = 1000 / 30,
   STEP_BUDGET_MS = 26, // time a frame may spend running the colony before it draws
   CLICK_RANGE = 26, // px on the map
@@ -26,6 +29,8 @@ let stories,
   program,
   viewed, // the life (stories.js) shown in the side panel, or null for the list of cats
   placing = null, // { trap }, { bowl: null } or { bowl }: what a click on the map puts down
+  people = 0,
+  balanced = true, // the first applicants are equally good; the player's choice
   running = false,
   speed = 1,
   over = false,
@@ -655,17 +660,18 @@ function finish({ title, text }) {
   setRunning(false);
   showPanels();
   openCard(
-    `<h2>${escapeHtml(title)}</h2><p>${escapeHtml(text)}</p><button class="main" type="button" autofocus>Start again</button>`,
-    start,
+    `<h2>${escapeHtml(title)}</h2><p>${escapeHtml(text)}</p><button class="main" type="button" autofocus>${say.AGAIN.newPeople}</button> <button type="button" data-same>${say.AGAIN.samePeople}</button>`,
+    button => start('same' in button.dataset),
   );
 }
 
-function start() {
+function start(samePeople) {
+  if (!samePeople) people = newPeople();
   over = false;
   viewed = null;
   colony.startColony(SEED);
   stories = createStories(SEED);
-  program = createProgram(SEED);
+  program = createProgram(SEED, { people, balanced });
   $('notes').replaceChildren();
   opened.clear();
   place(null);
@@ -674,8 +680,14 @@ function start() {
   setSpeed(1);
   showPanels();
   openCard(
-    `<h2>${say.OPENING.title}</h2>${say.OPENING.paragraphs.map(text => `<p>${text}</p>`).join('')}<button class="main" type="button" autofocus>${say.OPENING.begin}</button>`,
-    () => {}, // still paused: the player presses Play
+    `<h2>${say.OPENING.title}</h2>${say.OPENING.paragraphs.map(text => `<p>${text}</p>`).join('')}${samePeople ? '' : `<label class="rule"><input type="checkbox" id="balanced" ${balanced ? 'checked' : ''}><span><b>${say.OPENING.balanced}</b>${say.OPENING.balancedMeans}</span></label>`}<button class="main" type="button" autofocus>${say.OPENING.begin}</button>`,
+    // still paused: the player presses Play
+    () => {
+      if (samePeople || $('balanced').checked === balanced) return;
+      balanced = !balanced;
+      program = createProgram(SEED, { people, balanced }); // nothing has happened yet
+      showPanels();
+    },
   );
 }
 
@@ -704,5 +716,5 @@ const mapSize = new ResizeObserver(() => {
 });
 mapSize.observe(map);
 
-start();
+start(false);
 requestAnimationFrame(frame);

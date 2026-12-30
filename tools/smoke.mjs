@@ -16,12 +16,15 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 760 } }),
     errors = [];
   page.on('pageerror', error => errors.push(String(error)));
+  // the same people every time, so that the test always plays the same game
+  await page.addInitScript(() => (crypto.getRandomValues = numbers => numbers.fill(0)));
   await page.route(/fonts\.g/, route => route.abort()); // the page must work offline
   const shoot = async name => shots && page.screenshot({ path: join(shots, `${name}.png`) });
   const text = id => page.locator(id).innerText();
 
   await page.goto(pathToFileURL(page$).href);
   await shoot('1-opening');
+  assert.ok(await page.locator('#balanced').isChecked());
   await page.locator('#card button').click();
   await shoot('2-first-choice');
   assert.equal(await text('#confidence'), '50');

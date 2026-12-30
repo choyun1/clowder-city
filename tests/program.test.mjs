@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as colony from '../src/colony.js';
 import * as say from '../src/messages.js';
-import { createProgram, wageFor, RULES, SCALES } from '../src/program.js';
+import { createProgram, wageFor, RULES, SCALES, BALANCE } from '../src/program.js';
 
 const SEED = 1002;
 function newGame() {
@@ -253,4 +253,33 @@ test('a small debt can be paid off, and the program goes on', () => {
   assert.equal(program.ruined, false);
   assert.ok(program.confidence <= confidence - 15);
   assert.ok(program.money > 0);
+});
+
+test('each game has its own people, and the same number brings the same ones back', () => {
+  const met = rules => {
+    colony.startColony(SEED);
+    return createProgram(SEED, rules).applicants.map(({ name, age, truth }) => [name, age, truth]);
+  };
+  assert.deepEqual(met({ people: 5 }), met({ people: 5 }));
+  assert.notDeepEqual(met({ people: 5 }), met({ people: 6 }));
+  assert.notDeepEqual(met({ people: 5 }), met({ people: 5, balanced: true }));
+});
+
+test('in a balanced game the first applicants are equally good, in different ways', () => {
+  for (let people = 0; people < 40; people++) {
+    colony.startColony(SEED);
+    const { applicants } = createProgram(SEED, { people, balanced: true }),
+      reliable = [];
+    for (const { person, truth } of applicants) {
+      const reliability = 1 - truth.missed / SCALES.missed[1],
+        hardiness = 1 - truth.rain / SCALES.rain[1],
+        points = BALANCE.reliability * reliability + hardiness + truth.eye;
+      assert.ok(Math.abs(points - BALANCE.total) < 1e-9);
+      for (const each of [hardiness, truth.eye]) assert.ok(each >= -1e-9 && each <= 1 + 1e-9);
+      // what is shown is what they do
+      assert.ok(Math.abs(person.rel - (1 - truth.missed / 10)) < 1e-9);
+      assert.ok(reliable.every(other => Math.abs(other - reliability) >= BALANCE.apart - 1e-9));
+      reliable.push(reliability);
+    }
+  }
 });

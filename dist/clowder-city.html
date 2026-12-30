@@ -497,6 +497,23 @@ dialog p {
 dialog .log {
   margin: 12px 0 18px;
 }
+.rule {
+  display: flex;
+  gap: 12px;
+  align-items: start;
+  margin: 14px 0 18px;
+  cursor: pointer;
+}
+.rule input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  accent-color: var(--plum);
+}
+.rule b {
+  display: block;
+}
 .main {
   background: var(--marmalade);
 }
@@ -11091,6 +11108,10 @@ dialog .log {
     carer.rel = 1 - (1 - carer.rel) / 0.25 * (1 - leastReliable);
     return carer;
   }
+  function setTraits(carer, reliability, hardiness) {
+    carer.rel = reliability;
+    carer.hardy = hardiness;
+  }
   var traitsOf = (carer) => ({
     reliability: carer.rel,
     hardiness: carer.hardy,
@@ -11364,7 +11385,9 @@ dialog .log {
       "The bowls are empty. 36 cats are still coming to them.",
       "You are the director of a small nonprofit that looks after them, under an agreement with the city. It runs on donations and a city grant each season. Three people would like to work for you. You can talk to them at the office, or fill the bowls yourself, but you can only do one thing at a time."
     ],
-    begin: "Look around"
+    begin: "Look around",
+    balanced: "Balanced start",
+    balancedMeans: "The first three applicants are equally good on the whole, in different ways. Without this, it is the luck of the draw."
   };
   var SEASONS = ["Spring", "Summer", "Fall", "Winter"];
   var ACTIVITY = {
@@ -11744,6 +11767,7 @@ dialog .log {
     inspectorPleased: "a good inspection",
     inspectorDispleased: "a poor inspection"
   };
+  var AGAIN = { newPeople: "Start again", samePeople: "Same people again" };
   var CLOSING = {
     dismissed: {
       title: "You have been dismissed",
@@ -12428,8 +12452,17 @@ dialog .log {
     for (let i = 0; i < hours; i++) pay += payRate((from + i) % 24, i);
     return pay;
   }
-  function createProgram(seed) {
-    const random = randomFrom(seed + 2);
+  var BALANCE = {
+    reliability: 3,
+    total: 3.2,
+    // of 5 points
+    range: [0.5, 0.9],
+    // of reliability: from 2.5 missed days in 10 down to half a day
+    apart: 0.1
+    // the least their reliability differs, so that they are different people
+  };
+  function createProgram(seed, { people: people2 = 0, balanced: balanced2 = false } = {}) {
+    const random = randomFrom(seed + 2 + people2 * 7);
     const applicants = [];
     const staff = [];
     const changes = [];
@@ -12438,7 +12471,7 @@ dialog .log {
     const lastChecked = /* @__PURE__ */ new Map();
     const loans = createLoans(), neighbors2 = createNeighbors(), traps = createTraps();
     const caught = [];
-    let money = RULES.money, confidence = RULES.confidence, steps = 0, peopleSeen = 0, nextApplicantDay = 0, stock = RULES.bag * RULES.bags, ordered = 0, portion = RULES.portion, outToday = 0, emptyDays = 0, fundraiserDay = -Infinity, outDay = 0, approvalUntil = 0, visitDay = 0, lastVisit = -Infinity, askedCouncil = false, ruined = false, worried = false, complaints = 0, askedNeighbors = false, neutered = 0, caughtToday = 0, taken = 0, bowlDay = -Infinity;
+    let money = RULES.money, confidence = RULES.confidence, steps = 0, peopleSeen = people2 * 1e3, nextApplicantDay = 0, stock = RULES.bag * RULES.bags, ordered = 0, portion = RULES.portion, outToday = 0, emptyDays = 0, fundraiserDay = -Infinity, outDay = 0, approvalUntil = 0, visitDay = 0, lastVisit = -Infinity, askedCouncil = false, ruined = false, worried = false, complaints = 0, askedNeighbors = false, neutered = 0, caughtToday = 0, taken = 0, bowlDay = -Infinity;
     let controlAt = null;
     let bowlMove = null;
     let task = null;
@@ -12449,17 +12482,18 @@ dialog .log {
     const bowlful = (share2) => portion * catsCounted() * share2 / bowlCount();
     const tell = (text, place2 = "program") => news.push({ text, place: place2 });
     const between = (low, high) => low + random() * (high - low);
-    function findApplicant() {
+    function findApplicant(isBalanced = false) {
       let person;
       const taken2 = [...applicants, ...staff].map(({ name }) => name);
       do
         person = makePerson(++peopleSeen, RULES.leastReliable);
       while (taken2.includes(person.name) && peopleSeen % 50);
+      const eye = isBalanced ? shareOutPoints(person) : random();
       const { reliability, hardiness, generosity } = traitsOf(person), truth = {
         missed: (1 - reliability) * 10,
         rain: RAIN_KEEPS_HOME * (1 - hardiness) * 10,
         food: (generosity - 1) * 100,
-        eye: random(),
+        eye,
         likes: between(-1, 1)
       };
       const claims = CLAIMED, best = claims.reduce((a, b) => goodness(truth, b) > goodness(truth, a) ? b : a), claim = random() < 2 / 3 ? best : claims[Math.floor(random() * claims.length)];
@@ -12472,6 +12506,17 @@ dialog .log {
         known: null,
         interviews: 0
       });
+    }
+    function shareOutPoints(person) {
+      const others = applicants.map(({ truth }) => goodness(truth, "missed"));
+      let reliability = 0, hardiness = 0, eye = 0;
+      do {
+        reliability = between(BALANCE.range[0], BALANCE.range[1]);
+        hardiness = random();
+        eye = BALANCE.total - BALANCE.reliability * reliability - hardiness;
+      } while (eye < 0 || eye > 1 || others.some((other) => Math.abs(other - reliability) < BALANCE.apart));
+      setTraits(person, 1 - (1 - reliability) * (1 - RULES.leastReliable), hardiness);
+      return eye;
     }
     function awaitApplicant() {
       const [soonest, latest] = RULES.newApplicantDays;
@@ -12921,7 +12966,7 @@ dialog .log {
         goOut(person);
       }
     }
-    while (applicants.length < RULES.applicants) findApplicant();
+    while (applicants.length < RULES.applicants) findApplicant(balanced2);
     return {
       applicants,
       staff,
@@ -15536,6 +15581,7 @@ dialog .log {
 
   // src/main.js
   var SEED = 1002;
+  var newPeople = () => crypto.getRandomValues(new Uint16Array(1))[0];
   var FRAME_MS = 1e3 / 30;
   var STEP_BUDGET_MS = 26;
   var CLICK_RANGE = 26;
@@ -15548,6 +15594,8 @@ dialog .log {
   var program;
   var viewed;
   var placing = null;
+  var people = 0;
+  var balanced = true;
   var running = false;
   var speed = 1;
   var over = false;
@@ -16023,16 +16071,17 @@ dialog .log {
     setRunning(false);
     showPanels();
     openCard(
-      `<h2>${escapeHtml(title)}</h2><p>${escapeHtml(text)}</p><button class="main" type="button" autofocus>Start again</button>`,
-      start
+      `<h2>${escapeHtml(title)}</h2><p>${escapeHtml(text)}</p><button class="main" type="button" autofocus>${AGAIN.newPeople}</button> <button type="button" data-same>${AGAIN.samePeople}</button>`,
+      (button) => start("same" in button.dataset)
     );
   }
-  function start() {
+  function start(samePeople) {
+    if (!samePeople) people = newPeople();
     over = false;
     viewed = null;
     startColony(SEED);
     stories = createStories(SEED);
-    program = createProgram(SEED);
+    program = createProgram(SEED, { people, balanced });
     $2("notes").replaceChildren();
     opened.clear();
     place(null);
@@ -16041,10 +16090,14 @@ dialog .log {
     setSpeed(1);
     showPanels();
     openCard(
-      `<h2>${OPENING.title}</h2>${OPENING.paragraphs.map((text) => `<p>${text}</p>`).join("")}<button class="main" type="button" autofocus>${OPENING.begin}</button>`,
-      () => {
-      }
+      `<h2>${OPENING.title}</h2>${OPENING.paragraphs.map((text) => `<p>${text}</p>`).join("")}${samePeople ? "" : `<label class="rule"><input type="checkbox" id="balanced" ${balanced ? "checked" : ""}><span><b>${OPENING.balanced}</b>${OPENING.balancedMeans}</span></label>`}<button class="main" type="button" autofocus>${OPENING.begin}</button>`,
       // still paused: the player presses Play
+      () => {
+        if (samePeople || $2("balanced").checked === balanced) return;
+        balanced = !balanced;
+        program = createProgram(SEED, { people, balanced });
+        showPanels();
+      }
     );
   }
   $2("pause").onclick = () => setRunning(!running);
@@ -16069,7 +16122,7 @@ dialog .log {
     resize();
   });
   mapSize.observe(map2);
-  start();
+  start(false);
   requestAnimationFrame(frame);
 })();
 </script>

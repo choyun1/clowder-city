@@ -197,6 +197,15 @@ export function makePerson(n, leastReliable) {
   carer.rel = 1 - ((1 - carer.rel) / 0.25) * (1 - leastReliable);
   return carer;
 }
+/**
+ * @param {Caretaker} carer
+ * @param {number} reliability share of dry days they turn up
+ * @param {number} hardiness 0 to 1
+ */
+export function setTraits(carer, reliability, hardiness) {
+  carer.rel = reliability;
+  carer.hardy = hardiness;
+}
 /** @param {Caretaker} carer */
 export const traitsOf = carer => ({
   reliability: carer.rel,
