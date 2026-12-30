@@ -376,7 +376,7 @@ export const LOANS = {
       `They lend only if the city's confidence in you is ${confidence} or more.`,
     other: () => 'They lend only if you have no other loan.',
   },
-  late: 'If you cannot pay on the day, 10% is added, you lose 5 confidence, and you have 7 more days. After that, half of your donations and grants go to the lender.',
+  late: 'If you cannot pay on the day, 10% is added, you lose 5 confidence, and you have 7 more days. After that, half of your donations and grants go to the lender. Every $100 still owed when the year ends costs 1 confidence.',
   /** @param {Loan} loan */
   status: ({ owed, due, coming, comes, missed }) =>
     `${dollars(owed)} ${missed > 1 ? 'still to pay, out of your donations and grants' : `due on day ${due}`}.${coming ? ` The money comes on day ${comes}.` : ''}`,
@@ -420,6 +420,7 @@ export const REASONS = {
   fedSeason: 'a season of filled bowls',
   council: 'you asked for emergency money',
   lateLoan: 'you did not pay back a loan in time',
+  debt: 'you still owed money when the year ended',
   inspectorIgnored: 'nobody met the inspector',
   inspectorPleased: 'a good inspection',
   inspectorDispleased: 'a poor inspection',

@@ -40,3 +40,14 @@ test('falling behind costs more, then takes half of what comes in', () => {
   assert.equal(loans.claim(4000), 1010, 'no more than is owed');
   assert.equal(loans.open.length, 0);
 });
+
+test('at the end of the year lenders take what they can, and the rest costs confidence', () => {
+  const loans = createLoans();
+  assert.equal(loans.pointsLost(), 0);
+  loans.borrow('quick', 1000, 42);
+  assert.equal(loans.collectAll(1000), 1000);
+  assert.equal(loans.owed(), 250);
+  assert.equal(loans.pointsLost(), 3);
+  assert.equal(loans.collectAll(400), 250);
+  assert.equal(loans.pointsLost(), 0);
+});

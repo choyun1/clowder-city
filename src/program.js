@@ -433,6 +433,14 @@ export function createProgram(seed) {
     ledger[kind] += amount;
     ledger.loans -= claimed;
   }
+  // Debt left at the end of the year counts against the player.
+  function endLoans() {
+    const taken = loans.collectAll(money);
+    money -= taken;
+    ledger.loans -= taken;
+    const points = loans.pointsLost();
+    if (points) changeConfidence(-points, say.REASONS.debt);
+  }
   /** @param {number} day the one that just ended */
   function settleLoans(day) {
     const { taken, results } = loans.collect(day, money);
@@ -483,6 +491,7 @@ export function createProgram(seed) {
       }
     }
     settleLoans(day);
+    if (day === colony.YEAR_DAYS) endLoans();
     colony.countBowls();
     if (applicants.length < RULES.applicants && day >= nextApplicantDay) {
       findApplicant();

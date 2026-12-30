@@ -37,6 +37,8 @@ whether the player should be able to borrow from about 3 lenders, in small to la
 
 1. On the due day, the lender takes what you have. The rest is due 7 days later, with 10% added, and confidence falls by 5.
 2. If you still cannot pay, half of your donations and grants go to the lender until it is paid.
+3. On the last day of the year, lenders take what they can. Every $100 still owed then, rounded up, costs 1 confidence. Cho asked for this
+   on 2026-12-30, because late in the year there was little reason to care about an unpaid loan.
 
 You can also pay a loan back early, for the same fee. One loan from each lender at a time. No loan can be due after day 56, so the bank stops lending on day 28.
 
@@ -45,6 +47,34 @@ You can also pay a loan back early, for the same fee. One loan from each lender 
 ## 3. Where does it go?
 
 A "Borrow" part in the Program tab, closed until you open it, and a line with each loan and its due day beside the money. A corner note warns 3 days before.
+
+## 4. Bankruptcy (proposed, not built)
+
+Cho asked on 2026-12-30 whether collectors should take your assets, at a severe penalty, until the debt is paid or nothing is left.
+
+**Recommended: yes, as a last stand of 7 days.** It would replace "half of donations and grants until it is paid" as the last step.
+
+| Step | When | What happens |
+|---|---|---|
+| Late | The due day | As now: 10% added, −5 confidence, 7 more days |
+| Late again | 7 days later | As now: 10% added, −5 confidence, and half of donations and grants |
+| Collectors | 7 days after that, if anything is still owed | 25% added, all your loans are due together, and the collectors stay for up to 7 days |
+
+While the collectors are here:
+
+- They take all your money at the end of each day, and everything that comes in.
+- On the first day they sell the food in the storeroom at half price: $50 a bag. The bowls keep what is in them.
+- Nobody lends to you, and you cannot hire. Staff are not paid, so they quit after 3 days, as they do now.
+- You can still run fundraisers and fill the bowls, if there is food.
+
+**It ends** when the debt is paid, which costs 15 confidence but lets you go on, or on the 7th day, when the game is over with an ending of its own.
+
+> You owe $1,600, which becomes $2,000. The collectors take $300 and sell a bag and a half of food for $75. Donations bring about $70 in 7 days. Two fundraisers
+> bring $900, since the second comes too soon after the first. That is $1,345, so it is over. Had you owed $1,000, which becomes $1,250, you would have made it.
+
+So it is close to a game over, but someone with a small debt can fight their way out. Things bought later, such as fences or cat houses, would be sold too.
+
+*Another option:* game over at once. Simpler, but there is nothing left to try.
 
 ## What came of it (2026-12-30)
 

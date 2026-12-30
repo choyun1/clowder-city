@@ -11474,7 +11474,7 @@ dialog .log {
       confidence: ({ confidence }) => `They lend only if the city's confidence in you is ${confidence} or more.`,
       other: () => "They lend only if you have no other loan."
     },
-    late: "If you cannot pay on the day, 10% is added, you lose 5 confidence, and you have 7 more days. After that, half of your donations and grants go to the lender.",
+    late: "If you cannot pay on the day, 10% is added, you lose 5 confidence, and you have 7 more days. After that, half of your donations and grants go to the lender. Every $100 still owed when the year ends costs 1 confidence.",
     /** @param {Loan} loan */
     status: ({ owed, due, coming, comes, missed }) => `${dollars(owed)} ${missed > 1 ? "still to pay, out of your donations and grants" : `due on day ${due}`}.${coming ? ` The money comes on day ${comes}.` : ""}`
   };
@@ -11501,6 +11501,7 @@ dialog .log {
     fedSeason: "a season of filled bowls",
     council: "you asked for emergency money",
     lateLoan: "you did not pay back a loan in time",
+    debt: "you still owed money when the year ended",
     inspectorIgnored: "nobody met the inspector",
     inspectorPleased: "a good inspection",
     inspectorDispleased: "a poor inspection"
@@ -11756,6 +11757,8 @@ dialog .log {
     confidence: -5,
     share: 0.5,
     // of donations and grants, which goes to the lender after the second time
+    dollarsAPoint: 100,
+    // owed when the year ends, for each point of confidence lost
     warning: 3
     // days before a loan is due that the player is warned
   };
@@ -11854,6 +11857,21 @@ dialog .log {
         }
         return { taken, results };
       },
+      // On the last day of the year every lender takes what they can, due or not.
+      // Returns what was taken; owed() is what is left.
+      /** @param {number} money */
+      collectAll(money) {
+        let left = money;
+        for (const loan of [...open]) {
+          const part = Math.min(left, loan.owed);
+          loan.owed -= part;
+          left -= part;
+          if (loan.owed < 0.5) close(loan);
+        }
+        return money - left;
+      },
+      // confidence lost for what is owed when the year ends
+      pointsLost: () => Math.ceil(open.reduce((sum, loan) => sum + loan.owed, 0) / LATE.dollarsAPoint),
       // loans the player should be warned about on the morning of this day
       /** @param {number} day */
       dueSoon: (day) => open.filter((loan) => loan.missed < 2 && loan.due - day === LATE.warning)
@@ -12190,6 +12208,13 @@ dialog .log {
       ledger[kind] += amount;
       ledger.loans -= claimed;
     }
+    function endLoans() {
+      const taken = loans.collectAll(money);
+      money -= taken;
+      ledger.loans -= taken;
+      const points = loans.pointsLost();
+      if (points) changeConfidence(-points, REASONS.debt);
+    }
     function settleLoans(day) {
       const { taken, results } = loans.collect(day, money);
       money -= taken;
@@ -12236,6 +12261,7 @@ dialog .log {
         }
       }
       settleLoans(day);
+      if (day === YEAR_DAYS) endLoans();
       countBowls();
       if (applicants.length < RULES.applicants && day >= nextApplicantDay) {
         findApplicant();

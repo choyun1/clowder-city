@@ -23,6 +23,7 @@ export const LATE = {
   days: 7, // until it is due again
   confidence: -5,
   share: 0.5, // of donations and grants, which goes to the lender after the second time
+  dollarsAPoint: 100, // owed when the year ends, for each point of confidence lost
   warning: 3, // days before a loan is due that the player is warned
 };
 /**
@@ -130,6 +131,22 @@ export function createLoans() {
       }
       return { taken, results };
     },
+    // On the last day of the year every lender takes what they can, due or not.
+    // Returns what was taken; owed() is what is left.
+    /** @param {number} money */
+    collectAll(money) {
+      let left = money;
+      for (const loan of [...open]) {
+        const part = Math.min(left, loan.owed);
+        loan.owed -= part;
+        left -= part;
+        if (loan.owed < 0.5) close(loan);
+      }
+      return money - left;
+    },
+    // confidence lost for what is owed when the year ends
+    pointsLost: () =>
+      Math.ceil(open.reduce((sum, loan) => sum + loan.owed, 0) / LATE.dollarsAPoint),
     // loans the player should be warned about on the morning of this day
     /** @param {number} day */
     dueSoon: day => open.filter(loan => loan.missed < 2 && loan.due - day === LATE.warning),
