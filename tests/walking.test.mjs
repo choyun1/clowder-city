@@ -1,0 +1,58 @@
+// How people get about: round the water, and out of the way of cars. Run with: npm test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as colony from '../src/colony.js';
+import { createProgram } from '../src/program.js';
+import { S } from '../vendor/cat-colony-sim/src/sim/shared-state.js';
+
+// Runs someone's days of checking on cats, and calls look() after each step they are out.
+function checkOnCats(seed, days, who, look) {
+  colony.startColony(seed);
+  const program = createProgram(seed);
+  if (who === 'staff') {
+    const [applicant] = program.applicants;
+    Object.assign(applicant.person, { rel: 1, hardy: 1 }); // never stays home
+    program.hire(applicant);
+  }
+  for (let step = 0; step < days * colony.STEPS_PER_DAY; step++) {
+    if (who === 'you' && !program.task) program.begin('watch');
+    program.step();
+    const person = who === 'you' ? colony.yourself() : program.staff[0].person;
+    look(colony.isOut(person) ? person : null, step);
+  }
+}
+
+for (const who of ['you', 'staff'])
+  test(`nobody gets stuck at the water (${who})`, () => {
+    let path = [],
+      walked = 0;
+    checkOnCats(1002, 10, who, (person, step) => {
+      if (!person || person.wait > 0 || !colony.isOnTheWay(person)) return (path = []);
+      path.push(colony.positionOf(person));
+      walked++;
+      if (path.length < 50) return;
+      const from = path.shift(),
+        gone = Math.hypot(from.x - person.x, from.y - person.y);
+      // 50 steps are an hour, in which people walk 900 px
+      assert.ok(gone > 100, `went ${gone} px in an hour, at step ${step}`);
+    });
+    assert.ok(walked > 500);
+  });
+
+test('nobody waits in the road or in the water, or is run through while waiting', () => {
+  let waited = 0;
+  checkOnCats(1003, 6, 'you', (person, step) => {
+    if (!person || person.wait <= 0) return;
+    waited++;
+    const { x, y } = colony.positionOf(person);
+    assert.ok(colony.canStandAt([x, y]), `waits at ${x}, ${y} at step ${step}`);
+    for (const car of S.cars) {
+      const dx = x - car.x,
+        dy = y - car.y,
+        along = Math.abs(dx * car.hx + dy * car.hy),
+        beside = Math.abs(dy * car.hx - dx * car.hy);
+      assert.ok(along > 22 || beside > 9, `a car drives through them at step ${step}`); // half a car's length and width
+    }
+  });
+  assert.ok(waited > 1000);
+});

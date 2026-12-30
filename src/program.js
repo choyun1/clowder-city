@@ -446,11 +446,12 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
         lastChecked.set(doing.cat.id, steps); // not again right away
         worker.doing = null;
       } else if (colony.isOnTheWay(person)) {
+        if (doing.near) return;
         const at = colony.positionOf(doing.cat),
           me = colony.positionOf(person);
-        // close enough to see it: stop here rather than walk into it
-        const close = Math.hypot(at.x - me.x, at.y - me.y) < 40;
-        const [x, y] = close ? [me.x, me.y] : [at.x, at.y];
+        // close enough to see it: stop here rather than walk into it, but never in the road
+        doing.near = Math.hypot(at.x - me.x, at.y - me.y) < 40;
+        const [x, y] = doing.near ? colony.placeToStand(me) : [at.x, at.y];
         [person.route[0][0], person.route[0][1]] = [x, y];
         return;
       } else if (colony.isFree(person)) {
@@ -469,13 +470,17 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     if (doing?.job === 'guard' && worker.today) worker.today.guard += RULES.watchHours;
     worker.doing = null;
     const next = chooseJob(worker);
-    if (!next) return colony.standStill(person, watchSteps / 2);
+    if (!next) {
+      const here = colony.placeToStand(colony.positionOf(person));
+      return colony.sendTo(person, here, watchSteps / 2);
+    }
     const { job, cat, bowl, opens, why } = next,
       fills = job === 'feed',
       hours = fills ? RULES.fillHours : opens ? TRAPS.setHours : RULES.watchHours;
     worker.doing = {
       job,
       cat,
+      near: false,
       why,
       opens,
       guards: fills ? null : bowl,

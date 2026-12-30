@@ -115,6 +115,7 @@
  * @typedef {object} Doing
  * @property {Job} job
  * @property {Cat | null} cat
+ * @property {boolean} near whether they have come close enough to see the cat
  * @property {Bowl | null} guards the bowl they are guarding
  * @property {TrapPlace | null} opens the trap they are about to open
  * @property {Bowl | null} fills the bowl they are filling
