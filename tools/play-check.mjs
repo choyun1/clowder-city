@@ -52,6 +52,7 @@ let fundraisers = 0,
   brokeDays = 0,
   visits = 0,
   jobs = { feed: 0, watch: 0, guard: 0, trap: 0 },
+  plays = 0, // times someone played with a cat
   jumped = 0; // jobs that were not the first on someone's list
 
 function decide() {
@@ -148,6 +149,10 @@ for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruin
     for (const { what } of program.collectCaught()) caught[what] = (caught[what] || 0) + 1;
     stories.look(program.onlookers());
     for (const { cat, eye } of program.collectChecked()) stories.checkedOn(cat, eye);
+    for (const { cat, eye, name } of program.collectPlayed()) {
+      stories.playedWith(cat, eye, name);
+      plays++;
+    }
     for (const { name, doing: now } of program.staff) {
       if (now && now !== doing.get(name)) {
         jobs[now.job]++;
@@ -209,6 +214,7 @@ console.log(
     caught,
     jobs,
     jumped,
+    plays,
     factsPerCat: Number(
       (
         here.reduce((sum, life) => sum + stories.knownFacts(life).length, 0) / (here.length || 1)

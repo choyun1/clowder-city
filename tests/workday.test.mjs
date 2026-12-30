@@ -81,7 +81,7 @@ test('one person can fill both bowls and check on several cats in a day', () => 
     for (const bowl of colony.bowlsOut()) if (colony.lastFilled(bowl) > 0) filled.add(bowl);
   }
   assert.equal(filled.size, colony.bowlsOut().length);
-  assert.ok(checks >= 12, `${checks} checks in 3 shifts`);
+  assert.ok(checks >= 36, `${checks} checks in 3 shifts`);
 });
 
 test("staff walk at a person's pace, and still get round to most cats", () => {
@@ -103,6 +103,31 @@ test("staff walk at a person's pace, and still get round to most cats", () => {
     before = at;
   }
   assert.ok(checked.size > cats * 0.7, `${checked.size} of ${cats} cats checked in a week`);
+});
+
+test('a cat is checked once a day, and only people who like cats play with them', () => {
+  const plays = {};
+  for (const likes of [-1, 1]) {
+    colony.startColony(SEED);
+    const program = createProgram(SEED),
+      [applicant] = program.applicants;
+    Object.assign(applicant.person, { rel: 1, hardy: 1 });
+    Object.assign(applicant.truth, { likes });
+    program.hire(applicant);
+    plays[likes] = 0;
+    const checkedAt = new Map();
+    for (let step = 0; step < 6 * colony.STEPS_PER_DAY; step++) {
+      if (step % 100 === 0 && program.stock < 640 && !program.ordered) program.orderFood(1);
+      program.step();
+      plays[likes] += program.collectPlayed().length;
+      for (const { cat } of program.collectChecked()) {
+        assert.ok(!(step - checkedAt.get(cat) < 16 * colony.STEPS_PER_HOUR), 'once a day');
+        checkedAt.set(cat, step);
+      }
+    }
+  }
+  assert.equal(plays[-1], 0);
+  assert.ok(plays[1] >= 4, `${plays[1]} times in 5 shifts`);
 });
 
 test('drawing between two steps leaves everyone where they were', () => {

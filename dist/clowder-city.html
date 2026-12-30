@@ -11922,6 +11922,16 @@ dialog .log {
     play: share(cat.tr.play / 0.6),
     senses: share((cat.tr.sen - 0.8) / 0.5)
   });
+  var FREE_TO_PLAY = ["wander", "play", "rest", "perch", "shade", "shelter", "bed", "home"];
+  var PLAY_ENERGY = 47;
+  var canPlay = (cat) => isAbout(cat) && !cat.sleep && !cat.nurseT && cat.E >= PLAY_ENERGY && (!cat.tgt || FREE_TO_PLAY.includes(cat.tgt.k));
+  var playsWith = (cat, person) => characterOf(cat).play * share(tameTo(cat, person));
+  function keepPlaying(cat) {
+    if (!canPlay(cat)) return false;
+    if (cat.tgt?.k !== "play") cat.tgt = { k: "play", x: cat.x, y: cat.y };
+    cat.pl = Math.max(cat.pl || 0, 2);
+    return true;
+  }
   var kittensInNest = (cat) => litterOf(cat).filter((kitten) => kitten.age < WEAN_A && !kitten.dead).length;
   var hasUnweaned = (cat) => kittensInNest(cat) > 0;
   var latestEvents = (cat) => cat.lg || [];
@@ -12085,6 +12095,9 @@ dialog .log {
     senses: ["Misses a lot of what goes on", "Hears and sees well", "Notices the slightest sound"]
   };
   var describeFact = (fact, value) => FACTS[fact][Math.min(2, Math.floor(value * 3))];
+  var playedFirst = (name) => `Played with ${name}.`;
+  var playedOften = (name, { she }) => `${cap(she)} ${playsOften(name)}`;
+  var playsOften = (name) => `often plays with ${name} now.`;
   var NOTHING_KNOWN = "You don't know much about this cat yet. Follow it, or have someone check on the cats.";
   var howMuchKnown = (known, all) => `${known} of ${all} things known.`;
   var ANIMALS = {
@@ -12359,11 +12372,12 @@ dialog .log {
      * What someone did on a day, from the jobs they finished.
      * @param {WorkDay} workDay
      */
-    workDay({ came, wet, feed, watch, guard, trap }) {
+    workDay({ came, wet, feed, watch, play: play2, guard, trap }) {
       if (!came) return wet ? "Did not come. It was wet out." : "Did not come.";
       const count = (number, word) => `${number} ${word}${number === 1 ? "" : "s"}`, done = [
         feed && `filled ${count(feed, "bowl")}`,
-        watch && `checked on cats ${watch === 1 ? "once" : `${watch} times`}`,
+        watch && `checked on ${count(watch, "cat")}`,
+        play2 && `played with cats ${play2 === 1 ? "once" : `${play2} times`}`,
         guard && `guarded bowls for ${count(guard, "hour")}`,
         trap && `opened ${count(trap, "trap")}`
       ].filter(Boolean), last = done.pop();
@@ -12461,7 +12475,7 @@ dialog .log {
   }
   var jobNow = (doing, catName2) => ({
     feed: "Filling a bowl",
-    watch: `Checking on ${catName2}`,
+    watch: `${doing.play ? "Playing with" : "Checking on"} ${catName2}`,
     guard: "Guarding a bowl",
     trap: doing.opens ? "Going to open a trap" : "Waiting near the traps"
   })[doing.job];
@@ -12542,7 +12556,9 @@ dialog .log {
   var FACT_COST = 20;
   var FOLLOWING = 5 / STEPS_PER_DAY;
   var EVENT_SEEN = 4;
-  var CHECKED = 15;
+  var CHECKED = 2.5;
+  var PLAYED = 10;
+  var OFTEN = 5;
   function randomFrom2(seed) {
     let state = seed >>> 0;
     return () => {
@@ -12753,7 +12769,7 @@ dialog .log {
         if (news.length > 80) news.pop();
       },
       look: look2,
-      // Someone with this eye for cats has spent an hour with the cat.
+      // Someone with this eye for cats has looked the cat over.
       /**
        * @param {Cat} cat
        * @param {number} eye
@@ -12761,6 +12777,25 @@ dialog .log {
       checkedOn(cat, eye) {
         const life = lives.get(cat.id);
         if (life) life.attention += CHECKED * eye;
+      },
+      // Someone has played with the cat. The first thing that shows is how playful it is.
+      /**
+       * @param {Cat} cat
+       * @param {number} eye
+       * @param {string} name who played with it, or "you"
+       */
+      playedWith(cat, eye, name) {
+        const life = lives.get(cat.id);
+        if (!life) return;
+        const known = knownFacts(life).length, place2 = life.facts.indexOf("play");
+        if (place2 >= known) life.facts.splice(known, 0, ...life.facts.splice(place2, 1));
+        life.attention += PLAYED * eye;
+        const key = `played${name}`, times = life.met[key] = (life.met[key] || 0) + 1;
+        if (times === 1) remember(life, playedFirst(name));
+        if (times === OFTEN) {
+          remember(life, playedOften(name, life));
+          tell(life, `${life.name} ${playsOften(name)}`);
+        }
       },
       nameOf,
       lifeOf: (id) => lives.get(id),
@@ -13379,8 +13414,16 @@ dialog .log {
     nearRange: 400,
     fillHours: 0.25,
     // time at a bowl
-    watchHours: 0.5,
-    // time with a cat, or beside a bowl to keep raccoons off
+    checkHours: 5 / 60,
+    // time to look a cat over
+    checkAgain: 16,
+    // hours before anyone checks on the same cat again, so once a day
+    playHours: [1 / 6, 1 / 2],
+    // how long someone plays with a cat, by how much they like cats
+    playRange: 300,
+    // px, how far someone with nothing to do goes to play
+    guardHours: 0.5,
+    // time beside a bowl to keep raccoons off, before looking for other work
     yourEye: 0.6,
     // how much you notice about cats, 0 to 1
     confidence: 50,
@@ -13471,6 +13514,8 @@ dialog .log {
     const changes = [];
     const news = [];
     const checked = [];
+    const played = [];
+    const playRandom = randomFrom(seed * 31 + people2);
     const lastChecked = /* @__PURE__ */ new Map();
     const loans = createLoans(), neighbors2 = createNeighbors(), traps = createTraps();
     const caught = [];
@@ -13588,7 +13633,9 @@ dialog .log {
             if (!others.some((other) => other !== worker && other.doing?.guards === bowl))
               add(place2, bowl, null);
         } else {
-          const lastSeen = (cat) => lastChecked.get(cat.id) ?? -1, away = (cat) => Math.hypot(cat.x - here.x, cat.y - here.y), free = livingCats().filter((cat) => isAbout(cat) && !others.some(({ doing }) => doing?.cat === cat)).sort((a, b) => lastSeen(a) - lastSeen(b)), due = free.slice(0, Math.ceil(free.length / 2)).sort((a, b) => away(a) - away(b));
+          const lastSeen = (cat) => lastChecked.get(cat.id) ?? -1, away = (cat) => Math.hypot(cat.x - here.x, cat.y - here.y), rested = steps - RULES.checkAgain * STEPS_PER_HOUR, free = livingCats().filter(
+            (cat) => isAbout(cat) && (!lastChecked.has(cat.id) || lastSeen(cat) < rested) && !others.some(({ doing }) => doing?.cat === cat)
+          ).sort((a, b) => lastSeen(a) - lastSeen(b)), due = free.slice(0, Math.ceil(free.length / 2)).sort((a, b) => away(a) - away(b));
           if (due.length) add([due[0].x, due[0].y], null, due[0]);
         }
       });
@@ -13619,30 +13666,69 @@ dialog .log {
         opens: next
       };
     }
+    const nameOf = (worker) => worker === you2 ? "you" : (
+      /** @type {Employee} */
+      worker.name
+    );
     function noteBowl({ doing, today: today2 }) {
       if (!doing || !today2) return;
       if (doing.fills && lastFilled(doing.fills) >= doing.began) today2.feed++;
     }
+    const joyOf = (worker) => (1 + worker.likes) / 2;
+    const wantToPlay = (worker, cat) => canPlay(cat) && !(worker.jobs.includes("feed") && stock >= 1 && bowlsToFill().length) && playRandom() < 2 * joyOf(worker) * playsWith(cat, worker.person);
+    function findPlaymate(worker) {
+      const here = positionOf(worker.person), others = you2 ? [...staff, you2] : staff, near2 = livingCats().filter(
+        (cat) => canPlay(cat) && Math.hypot(cat.x - here.x, cat.y - here.y) < RULES.playRange && !others.some(({ doing }) => doing?.cat === cat)
+      ).sort((a, b) => playsWith(b, worker.person) - playsWith(a, worker.person));
+      return near2[0] && wantToPlay(worker, near2[0]) ? near2[0] : null;
+    }
+    function play2(worker, cat, beside) {
+      const { person } = worker, [shortest, longest] = RULES.playHours, hours = shortest + (longest - shortest) * joyOf(worker), at = beside ? placeToStand(positionOf(person)) : positionOf(cat);
+      worker.doing = {
+        job: "watch",
+        cat,
+        play: true,
+        near: beside,
+        why: null,
+        opens: null,
+        guards: null,
+        fills: null,
+        began: stepNow(),
+        until: steps + 3 * STEPS_PER_HOUR
+      };
+      sendTo(person, Array.isArray(at) ? at : [at.x, at.y], hours * STEPS_PER_HOUR);
+    }
     function work(worker) {
-      const { person, doing } = worker, watchSteps = RULES.watchHours * STEPS_PER_HOUR;
+      const { person, doing } = worker;
       if (doing?.cat) {
-        const gone = !isAbout(doing.cat);
-        if (gone || steps > doing.until) {
-          lastChecked.set(doing.cat.id, steps);
+        const { cat: cat2 } = doing;
+        if (!isAbout(cat2) || steps > doing.until) {
+          if (!doing.play)
+            lastChecked.set(cat2.id, steps - (RULES.checkAgain - 2) * STEPS_PER_HOUR);
           worker.doing = null;
         } else if (isOnTheWay(person)) {
           if (doing.near) return;
-          const at = positionOf(doing.cat), me = positionOf(person);
+          const at = positionOf(cat2), me = positionOf(person);
           doing.near = Math.hypot(at.x - me.x, at.y - me.y) < 40;
           const [x, y] = doing.near ? placeToStand(me) : [at.x, at.y];
           [person.route[0][0], person.route[0][1]] = [x, y];
           return;
-        } else if (isFree(person)) {
-          lastChecked.set(doing.cat.id, steps);
-          checked.push({ cat: doing.cat, eye: worker.eye });
-          if (worker.today) worker.today.watch++;
+        } else if (!isFree(person)) {
+          if (!doing.play || keepPlaying(cat2)) return;
+          standStill(person, 0);
           worker.doing = null;
-        } else return;
+        } else {
+          worker.doing = null;
+          if (doing.play) {
+            played.push({ cat: cat2, eye: worker.eye, name: nameOf(worker) });
+            if (worker.today) worker.today.play++;
+          } else {
+            lastChecked.set(cat2.id, steps);
+            checked.push({ cat: cat2, eye: worker.eye });
+            if (worker.today) worker.today.watch++;
+            if (wantToPlay(worker, cat2)) return play2(worker, cat2, true);
+          }
+        }
       } else if (!isFree(person)) return;
       if (doing?.opens) {
         traps.open(doing.opens, today());
@@ -13650,14 +13736,16 @@ dialog .log {
         worker.minding = true;
       }
       noteBowl(worker);
-      if (doing?.job === "guard" && worker.today) worker.today.guard += RULES.watchHours;
+      if (doing?.job === "guard" && worker.today) worker.today.guard += RULES.guardHours;
       worker.doing = null;
       const next = chooseJob(worker);
       if (!next) {
+        const playmate = findPlaymate(worker);
+        if (playmate) return play2(worker, playmate, false);
         const here = placeToStand(positionOf(person));
-        return sendTo(person, here, watchSteps / 2);
+        return sendTo(person, here, STEPS_PER_HOUR / 4);
       }
-      const { job, cat, bowl, opens, why } = next, fills = job === "feed", hours = fills ? RULES.fillHours : opens ? TRAPS.setHours : RULES.watchHours;
+      const { job, cat, bowl, opens, why } = next, fills = job === "feed", hours = fills ? RULES.fillHours : opens ? TRAPS.setHours : cat ? RULES.checkHours : RULES.guardHours;
       worker.doing = {
         job,
         cat,
@@ -13667,7 +13755,7 @@ dialog .log {
         guards: fills ? null : bowl,
         fills: fills ? bowl : null,
         began: stepNow(),
-        until: steps + watchSteps * 6
+        until: steps + 3 * STEPS_PER_HOUR
       };
       sendTo(
         person,
@@ -13706,6 +13794,7 @@ dialog .log {
         portion: 1,
         feed: 0,
         watch: 0,
+        play: 0,
         guard: 0,
         trap: 0
       };
@@ -14063,6 +14152,7 @@ dialog .log {
       collectNews: () => news.splice(0),
       // cats someone has spent time with since the last call
       collectChecked: () => checked.splice(0),
+      collectPlayed: () => played.splice(0),
       // what the traps caught since the last call
       collectCaught: () => caught.splice(0),
       // everyone who is out on the street and could see something happen
@@ -16815,6 +16905,7 @@ dialog .log {
       stories.look(onlookers);
       animals.look(onlookers, stories.encounters, stories.nameOf);
       for (const { cat, eye } of program.collectChecked()) stories.checkedOn(cat, eye);
+      for (const { cat, eye, name } of program.collectPlayed()) stories.playedWith(cat, eye, name);
       tellNews();
       stepsOwed--;
       if (program.dismissed) return finish(CLOSING.dismissed);
@@ -16901,6 +16992,23 @@ dialog .log {
           layers,
           employee === chosen && open.name === "staff"
         );
+    for (const { person, doing } of program.staff)
+      if (doing?.play && doing.near && isOut(person)) drawToy(pen, person, doing.cat, layers);
+  }
+  function drawToy(pen, person, cat, layers) {
+    const from = positionOf(person), to = positionOf(cat), swing = frames * 0.25, x = to.x + Math.cos(swing) * 9, y = to.y - 6 + Math.sin(swing * 1.7) * 5;
+    pen.save();
+    pen.strokeStyle = throughLayers("#f4ead2", layers);
+    pen.lineWidth = 1.5;
+    pen.beginPath();
+    pen.moveTo(from.x, from.y);
+    pen.quadraticCurveTo((from.x + x) / 2, Math.min(from.y, y) - 14, x, y);
+    pen.stroke();
+    pen.fillStyle = throughLayers("#e8503f", layers);
+    pen.beginPath();
+    pen.ellipse(x, y, 5, 2.4, swing, 0, 7);
+    pen.fill();
+    pen.restore();
   }
   function showEmployee(employee) {
     viewed = null;

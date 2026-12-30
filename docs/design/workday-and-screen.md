@@ -42,7 +42,7 @@ The pictures are drawn between two steps, so that people and cats still move smo
 |---|---|---|
 | Walking | 300 px an hour | up to 900 px an hour |
 | Filling a bowl | 24 minutes | 15 minutes |
-| Checking on a cat | 1 hour | 30 minutes |
+| Checking on a cat | 1 hour | 30 minutes, later 5 (see below) |
 
 With these, the same person on the same 4 streets walks 3.2 hours a shift, fills 2 bowls, and checks on 8.3 cats a day. When they also trap on street 1002, they check on 3 to 4.
 The numbers are guesses. The extra walking is done in `src/colony.js`, with the simulator's own rule for going around things, so the simulator's copy is unchanged.
@@ -119,6 +119,30 @@ After seeing the new screen, Cho asked for every job to be optional and in any o
 - Someone new fills bowls, checks on cats, and guards the bowls. Trapping starts in the second list, because traps have to be placed first.
 - Someone with no jobs does nothing and is still paid. The list says so when it is empty.
 - When a job is taken away, the person finishes what they are doing. If it is trapping, they close the traps at once.
+
+**Short checks, and playing with cats (2026-12-30).** Cho said that a real person could check on a cat in about 5 minutes, and asked for playing with cats, depending on the temperament of both.
+
+- A check takes 5 minutes, and each cat is checked once a day (not again for 16 hours). A check teaches a sixth of what a half-hour check did.
+- After a check, or with nothing else to do, someone may play with a cat for 10 to 30 minutes. The chance grows with how much the person likes cats, how playful the cat is, and how tame it is toward that person. Someone who likes cats least never plays.
+- A cat plays only when it is awake, out, not nursing, not tired, and not busy. Nobody plays while a bowl they could fill is empty. The map shows a feather on a string.
+- Playing shows first how playful the cat is. The first time, and the fifth time with the same person, go into the cat's story.
+- All of these times, chances, and amounts are guesses until played.
+
+The same 10 streets (1001 to 1010) were played for a year before and after, in the main plan described below. The results are in `results/short-checks-2026-12-30.jsonl`, as averages with standard errors:
+
+| | Half-hour checks | 5-minute checks and playing | Difference |
+|---|---|---|---|
+| Checks, per shift | 8.1 ± 0.4 | 15.7 ± 1.1 | +7.6 ± 0.8 |
+| Times playing, per shift | 0 | 1.7 ± 0.2 | +1.7 ± 0.2 |
+| Facts learned, per cat | 3.0 ± 0.3 | 1.5 ± 0.2 | −1.5 ± 0.2 |
+| Confidence at the end | 84 ± 5 | 80 ± 5 | −4.4 ± 2.2 |
+| Money at the end | $902 ± 174 | $1,176 ± 234 | +$274 ± 110 |
+| Days that cost confidence for an empty bowl | 0.7 ± 0.3 | 1.1 ± 0.3 | +0.4 ± 0.2 |
+| Cats at the end | 48.8 ± 5.0 | 44.0 ± 5.4 | −4.8 ± 4.2 |
+| Cats starved | 6.9 ± 2.2 | 6.1 ± 1.4 | −0.8 ± 2.2 |
+| Trips to the vet | 12.2 ± 1.8 | 11.7 ± 1.9 | −0.5 ± 2.1 |
+
+Cats' traits now come out half as fast, because there are twice as many checks and each teaches a sixth. Confidence may be a little lower and money a little higher; both differences are only 2 to 2.5 standard errors on 10 streets, and the cause was not looked into. No clear change was seen in the number of cats, starving, or trips to the vet.
 
 ## What came of it (2026-12-30)
 

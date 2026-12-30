@@ -53,7 +53,11 @@ export const RULES = {
   nearness: 50,
   nearRange: 400,
   fillHours: 0.25, // time at a bowl
-  watchHours: 0.5, // time with a cat, or beside a bowl to keep raccoons off
+  checkHours: 5 / 60, // time to look a cat over
+  checkAgain: 16, // hours before anyone checks on the same cat again, so once a day
+  playHours: [1 / 6, 1 / 2], // how long someone plays with a cat, by how much they like cats
+  playRange: 300, // px, how far someone with nothing to do goes to play
+  guardHours: 0.5, // time beside a bowl to keep raccoons off, before looking for other work
   yourEye: 0.6, // how much you notice about cats, 0 to 1
 
   confidence: 50, // at the start; the game is lost at 0
@@ -164,7 +168,11 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   /** @type {Notice[]} */
   const news = []; // what the page has not collected yet
   /** @type {{ cat: Cat, eye: number }[]} */
-  const checked = []; // cats someone has just spent time with, not collected yet
+  const checked = []; // cats someone has just checked on, not collected yet
+  /** @type {{ cat: Cat, eye: number, name: string }[]} */
+  const played = []; // cats someone has just played with, not collected yet
+  // apart from the other random numbers, so that playing changes nothing else
+  const playRandom = colony.randomFrom(seed * 31 + people);
   /** @type {Map<number, number>} */
   const lastChecked = new Map(); // by cat id, the step it was last checked on
   const loans = createLoans(),
@@ -375,9 +383,15 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
         // cat gets a turn, without a walk across the map for each.
         const lastSeen = (/** @type {Cat} */ cat) => lastChecked.get(cat.id) ?? -1,
           away = (/** @type {Cat} */ cat) => Math.hypot(cat.x - here.x, cat.y - here.y),
+          rested = steps - RULES.checkAgain * colony.STEPS_PER_HOUR,
           free = colony
             .livingCats()
-            .filter(cat => colony.isAbout(cat) && !others.some(({ doing }) => doing?.cat === cat))
+            .filter(
+              cat =>
+                colony.isAbout(cat) &&
+                (!lastChecked.has(cat.id) || lastSeen(cat) < rested) &&
+                !others.some(({ doing }) => doing?.cat === cat),
+            )
             .sort((a, b) => lastSeen(a) - lastSeen(b)),
           due = free.slice(0, Math.ceil(free.length / 2)).sort((a, b) => away(a) - away(b));
         if (due.length) add([due[0].x, due[0].y], null, due[0]);
@@ -431,37 +445,103 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     };
   }
 
+  /** @param {Helper} worker */
+  const nameOf = worker => (worker === you ? 'you' : /** @type {Employee} */ (worker).name);
   // Counts the bowl someone has just filled, for the list of what they did.
   /** @param {Helper} worker */
   function noteBowl({ doing, today }) {
     if (!doing || !today) return;
     if (doing.fills && colony.lastFilled(doing.fills) >= doing.began) today.feed++;
   }
+  // Whether someone plays with a cat is up to both: how much the person would
+  // rather be with cats than with bowls, and how playful and tame the cat is.
+  // Nobody plays while a bowl they could fill stands empty.
+  /** @param {Helper} worker */
+  const joyOf = worker => (1 + worker.likes) / 2; // 0 to 1
+  /**
+   * @param {Helper} worker
+   * @param {Cat} cat
+   */
+  const wantToPlay = (worker, cat) =>
+    colony.canPlay(cat) &&
+    !(worker.jobs.includes('feed') && stock >= 1 && colony.bowlsToFill().length) &&
+    playRandom() < 2 * joyOf(worker) * colony.playsWith(cat, worker.person);
+  // Someone with nothing to do may go and play with the cat nearby that likes it most.
+  /** @param {Helper} worker */
+  function findPlaymate(worker) {
+    const here = colony.positionOf(worker.person),
+      others = you ? [...staff, you] : staff,
+      near = colony
+        .livingCats()
+        .filter(
+          cat =>
+            colony.canPlay(cat) &&
+            Math.hypot(cat.x - here.x, cat.y - here.y) < RULES.playRange &&
+            !others.some(({ doing }) => doing?.cat === cat),
+        )
+        .sort((a, b) => colony.playsWith(b, worker.person) - colony.playsWith(a, worker.person));
+    return near[0] && wantToPlay(worker, near[0]) ? near[0] : null;
+  }
+  /**
+   * @param {Helper} worker
+   * @param {Cat} cat
+   * @param {boolean} beside whether they are already with the cat
+   */
+  function play(worker, cat, beside) {
+    const { person } = worker,
+      [shortest, longest] = RULES.playHours,
+      hours = shortest + (longest - shortest) * joyOf(worker),
+      at = beside ? colony.placeToStand(colony.positionOf(person)) : colony.positionOf(cat);
+    worker.doing = {
+      job: 'watch',
+      cat,
+      play: true,
+      near: beside,
+      why: null,
+      opens: null,
+      guards: null,
+      fills: null,
+      began: colony.stepNow(),
+      until: steps + 3 * colony.STEPS_PER_HOUR,
+    };
+    colony.sendTo(person, Array.isArray(at) ? at : [at.x, at.y], hours * colony.STEPS_PER_HOUR);
+  }
   // Moves someone's work on by one step.
   /** @param {Helper} worker */
   function work(worker) {
-    const { person, doing } = worker,
-      watchSteps = RULES.watchHours * colony.STEPS_PER_HOUR;
+    const { person, doing } = worker;
     if (doing?.cat) {
-      const gone = !colony.isAbout(doing.cat);
-      if (gone || steps > doing.until) {
-        lastChecked.set(doing.cat.id, steps); // not again right away
+      const { cat } = doing;
+      if (!colony.isAbout(cat) || steps > doing.until) {
+        // not again right away, but in 2 hours
+        if (!doing.play)
+          lastChecked.set(cat.id, steps - (RULES.checkAgain - 2) * colony.STEPS_PER_HOUR);
         worker.doing = null;
       } else if (colony.isOnTheWay(person)) {
         if (doing.near) return;
-        const at = colony.positionOf(doing.cat),
+        const at = colony.positionOf(cat),
           me = colony.positionOf(person);
         // close enough to see it: stop here rather than walk into it, but never in the road
         doing.near = Math.hypot(at.x - me.x, at.y - me.y) < 40;
         const [x, y] = doing.near ? colony.placeToStand(me) : [at.x, at.y];
         [person.route[0][0], person.route[0][1]] = [x, y];
         return;
-      } else if (colony.isFree(person)) {
-        lastChecked.set(doing.cat.id, steps);
-        checked.push({ cat: doing.cat, eye: worker.eye });
-        if (worker.today) worker.today.watch++;
+      } else if (!colony.isFree(person)) {
+        if (!doing.play || colony.keepPlaying(cat)) return;
+        colony.standStill(person, 0); // the cat has had enough
         worker.doing = null;
-      } else return;
+      } else {
+        worker.doing = null;
+        if (doing.play) {
+          played.push({ cat, eye: worker.eye, name: nameOf(worker) });
+          if (worker.today) worker.today.play++;
+        } else {
+          lastChecked.set(cat.id, steps);
+          checked.push({ cat, eye: worker.eye });
+          if (worker.today) worker.today.watch++;
+          if (wantToPlay(worker, cat)) return play(worker, cat, true);
+        }
+      }
     } else if (!colony.isFree(person)) return;
     if (doing?.opens) {
       traps.open(doing.opens, colony.today());
@@ -469,16 +549,24 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       worker.minding = true;
     }
     noteBowl(worker);
-    if (doing?.job === 'guard' && worker.today) worker.today.guard += RULES.watchHours;
+    if (doing?.job === 'guard' && worker.today) worker.today.guard += RULES.guardHours;
     worker.doing = null;
     const next = chooseJob(worker);
     if (!next) {
+      const playmate = findPlaymate(worker);
+      if (playmate) return play(worker, playmate, false);
       const here = colony.placeToStand(colony.positionOf(person));
-      return colony.sendTo(person, here, watchSteps / 2);
+      return colony.sendTo(person, here, colony.STEPS_PER_HOUR / 4);
     }
     const { job, cat, bowl, opens, why } = next,
       fills = job === 'feed',
-      hours = fills ? RULES.fillHours : opens ? TRAPS.setHours : RULES.watchHours;
+      hours = fills
+        ? RULES.fillHours
+        : opens
+          ? TRAPS.setHours
+          : cat
+            ? RULES.checkHours
+            : RULES.guardHours;
     worker.doing = {
       job,
       cat,
@@ -488,7 +576,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       guards: fills ? null : bowl,
       fills: fills ? bowl : null,
       began: colony.stepNow(),
-      until: steps + watchSteps * 6,
+      until: steps + 3 * colony.STEPS_PER_HOUR,
     };
     colony.sendTo(
       person,
@@ -537,6 +625,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       portion: 1,
       feed: 0,
       watch: 0,
+      play: 0,
       guard: 0,
       trap: 0,
     };
@@ -962,6 +1051,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     collectNews: () => news.splice(0),
     // cats someone has spent time with since the last call
     collectChecked: () => checked.splice(0),
+    collectPlayed: () => played.splice(0),
     // what the traps caught since the last call
     collectCaught: () => caught.splice(0),
     // everyone who is out on the street and could see something happen
