@@ -1,28 +1,29 @@
 # Staff, interviews, getting to know cats, and city oversight
 
-Status: waiting for Cho's answers. Nothing here is built. Written 2026-12-30 with AI help, after
+Status: built 2026-12-30, after Cho said go. See "What came of it" at the end. Written with AI help, after
 Cho played step 2. It changes sections 4 to 6 of `first-playable-version.md`.
 
 ## In short
 
-- You are the **director**. You can hire several people, each for a one-time cost and a daily wage.
-- Every staff member has a **list of jobs in an order you set**. They work down it each day.
+- You are the **director**. You can hire several people, for a one-time cost and an hourly wage, and set their hours.
+- Every staff member has a **list of jobs in an order you set**. The order counts most, but liking and nearness count too.
 - **One interview tells you about the whole person**, but how sure you can be varies.
+- **Food comes from a storeroom you stock.** You say how much each cat should get, and staff come more or less close to it.
+- **Raccoons and other wild animals steal** from the bowls at night. Someone on a night shift can guard them.
 - **The game no longer pauses when you are free.** A note in the corner tells you, and noticing it is up to you.
-- **You get to know cats over time**, with some luck, and faster for the cats you follow.
+- **A cat's story holds only what somebody saw.** You can follow one cat at a time.
 - **Low confidence brings the city to your door,** and its emergency money comes with strings.
-- Seasons become **14 days**, so a year is 56.
-- Hiring moves to an **office**, the caretaker's house on the map.
+- Seasons are **14 days**, so a year is 56. Hiring happens at the **office**, the house on the map.
 
 The simulator needs no changes. Every price, chance and wage below is a guess, to be tuned by playing.
 
 ## Terms
 
-- **Staff member**: someone you pay by the day.
+- **Staff member**: someone you pay by the hour.
 - **Job**: work a staff member does, such as filling the bowls.
 - **Task**: something you do in person. One at a time, as now.
 - **Applicant**: someone who would like to work for you.
-- **Follow**: mark a cat to keep an eye on. Optional, for any number of cats.
+- **Follow**: mark a cat to keep an eye on. Optional, for one cat at a time.
 - **±**: standard error over 3 streets, paired by street. Three is a small sample, so read these as rough guides.
 
 ## Decided by Cho (2026-12-30)
@@ -31,7 +32,12 @@ The simulator needs no changes. Every price, chance and wage below is a guess, t
 |---|---|
 | Season length | 14 days |
 | Who works for you | Staff who do various jobs, not one caretaker per plot. You set the order of their jobs |
-| What staff cost | A one-time cost and a daily wage |
+| What staff cost | A one-time cost and an hourly wage. You set each person's hours. Night hours cost 20 to 25% more, and overtime costs extra |
+| How they pick a job | Mostly your order, but also how much they like the job and how close it is |
+| Money | Two people should leave you just a bit short in the first year |
+| Food | A storeroom, and a target per cat that staff meet more or less well |
+| Raiders | Animals that steal food are another opponent |
+| Cats' stories | They go on, but you only learn what somebody saw. You follow one cat at most |
 | What only you can do | Leadership: interviews, neighbors, fundraising, dealing with the city, setting direction |
 | Can you do staff jobs? | Yes, but it should soon be a poor use of your time |
 | What a second feeder adds | Mostly cover for missed days, not twice the food |
@@ -44,7 +50,8 @@ The simulator needs no changes. Every price, chance and wage below is a guess, t
 ## What the test runs showed
 
 One year of 14-day seasons on 3 suburban streets (seeds 1002 to 1004), with no trapping. The feeder turned up on
-75% of dry days, and less often in rain. Script and results: `tools/staff-check.mjs`, `results/staff-check-2026-12-30.jsonl`.
+75% of dry days, and less often in rain. These runs came before staff were built. The script is in
+the history, at commit `5db9315`; results are in `results/staff-check-2026-12-30.jsonl`. Food was then $1 for 100 of the simulator's energy points.
 
 | Average for the year | One feeder | A second fills in on missed days | Both feed every day |
 |---|---|---|---|
@@ -65,54 +72,56 @@ talking a neighbor out of a complaint, and clearing away bodies near the bowls.
 
 ## 1. How do staff decide what to do?
 
-**Recommended: two jobs a day each, down their own list.** Every morning each person takes the first job on their list that
-nobody has taken, and at midday the next one.
+Each time someone finishes something, every job they could do next gets a score, and they take the highest.
 
-> Gloria's list is *feed, watch cats*. Amir's is *feed, watch cats* too. On a normal day Gloria feeds, so Amir watches cats
-> and Gloria joins him in the afternoon. If Gloria does not turn up, Amir feeds.
+| What counts | Points |
+|---|---|
+| Your order: first, second, third | 100, 60, 35 |
+| How much they like the job | −15 to +15 |
+| How close it is | +50 right beside it, down to 0 from 400 px away (the map is 1,000 px wide) |
 
-So cover for missed days comes from the order you set, with no extra rule.
-
-*Another option:* jobs by the hour, as in RimWorld. It is richer, but a day lasts 7 seconds at 3x, too short to follow it.
-
-**Jobs, and when they arrive:**
+> Amir's list is *check on cats*, *fill the bowls*. The next cat to check on is across the street: 100. He is standing
+> beside an empty bowl: 60 + 50 = 110. So he fills it first, and the office says "Filling a bowl, because it was close by."
 
 | Job | What it does | When |
 |---|---|---|
-| Feed | Fills the bowls once | Now |
-| Watch cats | You learn about cats faster (section 4) | Now |
-| Clean up | Clears bodies and mess before neighbors see them | Step 3 |
-| Set traps | Sets them where you have marked. You choose the places | Step 3 |
-| Take cats to the vet | Looks for sick cats, not only those met at the bowls | Step 4 |
+| Fill the bowls | Fills each bowl once a day, whoever gets there first | Now |
+| Check on cats | An hour with the cat nobody has looked at for longest | Now |
+| Guard the bowls | At night, stays by a bowl that still has food in it | Now |
+| Clean up; set traps | As before | Step 3 |
+| Take cats to the vet | As before | Step 4 |
 
-With only two jobs at first, a third person adds little. That is expected until step 3.
+So a second person covers for missed days without any extra rule. The bowls are still empty, so they fill them.
 
-**In the simulator,** its one caretaker is whoever is feeding that day. The others walk their own rounds beside them, as
-your own feeding round already does.
+## 2. Hours, pay, food and money
 
-## 2. What do staff cost?
+**Hours and pay**
 
-**Recommended: $50 to hire and $5 a day,** with a grant of $400 at the start of summer, fall and winter, and $150 per fundraiser.
+| | In the game | In real life |
+|---|---|---|
+| Wage | $15 an hour | An Atlanta program advertised a [community cat field coordinator](https://www.workforgood.org/job/595262/community-cat-field-coordinator/) from $15 an hour |
+| Hours | 9 to 5, until you change them. 1 to 12 hours, at any time of day | Best Friends in Utah advertised a [coordinator](https://bestfriends.org/careers/job-posting/community-cat-program-coordinator-utah-jr100564) for weekdays, 9 to 5 |
+| Night, 10 pm to 6 am | 20% more | Shift premiums are usually [5 to 15%](https://shrm.org/topics-tools/news/benefits-compensation/shift-differential-pay-practices) (a 2008 survey of 222 organizations; it adds that many pay more for overnight work). US federal hourly workers get [10%](https://www.opm.gov/policy-data-oversight/pay-leave/pay-administration/fact-sheets/night-shift-differential-for-federal-wage-system-employees/) overnight |
+| Overtime | 50% more after 8 hours in a day | Federal law: 50% more after 40 hours in a week. [California](https://shrm.org/topics-tools/employment-law-compliance/californias-overtime-rules-may-supersede-federal-law) also counts hours after the 8th in a day |
 
-| A year (56 days) | One person | Two people | Three people |
-|---|---|---|---|
-| Hiring | $50 | $100 | $150 |
-| Wages, from day 2 | $275 | $550 | $825 |
-| Food, from the runs above | $1,245 | $1,683 | $1,683 |
-| **Cost** | **$1,570** | **$2,333** | **$2,658** |
-| Start, grants and donations | $1,868 | $1,868 | $1,868 |
-| **Left without a fundraiser** | **+$298** | **−$465** | **−$790** |
-| Fundraisers to break even | 0 | about 3 (9 days) | about 5 or 6 (16 to 18 days) |
+- 20% is the low end of Cho's 20 to 25%, and already generous.
+- Overtime goes by the day because a game day is short and there are no days off yet. Real staff would not work 7 days a week.
+- Someone who does not turn up is not paid. Someone you cannot pay stays home until you can, and quits after 3 days.
 
-Income is $500 at the start, 3 grants of $400, and donations of $3 a day at 60 confidence. Trips to the vet stay free until step 4.
+**Food**
 
-- **One person is safe but patchy.** Two are steady, and cost you 9 days of fundraising. That is the trade.
-- **Today's income would not work.** At $170 a grant and $80 a fundraiser, two people would need about 14 fundraisers.
-- **If you cannot pay,** that day's wage goes unpaid and the person does not come the next day. After 3 unpaid days they quit.
-- **Letting someone go** is free and takes effect at once.
+- A bag is 20 lb, costs $60 and comes the next morning. The storeroom starts with one, about 6 days' worth. $3 a pound is a guess, on the high side so that food matters beside wages.
+- You ask for an amount per cat, 1.5 oz a day to begin with. The simulator's normal is about 1.3 oz (38 g), from the feeders in Gunther et al. 2016.
+- What goes into the bowls is that, times the cats staff have counted in the last 7 working days, times the person: up to 30% more or less by how generous they are, and up to
+  30% more or less each day for someone who notices nothing, less for someone who notices a lot.
+- Bowls hold only so much. Food left over at night is there for raccoons.
 
-*Another option:* wages that depend on the person, so good people cost more. Realistic, but it would give away the
-truth the interview is meant to uncover. Better kept for later.
+**Raiders.** The simulator already sends raccoons, opossums and skunks to the bowls, but they eat almost nothing: 0.6 oz a night for a raccoon. A real one needs about
+[476 kcal a day](https://qrg.northwestern.edu/projects/MarsSim/SimHTML/organisms/raccoon.html), some 4.5 oz of dry food, so the game makes them eat 7 times as much. They run home when a person
+comes within 120 px, which is a guess.
+
+**Money.** All sums are larger than before, because $15 an hour is a wage people recognize. You start with $3,000, the city pays $2,300 at 60 confidence at the start of summer, fall and winter,
+donations bring $15 a day at 60 confidence, a fundraiser brings $600, and hiring costs $200.
 
 ## 3. What does an interview tell you?
 
@@ -122,8 +131,9 @@ truth the interview is meant to uncover. Better kept for later.
 |---|---|---|
 | Missed days | "Misses 1 to 2 days in 10" | "Misses 0 to 5 days in 10" |
 | Rain | "Stays home in heavy rain 2 or 3 days in 10" | "Hard to say about rain" |
-| Food | "Puts out about as much food as you would" | "Puts out anything from less to a lot more" |
+| Food | "Puts out up to 10% more food than you ask for" | "Puts out anything from less to a lot more" |
 | Eye for cats (new) | "Notices everything" | "Hard to say" |
+| Favorite work (new) | "Would rather fill bowls" | "Hard to say" |
 
 Each trait gets its own luck: narrow, medium or wide, with equal chance. Someone may be an open book about rain and a mystery about
 missed days, so you may turn down a person because you are unsure and not because they are bad.
@@ -137,48 +147,44 @@ missed days, so you may turn down a person because you are unsure and not becaus
 
 ## 4. How do you get to know a cat?
 
-Today a line such as "Wins fights" appears once a cat has done the same kind of thing often enough, whether or not anyone was watching.
+**A cat's story goes on whether or not anyone is watching. You only read what somebody knows.**
 
-**Recommended: each day there is a chance to notice one new thing about each cat.**
+| Who was there | What you read |
+|---|---|
+| You follow the cat | Everything |
+| Staff within 160 px | Usually everything: 40% of the time for someone who notices nothing, always for someone who notices everything |
+| Nobody, but it was loud | 30% of the time, "Could be heard in a noisy fight." |
+| Nobody, but it left a mark | "Came back limping." |
+| Nobody, and no mark | Nothing |
 
-| | Chance a day | One new thing about every |
-|---|---|---|
-| Every cat | 3% | 33 days |
-| A cat you follow | plus 20%, shared among all the cats you follow | 4 days if you follow one, 13 if you follow four |
-| Staff watching cats | plus 5% for every cat, more or less with their eye for cats | 13 days |
+Arrivals, births, departures and deaths are always known.
 
-- **Sharing the 20% is the limit on following.** You can follow everyone, but then it does almost nothing.
-- **What you notice is true.** It comes from the cat's hidden traits, in plain words: "Keeps away from people", "A good hunter",
-  "Starts fights over food". There are about 6 things to learn about each cat, in random order.
-- **The life story does not change.** Events are still recorded as they happen.
-- **"You don't know much about this cat yet"** goes away with the first thing you notice. Then the page says how much is left: "2 of 6 things known".
-- **It should matter.** From step 3, knowing a cat tells you which ones are wary of traps or friendly enough to be adopted.
-- **Research** could later raise these chances.
+**What a cat is like** is 6 things, such as "Keeps away from people". They are true, and come in random order as attention adds up: about every 4 days for the cat you follow,
+and after 1 to 4 visits by staff, depending on their eye for cats. An event someone saw counts for a fifth of a thing. There is no separate roll of the dice. Research could speed this up later.
 
 ## 5. Where does it all go on the screen?
 
 - **The office** is the caretaker's house. Click it, or a button with the same name, to see staff, their job lists and applicants. A
   badge shows how many people are waiting. The button is there because nothing else tells a new player that the house can be clicked.
-- **The Program tab** keeps what you are doing, what you could do next, money in and out per day, and what the city noticed.
+- **The Program tab** keeps what you are doing, what you could do next, food, yesterday's money, and what the city noticed.
 - **Corner notes** appear at the bottom left of the map for about 8 seconds: "You finished interviewing Gloria." Clicking one opens
   the right place. **"You are free"** stays until you start something.
 - **What still pauses the game:** you (the space bar), the opening, and the end. The ultimatum in step 4 should pause too.
 
-The word "Caretaker" on the map is drawn by the simulator, so the game would put its own "Office" sign over it.
+The word "Caretaker" on the map is drawn by the simulator, so the game puts its own "Office" sign over it.
 
 ## 6. What does your own time go to?
 
 | Yours only | Anyone's |
 |---|---|
-| Interviews, fundraising, asking the city for money | Filling the bowls, watching cats |
+| Interviews, fundraising, dealing with the city, ordering food | Filling the bowls, checking on cats, guarding |
 | From step 3: talking to neighbors, choosing where traps and bowls go | From step 3: cleaning up, setting traps |
 
-Filling the bowls yourself takes your whole day. For a staff member it is half a day at $5, so $2.50. That makes it an emergency measure
-soon after the start.
+Filling the bowls yourself takes your whole day. A fundraiser brings $200 a day, so your day is worth more than the $120 a full day of staff costs.
 
 ## 7. What does low confidence do?
 
-**The problem** (raised by Cho): asking the city for $100 on day 1 is nearly free. It costs 10 confidence, which lowers donations by
+**The problem** (raised by Cho, about the step 2 prices): asking the city for $100 on day 1 is nearly free. It costs 10 confidence, which lowers donations by
 $20 over a 40-day year and the 3 later grants by $30 in all. You are $50 better off and 10 points lower at the end, and nothing else happens.
 
 **Recommended: oversight that mostly costs your time.**
@@ -197,24 +203,27 @@ $20 over a 40-day year and the 3 later grants by $30 in all. You are $50 better 
 
 *Another option:* a loan, taken back from later grants. Simpler, but it only moves money around and does not make you feel watched.
 
-## Build order
+## What came of it (2026-12-30)
 
-One pull request before step 3, in this order, so that each part can be tried alone:
+All of it is built, in PR 2. One year each on 4 streets (seeds 1001 to 1004), by script: `tools/play-check.mjs`, results in
+`results/staff-play-2026-12-30.jsonl`. The script hires the first two applicants on day 1 without an interview, keeps the storeroom filled,
+and runs a fundraiser when money is under $600.
 
-1. 14-day seasons, no pausing, corner notes, and dismissing applicants
-2. Staff with wages and job lists, and the office
-3. Interviews with ranges
-4. Getting to know cats
-5. The inspector, and strings on emergency money
+| Two people, 9 to 5 | Seed 1001 | 1002 | 1003 | 1004 | Average ± standard error |
+|---|---|---|---|---|---|
+| Money at the end, without what fundraisers brought | −$2,332 | −$1,665 | −$346 | +$721 | **−$905 ± 681** |
+| Fundraisers it ran | 5 | 3 | 2 | 1 | 2.8 |
+| Days the two came, of 110 | 101 | 91 | 86 | 75 | 88 |
+| Cats at year's end | 35 | 83 | 63 | 60 | 60 |
+| Days with empty bowls | 1 | 0 | 0 | 2 | 0.8 |
+| Food put out | 191 lb | 224 lb | 186 lb | 189 lb | 198 lb |
+| Of that, stolen | 19 lb | 6 lb | 18 lb | 15 lb | 15 lb |
 
-**Checks:** the same choices still give the same game; doing nothing still gets you dismissed; two staff who both put feeding
-first never leave the bowls empty while either turns up; an interview's range always contains the truth; money over a year matches the table in section 2 to
-within the spread between streets.
+- **Two people leave you about $900 short**, or 1 or 2 fundraisers. The more reliable they are, the more they cost: from $721 left over to $2,332 short.
+- **Wages are the big cost,** about $10,500 against $630 for food. If food should matter more, its price has to go up.
+- **Raiders take about 7% of the food.** That is mild for an adversary. With the second person on nights guarding (3 streets), they took 7 lb instead of 13. That saves about $20 a year and costs
+  20% more in wages, so guarding is not worth it yet.
+- **Doing nothing** gets you dismissed on day 14 (2 streets).
+- **Someone jumps their order** for a closer or nicer job in about 2% of the jobs they take. It is rare because most jobs are far away.
 
-## Questions for Cho
-
-1. **Two jobs a day down a list** (section 1): is that the kind of priority order you meant?
-2. **Ranges that are always true** (section 3), or should an interview sometimes mislead you?
-3. **Sharing your attention among the cats you follow** (section 4): does that feel right as the limit?
-
-Everything else follows the recommendations unless you say otherwise.
+Every number is a guess until played, apart from those with a source.

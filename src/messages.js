@@ -16,7 +16,7 @@ export const OPENING = {
   paragraphs: [
     'For years, someone on this street put food out for the neighborhood cats. Yesterday they moved away.',
     'The bowls are empty. 36 cats are still coming to them.',
-    'The city has asked you to run the cat program. Three people would take over the feeding. You can talk to them, or fill the bowls yourself, but you can only do one thing at a time.',
+    'The city has asked you to run the cat program. Three people would like to work for you. You can talk to them at the office, or fill the bowls yourself, but you can only do one thing at a time.',
   ],
   begin: 'Look around',
 };
@@ -114,51 +114,58 @@ export const again = (other, count, won) =>
 
 // Events the simulator describes. The simulator's own words are used, with
 // its cat names swapped for ours, unless a line here replaces them.
-// big: worth keeping in a life story. news: told even if you do not follow
-// the cat.
+// A cat's story only holds what someone saw: you, if you follow the cat, or
+// staff who were nearby. If nobody saw it, it may have been heard (`noisy`),
+// and it may have left a mark that is found later (`trace`).
+const NOISY = 'Could be heard in a noisy fight.';
+const SCRATCHED = 'Turned up with fresh scratches.';
 /** @type {Record<string, EventRule>} */
 export const EVENTS = {
-  kit: { big: true, news: true },
-  lostkits: { big: true },
-  foster: { big: true },
-  infant: { big: true },
-  wean: { big: true, text: () => `Left the nest for the first time.` },
-  movenest: { big: true },
-  defend: { big: true },
-  trapped: { big: true },
-  trapnurse: { big: true },
-  tnr: { big: true },
-  vetback: { big: true },
-  carhurt: { big: true },
-  carx: { big: true },
-  dodge: { big: true },
-  raccoon: { big: true, text: () => 'Fought a raccoon at the bowl and lost.' },
-  dog: { big: true },
-  coyx: { big: true },
-  foxoff: { big: true },
-  foxesc: { big: true },
-  raptor: { big: true },
-  refuge: { big: true },
-  ratbite: { big: true, text: () => 'Bitten by a rat.' },
-  skunk: { big: true, text: () => 'Got sprayed by a skunk.' },
-  uri: { big: true },
-  uriok: { big: true },
-  abscess: { big: true },
-  felv: { big: true, text: () => 'Caught feline leukemia.' },
-  fiv: { big: true, text: () => 'Caught feline immunodeficiency virus (FIV) from a bite.' },
-  starve: {
-    big: true,
-    text: who => `Went so long without food that ${who.she} began to waste away.`,
+  kit: { news: true, known: true },
+  lostkits: { known: true },
+  tnr: { known: true },
+  vetback: { known: true },
+  foster: {},
+  infant: {},
+  wean: { text: () => `Left the nest for the first time.` },
+  movenest: {},
+  defend: { noisy: NOISY },
+  trapped: { known: true },
+  trapnurse: { known: true },
+  carhurt: { trace: () => 'Came back limping.' },
+  carx: {},
+  dodge: {},
+  raccoon: {
+    text: () => 'Fought a raccoon at the bowl and lost.',
+    noisy: NOISY,
+    trace: () => 'Turned up with bite marks.',
   },
-  recover: { big: true, text: () => 'Ate enough to get some strength back.' },
-  move: { big: true, text: () => 'Kept going hungry and moved closer to the bowls.' },
-  pushed: { big: true },
-  fl: { big: true, versus: 'lost' },
-  fw: { big: true, versus: 'won' },
-  tomloss: { big: true, versus: 'lost' },
-  tomwin: { big: true, versus: 'won' },
-  ally: { big: true },
-  ganged: { big: true },
+  dog: { trace: () => 'Turned up with bite marks.' },
+  coyx: {},
+  foxoff: {},
+  foxesc: {},
+  raptor: {},
+  refuge: {},
+  ratbite: { text: () => 'Bitten by a rat.', trace: () => 'Turned up with a small bite.' },
+  skunk: { text: () => 'Got sprayed by a skunk.', trace: () => 'Came back smelling of skunk.' },
+  uri: { trace: () => 'Has started sneezing.' },
+  uriok: {},
+  abscess: { trace: who => `Has a swollen wound. Nobody saw how ${who.she} got it.` },
+  felv: { text: () => 'Caught feline leukemia.' },
+  fiv: { text: () => 'Caught feline immunodeficiency virus (FIV) from a bite.' },
+  starve: {
+    text: who => `Went so long without food that ${who.she} began to waste away.`,
+    trace: () => 'Looks hungry.',
+  },
+  recover: { text: () => 'Ate enough to get some strength back.' },
+  move: { text: () => 'Kept going hungry and moved closer to the bowls.' },
+  pushed: {},
+  fl: { versus: 'lost', noisy: NOISY, trace: () => SCRATCHED },
+  fw: { versus: 'won', noisy: NOISY },
+  tomloss: { versus: 'lost', noisy: NOISY, trace: () => SCRATCHED },
+  tomwin: { versus: 'won', noisy: NOISY },
+  ally: {},
+  ganged: { noisy: NOISY, trace: () => SCRATCHED },
 };
 // the simulator's words, in ours: "over a queen" is over a female in heat
 /**
@@ -171,80 +178,109 @@ export const plainWords = (text, who) =>
     .replace(/\bits\b/g, who.hers)
     .replace(/\bit\b/g, who.her);
 
-// What you come to think of a cat, from what you have seen it do. Each needs
-// to have happened at least `times` times. Nothing here reads a cat's traits.
-export const IMPRESSIONS = [
-  { events: ['took'], times: 3, text: 'Often pushes others off the food' },
-  { events: ['backed'], times: 3, text: 'Usually gives way at the bowl' },
-  { events: ['fw', 'tomwin'], times: 3, text: 'Wins fights' },
-  { events: ['fl', 'tomloss'], times: 3, text: 'Keeps losing fights' },
-  { events: ['defend'], times: 3, text: 'Fierce about her kittens' },
-  { events: ['ally'], times: 2, text: 'Stands up to bullies with others' },
-  { events: ['groom', 'groomed'], times: 4, text: 'Grooms and is groomed by others' },
-  { events: ['pile'], times: 4, text: 'Likes to sleep beside others' },
-  { events: ['play', 'flop'], times: 4, text: 'Playful' },
-  { events: ['carry'], times: 2, text: 'Brings food home for the kittens' },
-  { events: ['leftkill'], times: 2, text: 'Hunts even when full' },
-  { events: ['cross', 'nearmiss', 'dodge'], times: 6, text: 'Crosses the road a lot' },
-];
-export const NO_IMPRESSION = "You don't know much about this cat yet.";
+// What there is to find out about a cat: for each thing, what you would say of
+// a cat with little of it, some of it, and a lot of it. True, but never a number.
+/** @type {Record<Fact, [string, string, string]>} */
+export const FACTS = {
+  people: ['Keeps away from people', 'Puts up with people', 'Likes people'],
+  caution: ['Walks into anything', 'Takes some care', 'Very careful'],
+  company: ['Prefers to be alone', 'Gets on with some cats', 'Likes the company of other cats'],
+  temper: ['Backs down from fights', 'Fights if pushed', 'Quick to start a fight'],
+  play: ['Not very playful', 'Plays now and then', 'Very playful'],
+  senses: ['Misses a lot of what goes on', 'Hears and sees well', 'Notices the slightest sound'],
+};
+/**
+ * @param {Fact} fact
+ * @param {number} value 0 to 1
+ */
+export const describeFact = (fact, value) => FACTS[fact][Math.min(2, Math.floor(value * 3))];
+export const NOTHING_KNOWN =
+  "You don't know much about this cat yet. Follow it, or have someone check on the cats.";
+/**
+ * @param {number} known
+ * @param {number} all
+ */
+export const howMuchKnown = (known, all) => `${known} of ${all} things known.`;
 
 // ---------- the program: people, money and the city ----------
 /** @type {Trait[]} */
-export const TRAITS = ['reliability', 'hardiness', 'generosity'];
-// What candidates say of themselves, true or not.
+export const TRAITS = ['missed', 'rain', 'food', 'eye', 'likes'];
+/** @type {Trait[]} */
+export const CLAIMED = ['missed', 'rain', 'food', 'eye'];
+// What applicants say of themselves, true or not.
+/** @type {Record<Trait, string>} */
 export const CLAIMS = {
-  reliability: '“I never miss a day.”',
-  hardiness: '“A bit of rain won’t stop me.”',
-  generosity: '“I know how much cats need.”',
+  missed: '“I never miss a day.”',
+  rain: '“A bit of rain won’t stop me.”',
+  food: '“I know how much cats need.”',
+  eye: '“I notice everything about cats.”',
+  likes: '',
 };
-// What the player can ask in an interview. Each interview asks one.
-export const QUESTIONS = {
-  reliability: 'missed days',
-  hardiness: 'rain',
-  generosity: 'food',
-};
-// The truth about one trait, in days out of 10 or in food. `rainKeepsHome` is
-// the share of very wet days someone who hates rain stays home.
+// What the interviews have shown about one trait. The range is rounded
+// outward, so what is said always holds the truth.
 /**
  * @param {Trait} trait
- * @param {CaretakerTraits} traits
- * @param {number} rainKeepsHome
+ * @param {Span} range missed and rain in days out of 10, food in percent
  */
-export function answer(trait, traits, rainKeepsHome) {
-  if (trait === 'reliability') {
-    const missed = Math.round((1 - traits.reliability) * 10);
-    return missed
-      ? `Misses about ${missed} ${missed === 1 ? 'day' : 'days'} in 10, even when it is dry.`
-      : 'Hardly ever misses a dry day.';
+export function describeTrait(trait, [low, high]) {
+  if (trait === 'missed' || trait === 'rain') {
+    const least = Math.floor(low),
+      most = Math.ceil(high),
+      most10 = trait === 'missed' ? 5 : 6;
+    if (least === 0 && most >= most10)
+      return trait === 'missed'
+        ? 'Hard to say how often they miss a day.'
+        : 'Hard to say how they feel about rain.';
+    const days = `${least === most ? most : `${least} to ${most}`} ${most === 1 && least ? 'day' : 'days'}`;
+    return trait === 'missed'
+      ? `Misses ${days} in 10 when it is dry.`
+      : `In heavy rain, stays home ${days} in 10 on top of that.`;
   }
-  if (trait === 'hardiness') {
-    const stays = Math.round(rainKeepsHome * (1 - traits.hardiness) * 10);
-    return stays
-      ? `In heavy rain, stays home about ${stays} ${stays === 1 ? 'day' : 'days'} in 10 on top of that.`
-      : 'Goes out in any weather.';
+  if (trait === 'food') {
+    const least = Math.floor(low / 10) * 10,
+      most = Math.ceil(high / 10) * 10;
+    if (least <= -30 && most >= 30) return 'Hard to say how much food they put out.';
+    const one = (/** @type {number} */ percent) =>
+      percent ? `${Math.abs(percent)}% ${percent < 0 ? 'less' : 'more'}` : 'as much';
+    if (least < 0 && most > 0)
+      return `Puts out between ${one(least)} and ${one(most)} food than you ask for.`;
+    if (!least) return `Puts out up to ${one(most)} food than you ask for.`;
+    if (!most) return `Puts out up to ${one(least)} food than you ask for.`;
+    return `Puts out ${Math.min(Math.abs(least), Math.abs(most))} to ${one(least < 0 ? least : most)} food than you ask for.`;
   }
-  const percent = Math.round(traits.generosity * 10 - 10) * 10;
-  if (!percent) return 'Puts out about as much food as you would.';
-  return percent > 0
-    ? `Puts out about ${percent}% more food than you would, which costs more.`
-    : `Puts out about ${-percent}% less food than you would, which costs less.`;
+  if (trait === 'eye') {
+    const [from, to] = [low, high].map(eye => Math.min(2, Math.floor(eye * 3)));
+    if (from === to)
+      return ['Misses a lot about cats.', 'Notices a fair amount.', 'Notices nearly everything.'][
+        from
+      ];
+    if (to - from === 2) return 'Hard to say how much they notice.';
+    return from ? 'Notices a fair amount, or more.' : 'Notices a fair amount, or less.';
+  }
+  if (low > 0) return 'Would rather check on cats than fill bowls.';
+  if (high < 0) return 'Would rather fill bowls than check on cats.';
+  return 'Hard to say which work they like best.';
 }
 export const PROGRAM = {
-  /** @param {string} name */
-  hired: name => `${name} is the new caretaker and starts tomorrow morning.`,
+  /**
+   * @param {string} name
+   * @param {number} day
+   */
+  hired: (name, day) => `${name} works for you from day ${day}.`,
   /** @param {string} name */
   letGo: name => `You let ${name} go.`,
   /** @param {string} name */
   missed: name => `${name} did not come today.`,
   /** @param {string} name */
-  newCandidate: name => `${name} would like to be the caretaker.`,
-  /**
-   * @param {string} name
-   * @param {string} truth
-   */
-  interviewed: (name, truth) => `You talked with ${name}. ${truth}`,
-  fed: 'You filled the bowls.',
+  unpaid: name => `There was no money to pay ${name} today.`,
+  /** @param {string} name */
+  quit: name => `${name} has not been paid for days and has quit.`,
+  /** @param {string} name */
+  newApplicant: name => `${name} would like to work for you.`,
+  /** @param {string} name */
+  interviewed: name => `You finished interviewing ${name}.`,
+  fed: 'You finished filling the bowls.',
+  watched: 'You spent the day checking on cats.',
   /**
    * @param {number} amount
    * @param {boolean} soon
@@ -253,29 +289,83 @@ export const PROGRAM = {
     `The fundraiser brought in $${amount}.${soon ? ' People gave less so soon after the last one.' : ''}`,
   /** @param {number} amount */
   grant: amount => `The city paid its grant for the season: $${amount}.`,
-  broke: 'The money has run out, and with it the food.',
+  outOfFood: 'The storeroom is out of food.',
+  /** @param {number} days */
+  lowFood: days =>
+    `Food is running low: ${days < 1 ? 'not enough for tomorrow' : `about ${days} ${days === 1 ? 'day' : 'days'} left`}.`,
+  /** @param {number} bags */
+  delivered: bags => `${bags === 1 ? 'A bag' : `${bags} bags`} of food arrived.`,
   /** @param {string} reason */
   worried: reason => `The council is losing patience with you. Latest trouble: ${reason}.`,
+  /** @param {number} day */
+  inspectorComing: day => `The city is sending an inspector on day ${day}.`,
+  inspectorHere: 'The inspector is here today, waiting for you to show them round.',
+  inspectorIgnored: 'The inspector left. Nobody had time for them.',
+  inspectorPleased: 'The inspector was pleased with what they saw.',
+  inspectorDispleased: 'The inspector was not happy with what they saw.',
 };
-// The panel where the player decides what to do.
+// The panels where the player decides what to do.
 export const PANEL = {
-  first: 'Nobody is feeding the cats. What will you do first?',
-  next: 'What next?',
-  idle: 'You are free.',
+  idle: 'You are free',
   /** @type {Record<TaskKind, (name: string) => string>} */
   doing: {
-    interview: name => `Talking with ${name}`,
+    interview: name => `Interviewing ${name}`,
     feed: () => 'Filling the bowls',
+    watch: () => 'Checking on cats',
     fundraiser: () => 'Running a fundraiser',
+    inspector: () => 'Showing the inspector round',
   },
-  ask: 'Takes a day. Ask about:',
+  notMet: 'You have not talked with them yet.',
+  noStaff: 'Nobody works for you yet.',
+  noApplicants: 'Nobody right now.',
+  /** @type {Record<Job, string>} */
+  jobs: { feed: 'Fill the bowls', watch: 'Check on cats', guard: 'Guard the bowls at night' },
   /**
-   * @param {number} fed
+   * @param {number} came
    * @param {number} missed
+   * @param {number} startsDay
    */
-  record: (fed, missed) =>
-    fed + missed ? `Came ${fed} of ${fed + missed} days.` : 'Starts tomorrow morning.',
+  record: (came, missed, startsDay) =>
+    came + missed ? `Came ${came} of ${came + missed} days.` : `Starts on day ${startsDay}.`,
+  pay: '$15 an hour. Hours from 10 pm to 6 am cost 20% more, and hours after the eighth 50% more.',
+  /**
+   * @param {string} out
+   * @param {number} cats
+   * @param {string} stolen
+   */
+  foodYesterday: (out, cats, stolen) =>
+    `Yesterday ${out} went into the bowls, for the ${cats} cats people counted. Raccoons and other wild animals ate ${stolen} of it.`,
+  /** @param {number} size */
+  bag: size =>
+    `A bag is ${size} lb and comes the next morning. If cats look thin, ask for more. Food left out at night draws raccoons.`,
+  /** @param {number} days */
+  strings: days =>
+    `For the next ${days} days the city would then have to approve each hire, which takes an extra day.`,
+  /** @param {number} day */
+  approval: day => `Until day ${day} the city must approve each hire, which takes an extra day.`,
 };
+// What a staff member is doing right now, and why if it is not their first job.
+/**
+ * @param {Employee} employee
+ * @param {string} catName
+ */
+export function staffDoing({ working, doing }, catName) {
+  if (!working) return 'Not at work.';
+  if (!doing) return 'Nothing to do right now.';
+  const what = {
+      feed: 'Filling a bowl',
+      watch: `Checking on ${catName}`,
+      guard: 'Guarding a bowl',
+    }[doing.job],
+    why = {
+      near: ', because it was close by',
+      likes: ', because they like it better',
+      nothing: '',
+    };
+  return `${what}${doing.why ? why[doing.why] : ''}.`;
+}
+/** @param {number} hour 0 to 24 */
+export const clock = hour => `${hour % 12 || 12} ${hour % 24 < 12 ? 'am' : 'pm'}`;
 /** @param {number} amount */
 export const signed = amount => (amount < 0 ? `−${-amount}` : `+${amount}`);
 /** @param {number} confidence */
@@ -292,6 +382,9 @@ export const REASONS = {
   thin: 'many of the cats look thin',
   fedSeason: 'a season of filled bowls',
   council: 'you asked for emergency money',
+  inspectorIgnored: 'nobody met the inspector',
+  inspectorPleased: 'a good inspection',
+  inspectorDispleased: 'a poor inspection',
 };
 
 export const CLOSING = {

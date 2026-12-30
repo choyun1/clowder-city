@@ -1,84 +1,132 @@
-// Plays the game without a page, following a fixed plan, to see how money,
-// confidence and the colony turn out. Used for the design note.
+// Plays a year of the game without a page, following a fixed plan, to see how
+// money, confidence and the colony turn out. Used for docs/design/staff.md.
 //
 //   node tools/play-check.mjs <street seed> <plan>
 //
 // Plans:
-//   nothing     never does anything
-//   blind       hires the first candidate at once
-//   ask1        asks one candidate how often they miss a day, then hires them,
-//               or the next one if they would miss more than 2 days in 10
-//   ask3        asks all three the same, then hires the most reliable
-//   feed-ask3   the same, but fills the bowls on the days in between
-// Adding "+" also runs a fundraiser whenever money is under $250, fills the
-// bowls when the caretaker did not come, and asks the city for money when
-// broke. Prints one JSON line.
+//   nothing   never does anything
+//   0         fills the bowls yourself every day
+//   1, 2, 3   hires that many of the first applicants on day 1, without
+//             interviews, and fills the bowls yourself that day
+// Adding "+" also runs a fundraiser whenever money is under $600, and shows
+// the inspector round. Adding "n" gives the last person hired night hours and
+// has them guard the bowls first. Adding "f" keeps the portion fixed; otherwise
+// it goes up while more than 12% of the cats are thin.
+// Prints one JSON line. Money is in dollars.
 import * as colony from '../src/colony.js';
-import { createProgram } from '../src/program.js';
+import { createProgram, RULES } from '../src/program.js';
+import { createStories } from '../src/stories.js';
 
 const [seed, planName] = process.argv.slice(2),
-  busy = planName.endsWith('+'),
-  plan = planName.replace('+', '');
+  busy = planName.includes('+'),
+  people = planName.startsWith('nothing') ? 0 : parseInt(planName);
 colony.startColony(Number(seed));
 const program = createProgram(Number(seed)),
-  people = [...program.candidates],
-  asks = { blind: 0, ask1: 1, ask3: 3, 'feed-ask3': 3 }[plan] ?? 0,
-  reliability = person => colony.traitsOf(person.person).reliability,
+  stories = createStories(Number(seed)),
+  totals = { food: 0, wages: 0, donations: 0, other: 0 },
   seasons = [];
-let asked = 0,
-  fedLast = plan !== 'feed-ask3',
-  missed = 0;
+let fundraisers = 0,
+  portionDay = 0,
+  stolen = 0,
+  out = 0,
+  thinDays = 0,
+  portionSum = 0,
+  brokeDays = 0,
+  visits = 0,
+  jobs = { feed: 0, watch: 0, guard: 0 },
+  jumped = 0; // jobs that were not the first on someone's list
 
 function decide() {
-  if (program.task || plan === 'nothing') return;
-  if (!program.caretaker) {
-    if (asked < asks) {
-      if (!fedLast) {
-        fedLast = true;
-        return program.begin('feed');
-      }
-      if (plan === 'feed-ask3') fedLast = false;
-      return program.begin('interview', { candidate: people[asked++], question: 'reliability' });
+  if (planName === 'nothing') return;
+  // keeps a few days of food, and asks for more of it while many cats are thin
+  if (!program.ordered && program.stock < RULES.bag) program.orderFood(1);
+  const cats = colony.livingCats(),
+    thin = cats.filter(colony.isThin).length / cats.length;
+  if (colony.today() > portionDay + 3 && !planName.includes('f')) {
+    const more = thin > 0.12 ? 1 : thin < 0.04 && program.portion > RULES.portion ? -1 : 0;
+    if (more) portionDay = colony.today();
+    program.setPortion(program.portion + more * RULES.portionStep);
+  }
+  if (program.staff.length < people && colony.today() === 1) {
+    while (program.staff.length < people) program.hire(program.applicants[0]);
+    if (planName.includes('n')) {
+      const last = program.staff.at(-1);
+      program.setHours(last, 22, RULES.hours);
+      program.raiseJob(last, 'guard');
+      program.raiseJob(last, 'guard');
     }
-    let choice = people[0];
-    if (plan === 'ask1' && reliability(choice) < 0.75) choice = people[1];
-    if (asks === 3) choice = people.reduce((a, b) => (reliability(b) > reliability(a) ? b : a));
-    program.hire(choice);
   }
-  if (!busy) return;
-  if (program.money < 5 && !program.askedCouncil) program.askCouncil();
-  if (program.caretaker.missed > missed) {
-    missed = program.caretaker.missed;
-    if (program.money > 5) return program.begin('feed');
+  if (program.task) return;
+  if (busy && program.visitDay === colony.today()) {
+    visits++;
+    program.begin('inspector');
+  } else if (people === 0 || colony.today() === 1) program.begin('feed');
+  else if (busy && program.money < 600) {
+    fundraisers++;
+    program.begin('fundraiser');
   }
-  if (program.money < 250) program.begin('fundraiser');
 }
 
-const report = () => ({
-  day: Math.min(colony.today(), colony.YEAR_DAYS),
-  cats: colony.livingCats().length,
-  money: Math.round(program.money),
-  confidence: Math.round(program.confidence),
-});
-let week = null;
+const doing = new Map();
 for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed; day++) {
   for (let step = 0; step < colony.STEPS_PER_DAY && !program.dismissed; step++) {
     if (step % 100 === 0) decide();
     program.step();
+    stories.look(program.onlookers());
+    for (const { cat, eye } of program.collectChecked()) stories.checkedOn(cat, eye);
+    for (const { name, doing: now } of program.staff) {
+      if (now && now !== doing.get(name)) {
+        jobs[now.job]++;
+        if (now.why && now.why !== 'nothing') jumped++;
+      }
+      doing.set(name, now);
+    }
   }
-  if (day === 7) week = colony.livingCats().length;
-  if (day % colony.SEASON_DAYS === 0) seasons.push(report());
+  for (const key in totals) totals[key] += program.yesterday[key];
+  if (program.money < 1) brokeDays++;
+  out += program.foodYesterday.out / 16;
+  stolen += program.foodYesterday.stolen / 16;
+  portionSum += program.portion;
+  const cats = colony.livingCats();
+  if (cats.filter(colony.isThin).length > cats.length * RULES.thinShare) thinDays++;
+  if (day % colony.SEASON_DAYS === 0)
+    seasons.push({
+      day,
+      cats: colony.livingCats().length,
+      money: Math.round(program.money),
+      confidence: Math.round(program.confidence),
+    });
 }
+const here = stories.allLives().filter(life => !life.to);
+for (const key in totals) totals[key] = Math.round(totals[key]);
 console.log(
   JSON.stringify({
     seed: Number(seed),
     plan: planName,
     dismissed: program.dismissed ? colony.today() : null,
-    week,
-    reliability: program.caretaker && Number(reliability(program.caretaker).toFixed(2)),
-    fed: program.caretaker?.fed,
-    missed: program.caretaker?.missed,
-    end: report(),
-    seasons,
+    ...seasons.at(-1),
+    totals,
+    fundraisers,
+    pounds: Math.round(out),
+    poundsStolen: Math.round(stolen),
+    averagePortion: Number((portionSum / colony.YEAR_DAYS).toFixed(2)),
+    thinDays,
+    visits,
+    brokeDays,
+    emptyDays: program.changes.filter(({ amount }) => amount === RULES.emptyDay).length,
+    staff: program.staff.map(({ came, missed, truth }) => ({
+      came,
+      missed,
+      truth: Number(truth.missed.toFixed(1)),
+    })),
+    jobs,
+    jumped,
+    factsPerCat: Number(
+      (
+        here.reduce((sum, life) => sum + stories.knownFacts(life).length, 0) / (here.length || 1)
+      ).toFixed(1),
+    ),
+    ...colony.tallies(),
+    seasons: seasons.map(({ cats, money, confidence }) => [cats, money, confidence]),
   }),
 );

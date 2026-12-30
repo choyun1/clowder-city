@@ -1,5 +1,5 @@
-// Opens the built page in Chromium and plays a little: talk to a candidate,
-// hire them, run at top speed, pause, and follow two cats. Fails on any page error.
+// Opens the built page in Chromium and plays a little: interview someone, hire
+// them, change their hours and jobs, run at top speed, pause, and follow a cat. Fails on any page error.
 // Needs a Chromium for Playwright (npx playwright install chromium).
 //
 //   npm run smoke [-- <folder for screenshots>]
@@ -29,21 +29,36 @@ try {
   assert.equal(await page.locator('#tags span').count(), 0, 'no cat is followed to begin with');
   const before = await text('#date');
   await page.waitForTimeout(400);
-  assert.match(before, /day 1 of 40/);
+  assert.match(before, /day 1 of 56/);
   assert.ok(await page.locator('#paused').isVisible(), 'the game starts paused');
 
-  // one question takes a day, and the game stops to ask what is next
+  // an interview takes a day, and the game goes on when it is over
+  await page.locator('#officeSign').click();
+  assert.equal(await page.locator('#office .person').count(), 3, 'the office lists the applicants');
+  await page.locator('[data-do=interview]').first().click();
+  assert.ok(await page.locator('[data-do=interview]').first().isDisabled(), 'one thing at a time');
+  assert.ok(await page.locator('#idle').isHidden());
   await page.locator('#speed8').click();
-  await page.locator('#pause').click();
-  await page.locator('[data-do=ask]').first().click();
-  assert.ok(await page.locator('[data-do=feed]').isDisabled(), 'one thing at a time');
-  await page.locator('.report').waitFor({ timeout: 60000 });
-  assert.match(await text('.report'), /You talked with/);
-  assert.ok(await page.locator('#paused').isVisible(), 'the game stops when you are free');
-  await shoot('3-free-again');
+  await page.locator('#notes button', { hasText: 'You finished interviewing' }).waitFor();
+  assert.ok(await page.locator('#paused').isHidden(), 'the game goes on when you are free');
+  await page.locator('#idle').waitFor({ timeout: 5000 }); // a sign says that you are free
+  assert.equal(await page.locator('#office .person').first().locator('.known').count(), 5);
+  await shoot('3-interviewed');
   await page.locator('[data-do=hire]').first().click();
-  assert.equal(await text('#money'), '$402');
-  await page.locator('[data-do=letGo]').waitFor();
+  await page.locator('[data-do=dismiss]').first().click();
+  assert.equal(await text('#waiting'), '1');
+  await page.locator('[data-do=hours][data-by="1"]').click();
+  assert.match(await text('#office'), /9 hours/);
+  assert.match(await text('#office'), /\$142 a day/, 'the ninth hour is overtime');
+  await page.locator('[data-do=raise][data-job=watch]').click();
+  assert.match(await page.locator('.jobs li').first().innerText(), /Check on cats/);
+  // food: order a bag and ask for more a cat
+  await page.locator('#programTab').click();
+  await page.locator('[data-do=order]').first().click();
+  await page.locator('[data-do=portion][data-by="1"]').click();
+  assert.match(await text('#program'), /1 bag coming/);
+  assert.match(await text('#program'), /1\.75 oz/);
+  await shoot('4-program');
 
   await page.locator('#speed8').click();
   await page.waitForFunction(
@@ -51,7 +66,7 @@ try {
     null,
     { timeout: 60000 },
   );
-  await shoot('4-running');
+  await shoot('5-running');
   await page.locator('#pause').click();
   // the space bar pauses and plays, also right after a button was clicked
   await page.locator('#speed8').click();
@@ -61,15 +76,15 @@ try {
   assert.ok(await page.locator('#paused').isHidden(), 'the space bar plays');
   await page.keyboard.press('Space');
   await page.locator('#catsTab').click();
-  // following is optional, and for as many cats as you like
+  // following is optional, and only for one cat at a time
   for (const row of [0, 2]) {
     await page.locator('#cat .cats button').nth(row).click();
     await page.locator('#follow').click();
-    if (row) await shoot('5-cat');
+    if (row) await shoot('6-cat');
     await page.locator('#back').click();
   }
-  await page.waitForFunction(() => document.querySelectorAll('#tags span').length === 2);
-  await shoot('6-following');
+  await page.waitForFunction(() => document.querySelectorAll('#tags span').length === 1);
+  await shoot('7-following');
   assert.ok((await page.locator('#news li').count()) > 0, 'there is news');
   assert.deepEqual(errors, []);
   console.log('smoke test passed:', await text('#date'), '|', await text('#count'));

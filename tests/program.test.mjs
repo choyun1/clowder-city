@@ -2,73 +2,174 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as colony from '../src/colony.js';
-import { createProgram, RULES, TASK_DAYS } from '../src/program.js';
+import * as say from '../src/messages.js';
+import { createProgram, wageFor, RULES, SCALES } from '../src/program.js';
 
 const SEED = 1002;
 function newGame() {
   colony.startColony(SEED);
   return createProgram(SEED);
 }
-function runDays(program, days) {
-  const reports = [];
+function runDays(program, days, each = () => {}) {
   for (let step = 0; step < days * colony.STEPS_PER_DAY; step++) {
-    const report = program.step();
-    if (report) reports.push(report);
+    program.step();
+    each();
   }
-  return reports;
+}
+// someone hired who always turns up
+function hireSteady(program, changes = {}) {
+  const [applicant] = program.applicants;
+  Object.assign(applicant.person, { rel: 1, hardy: 1 });
+  Object.assign(applicant.truth, { food: 0, eye: 1, likes: 0, ...changes });
+  program.hire(applicant);
+  return program.staff.at(-1);
 }
 
 test('doing nothing gets you dismissed before the year is out', () => {
   const program = newGame();
-  let days = 0;
+  let days = 0,
+    warned = false;
   while (!program.dismissed && days < colony.YEAR_DAYS) {
     runDays(program, 1);
+    warned ||= program.collectNews().some(({ text }) => /sending an inspector/.test(text));
     days++;
   }
   assert.ok(program.dismissed);
   assert.ok(days > 8, `dismissed after only ${days} days`);
+  assert.ok(warned, 'an inspector came first');
+  assert.ok(program.changes.some(({ reason }) => reason === say.REASONS.inspectorIgnored));
 });
 
 test('you can do only one thing at a time', () => {
   const program = newGame(),
-    [candidate] = program.candidates;
-  program.begin('interview', { candidate, question: 'reliability' });
+    [applicant] = program.applicants;
+  program.begin('interview', applicant);
   program.begin('feed');
   assert.equal(program.task.kind, 'interview');
-  assert.deepEqual(candidate.known, []);
-  const reports = runDays(program, TASK_DAYS.interview);
-  assert.equal(reports.length, 1);
-  assert.deepEqual(candidate.known, ['reliability']);
-  assert.equal(program.task, null);
-});
-
-test('filling the bowls feeds the cats and costs money', () => {
-  const program = newGame();
-  program.begin('feed');
   runDays(program, 1);
-  assert.ok(program.money < RULES.money - 5, `$${program.money} left`);
-  assert.equal(program.changes.length, 0, 'the city saw full bowls');
+  assert.equal(program.task, null);
+  assert.equal(applicant.interviews, 1);
 });
 
-test('food never costs more than there is', () => {
-  const program = newGame();
-  program.hire(program.candidates[0]);
-  while (program.money > 20) runDays(program, 1);
-  runDays(program, 2);
-  assert.ok(program.money >= 0);
+test('what an interview shows always holds the truth, and a second one narrows it', () => {
+  // the interview itself is quick to test: give it many people
+  for (let seed = 1; seed <= 6; seed++) {
+    colony.startColony(SEED);
+    const program = createProgram(seed),
+      [applicant] = program.applicants;
+    let before = SCALES;
+    for (let round = 0; round < 2; round++) {
+      program.begin('interview', applicant);
+      program.task.ends = program.task.began + 1;
+      runDays(program, 2 / colony.STEPS_PER_DAY);
+      for (const trait of say.TRAITS) {
+        const [low, high] = applicant.known[trait],
+          truth = applicant.truth[trait];
+        assert.ok(low <= truth + 1e-9 && truth <= high + 1e-9, `${trait} ${low} ${truth} ${high}`);
+        assert.ok(low >= before[trait][0] - 1e-9 && high <= before[trait][1] + 1e-9);
+        assert.match(say.describeTrait(trait, [low, high]), /\.$/);
+        assert.doesNotMatch(say.describeTrait(trait, [low, high]), /undefined|NaN/);
+      }
+      before = applicant.known;
+    }
+  }
 });
 
-test('a new caretaker costs money and starts the next morning', () => {
+test('night hours and overtime cost more', () => {
+  assert.equal(wageFor(9, 8), 8 * 15);
+  assert.equal(wageFor(22, 8), 8 * 15 * 1.2);
+  assert.equal(wageFor(9, 10), 8 * 15 + 2 * 15 * 1.5);
+  assert.equal(wageFor(22, 9), 8 * 15 * 1.2 + 15 * 1.5); // the ninth hour starts at 6 am
+});
+
+test('staff start the next day, keep their hours, fill the bowls and are paid', () => {
   const program = newGame(),
-    [candidate, other] = program.candidates;
-  program.hire(candidate);
+    gloria = hireSteady(program);
+  program.setHours(gloria, 22, 8);
   assert.equal(program.money, RULES.money - RULES.hireCost);
   runDays(program, 1);
-  assert.equal(program.caretaker.fed + program.caretaker.missed, 0);
-  runDays(program, 3);
-  assert.equal(program.caretaker.fed + program.caretaker.missed, 3);
-  program.hire(other);
-  assert.equal(program.caretaker.name, other.name);
+  assert.equal(gloria.came, 0);
+  const hours = new Set();
+  runDays(program, 1, () => gloria.working && hours.add(Math.floor(colony.hourNow() + 1e-6)));
+  assert.deepEqual([...hours], [22, 23, 0, 1, 2, 3, 4, 5]);
+  runDays(program, 1 / 24);
+  assert.equal(gloria.came, 1);
+  assert.ok(Math.abs(program.money - (RULES.money - RULES.hireCost - 144 + 25)) < 3);
+  assert.ok(program.stock < RULES.bag, 'food was put out');
+});
+
+test('someone beside an empty bowl fills it even if cats come first on their list', () => {
+  const program = newGame(),
+    amir = hireSteady(program);
+  program.raiseJob(amir, 'watch');
+  assert.deepEqual(amir.jobs, ['watch', 'feed', 'guard']);
+  runDays(program, 1.13); // to just after 9 am, when Amir begins
+  assert.equal(amir.doing.job, 'watch');
+  // put them beside a bowl, with nothing on hand
+  const [{ place }] = colony.bowlsToFill();
+  [amir.person.x, amir.person.y] = place;
+  amir.doing = null;
+  colony.standStill(amir.person, 0);
+  program.step();
+  assert.equal(amir.doing.job, 'feed');
+  assert.equal(amir.doing.why, 'near');
+});
+
+test('staff put out more when asked, by how generous they are', () => {
+  const out = (portion, food) => {
+    const program = newGame();
+    program.setPortion(portion);
+    hireSteady(program, { food });
+    runDays(program, 2);
+    return program.foodYesterday.out;
+  };
+  const usual = out(1, 0);
+  assert.ok(Math.abs(usual - 36) < 2, `${usual} ounces for 36 cats`);
+  assert.ok(Math.abs(out(1.5, 0) / usual - 1.5) < 0.05);
+  assert.ok(Math.abs(out(1, -30) / usual - 0.7) < 0.05);
+});
+
+test('an empty storeroom feeds nobody, and orders come the next morning', () => {
+  const program = newGame();
+  hireSteady(program);
+  program.setPortion(4);
+  while (program.stock > 1) runDays(program, 1);
+  runDays(program, 1);
+  assert.ok(program.stock >= 0);
+  assert.ok(program.collectNews().some(({ text }) => text === say.PROGRAM.outOfFood));
+  const money = program.money;
+  program.orderFood(2);
+  assert.equal(program.money, money - 2 * RULES.bagPrice);
+  assert.ok(program.stock < 1);
+  runDays(program, 1);
+  assert.equal(program.stock, 2 * RULES.bag);
+});
+
+test('emergency money costs confidence and slows down hiring', () => {
+  const program = newGame();
+  program.askCouncil();
+  assert.equal(program.confidence, RULES.confidence + RULES.councilPrice);
+  assert.equal(hireSteady(program).startsDay, 3);
+});
+
+test('turning someone down makes room for a new applicant within days', () => {
+  const program = newGame(),
+    [first] = program.applicants;
+  program.dismissApplicant(first);
+  assert.equal(program.applicants.length, 2);
+  runDays(program, RULES.newApplicantDays[1] + 1);
+  assert.equal(program.applicants.length, 3);
+  assert.ok(!program.applicants.includes(first));
+});
+
+test('people who are not paid quit', () => {
+  const program = newGame(),
+    name = hireSteady(program).name;
+  program.orderFood(Math.floor(program.money / RULES.bagPrice));
+  runDays(program, 7);
+  assert.equal(program.staff.length, 0);
+  assert.ok(program.collectNews().some(({ text }) => text === say.PROGRAM.quit(name)));
+  assert.ok(program.money >= 0);
 });
 
 test('the same choices give the same game', () => {
@@ -76,10 +177,11 @@ test('the same choices give the same game', () => {
     const program = newGame();
     program.begin('feed');
     runDays(program, 1);
-    program.hire(program.candidates[1]);
-    runDays(program, 4);
+    program.hire(program.applicants[1]);
+    runDays(program, 3);
     return JSON.stringify([
       program.money,
+      program.stock,
       program.confidence,
       colony.livingCats().map(cat => [cat.id, colony.positionOf(cat)]),
     ]);

@@ -141,12 +141,48 @@ canvas {
   color: #fff;
   font-weight: 700;
 }
+#officeSign {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-height: 28px;
+  min-width: 88px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--plum);
+  color: #fff;
+  font-size: 15px;
+}
+.notes {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  max-width: min(420px, calc(100% - 28px));
+}
+#notes {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+#notes button {
+  padding: 8px 14px;
+  background: var(--paper);
+  text-align: left;
+  line-height: 1.3;
+}
+#idle {
+  min-height: 34px;
+  background: var(--marmalade);
+}
 aside {
   display: flex;
   flex-direction: column;
   min-height: 0;
 }
 #program,
+#office,
 #cat {
   flex: 1 1 70%;
   overflow-y: auto;
@@ -192,22 +228,22 @@ aside {
 }
 .tabs button {
   flex: 1;
+  padding: 0 8px;
+  white-space: nowrap;
   background: none;
 }
 .tabs button[aria-selected='true'] {
   background: var(--blush);
 }
-.report {
-  margin-bottom: 6px;
-}
 .task .bar {
   margin: 8px 0;
   background: var(--blush);
 }
-#program > section {
-  margin-bottom: 20px;
+#program > section,
+#office > section {
+  margin-bottom: 22px;
 }
-#program button {
+[data-do] {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -218,35 +254,78 @@ aside {
   text-align: left;
   line-height: 1.25;
 }
-#program button small {
+[data-do] small {
   flex: none;
   font-size: 14px;
 }
-#program button:disabled {
+[data-do]:disabled {
   opacity: 0.5;
   cursor: default;
 }
-#program .asks {
+.person {
+  margin: 10px 0 24px;
+}
+.person h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.stepper {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin-top: 6px;
 }
-#program .asks button {
-  width: auto;
+.stepper span {
+  flex: 1;
+}
+.stepper b {
+  min-width: 62px;
+  text-align: center;
+}
+.stepper button,
+.jobs button {
+  justify-content: center;
+  width: 36px;
   min-height: 36px;
   margin: 0;
-  padding: 0 12px;
+  padding: 0;
 }
-.asks span {
-  flex: 1 0 100%;
+.jobs {
+  margin-top: 8px;
 }
-#program .person {
-  margin-top: 16px;
+.jobs li {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
 }
-#program .person h3 {
+.jobs span {
+  width: 52px;
+  color: var(--plum-soft);
+}
+.jobs button {
+  margin-left: auto;
+}
+summary {
+  margin: 8px 0;
+  cursor: pointer;
+  font-weight: 700;
+}
+#waiting {
+  display: inline-block;
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--marmalade);
+}
+.ledger,
+.changes {
+  list-style: none;
   margin: 0;
+  padding: 0;
+}
+.ledger li {
+  display: flex;
+  justify-content: space-between;
 }
 .known {
   color: var(--plum-soft);

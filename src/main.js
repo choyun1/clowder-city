@@ -4,7 +4,7 @@
 import * as colony from './colony.js';
 import * as say from './messages.js';
 import { createStories } from './stories.js';
-import { createProgram, RULES, TASK_DAYS } from './program.js';
+import { createProgram, wageFor, RULES, TASK_DAYS } from './program.js';
 import { portrait } from './portrait.js';
 import { draw } from '../vendor/cat-colony-sim/src/ui/draw.js';
 import { resize, seasonRepaint } from '../vendor/cat-colony-sim/src/ui/paint.js';
@@ -12,14 +12,15 @@ import { resize, seasonRepaint } from '../vendor/cat-colony-sim/src/ui/paint.js'
 const SEED = 1002; // the hand-picked street; the same seed always plays out the same way
 const FRAME_MS = 1000 / 30,
   STEP_BUDGET_MS = 26, // time a frame may spend running the colony before it draws
-  CLICK_RANGE = 26; // px on the map
+  CLICK_RANGE = 26, // px on the map
+  NOTE_MS = 8000, // how long a note stays in the corner
+  MOST_NOTES = 3;
 
 const $ = id => document.getElementById(id);
 const map = $('map'),
   card = $('card');
 let stories,
   program,
-  report = '', // what the player's last task came to
   viewed, // the life (stories.js) shown in the side panel, or null for the list of cats
   running = false,
   speed = 1,
@@ -31,7 +32,7 @@ let stories,
 // ---------- text helpers ----------
 const escapeHtml = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const logHtml = entries =>
-  `<ol class="log">${entries.map(({ day, text, ids }) => `<li${ids && ids.some(id => stories.followed.has(stories.lifeOf(id))) ? ' class="mine"' : ''}><span>Day ${day}</span>${escapeHtml(text)}</li>`).join('')}</ol>`;
+  `<ol class="log">${entries.map(({ day, text, ids }) => `<li${ids && ids.some(id => stories.followed && stories.followed.id === id) ? ' class="mine"' : ''}><span>Day ${day}</span>${escapeHtml(text)}</li>`).join('')}</ol>`;
 const looksOf = life => {
   const kind = colony.isKitten(life.cat) ? 'kitten' : colony.isFemale(life.cat) ? 'female' : 'male';
   return `${say.cap(colony.coatOf(life.cat).name)}, ${kind}`;
@@ -60,29 +61,41 @@ function advance(elapsed) {
   stepsOwed += (elapsed / 1000) * colony.STEPS_PER_SECOND * speed;
   const started = performance.now();
   while (stepsOwed >= 1 && running) {
-    const done = program.step();
-    stories.look();
-    program.collectNews().forEach(stories.announce);
+    program.step();
+    stories.look(program.onlookers());
+    for (const { cat, eye } of program.collectChecked()) stories.checkedOn(cat, eye);
+    tellNews();
     stepsOwed--;
     if (program.dismissed) return finish(say.CLOSING.dismissed);
     if (!colony.livingCats().length) return finish(say.CLOSING.empty);
     if (colony.today() > colony.YEAR_DAYS)
       return finish(say.CLOSING.year(colony.livingCats().length, Math.round(program.confidence)));
-    if (done) return askWhatNext(done);
     if (performance.now() - started > STEP_BUDGET_MS) break;
   }
   // a slow computer runs slower instead of falling further behind
   if (stepsOwed > speed * 15) stepsOwed = 0;
 }
 
-// The player is free: stop the clock and ask.
-function askWhatNext(text) {
-  report = text;
-  setRunning(false);
-  showTab('program');
-  showPanels();
-  $('program').scrollTop = 0;
+// ---------- notes in the corner of the map ----------
+// What happens in the program is also a note for a few seconds. The clock
+// keeps running: noticing it is up to the player. A click opens the place it is about.
+function tellNews() {
+  for (const { text, place } of program.collectNews()) {
+    stories.announce(text);
+    const note = document.createElement('button');
+    note.type = 'button';
+    note.textContent = text;
+    note.onclick = () => {
+      note.remove();
+      showTab(place);
+      showPanels();
+    };
+    $('notes').append(note);
+    setTimeout(() => note.remove(), NOTE_MS);
+    while ($('notes').children.length > MOST_NOTES) $('notes').firstChild.remove();
+  }
 }
+$('idle').onclick = () => showTab('program');
 
 function frame(now) {
   requestAnimationFrame(frame);
@@ -99,10 +112,13 @@ function frame(now) {
 }
 
 // ---------- the map ----------
-// the names of the cats the player follows, each just above its cat
+// the name of the cat the player follows, just above it
 function placeTags() {
+  const office = colony.officeAt(); // over the word the simulator writes under the house
+  $('officeSign').style.left = `${(office.x / colony.mapWidth()) * 100}%`;
+  $('officeSign').style.top = `${((office.y + 65) / colony.mapWidth()) * map.clientWidth}px`;
   const scale = map.clientWidth / colony.mapWidth(),
-    shown = [...stories.followed].filter(life => !life.to && !life.cat.held),
+    shown = [stories.followed].filter(life => life && !life.to && !life.cat.held),
     tags = $('tags');
   while (tags.children.length > shown.length) tags.lastChild.remove();
   while (tags.children.length < shown.length) tags.append(document.createElement('span'));
@@ -120,6 +136,8 @@ map.addEventListener('click', event => {
     box = map.getBoundingClientRect(),
     x = (event.clientX - box.left) * scale,
     y = (event.clientY - box.top) * scale;
+  const office = colony.officeAt();
+  if (Math.abs(x - office.x) < 72 && Math.abs(y - office.y) < 46) return showTab('office');
   let nearest = null,
     distance = CLICK_RANGE;
   for (const cat of colony.livingCats()) {
@@ -144,7 +162,16 @@ let shownCat = '',
 // replaces a part of the page only when its text has changed, so that
 // scrolling and clicking are not disturbed several times a second
 function put(element, html, before) {
-  if (html !== before) element.innerHTML = html;
+  if (html === before) return html;
+  // the button in use keeps the keyboard's focus
+  const used = element.contains(document.activeElement) ? document.activeElement : null,
+    same =
+      used &&
+      Object.entries(used.dataset)
+        .map(([key, value]) => `[data-${key}="${value}"]`)
+        .join('');
+  element.innerHTML = html;
+  if (same) element.querySelector(same)?.focus({ preventScroll: true });
   return html;
 }
 const tie = (label, life) =>
@@ -155,16 +182,17 @@ const tie = (label, life) =>
 const conditionOf = cat =>
   colony.isThin(cat) ? 'thin' : colony.isOutOfEnergy(cat) ? 'hungry' : '';
 
-// every cat, those the player follows first, then by name; the ones that are gone below
+// every cat, the one the player follows first, then by name; the ones that are gone below
 function listHtml() {
   const lives = stories
       .allLives()
       .sort(
-        (a, b) => stories.followed.has(b) - stories.followed.has(a) || a.name.localeCompare(b.name),
+        (a, b) =>
+          (b === stories.followed) - (a === stories.followed) || a.name.localeCompare(b.name),
       ),
     row = life => {
       const note = life.to ? `until day ${life.to}` : conditionOf(life.cat);
-      return `<li><button type="button" data-cat="${Number(life.id)}">${portrait(colony.coatOf(life.cat))}<b>${escapeHtml(life.name)}</b>${stories.followed.has(life) ? '<i>following</i>' : ''}<small>${note}</small></button></li>`;
+      return `<li><button type="button" data-cat="${Number(life.id)}">${portrait(colony.coatOf(life.cat))}<b>${escapeHtml(life.name)}</b>${stories.followed === life ? '<i>following</i>' : ''}<small>${note}</small></button></li>`;
     },
     here = lives.filter(life => !life.to),
     gone = lives.filter(life => life.to);
@@ -183,17 +211,19 @@ function catHtml(life) {
     const condition = conditionOf(cat);
     html += `<p class="state">${say.ACTIVITY[colony.activityOf(cat)]}${condition ? `. Looks ${condition}` : ''}</p>`;
   }
-  const impressions = stories.impressions(life);
-  html += `<p class="impressions">${escapeHtml(impressions.length ? impressions.join('. ') + '.' : say.NO_IMPRESSION)}</p>`;
+  const known = stories.knownFacts(life);
+  html += `<p class="impressions">${escapeHtml(known.length ? `${stories.impressions(life).join('. ')}. ${say.howMuchKnown(known.length, life.facts.length)}` : say.NOTHING_KNOWN)}</p>`;
   if (!gone) {
     const rival = colony.rivalOf(cat),
       friend = colony
         .friendIds(cat)
         .map(stories.lifeOf)
         .find(other => other && !other.to);
-    html +=
-      tie('Often with', friend) + tie('Has been losing to', rival && stories.lifeOf(rival.id));
-    html += `<button id="follow" type="button" aria-pressed="${stories.followed.has(life)}">${stories.followed.has(life) ? 'Stop following' : 'Follow'} ${escapeHtml(life.name)}</button>`;
+    // who a cat gets on with is part of what there is to find out
+    if (known.includes('company')) html += tie('Often with', friend);
+    if (known.includes('temper'))
+      html += tie('Has been losing to', rival && stories.lifeOf(rival.id));
+    html += `<button id="follow" type="button" aria-pressed="${stories.followed === life}">${stories.followed === life ? 'Stop following' : 'Follow'} ${escapeHtml(life.name)}</button>`;
   }
   return html + `<h3>${escapeHtml(life.name)}'s story</h3>` + logHtml([...life.story].reverse());
 }
@@ -204,53 +234,99 @@ const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 function choice(action, label, cost, disabled, data = '') {
   return `<button type="button" data-do="${action}" ${data} ${disabled ? 'disabled' : ''}>${escapeHtml(label)} <small>${escapeHtml(cost)}</small></button>`;
 }
-const answersHtml = person =>
-  person.known
-    .map(trait => {
-      const truth = say.answer(trait, colony.traitsOf(person.person), colony.RAIN_KEEPS_HOME);
-      return `<p class="known">${escapeHtml(truth)}</p>`;
-    })
-    .join('');
+// Buttons that lower and raise a number, with the number between them.
+const stepper = (action, label, value, who = '') =>
+  `<p class="stepper"><span>${escapeHtml(label)}</span><button type="button" data-do="${action}" data-by="-1" ${who} aria-label="${escapeHtml(label)}: less">−</button><b>${escapeHtml(value)}</b><button type="button" data-do="${action}" data-by="1" ${who} aria-label="${escapeHtml(label)}: more">+</button></p>`;
+const pounds = ounces => `${(ounces / 16).toFixed(1)} lb`;
 
-function candidateHtml(candidate, i) {
-  const who = `data-candidate="${i}"`,
-    { task, caretaker } = program,
-    questions = say.TRAITS.filter(trait => !candidate.known.includes(trait)).map(
-      trait =>
-        `<button type="button" data-do="ask" ${who} data-question="${trait}" ${task ? 'disabled' : ''}>${say.QUESTIONS[trait]}</button>`,
-    ),
-    hire = choice(
-      'hire',
-      caretaker ? `Hire instead of ${caretaker.name}` : `Hire ${candidate.name}`,
-      dollars(RULES.hireCost),
-      program.money < RULES.hireCost,
-      who,
-    );
-  return `<div class="person"><h3>${escapeHtml(candidate.name)}, ${candidate.age}</h3><p>${say.CLAIMS[candidate.claim]}</p>${answersHtml(candidate)}${
-    questions.length ? `<p class="asks"><span>${say.PANEL.ask}</span>${questions.join('')}</p>` : ''
-  }${hire}</div>`;
+// ---------- the office: staff and applicants ----------
+const knownHtml = ({ known, claim }) =>
+  `<p>${say.CLAIMS[claim]}</p>` +
+  (known
+    ? say.TRAITS.map(
+        trait => `<p class="known">${escapeHtml(say.describeTrait(trait, known[trait]))}</p>`,
+      ).join('')
+    : `<p class="known">${say.PANEL.notMet}</p>`);
+
+function applicantHtml(applicant, i) {
+  const who = `data-applicant="${i}"`,
+    { name, age, known } = applicant;
+  return `<div class="person"><h3>${escapeHtml(name)}, ${age}</h3>${knownHtml(applicant)}${choice(
+    'interview',
+    known ? 'Interview again' : 'Interview',
+    `${plural(TASK_DAYS.interview, 'day')}${known ? ', to know more exactly' : ''}`,
+    program.task,
+    who,
+  )}${choice('hire', `Hire ${name}`, dollars(RULES.hireCost), program.money < RULES.hireCost, who)}${choice('dismiss', 'Turn down', 'free', false, who)}</div>`;
+}
+
+function employeeHtml(employee, i) {
+  const who = `data-employee="${i}"`,
+    { name, age, from, hours, jobs, came, missed, startsDay } = employee,
+    ranks = ['First', 'Then', 'Last'],
+    list = jobs
+      .map(
+        (job, rank) =>
+          `<li><span>${ranks[rank]}</span>${say.PANEL.jobs[job]}${rank ? `<button type="button" data-do="raise" data-job="${job}" ${who} aria-label="${say.PANEL.jobs[job]}: more important">↑</button>` : ''}</li>`,
+      )
+      .join('');
+  return `<div class="person"><h3>${escapeHtml(name)}, ${age}</h3><p data-doing="${i}"></p><p>${say.PANEL.record(came, missed, startsDay)} ${dollars(wageFor(from, hours))} a day.</p>${stepper('from', 'Starts at', say.clock(from), who)}${stepper('hours', `Works until ${say.clock((from + hours) % 24)}`, plural(hours, 'hour'), who)}<ol class="jobs">${list}</ol><details data-known="${escapeHtml(name)}" ${opened.has(name) ? 'open' : ''}><summary>What you know about ${escapeHtml(name)}</summary>${knownHtml(employee)}</details>${choice('letGo', `Let ${name} go`, 'free', false, who)}</div>`;
+}
+const opened = new Set(); // names of the staff whose details are open
+$('office').addEventListener(
+  'toggle',
+  ({ target }) => opened[target.open ? 'add' : 'delete'](target.dataset.known),
+  true,
+);
+
+function officeHtml() {
+  const { staff, applicants } = program;
+  return `<section><h2>Staff</h2>${staff.map(employeeHtml).join('') || `<p>${say.PANEL.noStaff}</p>`}<p class="known">${say.PANEL.pay}</p></section><section><h2>Would like to work here</h2>${program.needsApproval ? `<p>${say.PANEL.approval(program.approvalUntil)}</p>` : ''}${applicants.map(applicantHtml).join('') || `<p>${say.PANEL.noApplicants}</p>`}</section>`;
+}
+
+// ---------- the program: your time, food, money and the city ----------
+function foodHtml() {
+  const { stock, ordered, portion, foodYesterday } = program,
+    order = bags =>
+      choice(
+        'order',
+        `Order ${plural(bags, 'bag')}`,
+        dollars(bags * RULES.bagPrice),
+        program.money < bags * RULES.bagPrice,
+        `data-bags="${bags}"`,
+      );
+  return `<section><h2>Food</h2><p>${pounds(stock)} in the storeroom.${ordered ? ` ${plural(ordered, 'bag')} coming tomorrow morning.` : ''}</p>${
+    foodYesterday?.out
+      ? `<p>${say.PANEL.foodYesterday(pounds(foodYesterday.out), foodYesterday.cats, pounds(foodYesterday.stolen))}</p>`
+      : ''
+  }${stepper('portion', 'Ask staff for, per cat a day', `${portion} oz`)}${order(1)}${order(5)}<p class="known">${say.PANEL.bag(RULES.bag / 16)}</p></section>`;
 }
 
 function programHtml() {
-  const { task, caretaker, candidates, changes } = program,
+  const { task, changes, yesterday } = program,
     raised = program.fundraiserIsSoon ? RULES.fundraiser / 2 : RULES.fundraiser;
   const now = task
-    ? `<section class="task"><h2>${escapeHtml(say.PANEL.doing[task.kind](task.candidate?.name))}</h2><div class="bar"><i id="progress"></i></div><p>${plural(program.daysLeft(), 'day')} left</p>${choice('stop', 'Stop', 'loses the time spent', false)}</section>`
-    : `<section>${report ? `<p class="report">${escapeHtml(report)}</p>` : ''}<h2>${report ? say.PANEL.next : say.PANEL.first}</h2></section>`;
+    ? `<section class="task"><h2>${escapeHtml(say.PANEL.doing[task.kind](task.applicant?.name))}</h2><div class="bar"><i id="progress"></i></div><p>${plural(program.daysLeft(), 'day')} left</p>${choice('stop', 'Stop', 'loses the time spent', false)}</section>`
+    : '';
   const actions = [
-    choice(
-      'feed',
-      'Fill the bowls yourself',
-      `${plural(TASK_DAYS.feed, 'day')}, food`,
-      task || program.money < 1,
-    ),
     choice(
       'fundraiser',
       'Run a fundraiser',
       `${plural(TASK_DAYS.fundraiser, 'day')}, brings ${dollars(raised)}`,
       task,
     ),
+    choice(
+      'feed',
+      'Fill the bowls yourself',
+      `${plural(TASK_DAYS.feed, 'day')}`,
+      task || program.stock < 1,
+    ),
+    choice('watch', 'Check on cats yourself', plural(TASK_DAYS.watch, 'day'), task),
   ];
+  if (program.visitDay === colony.today())
+    actions.unshift(
+      choice('inspector', 'Show the inspector round', plural(TASK_DAYS.inspector, 'day'), task),
+    );
   if (!program.askedCouncil)
     actions.push(
       choice(
@@ -258,60 +334,82 @@ function programHtml() {
         `Ask the city for ${dollars(RULES.councilMoney)}`,
         `${say.signed(RULES.councilPrice)} confidence`,
         false,
-      ),
+      ) + `<p class="known">${say.PANEL.strings(RULES.councilStrings)}</p>`,
     );
-  const feeding =
-    caretaker &&
-    `<p><b>${escapeHtml(caretaker.name)}.</b> ${say.PANEL.record(caretaker.fed, caretaker.missed)}</p>${answersHtml(caretaker)}${choice('letGo', `Let ${caretaker.name} go`, 'free', false)}`;
   const reasons = changes
     .slice(0, 5)
     .map(
       ({ day, amount, reason }) =>
         `<li><b>${say.signed(amount)}</b><span>${say.cap(reason)} (day ${day})</span></li>`,
     );
-  const doing = `<section>${actions.join('')}</section>`,
-    people = `<section><h2>Would take over</h2>${candidates.map(candidateHtml).join('') || '<p>Nobody right now.</p>'}</section>`,
-    noticed = reasons.length
-      ? `<section><h2>What the city noticed</h2><ul class="cats changes">${reasons.join('')}</ul></section>`
+  const { food, wages, donations, other } = yesterday,
+    money = [
+      ['Donations', donations],
+      ['Grants, fundraisers and hiring', other],
+      ['Wages', -wages],
+      ['Food', -food],
+    ].filter(([, amount]) => Math.round(amount));
+  const visit =
+    program.visitDay > colony.today()
+      ? `<p>${say.PROGRAM.inspectorComing(program.visitDay)}</p>`
       : '';
-  // whoever is needed most comes first
-  return caretaker
-    ? `${now}${doing}<section><h2>Caretaker</h2>${feeding}</section>${noticed}${people}`
-    : `${now}${people}${doing}${noticed}`;
+  return `${now}<section><h2>${task ? 'Your time after this' : say.PANEL.idle}</h2>${visit}${actions.join('')}</section>${foodHtml()}${
+    money.length
+      ? `<section><h2>Money yesterday</h2><ul class="ledger">${money.map(([label, amount]) => `<li><span>${label}</span><b>${amount < 0 ? '−' : '+'}${dollars(Math.abs(amount) + 0.5)}</b></li>`).join('')}</ul></section>`
+      : ''
+  }${
+    reasons.length
+      ? `<section><h2>What the city noticed</h2><ul class="changes">${reasons.join('')}</ul></section>`
+      : ''
+  }`;
 }
 
-$('program').addEventListener('click', event => {
+// what the buttons in the Program and Office panels do
+const actions = {
+  interview: ({ applicant }) => program.begin('interview', applicant),
+  hire: ({ applicant }) => program.hire(applicant),
+  dismiss: ({ applicant }) => program.dismissApplicant(applicant),
+  letGo: ({ employee }) => program.letGo(employee),
+  from: ({ employee, by }) => program.setHours(employee, employee.from + by, employee.hours),
+  hours: ({ employee, by }) => program.setHours(employee, employee.from, employee.hours + by),
+  raise: ({ employee, job }) => program.raiseJob(employee, job),
+  portion: ({ by }) => program.setPortion(program.portion + by * RULES.portionStep),
+  order: ({ bags }) => program.orderFood(bags),
+  council: () => program.askCouncil(),
+  stop: () => program.cancel(),
+};
+function press(event) {
   const button = event.target.closest('button');
   if (!button || over) return;
-  const candidate = program.candidates[Number(button.dataset.candidate)],
-    action = button.dataset.do;
-  if (action === 'hire') program.hire(candidate);
-  else if (action === 'letGo') program.letGo();
-  else if (action === 'council') program.askCouncil();
-  else if (action === 'stop') {
-    program.cancel();
-    report = say.PANEL.idle;
-  } else {
-    if (action === 'ask')
-      program.begin('interview', { candidate, question: button.dataset.question });
-    else program.begin(action);
-    report = say.PANEL.idle;
-    setRunning(true); // choosing a task starts the clock
-  }
-  program.collectNews().forEach(stories.announce);
+  const { do: action, applicant, employee, by, bags, job } = button.dataset;
+  if (actions[action])
+    actions[action]({
+      applicant: program.applicants[Number(applicant)],
+      employee: program.staff[Number(employee)],
+      by: Number(by),
+      bags: Number(bags),
+      job,
+    });
+  else program.begin(action);
+  tellNews();
   if (program.dismissed) return finish(say.CLOSING.dismissed);
   showPanels();
-});
+}
+$('program').addEventListener('click', press);
+$('office').addEventListener('click', press);
 
 function showTab(name) {
-  for (const id of ['program', 'cat']) $(id).hidden = id !== name;
+  for (const id of ['program', 'office', 'cat']) $(id).hidden = id !== name;
   $('programTab').setAttribute('aria-selected', String(name === 'program'));
+  $('officeTab').setAttribute('aria-selected', String(name === 'office'));
   $('catsTab').setAttribute('aria-selected', String(name === 'cat'));
 }
 $('programTab').onclick = () => showTab('program');
+$('officeTab').onclick = $('officeSign').onclick = () => showTab('office');
 $('catsTab').onclick = () => showTab('cat');
 
-let shownProgram = '';
+let shownProgram = '',
+  shownOffice = '';
 function showProgram() {
   const confidence = Math.round(program.confidence);
   $('confidence').textContent = confidence;
@@ -319,6 +417,21 @@ function showProgram() {
   $('confidenceBar').firstChild.style.width = `${confidence}%`;
   $('money').textContent = dollars(program.money);
   shownProgram = put($('program'), programHtml(), shownProgram);
+  shownOffice = put($('office'), officeHtml(), shownOffice);
+  // what people are doing changes too often to rebuild the panel for it
+  program.staff.forEach((employee, i) => {
+    const cat = employee.doing?.cat,
+      text = say.staffDoing(employee, cat && stories.nameOf(cat.id)),
+      line = document.querySelector(`[data-doing="${i}"]`);
+    if (line.textContent !== text) line.textContent = text;
+  });
+  const waiting = program.applicants.length;
+  $('waiting').hidden = !waiting;
+  $('waiting').textContent = waiting;
+  $('waiting').title =
+    `${plural(waiting, 'person').replace('persons', 'people')} would like to work here`;
+  $('idle').hidden = Boolean(program.task) || over;
+  $('idle').textContent = say.PANEL.idle;
   if (program.task) $('progress').style.width = `${program.progress() * 100}%`;
 }
 
@@ -346,9 +459,9 @@ $('cat').addEventListener('click', event => {
   if (!button) return;
   if (button.id === 'back') view(null);
   else if (button.id === 'follow') {
-    if (!stories.followed.delete(viewed)) stories.followed.add(viewed);
+    stories.follow(stories.followed === viewed ? null : viewed);
     showPanels();
-  } else view(stories.lifeOf(Number(button.dataset.cat)));
+  } else if (button.dataset.cat) view(stories.lifeOf(Number(button.dataset.cat)));
 });
 
 // ---------- cards over the map ----------
@@ -381,7 +494,8 @@ function start() {
   colony.startColony(SEED);
   stories = createStories(SEED);
   program = createProgram(SEED);
-  report = '';
+  $('notes').replaceChildren();
+  opened.clear();
   showTab('program');
   resize();
   setSpeed(1);

@@ -32,15 +32,22 @@
     <div class="map">
       <canvas id="map"></canvas>
       <div id="tags"></div>
+      <button id="officeSign" type="button">Office</button>
       <p id="paused" hidden>Paused</p>
+      <div class="notes">
+        <div id="notes" role="status"></div>
+        <button id="idle" type="button" hidden></button>
+      </div>
     </div>
   </section>
   <aside>
     <div class="tabs" role="tablist">
       <button type="button" role="tab" id="programTab" aria-controls="program">Program</button>
+      <button type="button" role="tab" id="officeTab" aria-controls="office">Office <b id="waiting" hidden></b></button>
       <button type="button" role="tab" id="catsTab" aria-controls="cat">Cats</button>
     </div>
     <section id="program" role="tabpanel" aria-labelledby="programTab"></section>
+    <section id="office" role="tabpanel" aria-labelledby="officeTab" hidden></section>
     <section id="cat" role="tabpanel" aria-labelledby="catsTab" hidden></section>
     <section class="news" aria-label="News">
       <h2>On the street</h2>

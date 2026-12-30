@@ -7,7 +7,7 @@ import * as say from '../src/messages.js';
 import { createStories } from '../src/stories.js';
 
 const SEED = 1002,
-  DAYS = 11;
+  DAYS = 8;
 
 function play({ withStories }) {
   colony.startColony(SEED);
@@ -48,7 +48,7 @@ test('no personality type or simulator name reaches the player', () => {
   assert.doesNotMatch(first.text, /#\d|undefined|null cat|another cat/);
 });
 
-test('with nobody feeding them, most cats are gone within 11 days', () => {
+test('with nobody feeding them, most cats are gone within 8 days', () => {
   const lives = first.stories.allLives(),
     here = lives.filter(life => !life.to);
   assert.equal(lives.filter(life => life.from === 1).length, 36);
@@ -68,4 +68,33 @@ test('lists of names read well', () => {
   assert.equal(say.list(['Olive']), 'Olive');
   assert.equal(say.list(['Olive', 'Pip']), 'Olive and Pip');
   assert.equal(say.list(['Olive', 'Pip', 'Moss', 'Fig']), 'Olive, Pip and 2 others');
+});
+
+test('without anyone watching, less of what happens gets into the stories', () => {
+  const lines = onlookers => {
+    colony.startColony(SEED);
+    const stories = createStories(SEED);
+    for (let step = 0; step < 2 * colony.STEPS_PER_DAY; step++) {
+      colony.runStep();
+      stories.look(onlookers());
+    }
+    return stories.allLives().reduce((sum, life) => sum + life.story.length, 0);
+  };
+  const everywhere = () => colony.livingCats().map(cat => ({ ...colony.positionOf(cat), eye: 1 }));
+  assert.ok(lines(() => []) < lines(everywhere));
+});
+
+test('you follow one cat at a time, and get to know it', () => {
+  colony.startColony(SEED);
+  const stories = createStories(SEED),
+    [first, second] = stories.allLives();
+  assert.equal(stories.followed, null);
+  stories.follow(first);
+  stories.follow(second);
+  assert.equal(stories.followed, second);
+  for (let step = 0; step < 4 * colony.STEPS_PER_DAY; step++) stories.look();
+  assert.ok(stories.knownFacts(second).length >= 1);
+  assert.equal(stories.knownFacts(first).length, 0);
+  stories.checkedOn(first.cat, 1);
+  assert.equal(stories.impressions(first).length, 1);
 });
