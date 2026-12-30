@@ -17,13 +17,13 @@ whether the player should be able to borrow from about 3 lenders, in small to la
 
 ## 1. The lenders
 
-| | Neighborhood fund | City bank | QuickCash |
-|---|---|---|---|
-| Amounts | $500 or $1,000 | $1,500 or $3,000 | $1,000, $2,500 or $5,000 |
-| Due after | 14 days | 28 days | 14 days |
-| Fee | 3% | 6% | 25% |
-| Who can borrow | Confidence of 40 or more | Confidence of 60 or more, and no other loan | Anyone |
-| Money arrives | The next morning | After 3 days | At once |
+|                | Neighborhood fund        | City bank                                   | QuickCash                |
+| -------------- | ------------------------ | ------------------------------------------- | ------------------------ |
+| Amounts        | $500 or $1,000           | $1,500 or $3,000                            | $1,000, $2,500 or $5,000 |
+| Due after      | 14 days                  | 28 days                                     | 14 days                  |
+| Fee            | 3%                       | 6%                                          | 25%                      |
+| Who can borrow | Confidence of 40 or more | Confidence of 60 or more, and no other loan | Anyone                   |
+| Money arrives  | The next morning         | After 3 days                                | At once                  |
 
 - **Worked example.** $1,000 from QuickCash costs $250. A fundraiser brings $200 a day, so that is a bit more than one day of your time.
   The same $1,000 from the fund costs $30, if the city still trusts you.
@@ -42,22 +42,22 @@ whether the player should be able to borrow from about 3 lenders, in small to la
 
 You can also pay a loan back early, for the same fee. One loan from each lender at a time. No loan can be due after day 56, so the bank stops lending on day 28.
 
-*Another option:* paying back a little every day. It is gentler, but easy to forget about, and a due day is something to plan around.
+_Another option:_ paying back a little every day. It is gentler, but easy to forget about, and a due day is something to plan around.
 
 ## 3. Where does it go?
 
 A "Borrow" part in the Program tab, closed until you open it, and a line with each loan and its due day beside the money. A corner note warns 3 days before.
 
-## 4. Bankruptcy (proposed, not built)
+## 4. Bankruptcy (built)
 
 Cho asked on 2026-12-30 whether collectors should take your assets, at a severe penalty, until the debt is paid or nothing is left.
 
-**Recommended: yes, as a last stand of 7 days.** It would replace "half of donations and grants until it is paid" as the last step.
+Cho said yes on 2026-12-30. **It is a last stand of 7 days,** and comes after "half of donations and grants".
 
-| Step | When | What happens |
-|---|---|---|
-| Late | The due day | As now: 10% added, −5 confidence, 7 more days |
-| Late again | 7 days later | As now: 10% added, −5 confidence, and half of donations and grants |
+| Step       | When                                         | What happens                                                                         |
+| ---------- | -------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Late       | The due day                                  | As now: 10% added, −5 confidence, 7 more days                                        |
+| Late again | 7 days later                                 | As now: 10% added, −5 confidence, and half of donations and grants                   |
 | Collectors | 7 days after that, if anything is still owed | 25% added, all your loans are due together, and the collectors stay for up to 7 days |
 
 While the collectors are here:
@@ -72,9 +72,9 @@ While the collectors are here:
 > You owe $1,600, which becomes $2,000. The collectors take $300 and sell a bag and a half of food for $75. Donations bring about $70 in 7 days. Two fundraisers
 > bring $900, since the second comes too soon after the first. That is $1,345, so it is over. Had you owed $1,000, which becomes $1,250, you would have made it.
 
-So it is close to a game over, but someone with a small debt can fight their way out. Things bought later, such as fences or cat houses, would be sold too.
+So it is close to a game over, but someone with a small debt can fight their way out. Property the player can own later, such as a cat cafe, fences or cat houses, should be taken too (Cho, 2026-12-30). It belongs in `bankrupt()` in `src/program.js`, beside the food.
 
-*Another option:* game over at once. Simpler, but there is nothing left to try.
+_Another option:_ game over at once. Simpler, but there is nothing left to try.
 
 ## What came of it (2026-12-30)
 
@@ -82,13 +82,17 @@ Built as above, in `src/loans.js`, in PR 3. Tests check that no loan is free, th
 
 A year each on 2 streets by script (`tools/play-check.mjs`, results in `results/loans-play-2026-12-30.jsonl`), with two staff, and fundraisers when money is under $600:
 
-| Borrowing | Seed 1001 | Seed 1003 |
-|---|---|---|
-| None (from `staff.md`) | 40 cats, confidence 79, 5 fundraisers | 66 cats, confidence 82, 3 fundraisers |
+| Borrowing                                                | Seed 1001                             | Seed 1003                             |
+| -------------------------------------------------------- | ------------------------------------- | ------------------------------------- |
+| None (from `staff.md`)                                   | 40 cats, confidence 79, 5 fundraisers | 66 cats, confidence 82, 3 fundraisers |
 | The fund or the bank, taking the next loan once one ends | 45 cats, confidence 79, 4 fundraisers | 78 cats, confidence 82, 3 fundraisers |
-| $5,000 from QuickCash whenever possible | Dismissed on day 53 | 43 cats, confidence 64, 5 fundraisers |
+| $5,000 from QuickCash whenever possible                  | Dismissed on day 53                   | 43 cats, confidence 64, 5 fundraisers |
 
 - **The cheap lenders are safe,** and cost $90 in all over the year. They change little, because the script borrows on a schedule and not when it needs to.
 - **Leaning on QuickCash hurts.** On both streets, loans were paid back late twice and staff left.
 - **Doing nothing about being short is dangerous too.** On seed 1001, two staff with no fundraisers and no loans ended with nobody working and 4 cats.
 - Two streets are too few to say how large these effects are. Fees, waits and limits are guesses until played.
+
+**Bankruptcy** was built the same day, also in PR 3. Tests cover the third missed payment, the food sale, the closing after 7 days, and paying a small debt off. On the page, the collectors and the ending were checked with a much harsher QuickCash (a fee of 900% and 1 day to pay), so that they came on day 5.
+
+In three scripted games (`results/bankruptcy-play-2026-12-30.jsonl`) that took the largest QuickCash loan whenever possible, collectors never came: two were dismissed first, on days 47 and 53, and one finished the year. So bankruptcy may be rare in play. It needs three missed payments in a row, 14 days from the first to the last, and by then confidence is often gone.

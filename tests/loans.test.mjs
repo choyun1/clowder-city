@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { YEAR_DAYS } from '../src/colony.js';
-import { createLoans, toPayBack, LENDERS, LATE } from '../src/loans.js';
+import { createLoans, toPayBack, LENDERS, LATE, COLLECTORS } from '../src/loans.js';
 
 test('no loan is free, and none is due after the year', () => {
   for (const [id, { amounts, days }] of Object.entries(LENDERS)) {
@@ -50,4 +50,21 @@ test('at the end of the year lenders take what they can, and the rest costs conf
   assert.equal(loans.pointsLost(), 3);
   assert.equal(loans.collectAll(400), 250);
   assert.equal(loans.pointsLost(), 0);
+});
+
+test('a third missed payment brings collectors, who take everything until it is paid', () => {
+  const loans = createLoans();
+  loans.borrow('quick', 1000, 1);
+  for (const day of [15, 22]) loans.collect(day, 0);
+  const third = loans.collect(29, 13);
+  assert.equal(third.results[0].loan.missed, 3);
+  assert.equal(loans.owed(), 1500); // 1,250 and twice 10%, rounded, less 13
+  loans.sendCollectors(30);
+  assert.equal(loans.open.length, 0);
+  assert.equal(loans.owed(), 1500 * (1 + COLLECTORS.fee));
+  assert.equal(loans.collectors.until, 36);
+  assert.equal(loans.refusal('quick', 30, 100), 'collectors');
+  assert.equal(loans.seize(800), 800);
+  assert.equal(loans.seize(5000), 1075, 'no more than is owed');
+  assert.equal(loans.collectors, null);
 });

@@ -6,7 +6,7 @@
 // be tuned by playing, unless it says otherwise.
 import * as colony from './colony.js';
 import * as say from './messages.js';
-import { createLoans, LATE } from './loans.js';
+import { createLoans, LATE, COLLECTORS } from './loans.js';
 
 export const RULES = {
   money: 3000, // dollars at the start
@@ -144,6 +144,7 @@ export function createProgram(seed) {
     visitDay = 0, // the day the inspector comes; 0 if no visit is planned
     lastVisit = -Infinity,
     askedCouncil = false,
+    ruined = false, // the collectors' time ran out
     worried = false;
   /** @type {Task | null} */
   let task = null;
@@ -443,11 +444,13 @@ export function createProgram(seed) {
   }
   /** @param {number} day the one that just ended */
   function settleLoans(day) {
+    if (loans.collectors) return payCollectors(day);
     const { taken, results } = loans.collect(day, money);
     money -= taken;
     ledger.loans -= taken;
     for (const { loan, paid } of results) {
       if (paid) tell(say.PROGRAM.repaid(loan));
+      else if (loan.missed > 2) return bankrupt(day + 1);
       else {
         tell(say.PROGRAM.lateLoan(loan));
         changeConfidence(LATE.confidence, say.REASONS.lateLoan);
@@ -460,6 +463,38 @@ export function createProgram(seed) {
       tell(say.PROGRAM.loanCame(arrived));
     }
     for (const loan of loans.dueSoon(day + 1)) tell(say.PROGRAM.loanDue(loan));
+  }
+
+  // The collectors arrive and sell what the player has: for now, only food.
+  // Property the player can own later belongs here too.
+  /** @param {number} day the day they come */
+  function bankrupt(day) {
+    loans.sendCollectors(day);
+    tell(say.PROGRAM.collectorsCome(loans.owed(), day + COLLECTORS.days - 1));
+    // money that came in since, and bags on their way, count as well
+    const aBag = RULES.bagPrice * COLLECTORS.resale,
+      sold = loans.seize((stock / RULES.bag + ordered) * aBag);
+    let bags = sold / aBag;
+    const onTheWay = Math.min(ordered, bags);
+    ordered -= onTheWay;
+    bags -= onTheWay;
+    stock = Math.max(0, stock - bags * RULES.bag);
+    if (sold) tell(say.PROGRAM.foodSold(sold));
+    afterSeizure(day - 1);
+  }
+  /** @param {number} day the one that just ended */
+  function payCollectors(day) {
+    const taken = loans.seize(money);
+    money -= taken;
+    ledger.loans -= taken;
+    afterSeizure(day);
+  }
+  /** @param {number} day the one that just ended */
+  function afterSeizure(day) {
+    if (!loans.collectors) {
+      tell(say.PROGRAM.collectorsLeave);
+      changeConfidence(COLLECTORS.confidence, say.REASONS.bankrupt);
+    } else if (day >= loans.collectors.until) ruined = true;
   }
 
   // ---------- the end of a day ----------
@@ -609,6 +644,10 @@ export function createProgram(seed) {
     get dismissed() {
       return confidence <= 0;
     },
+    // whether the collectors' time ran out before the debt was paid
+    get ruined() {
+      return ruined;
+    },
     get task() {
       return task;
     },
@@ -688,7 +727,7 @@ export function createProgram(seed) {
     },
     /** @param {Applicant} applicant */
     hire(applicant) {
-      if (money < RULES.hireCost || !applicants.includes(applicant)) return;
+      if (loans.collectors || money < RULES.hireCost || !applicants.includes(applicant)) return;
       removeApplicant(applicant);
       money -= RULES.hireCost;
       ledger.other -= RULES.hireCost;

@@ -300,13 +300,24 @@ export const PROGRAM = {
   /** @param {Loan} loan */
   lateLoan: ({ lender, owed, due, missed }) =>
     missed > 1
-      ? `You could not pay back ${LENDER_NAMES[lender]} again. Half of your donations and grants now go to them until ${dollars(owed)} is paid.`
+      ? `You could not pay back ${LENDER_NAMES[lender]} again. Half of your donations and grants now go to them. If any of the ${dollars(owed)} is left on day ${due}, collectors come.`
       : `You could not pay back ${LENDER_NAMES[lender]}. You now owe ${dollars(owed)}, due on day ${due}.`,
+  /**
+   * @param {number} owed
+   * @param {number} until
+   */
+  collectorsCome: (owed, until) =>
+    `You are bankrupt. Collectors want ${dollars(owed)} by the end of day ${until}, and take all the money you have.`,
+  /** @param {number} amount */
+  foodSold: amount => `The collectors sold food from the storeroom for ${dollars(amount)}.`,
+  collectorsLeave: 'The debt is paid and the collectors have left.',
   /** @param {number} amount */
   loanCame: amount => `The ${dollars(amount)} you borrowed has arrived.`,
   /** @param {Loan} loan */
-  loanDue: ({ lender, owed, due }) =>
-    `You owe ${LENDER_NAMES[lender]} ${dollars(owed)} on day ${due}.`,
+  loanDue: ({ lender, owed, due, missed }) =>
+    missed > 1
+      ? `Collectors come if you have not paid ${LENDER_NAMES[lender]} ${dollars(owed)} by the end of day ${due}.`
+      : `You owe ${LENDER_NAMES[lender]} ${dollars(owed)} on day ${due}.`,
   outOfFood: 'The storeroom is out of food.',
   /** @param {number} days */
   lowFood: days =>
@@ -370,16 +381,23 @@ export const LOANS = {
     `Due after ${days} days, with ${Math.round(fee * 100)}% on top. The money comes ${wait === 0 ? 'at once' : wait === 1 ? 'the next morning' : `after ${wait} days`}.`,
   /** @type {Record<string, (lender: Lender) => string>} */
   refused: {
+    collectors: () => 'Nobody lends to you while the collectors are here.',
     open: () => 'You already have a loan from them.',
     year: () => 'They lend nothing that would be due after the year ends.',
     confidence: ({ confidence }) =>
       `They lend only if the city's confidence in you is ${confidence} or more.`,
     other: () => 'They lend only if you have no other loan.',
   },
-  late: 'If you cannot pay on the day, 10% is added, you lose 5 confidence, and you have 7 more days. After that, half of your donations and grants go to the lender. Every $100 still owed when the year ends costs 1 confidence.',
+  late: 'If you cannot pay on the day, 10% is added, you lose 5 confidence, and you have 7 more days. After that, half of your donations and grants go to the lender. If anything is left 7 days later, collectors come. Every $100 still owed when the year ends costs 1 confidence.',
+  /**
+   * @param {number} owed
+   * @param {number} until
+   */
+  collectors: (owed, until) =>
+    `You are bankrupt. You owe ${dollars(owed)}, and the collectors take all your money at the end of each day. If it is not paid by the end of day ${until}, the program closes. You cannot hire or borrow, but you can still run fundraisers.`,
   /** @param {Loan} loan */
   status: ({ owed, due, coming, comes, missed }) =>
-    `${dollars(owed)} ${missed > 1 ? 'still to pay, out of your donations and grants' : `due on day ${due}`}.${coming ? ` The money comes on day ${comes}.` : ''}`,
+    `${dollars(owed)} ${missed > 1 ? `left. Half of your donations and grants go to them, and collectors come after day ${due}` : `due on day ${due}`}.${coming ? ` The money comes on day ${comes}.` : ''}`,
 };
 // What a staff member is doing right now, and why if it is not their first job.
 /**
@@ -420,6 +438,7 @@ export const REASONS = {
   fedSeason: 'a season of filled bowls',
   council: 'you asked for emergency money',
   lateLoan: 'you did not pay back a loan in time',
+  bankrupt: 'the program went bankrupt',
   debt: 'you still owed money when the year ended',
   inspectorIgnored: 'nobody met the inspector',
   inspectorPleased: 'a good inspection',
@@ -430,6 +449,10 @@ export const CLOSING = {
   dismissed: {
     title: 'You have been dismissed',
     text: 'The city has lost confidence in you and is looking for someone else.',
+  },
+  ruined: {
+    title: 'The program is bankrupt',
+    text: 'The collectors took everything and it was not enough. The city has closed the program. The cats are still out there.',
   },
   empty: { title: 'The last cat is gone', text: 'There is nobody left to feed on this street.' },
   /**

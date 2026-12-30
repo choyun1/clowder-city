@@ -68,6 +68,7 @@ function advance(elapsed) {
     tellNews();
     stepsOwed--;
     if (program.dismissed) return finish(say.CLOSING.dismissed);
+    if (program.ruined) return finish(say.CLOSING.ruined);
     if (!colony.livingCats().length) return finish(say.CLOSING.empty);
     if (colony.today() > colony.YEAR_DAYS)
       return finish(
@@ -264,7 +265,7 @@ function applicantHtml(applicant, i) {
     `${plural(TASK_DAYS.interview, 'day')}${known ? ', to know more exactly' : ''}`,
     program.task,
     who,
-  )}${choice('hire', `Hire ${name}`, dollars(RULES.hireCost), program.money < RULES.hireCost, who)}${choice('dismiss', 'Turn down', 'free', false, who)}</div>`;
+  )}${choice('hire', `Hire ${name}`, dollars(RULES.hireCost), program.loans.collectors || program.money < RULES.hireCost, who)}${choice('dismiss', 'Turn down', 'free', false, who)}</div>`;
 }
 
 function employeeHtml(employee, i) {
@@ -311,7 +312,7 @@ function foodHtml() {
 }
 
 function loansHtml() {
-  const { open, refusal } = program.loans,
+  const { open, refusal, collectors } = program.loans,
     owing = open
       .map(
         (loan, i) =>
@@ -338,7 +339,7 @@ function loansHtml() {
         }`;
       })
       .join('');
-  return `<section>${owing ? `<h2>Loans</h2>${owing}` : ''}<details data-known="loans" ${opened.has('loans') ? 'open' : ''}><summary>${say.LOANS.title}</summary>${offers}<p class="known">${say.LOANS.late}</p></details></section>`;
+  return `<section>${collectors ? `<h2>Collectors</h2><p>${say.LOANS.collectors(collectors.owed, collectors.until)}</p>` : ''}${owing ? `<h2>Loans</h2>${owing}` : ''}<details data-known="loans" ${opened.has('loans') ? 'open' : ''}><summary>${say.LOANS.title}</summary>${offers}<p class="known">${say.LOANS.late}</p></details></section>`;
 }
 
 function programHtml() {

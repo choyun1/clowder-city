@@ -30,6 +30,7 @@ const program = createProgram(Number(seed)),
   totals = { food: 0, wages: 0, donations: 0, loans: 0, other: 0 },
   seasons = [];
 let fundraisers = 0,
+  collectorsCame = null,
   portionDay = 0,
   stolen = 0,
   out = 0,
@@ -84,8 +85,8 @@ function decide() {
 }
 
 const doing = new Map();
-for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed; day++) {
-  for (let step = 0; step < colony.STEPS_PER_DAY && !program.dismissed; step++) {
+for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruined; day++) {
+  for (let step = 0; step < colony.STEPS_PER_DAY && !program.dismissed && !program.ruined; step++) {
     if (step % 100 === 0) decide();
     program.step();
     stories.look(program.onlookers());
@@ -100,6 +101,7 @@ for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed; day++) {
   }
   for (const key in totals) totals[key] += program.yesterday[key];
   if (program.money < 1) brokeDays++;
+  if (program.loans.collectors && !collectorsCame) collectorsCame = colony.today();
   out += program.foodYesterday.out / 16;
   stolen += program.foodYesterday.stolen / 16;
   portionSum += program.portion;
@@ -120,6 +122,8 @@ console.log(
     seed: Number(seed),
     plan: planName,
     dismissed: program.dismissed ? colony.today() : null,
+    ruined: program.ruined ? colony.today() : null,
+    collectorsCame,
     ...seasons.at(-1),
     totals,
     fundraisers,

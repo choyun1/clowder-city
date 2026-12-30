@@ -26,6 +26,13 @@ export const LATE = {
   dollarsAPoint: 100, // owed when the year ends, for each point of confidence lost
   warning: 3, // days before a loan is due that the player is warned
 };
+// What happens when a loan is not paid back a third time.
+export const COLLECTORS = {
+  fee: 0.25, // added to everything owed
+  days: 7, // how long they stay before the game is over
+  confidence: -15, // for having been bankrupt, once the debt is paid
+  resale: 0.5, // what they get for the player's things, as a share of the price
+};
 /**
  * @param {LenderId} lender
  * @param {number} amount
@@ -35,21 +42,49 @@ export const toPayBack = (lender, amount) => Math.round(amount * (1 + LENDERS[le
 export function createLoans() {
   /** @type {Loan[]} */
   const open = [];
+  /** @type {{ owed: number, until: number } | null} */
+  let collectors = null; // what they still want, and the last day they stay
+  const owed = () => open.reduce((sum, loan) => sum + loan.owed, collectors ? collectors.owed : 0);
   /** @param {Loan} loan */
   const close = loan => open.splice(open.indexOf(loan), 1);
 
   return {
     open,
-    owed: () => open.reduce((sum, loan) => sum + loan.owed, 0),
+    owed,
+    get collectors() {
+      return collectors;
+    },
+    // Every loan becomes one debt, and the collectors come. A loan whose money
+    // has not arrived is called off.
+    /** @param {number} day the day they come */
+    sendCollectors(day) {
+      const sum = open.reduce((total, loan) => total + (loan.coming ? 0 : loan.owed), 0);
+      open.length = 0;
+      collectors = {
+        owed: Math.round(sum * (1 + COLLECTORS.fee)),
+        until: day + COLLECTORS.days - 1,
+      };
+    },
+    // The collectors take what they can of this. Returns what they took; they
+    // leave once everything is paid.
+    /** @param {number} worth */
+    seize(worth) {
+      if (!collectors) return 0;
+      const taken = Math.min(worth, collectors.owed);
+      collectors.owed -= taken;
+      if (collectors.owed < 0.5) collectors = null;
+      return taken;
+    },
     // Why a lender says no today, or null if they would lend.
     /**
      * @param {LenderId} id
      * @param {number} day
      * @param {number} confidence
-     * @returns {'open' | 'year' | 'confidence' | 'other' | null}
+     * @returns {'collectors' | 'open' | 'year' | 'confidence' | 'other' | null}
      */
     refusal(id, day, confidence) {
       const { days, onlyLoan, confidence: needed } = LENDERS[id];
+      if (collectors) return 'collectors';
       if (open.some(loan => loan.lender === id)) return 'open';
       if (day + days > YEAR_DAYS) return 'year';
       if (confidence < needed) return 'confidence';
@@ -116,7 +151,7 @@ export function createLoans() {
       const results = [];
       let taken = 0;
       for (const loan of [...open]) {
-        if (day < loan.due || loan.missed >= 2) continue;
+        if (day < loan.due) continue;
         const part = Math.min(money - taken, loan.owed),
           paid = part === loan.owed;
         taken += part;
@@ -124,7 +159,8 @@ export function createLoans() {
         if (paid) close(loan);
         else {
           loan.missed++;
-          loan.owed = Math.round(loan.owed * (1 + LATE.fee));
+          // the third time, collectors come and add a fee of their own
+          if (loan.missed <= 2) loan.owed = Math.round(loan.owed * (1 + LATE.fee));
           loan.due = day + LATE.days;
         }
         results.push({ loan, paid });
@@ -142,13 +178,12 @@ export function createLoans() {
         left -= part;
         if (loan.owed < 0.5) close(loan);
       }
-      return money - left;
+      return money - left + this.seize(left);
     },
     // confidence lost for what is owed when the year ends
-    pointsLost: () =>
-      Math.ceil(open.reduce((sum, loan) => sum + loan.owed, 0) / LATE.dollarsAPoint),
+    pointsLost: () => Math.ceil(owed() / LATE.dollarsAPoint),
     // loans the player should be warned about on the morning of this day
     /** @param {number} day */
-    dueSoon: day => open.filter(loan => loan.missed < 2 && loan.due - day === LATE.warning),
+    dueSoon: day => open.filter(loan => loan.due - day === LATE.warning),
   };
 }
