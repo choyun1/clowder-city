@@ -16389,9 +16389,11 @@ dialog .log {
     showControls();
   }
   function changeSpeed(direction) {
-    const speeds = [...document.querySelectorAll("[data-speed]")].map((b) => Number(b.dataset.speed));
-    const next = speeds[speeds.indexOf(speed) + direction];
-    if (next) setSpeed(next);
+    const buttons = [...document.querySelectorAll("[data-speed]")];
+    const next = buttons[buttons.findIndex((b) => Number(b.dataset.speed) === speed) + direction];
+    if (!next) return;
+    if (buttons.includes(document.activeElement)) next.focus();
+    setSpeed(Number(next.dataset.speed));
   }
   function advance(elapsed) {
     stepsOwed += elapsed / 1e3 * STEPS_PER_SECOND * speed * HURRY;

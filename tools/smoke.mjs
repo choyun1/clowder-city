@@ -200,6 +200,11 @@ try {
   await page.keyboard.press('Shift+>');
   assert.ok(await page.locator('#paused').isVisible(), 'changing the speed does not end a pause');
   assert.equal(await page.locator('[data-speed].next').getAttribute('id'), 'faster');
+  assert.equal(
+    await page.evaluate(() => document.activeElement.id),
+    'faster',
+    'one speed is ringed',
+  );
   await shoot('5-speed-while-paused');
   await openWindow('cats');
   if (await page.locator('#back').isVisible()) await page.locator('#back').click(); // a cat clicked above

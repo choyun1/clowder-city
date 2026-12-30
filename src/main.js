@@ -76,9 +76,12 @@ function setSpeed(value) {
 }
 /** One speed faster (1) or slower (-1). A paused game stays paused. */
 function changeSpeed(direction) {
-  const speeds = [...document.querySelectorAll('[data-speed]')].map(b => Number(b.dataset.speed));
-  const next = speeds[speeds.indexOf(speed) + direction];
-  if (next) setSpeed(next);
+  const buttons = [...document.querySelectorAll('[data-speed]')];
+  const next = buttons[buttons.findIndex(b => Number(b.dataset.speed) === speed) + direction];
+  if (!next) return;
+  // the ring around a button clicked earlier would look like a second chosen speed
+  if (buttons.includes(document.activeElement)) next.focus();
+  setSpeed(Number(next.dataset.speed));
 }
 
 function advance(elapsed) {
