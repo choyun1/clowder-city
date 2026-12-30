@@ -10,6 +10,7 @@ import { NEIGHBORS } from './neighbors.js';
 import { TRAPS } from './traps.js';
 import { portrait } from './portrait.js';
 import { faceOf, drawFromAbove } from './people-looks.js';
+import { bowlSign, isOnSign } from './bowl-sign.js';
 import { createMapView } from './map-view.js';
 import { draw } from '../vendor/cat-colony-sim/src/ui/draw.js';
 import { resize, seasonRepaint } from '../vendor/cat-colony-sim/src/ui/paint.js';
@@ -18,7 +19,7 @@ const SEED = 1002; // the hand-picked street; the same seed always plays out the
 // Which people apply: a new number each game, unless the player asks for the same
 // again. It only picks the game; everything inside the game follows from it.
 const newPeople = () => crypto.getRandomValues(new Uint16Array(1))[0];
-const FRAME_MS = 1000 / 30,
+const FRAME_MS = 1000 / 60, // the most pictures a second; a car at 1x still moves 7 px in each
   STEP_BUDGET_MS = 26, // time a frame may spend running the colony before it draws
   CLICK_RANGE = 26, // px on the map
   NEWS_SHOWN = 4, // lines in the corner; the window has all of them
@@ -55,21 +56,33 @@ const looksOf = life => {
 
 // ---------- the clock ----------
 function setRunning(value) {
+  // stepsOwed stays as it is, so that nothing on the map shifts at a pause
   running = value && !over;
-  stepsOwed = 0;
   showControls();
 }
 function showControls() {
   $('pause').setAttribute('aria-pressed', String(!running));
   $('pause').disabled = over;
   $('paused').hidden = running;
-  for (const button of document.querySelectorAll('[data-speed]'))
-    button.setAttribute('aria-pressed', String(running && Number(button.dataset.speed) === speed));
+  for (const button of document.querySelectorAll('[data-speed]')) {
+    const chosen = Number(button.dataset.speed) === speed;
+    button.setAttribute('aria-pressed', String(running && chosen));
+    button.classList.toggle('next', !running && chosen); // the speed that Play will use
+  }
 }
 function setSpeed(value) {
   speed = value;
   colony.tellDrawingSpeed(value);
   showControls();
+}
+/** One speed faster (1) or slower (-1). A paused game stays paused. */
+function changeSpeed(direction) {
+  const buttons = [...document.querySelectorAll('[data-speed]')];
+  const next = buttons[buttons.findIndex(b => Number(b.dataset.speed) === speed) + direction];
+  if (!next) return;
+  // the ring around a button clicked earlier would look like a second chosen speed
+  if (buttons.includes(document.activeElement)) next.focus();
+  setSpeed(Number(next.dataset.speed));
 }
 
 function advance(elapsed) {
@@ -157,13 +170,13 @@ function frame(now) {
   const elapsed = Math.min(250, now - lastFrame);
   lastFrame = now;
   if (running) advance(elapsed);
-  colony.drawBetween(running ? Math.min(1, stepsOwed) : 1, () => {
+  colony.drawBetween(Math.min(1, stepsOwed), () => {
     draw();
     drawStaff();
+    placeTags(); // the name moves with its cat
   });
-  placeTags();
   showMarks();
-  if (++frames % 8 === 0) {
+  if (++frames % 16 === 0) {
     seasonRepaint();
     showPanels();
   }
@@ -211,12 +224,13 @@ function placeTags() {
     tag.style.transform = `translate(${left}px, ${y * scale - 16}px) translate(-50%, -100%)`;
   });
 }
-// The traps, the houses of annoyed neighbors, a bowl about to be moved, and
+// The bowls, the traps, the houses of annoyed neighbors, a bowl about to be moved, and
 // what helps the player choose a spot. Drawn over the simulator's own map.
 let shownMarks = '';
+const mapPxPerPx = () => colony.mapWidth() / map.clientWidth; // on the screen
 function showMarks() {
   const width = colony.mapWidth(),
-    size = (15 * width) / map.clientWidth, // map px for 15 px on the screen
+    size = 15 * mapPxPerPx(),
     label = (x, y, text) =>
       `<text x="${x}" y="${y}" font-size="${size.toFixed(1)}">${escapeHtml(text)}</text>`,
     circle = (x, y, r, look) => `<circle cx="${x}" cy="${y}" r="${r}" ${look}/>`,
@@ -224,6 +238,7 @@ function showMarks() {
     { residents, isAnnoyed } = program.neighbors,
     { bowlMove } = program;
   let html = '';
+  for (const bowl of colony.bowlsOut()) html += bowlSign(bowl, colony.howFull(bowl), mapPxPerPx());
   if (placing?.bowl) {
     for (const { neighbor } of residents)
       html += circle(neighbor.x, neighbor.y, NEIGHBORS.hears, 'fill="#b3202c" fill-opacity="0.22"');
@@ -258,12 +273,17 @@ function place(what, note = '') {
       `${note || (what.trap ? say.STREET.placeTrap : what.bowl ? say.STREET.placeBowl : say.STREET.pickBowl)} ${say.STREET.stop}.`;
   showMarks();
 }
+// the bowl here, if any: on it, within this many map px, or on its sign
+const bowlAt = (x, y, range) =>
+  colony
+    .bowlsOut()
+    .find(bowl => Math.hypot(bowl.x - x, bowl.y - y) < range || isOnSign(bowl, x, y, mapPxPerPx()));
 function putDown(x, y) {
   if (placing.trap) {
     if (!colony.canStandAt([x, y])) return place(placing, say.STREET.ground);
     program.traps.put(placing.trap, [x, y]);
   } else if (!placing.bowl) {
-    const bowl = colony.bowlsOut().find(bowl => Math.hypot(bowl.x - x, bowl.y - y) < 40);
+    const bowl = bowlAt(x, y, 40);
     return bowl ? place({ bowl }) : place(placing, say.STREET.noBowl);
   } else {
     const refused = program.bowlRefusal(placing.bowl, [x, y]);
@@ -299,7 +319,7 @@ map.addEventListener('click', event => {
   const near = ([atX, atY]) => Math.hypot(atX - x, atY - y) < CLICK_RANGE;
   if (program.traps.places.some(({ spot }) => spot && near(spot)))
     return openWindow('traps', 'Traps');
-  if (colony.bowlsOut().some(bowl => near([bowl.x, bowl.y]))) return openWindow('traps', 'Bowls');
+  if (bowlAt(x, y, CLICK_RANGE)) return openWindow('traps', 'Bowls');
   // a neighbor stands at the front door, with the house behind them
   const resident = program.neighbors.residents.find(
     ({ neighbor }) => Math.abs(neighbor.x - x) < 45 && y > neighbor.y - 75 && y < neighbor.y + 15,
@@ -977,6 +997,9 @@ addEventListener('keydown', event => {
   if (event.code === 'Escape') placing ? place(null) : openWindow(null);
   if (event.key === '+' || event.key === '=') view.zoomBy(1.2);
   if (event.key === '-') view.zoomBy(1 / 1.2);
+  // Shift + . and Shift + , on most keyboards, as on YouTube
+  if (event.key === '>' && !event.repeat) changeSpeed(1);
+  if (event.key === '<' && !event.repeat) changeSpeed(-1);
   if (PAN[event.code]) view.move(...PAN[event.code]);
   if (event.code !== 'Space' || card.open) return;
   event.preventDefault();

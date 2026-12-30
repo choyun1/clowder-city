@@ -44,6 +44,14 @@ try {
   assert.match(before, /day 1 of 56/);
   assert.ok(await page.locator('#paused').isVisible(), 'the game starts paused');
 
+  // a sign shows where each bowl is and that it is empty, and a click on it opens the bowls
+  const signs = page.locator('#marks .bowlSign');
+  assert.equal(await signs.count(), 2);
+  assert.equal(await signs.first().getAttribute('data-food'), '0');
+  const sign = await signs.first().boundingBox();
+  await page.mouse.click(sign.x + sign.width / 2, sign.y + 8);
+  assert.equal(await page.locator('[data-do=bowl]').count(), 1);
+
   // an interview takes a day, and the game goes on when it is over
   assert.match(await text('#time'), /^\d+:\d0 am$/, 'the time of day is shown');
   await page.locator('#officeSign').click();
@@ -117,7 +125,7 @@ try {
     assert.fail('no spot on the map would do');
   };
   const placing = page.locator('#placing');
-  await openWindow('traps');
+  await openWindow('traps', 'Traps');
   await page.locator('[data-do=place]').first().click();
   assert.match(await placing.innerText(), /where the trap should go/);
   await clickUntil(() => placing.isHidden());
@@ -186,7 +194,26 @@ try {
   assert.ok(await page.locator('#paused').isVisible(), 'the space bar pauses');
   await page.keyboard.press('Space');
   assert.ok(await page.locator('#paused').isHidden(), 'the space bar plays');
+  // Shift + < and Shift + > change the speed one step, and stop at either end
+  const inUse = () => page.locator('[data-speed][aria-pressed=true]').getAttribute('id');
+  await page.keyboard.press('Shift+>');
+  assert.equal(await inUse(), 'fastest', 'nothing is faster than the fastest speed');
+  for (const slower of ['faster', 'fast', 'normal', 'normal']) {
+    await page.keyboard.press('Shift+<');
+    assert.equal(await inUse(), slower);
+  }
+  await page.keyboard.press('Shift+>');
+  assert.equal(await inUse(), 'fast');
   await page.keyboard.press('Space');
+  await page.keyboard.press('Shift+>');
+  assert.ok(await page.locator('#paused').isVisible(), 'changing the speed does not end a pause');
+  assert.equal(await page.locator('[data-speed].next').getAttribute('id'), 'faster');
+  assert.equal(
+    await page.evaluate(() => document.activeElement.id),
+    'faster',
+    'one speed is ringed',
+  );
+  await shoot('5-speed-while-paused');
   await openWindow('cats');
   if (await page.locator('#back').isVisible()) await page.locator('#back').click(); // a cat clicked above
   // following is optional, and only for one cat at a time
