@@ -85,7 +85,7 @@ export const manyLeft = names => `${list(names)} left to look for food somewhere
 export const born = (who, mother) => (mother ? `Born to ${mother}.` : 'Born here.');
 /** @param {Life} who */
 export const arrived = who => `${who.name} turned up in the neighborhood.`;
-export const wasHere = 'Was already here when the bowls went empty.';
+export const wasHere = 'Already lived here when you took over.';
 /** @param {string} kitten */
 export const lostKitten = kitten => `Lost a kitten, ${kitten}.`;
 /**
