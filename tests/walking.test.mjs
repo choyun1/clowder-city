@@ -25,15 +25,19 @@ function checkOnCats(seed, days, who, look) {
 for (const who of ['you', 'staff'])
   test(`nobody gets stuck at the water (${who})`, () => {
     let path = [],
+      stop = [0, 0],
       walked = 0;
     checkOnCats(1002, 10, who, (person, step) => {
       if (!person || person.wait > 0 || !colony.isOnTheWay(person)) return (path = []);
+      const [x, y] = person.route[0];
+      if (Math.hypot(x - stop[0], y - stop[1]) > 60) path = []; // off to someone else, perhaps back the way they came
+      stop = [x, y];
       path.push(colony.positionOf(person));
       walked++;
       if (path.length < 50) return;
       const from = path.shift(),
         gone = Math.hypot(from.x - person.x, from.y - person.y);
-      // 50 steps are an hour, in which people walk 900 px
+      // 50 steps are an hour, in which people walk several hundred px
       assert.ok(gone > 100, `went ${gone} px in an hour, at step ${step}`);
     });
     assert.ok(walked > 500);
