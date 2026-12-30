@@ -1,6 +1,6 @@
 # First playable version: "The feeder quit"
 
-Status: waiting for Cho's answers (section 9). No game code exists yet.
+Status: all questions answered (section 9); waiting for Cho's go to build step 1. No game code exists yet.
 Written 2026-12-29 with AI help and revised that evening after discussion with Cho, who has not
 reviewed this version.
 
@@ -50,6 +50,8 @@ The simulator itself is used unchanged.
 | What moves confidence | Only what the city sees. How the cats are really doing is shown separately |
 | Can animal control take cats away? | Yes, and each one costs confidence |
 | Other resources | Money, and your own time: one task at a time |
+| Task length | Mostly whole days |
+| Last warning | The ultimatum names what you did wrong |
 | Caretakers | You interview candidates, and can fire one and look again, at a cost in time |
 | Tone | Neutral and gentle for now: "Biscuit has passed away." |
 | Platform | Desktop browser first |
@@ -313,9 +315,10 @@ night, sound, new art, phones.
 
 ## 9. Questions for Cho
 
-1. **Are whole-day tasks right?** Earlier I suggested half a day for an interview. At 3x that would mean a
-   decision every few seconds, so I made most tasks a day. *Pick:* whole days.
-2. **Should the ultimatum name what you did wrong** (section 7)? *Pick:* yes.
+None open. Cho agreed on 2026-12-29 to whole-day tasks and to an ultimatum that names what you did wrong.
+
+**Idea for later, raised by Cho: a cat cafe.** Friendly cats move in, visitors pay, and some adopt. It would be a
+long-term investment that earns money and finds homes, but needs tame cats and staff. Not designed or tested.
 
 ## 10. What this rests on
 
