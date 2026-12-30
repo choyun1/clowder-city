@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Clowder City</title>
-<meta name="claude:search" content="A cat colony game in the browser, in an early version. You watch a suburban street of stray cats after their feeder leaves, change the speed or pause, and read each cat's life story. A top-down map with a side panel of news; a management or colony simulation game, like a small Cities: Skylines for cats.">
+<meta name="claude:search" content="A cat colony game in the browser, in an early version. You run a suburban street's cat program after its feeder leaves: interview and hire a caretaker, pay for food, and keep the city's confidence. Every cat has a name and a life story. A top-down map with a side panel of news; a management or colony simulation game, like a small Cities: Skylines for cats.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap">
 <style>
@@ -13,10 +13,15 @@
 <body>
 <header>
   <h1>Clowder City</h1>
+  <div class="confidence">
+    <p><span id="confidenceLabel">City's confidence</span> <b id="confidence"></b></p>
+    <div class="bar" role="meter" aria-labelledby="confidenceLabel" aria-valuemin="0" aria-valuemax="100" id="confidenceBar"><i></i></div>
+  </div>
+  <p id="money"></p>
   <p id="date"></p>
   <p id="count"></p>
   <div class="speeds" role="group" aria-label="Speed">
-    <button id="pause" type="button">Play</button>
+    <button id="pause" type="button" title="Space bar">Play</button>
     <button id="speed1" type="button" data-speed="1">1×</button>
     <button id="speed3" type="button" data-speed="3">3×</button>
     <button id="speed8" type="button" data-speed="8">8×</button>
@@ -27,11 +32,23 @@
     <div class="map">
       <canvas id="map"></canvas>
       <div id="tags"></div>
+      <button id="officeSign" type="button">Office</button>
       <p id="paused" hidden>Paused</p>
+      <div class="notes">
+        <div id="notes" role="status"></div>
+        <button id="idle" type="button" hidden></button>
+      </div>
     </div>
   </section>
   <aside>
-    <section id="cat" aria-label="The cats"></section>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="programTab" aria-controls="program">Program</button>
+      <button type="button" role="tab" id="officeTab" aria-controls="office">Office <b id="waiting" hidden></b></button>
+      <button type="button" role="tab" id="catsTab" aria-controls="cat">Cats</button>
+    </div>
+    <section id="program" role="tabpanel" aria-labelledby="programTab"></section>
+    <section id="office" role="tabpanel" aria-labelledby="officeTab" hidden></section>
+    <section id="cat" role="tabpanel" aria-labelledby="catsTab" hidden></section>
     <section class="news" aria-label="News">
       <h2>On the street</h2>
       <ol id="news"></ol>

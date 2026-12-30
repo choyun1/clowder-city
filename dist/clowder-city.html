@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Clowder City</title>
-<meta name="claude:search" content="A cat colony game in the browser, in an early version. You watch a suburban street of stray cats after their feeder leaves, change the speed or pause, and read each cat's life story. A top-down map with a side panel of news; a management or colony simulation game, like a small Cities: Skylines for cats.">
+<meta name="claude:search" content="A cat colony game in the browser, in an early version. You run a suburban street's cat program after its feeder leaves: interview and hire a caretaker, pay for food, and keep the city's confidence. Every cat has a name and a life story. A top-down map with a side panel of news; a management or colony simulation game, like a small Cities: Skylines for cats.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap">
 <style>
@@ -150,18 +150,204 @@ canvas {
   color: #fff;
   font-weight: 700;
 }
+#officeSign {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-height: 28px;
+  min-width: 88px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--plum);
+  color: #fff;
+  font-size: 15px;
+}
+.notes {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  max-width: min(420px, calc(100% - 28px));
+}
+#notes {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+#notes button {
+  padding: 8px 14px;
+  background: var(--paper);
+  text-align: left;
+  line-height: 1.3;
+}
+#idle {
+  min-height: 34px;
+  background: var(--marmalade);
+}
 aside {
   display: flex;
   flex-direction: column;
   min-height: 0;
 }
+#program,
+#office,
 #cat {
-  flex: 1 1 58%;
+  flex: 1 1 70%;
   overflow-y: auto;
   padding: 18px 20px;
 }
+[hidden] {
+  display: none !important;
+}
+.confidence {
+  width: 230px;
+}
+.confidence p {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 700;
+}
+#confidence {
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1;
+}
+.bar {
+  height: 12px;
+  margin-top: 4px;
+  border-radius: 6px;
+  background: #57395c;
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--marmalade);
+}
+#money {
+  font-size: 22px;
+  font-weight: 900;
+}
+.tabs {
+  display: flex;
+  gap: 6px;
+  padding: 10px 20px 0;
+}
+.tabs button {
+  flex: 1;
+  padding: 0 8px;
+  white-space: nowrap;
+  background: none;
+}
+.tabs button[aria-selected='true'] {
+  background: var(--blush);
+}
+.task .bar {
+  margin: 8px 0;
+  background: var(--blush);
+}
+#program > section,
+#office > section {
+  margin-bottom: 22px;
+}
+[data-do] {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px 14px;
+  text-align: left;
+  line-height: 1.25;
+}
+[data-do] small {
+  flex: none;
+  font-size: 14px;
+}
+[data-do]:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.person {
+  margin: 10px 0 24px;
+}
+.person h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.stepper span {
+  flex: 1;
+}
+.stepper b {
+  min-width: 62px;
+  text-align: center;
+}
+.stepper button,
+.jobs button {
+  justify-content: center;
+  width: 36px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+}
+.jobs {
+  margin-top: 8px;
+}
+.jobs li {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+}
+.jobs span {
+  width: 52px;
+  color: var(--plum-soft);
+}
+.jobs button {
+  margin-left: auto;
+}
+summary {
+  margin: 8px 0;
+  cursor: pointer;
+  font-weight: 700;
+}
+#waiting {
+  display: inline-block;
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--marmalade);
+}
+.ledger,
+.changes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ledger li {
+  display: flex;
+  justify-content: space-between;
+}
+.known {
+  color: var(--plum-soft);
+}
+.changes li {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+}
+.changes b {
+  font-weight: 900;
+}
 .news {
-  flex: 1 1 42%;
+  flex: 1 1 30%;
   overflow-y: auto;
   padding: 14px 20px;
   background: var(--blush);
@@ -311,10 +497,15 @@ dialog .log {
 <body>
 <header>
   <h1>Clowder City</h1>
+  <div class="confidence">
+    <p><span id="confidenceLabel">City's confidence</span> <b id="confidence"></b></p>
+    <div class="bar" role="meter" aria-labelledby="confidenceLabel" aria-valuemin="0" aria-valuemax="100" id="confidenceBar"><i></i></div>
+  </div>
+  <p id="money"></p>
   <p id="date"></p>
   <p id="count"></p>
   <div class="speeds" role="group" aria-label="Speed">
-    <button id="pause" type="button">Play</button>
+    <button id="pause" type="button" title="Space bar">Play</button>
     <button id="speed1" type="button" data-speed="1">1×</button>
     <button id="speed3" type="button" data-speed="3">3×</button>
     <button id="speed8" type="button" data-speed="8">8×</button>
@@ -325,11 +516,23 @@ dialog .log {
     <div class="map">
       <canvas id="map"></canvas>
       <div id="tags"></div>
+      <button id="officeSign" type="button">Office</button>
       <p id="paused" hidden>Paused</p>
+      <div class="notes">
+        <div id="notes" role="status"></div>
+        <button id="idle" type="button" hidden></button>
+      </div>
     </div>
   </section>
   <aside>
-    <section id="cat" aria-label="The cats"></section>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="programTab" aria-controls="program">Program</button>
+      <button type="button" role="tab" id="officeTab" aria-controls="office">Office <b id="waiting" hidden></b></button>
+      <button type="button" role="tab" id="catsTab" aria-controls="cat">Cats</button>
+    </div>
+    <section id="program" role="tabpanel" aria-labelledby="programTab"></section>
+    <section id="office" role="tabpanel" aria-labelledby="officeTab" hidden></section>
+    <section id="cat" role="tabpanel" aria-labelledby="catsTab" hidden></section>
     <section class="news" aria-label="News">
       <h2>On the street</h2>
       <ol id="news"></ol>
@@ -5373,10 +5576,10 @@ dialog .log {
       for (const warehouse of warehouses) {
         const { q, side, horiz, p: point } = warehouse, farPoint = besideRoad(point, side, 1e3), dx = Math.sign(farPoint[0] - point.x), dy = Math.sign(farPoint[1] - point.y);
         const backCenter = horiz ? [q.x + q.w / 2, dy > 0 ? q.y + q.h : q.y] : [dx > 0 ? q.x + q.w : q.x, q.y + q.h / 2], along = horiz ? [1, 0] : [0, 1], outward = horiz ? [0, dy || 1] : [dx || 1, 0];
-        for (const share of [-0.3, 0.3])
+        for (const share2 of [-0.3, 0.3])
           addPile(
-            backCenter[0] + along[0] * share * (horiz ? q.w : q.h) + outward[0] * 26,
-            backCenter[1] + along[1] * share * (horiz ? q.w : q.h) + outward[1] * 26
+            backCenter[0] + along[0] * share2 * (horiz ? q.w : q.h) + outward[0] * 26,
+            backCenter[1] + along[1] * share2 * (horiz ? q.w : q.h) + outward[1] * 26
           );
         if (!layout.dump) {
           const x = backCenter[0] + outward[0] * 30 + along[0] * between(-40, 40), y = backCenter[1] + outward[1] * 30 + along[1] * between(-40, 40);
@@ -6170,9 +6373,9 @@ dialog .log {
     const typeShares = (
       /** @type {Record<string, () => number[]>} */
       PRESETS[P.preset]()
-    ), shareTotal = typeShares.reduce((sum, share) => sum + share, 0);
+    ), shareTotal = typeShares.reduce((sum, share2) => sum + share2, 0);
     for (let tileIndex = 0; tileIndex < tileCount; tileIndex++) {
-      const counts = typeShares.map((share) => Math.floor(P.n0 * share / shareTotal));
+      const counts = typeShares.map((share2) => Math.floor(P.n0 * share2 / shareTotal));
       let short = P.n0 - counts.reduce((sum, count) => sum + count, 0);
       for (let type = 0; short > 0; type = (type + 1) % 6)
         if (typeShares[type]) {
@@ -10533,12 +10736,12 @@ dialog .log {
         const kittens = eaters.filter(eatsWithKittens);
         if (kittens.length) {
           for (const kitten of kittens) {
-            const share = Math.min(
+            const share2 = Math.min(
               BOUT * (kitten.mom && eaters.includes(kitten.mom) ? 0.7 : 0.5),
               bowl.stock
             );
-            bowl.stock -= share;
-            gain(kitten, share);
+            bowl.stock -= share2;
+            gain(kitten, share2);
           }
           for (const kitten of kittens) eaters.splice(eaters.indexOf(kitten), 1);
         }
@@ -10562,10 +10765,10 @@ dialog .log {
         if (bowl.stock > 40 && !bowl.dump) {
           for (const eater of eaters)
             if (eater.E < 75 && !eater.dead) {
-              const share = Math.min(BOUT * 0.4, bowl.stock - 40);
-              if (share <= 0) break;
-              bowl.stock -= share;
-              gain(eater, share);
+              const share2 = Math.min(BOUT * 0.4, bowl.stock - 40);
+              if (share2 <= 0) break;
+              bowl.stock -= share2;
+              gain(eater, share2);
             }
         }
       }
@@ -10757,13 +10960,18 @@ dialog .log {
   }
 
   // src/colony.js
+  var STEPS_PER_DAY = DAY;
+  var STEPS_PER_HOUR = DAY / 24;
   var STEPS_PER_SECOND = 60;
-  var YEAR_DAYS = 40;
+  var SEASON_DAYS = 14;
+  var YEAR_DAYS = 4 * SEASON_DAYS;
+  var RAIN_KEEPS_HOME = 0.6;
   var THIN = 0.8;
   for (const type of TY) type.col = "#3a3230";
   function startColony(seed) {
     Object.assign(P, {
       seed,
+      slen: SEASON_DAYS,
       rix: 0,
       k: 1,
       land: "Suburban edge",
@@ -10775,11 +10983,183 @@ dialog .log {
       mc: false
     });
     reset();
-    vacateHouse(S.carers[0], "Moved away");
-    S.carers[0].noRepl = true;
+    empty = S.carers[0];
+    vacateHouse(empty, "Moved away");
+    empty.noRepl = true;
     for (const bowl of S.stn) bowl.stock = 0;
+    you = null;
+    daysWorked = 0;
+    lastWorkDay = 0;
+    catsSeen = /* @__PURE__ */ new Map();
+    filledOn = /* @__PURE__ */ new Map();
+    stolen = 0;
   }
-  var runStep = () => step();
+  var randomFrom = mulberry;
+  var empty;
+  var you = null;
+  var daysWorked = 0;
+  var lastWorkDay = 0;
+  var catsSeen = /* @__PURE__ */ new Map();
+  var filledOn = /* @__PURE__ */ new Map();
+  var stolen = 0;
+  var ENERGY_PER_OUNCE = 35;
+  var RAIDERS = ["raccoon", "opossum", "skunk"];
+  var SCARED_WITHIN = 120;
+  var foodOut = () => S.stn.reduce((sum, bowl) => sum + bowl.stock + (bowl.stash || 0), 0);
+  var foodInBowls = () => S.act.reduce((sum, bowl) => sum + bowl.stock, 0) / ENERGY_PER_OUNCE;
+  var FILL = 5;
+  function runStep(stock = Infinity) {
+    S.carers[0].went = S.carers[0].went2 = true;
+    const before = new Map(S.stn.map((bowl) => [bowl, bowl.stock])), gained = (bowl) => bowl.stock - (before.get(bowl) ?? 0), total = foodOut();
+    step();
+    const added = foodOut() - total, affordable = stock * ENERGY_PER_OUNCE;
+    if (added > FILL) {
+      let excess = Math.max(0, added - affordable);
+      for (const bowl of S.act) {
+        const back = Math.min(excess, Math.max(0, gained(bowl)));
+        bowl.stock -= back;
+        excess -= back;
+        if (gained(bowl) > FILL) filledOn.set(bowl, dayNumber());
+      }
+    }
+    letRaidersEat();
+    scareRaiders();
+    return added > FILL ? Math.min(added, affordable) / ENERGY_PER_OUNCE : 0;
+  }
+  var APPETITE = 16;
+  function letRaidersEat() {
+    for (const bowl of S.act) {
+      if (bowl.raid !== S.tick || !bowl.raidK) continue;
+      const bite2 = WILD[bowl.raidK].eat, extra = Math.min(bowl.stock, bite2 * (APPETITE - 1));
+      bowl.stock -= extra;
+      stolen += (bite2 + extra) / ENERGY_PER_OUNCE;
+    }
+  }
+  function stolenFood() {
+    const amount = stolen;
+    stolen = 0;
+    return amount;
+  }
+  function scareRaiders() {
+    if (!S.wild.length || !S.hum.length) return;
+    for (const animal of S.wild)
+      if (RAIDERS.includes(animal.kind) && animal.age <= animal.life && S.hum.some((person) => Math.hypot(person.x - animal.x, person.y - animal.y) < SCARED_WITHIN))
+        animal.life = animal.age - 1;
+  }
+  var NOBODY = -1;
+  function makePerson(n, leastReliable) {
+    const nextId = S.nid, carer = makeCarer(0, n);
+    S.nid = nextId;
+    carer.id = NOBODY;
+    carer.rel = 1 - (1 - carer.rel) / 0.25 * (1 - leastReliable);
+    return carer;
+  }
+  var traitsOf = (carer) => ({
+    reliability: carer.rel,
+    hardiness: carer.hardy,
+    generosity: carer.gen / 1.2
+  });
+  var chanceToCome = (carer) => carer.rel - wetNow() * RAIN_KEEPS_HOME * (1 - carer.hardy);
+  var DAY_BEGINS = 6;
+  var hourNow = () => (DAY_BEGINS + S.tick % DAY / DAY * 24) % 24;
+  function yourself() {
+    if (!you) {
+      you = makePerson(0, 1);
+      Object.assign(you, { name: "You", gen: 1.2 });
+    }
+    return you;
+  }
+  var isOut = (person) => S.hum.includes(person);
+  function goOut(person) {
+    if (dayNumber() !== lastWorkDay) {
+      lastWorkDay = dayNumber();
+      daysWorked++;
+    }
+    if (person.id === NOBODY) person.id = S.nid++;
+    Object.assign(person, {
+      x: person.home[0],
+      y: person.home[1],
+      inside: false,
+      done: false,
+      // they tell each other which cats are about
+      rounds: daysWorked,
+      lastSeen: catsSeen,
+      clk: 0,
+      treats: 25,
+      seenToday: /* @__PURE__ */ new Set(),
+      seen2: /* @__PURE__ */ new Set()
+    });
+    standStill(person, 1);
+    if (!isOut(person)) S.hum.push(person);
+  }
+  function sendTo(person, [x, y], wait, bowl = null, ounces = 0) {
+    Object.assign(person, { age: 0, wait: 0, best: null, bt: 0, pat: wait });
+    person.route = [
+      [x, y, bowl],
+      [person.home[0], person.home[1], null]
+    ];
+    if (bowl) carry(person, ounces);
+  }
+  function standStill(person, wait) {
+    Object.assign(person, { age: 0, wait, best: null });
+    person.route = [[person.home[0], person.home[1], null]];
+  }
+  var isFree = (person) => person.wait <= 0 && person.route.length <= 1;
+  var isOnTheWay = (person) => person.route.length > 1;
+  function sendHome(person) {
+    if (isOut(person)) standStill(person, 0);
+  }
+  function carry(person, ounces) {
+    const before = S.carers[0];
+    if (before !== person) {
+      person.bowls = before.bowls;
+      person.today = before.today;
+      S.carers[0] = person;
+    }
+    const normal = 7 * P.food * P.share / bowlsInUse(person.ti) * DAY * TICK_SCALE * seasonValue([1, 1, 1.15, 1.4], 1);
+    person.gen = 1;
+    person.foodScale = ounces * ENERGY_PER_OUNCE / normal;
+  }
+  function catsCounted() {
+    for (const [id, day] of catsSeen) if (daysWorked - day > 7) catsSeen.delete(id);
+    return daysWorked <= 7 ? Math.max(CATS_AT_START, catsSeen.size) : catsSeen.size;
+  }
+  var CATS_AT_START = 36;
+  var bowlCount = () => bowlsNow().length;
+  function letGo(person) {
+    S.hum = S.hum.filter((other) => other !== person);
+    if (S.carers[0] !== person) return;
+    empty.bowls = person.bowls;
+    S.carers[0] = empty;
+  }
+  var bowlsNow = () => S.stn.filter((bowl) => bowl.q < bowlsInUse(bowl.ti));
+  var bowlsToFill = () => bowlsNow().filter((bowl) => filledOn.get(bowl) !== dayNumber()).map((bowl) => ({ bowl, place: besideBowl(bowl) }));
+  function besideBowl(bowl) {
+    const x = bowl.x + 22, y = bowl.y - 6;
+    return water(x, y) || inRoad(x, y) ? nearestDry(x, y) : [x, y];
+  }
+  function feedYourself(ounces) {
+    const person = yourself();
+    goOut(person);
+    carry(person, ounces);
+    Object.assign(person, { wait: 0, pat: 20, age: 0 });
+    person.route = [
+      ...bowlsNow().map((bowl) => {
+        const [x, y] = besideBowl(bowl);
+        return (
+          /** @type {[number, number, Bowl]} */
+          [x, y, bowl]
+        );
+      }),
+      [person.home[0], person.home[1], null]
+    ];
+  }
+  var bowlsToGuard = () => night() ? bowlsNow().filter((bowl) => bowl.stock / ENERGY_PER_OUNCE > 1).sort((a, b) => b.stock - a.stock).map((bowl) => ({ bowl, place: besideBowl(bowl) })) : [];
+  var isTaken = (bowl) => S.hum.some((person) => person.route?.some((stop) => stop[2] === bowl));
+  var countBowls = () => {
+    if (S.carers[0] !== empty) updateBowls(S.carers[0]);
+  };
+  var officeAt = () => ({ x: LY[0].house[0], y: LY[0].house[1] });
   var today = () => dayNumber();
   var mapWidth = () => W;
   var tellDrawingSpeed = (speed2) => setSpdIx(speed2 >= 8 ? 3 : speed2 >= 3 ? 2 : 1);
@@ -10793,7 +11173,17 @@ dialog .log {
   var howGone = (cat) => cat.dead;
   var coatOf2 = (cat) => cat.coat;
   var motherOf = (cat) => cat.mom;
-  var positionOf = (cat) => ({ x: cat.x, y: cat.y });
+  var positionOf = (thing) => ({ x: thing.x, y: thing.y });
+  var isAbout = (cat) => !cat.nest && !cat.held && !cat.inTrap && !cat.dead;
+  var share = (x) => Math.max(0, Math.min(1, x));
+  var characterOf = (cat) => ({
+    people: cat.tr.tame,
+    caution: cat.tr.cau,
+    company: share((cat.tr.soc + 0.4) / 1.2),
+    temper: cat.tr.esc,
+    play: share(cat.tr.play / 0.6),
+    senses: share((cat.tr.sen - 0.8) / 0.5)
+  });
   var kittensInNest = (cat) => litterOf(cat).filter((kitten) => kitten.age < WEAN_A && !kitten.dead).length;
   var latestEvents = (cat) => cat.lg || [];
   var friendIds = (cat) => [...cat.fr].filter(([, strength]) => strength > 0.15).sort((a, b) => b[1] - a[1]).map(([id]) => id);
@@ -10832,7 +11222,8 @@ dialog .log {
     title: "The feeder quit",
     paragraphs: [
       "For years, someone on this street put food out for the neighborhood cats. Yesterday they moved away.",
-      "The bowls are empty. 36 cats are still coming to them."
+      "The bowls are empty. 36 cats are still coming to them.",
+      "The city has asked you to run the cat program. Three people would like to work for you. You can talk to them at the office, or fill the bowls yourself, but you can only do one thing at a time."
     ],
     begin: "Look around"
   };
@@ -10878,76 +11269,226 @@ dialog .log {
   var manyLeft = (names) => `${list(names)} left to look for food somewhere else.`;
   var born = (who, mother) => mother ? `Born to ${mother}.` : "Born here.";
   var arrived = (who) => `${who.name} turned up in the neighborhood.`;
-  var wasHere = "Was already here when the bowls went empty.";
+  var wasHere = "Already lived here when you took over.";
   var lostKitten = (kitten) => `Lost a kitten, ${kitten}.`;
   var lostMother = (who, mother) => `Lost ${who.hers} mother, ${mother}.`;
   var lostFriend = (friend2) => `Lost a companion, ${friend2}.`;
   var kittensWaiting = (count, who) => ` ${cap(who.she)} had ${count === 1 ? "a kitten" : count + " kittens"} waiting in the nest.`;
   var again = (other, count, won) => ` That makes ${count} ${won ? "wins over" : "losses to"} ${other}.`;
+  var NOISY = "Could be heard in a noisy fight.";
+  var SCRATCHED = "Turned up with fresh scratches.";
   var EVENTS = {
-    kit: { big: true, news: true },
-    lostkits: { big: true },
-    foster: { big: true },
-    infant: { big: true },
-    wean: { big: true, text: () => `Left the nest for the first time.` },
-    movenest: { big: true },
-    defend: { big: true },
-    trapped: { big: true },
-    trapnurse: { big: true },
-    tnr: { big: true },
-    vetback: { big: true },
-    carhurt: { big: true },
-    carx: { big: true },
-    dodge: { big: true },
-    raccoon: { big: true, text: () => "Fought a raccoon at the bowl and lost." },
-    dog: { big: true },
-    coyx: { big: true },
-    foxoff: { big: true },
-    foxesc: { big: true },
-    raptor: { big: true },
-    refuge: { big: true },
-    ratbite: { big: true, text: () => "Bitten by a rat." },
-    skunk: { big: true, text: () => "Got sprayed by a skunk." },
-    uri: { big: true },
-    uriok: { big: true },
-    abscess: { big: true },
-    felv: { big: true, text: () => "Caught feline leukemia." },
-    fiv: { big: true, text: () => "Caught feline immunodeficiency virus (FIV) from a bite." },
-    starve: {
-      big: true,
-      text: (who) => `Went so long without food that ${who.she} began to waste away.`
+    kit: { news: true, known: true },
+    lostkits: { known: true },
+    tnr: { known: true },
+    vetback: { known: true },
+    foster: {},
+    infant: {},
+    wean: { text: () => `Left the nest for the first time.` },
+    movenest: {},
+    defend: { noisy: NOISY },
+    trapped: { known: true },
+    trapnurse: { known: true },
+    carhurt: { trace: () => "Came back limping." },
+    carx: {},
+    dodge: {},
+    raccoon: {
+      text: () => "Fought a raccoon at the bowl and lost.",
+      noisy: NOISY,
+      trace: () => "Turned up with bite marks."
     },
-    recover: { big: true, text: () => "Ate enough to get some strength back." },
-    move: { big: true, text: () => "Kept going hungry and moved closer to the bowls." },
-    pushed: { big: true },
-    fl: { big: true, versus: "lost" },
-    fw: { big: true, versus: "won" },
-    tomloss: { big: true, versus: "lost" },
-    tomwin: { big: true, versus: "won" },
-    ally: { big: true },
-    ganged: { big: true }
+    dog: { trace: () => "Turned up with bite marks." },
+    coyx: {},
+    foxoff: {},
+    foxesc: {},
+    raptor: {},
+    refuge: {},
+    ratbite: { text: () => "Bitten by a rat.", trace: () => "Turned up with a small bite." },
+    skunk: { text: () => "Got sprayed by a skunk.", trace: () => "Came back smelling of skunk." },
+    uri: { trace: () => "Has started sneezing." },
+    uriok: {},
+    abscess: { trace: (who) => `Has a swollen wound. Nobody saw how ${who.she} got it.` },
+    felv: { text: () => "Caught feline leukemia." },
+    fiv: { text: () => "Caught feline immunodeficiency virus (FIV) from a bite." },
+    starve: {
+      text: (who) => `Went so long without food that ${who.she} began to waste away.`,
+      trace: () => "Looks hungry."
+    },
+    recover: { text: () => "Ate enough to get some strength back." },
+    move: { text: () => "Kept going hungry and moved closer to the bowls." },
+    pushed: {},
+    fl: { versus: "lost", noisy: NOISY, trace: () => SCRATCHED },
+    fw: { versus: "won", noisy: NOISY },
+    tomloss: { versus: "lost", noisy: NOISY, trace: () => SCRATCHED },
+    tomwin: { versus: "won", noisy: NOISY },
+    ally: {},
+    ganged: { noisy: NOISY, trace: () => SCRATCHED }
   };
   var plainWords = (text, who) => text.replace("over a queen", "over a female").replace(/\bits\b/g, who.hers).replace(/\bit\b/g, who.her);
-  var IMPRESSIONS = [
-    { events: ["took"], times: 3, text: "Often pushes others off the food" },
-    { events: ["backed"], times: 3, text: "Usually gives way at the bowl" },
-    { events: ["fw", "tomwin"], times: 3, text: "Wins fights" },
-    { events: ["fl", "tomloss"], times: 3, text: "Keeps losing fights" },
-    { events: ["defend"], times: 3, text: "Fierce about her kittens" },
-    { events: ["ally"], times: 2, text: "Stands up to bullies with others" },
-    { events: ["groom", "groomed"], times: 4, text: "Grooms and is groomed by others" },
-    { events: ["pile"], times: 4, text: "Likes to sleep beside others" },
-    { events: ["play", "flop"], times: 4, text: "Playful" },
-    { events: ["carry"], times: 2, text: "Brings food home for the kittens" },
-    { events: ["leftkill"], times: 2, text: "Hunts even when full" },
-    { events: ["cross", "nearmiss", "dodge"], times: 6, text: "Crosses the road a lot" }
-  ];
-  var NO_IMPRESSION = "You don't know much about this cat yet.";
+  var FACTS = {
+    people: ["Keeps away from people", "Puts up with people", "Likes people"],
+    caution: ["Walks into anything", "Takes some care", "Very careful"],
+    company: ["Prefers to be alone", "Gets on with some cats", "Likes the company of other cats"],
+    temper: ["Backs down from fights", "Fights if pushed", "Quick to start a fight"],
+    play: ["Not very playful", "Plays now and then", "Very playful"],
+    senses: ["Misses a lot of what goes on", "Hears and sees well", "Notices the slightest sound"]
+  };
+  var describeFact = (fact, value) => FACTS[fact][Math.min(2, Math.floor(value * 3))];
+  var NOTHING_KNOWN = "You don't know much about this cat yet. Follow it, or have someone check on the cats.";
+  var howMuchKnown = (known, all) => `${known} of ${all} things known.`;
+  var TRAITS2 = ["missed", "rain", "food", "eye", "likes"];
+  var CLAIMED = ["missed", "rain", "food", "eye"];
+  var CLAIMS = {
+    missed: "“I never miss a day.”",
+    rain: "“A bit of rain won’t stop me.”",
+    food: "“I know how much cats need.”",
+    eye: "“I notice everything about cats.”",
+    likes: ""
+  };
+  function describeTrait(trait, [low, high]) {
+    if (trait === "missed" || trait === "rain") {
+      const least = Math.floor(low), most = Math.ceil(high), most10 = trait === "missed" ? 5 : 6;
+      if (least === 0 && most >= most10)
+        return trait === "missed" ? "Hard to say how often they miss a day." : "Hard to say how they feel about rain.";
+      const days = `${least === most ? most : `${least} to ${most}`} ${most === 1 && least ? "day" : "days"}`;
+      return trait === "missed" ? `Misses ${days} in 10 when it is dry.` : `In heavy rain, stays home ${days} in 10 on top of that.`;
+    }
+    if (trait === "food") {
+      const least = Math.floor(low / 10) * 10, most = Math.ceil(high / 10) * 10;
+      if (least <= -30 && most >= 30) return "Hard to say how much food they put out.";
+      const one = (percent) => percent ? `${Math.abs(percent)}% ${percent < 0 ? "less" : "more"}` : "as much";
+      if (least < 0 && most > 0)
+        return `Puts out between ${one(least)} and ${one(most)} food than you ask for.`;
+      if (!least) return `Puts out up to ${one(most)} food than you ask for.`;
+      if (!most) return `Puts out up to ${one(least)} food than you ask for.`;
+      return `Puts out ${Math.min(Math.abs(least), Math.abs(most))} to ${one(least < 0 ? least : most)} food than you ask for.`;
+    }
+    if (trait === "eye") {
+      const [from, to] = [low, high].map((eye) => Math.min(2, Math.floor(eye * 3)));
+      if (from === to)
+        return ["Misses a lot about cats.", "Notices a fair amount.", "Notices nearly everything."][from];
+      if (to - from === 2) return "Hard to say how much they notice.";
+      return from ? "Notices a fair amount, or more." : "Notices a fair amount, or less.";
+    }
+    if (low > 0) return "Would rather check on cats than fill bowls.";
+    if (high < 0) return "Would rather fill bowls than check on cats.";
+    return "Hard to say which work they like best.";
+  }
+  var PROGRAM = {
+    /**
+     * @param {string} name
+     * @param {number} day
+     */
+    hired: (name, day) => `${name} works for you from day ${day}.`,
+    /** @param {string} name */
+    letGo: (name) => `You let ${name} go.`,
+    /** @param {string} name */
+    missed: (name) => `${name} did not come today.`,
+    /** @param {string} name */
+    unpaid: (name) => `There was no money to pay ${name} today.`,
+    /** @param {string} name */
+    quit: (name) => `${name} has not been paid for days and has quit.`,
+    /** @param {string} name */
+    newApplicant: (name) => `${name} would like to work for you.`,
+    /** @param {string} name */
+    interviewed: (name) => `You finished interviewing ${name}.`,
+    fed: "You finished filling the bowls.",
+    watched: "You spent the day checking on cats.",
+    /**
+     * @param {number} amount
+     * @param {boolean} soon
+     */
+    raised: (amount, soon) => `The fundraiser brought in $${amount}.${soon ? " People gave less so soon after the last one." : ""}`,
+    /** @param {number} amount */
+    grant: (amount) => `The city paid its grant for the season: $${amount}.`,
+    outOfFood: "The storeroom is out of food.",
+    /** @param {number} days */
+    lowFood: (days) => `Food is running low: ${days < 1 ? "not enough for tomorrow" : `about ${days} ${days === 1 ? "day" : "days"} left`}.`,
+    /** @param {number} bags */
+    delivered: (bags) => `${bags === 1 ? "A bag" : `${bags} bags`} of food arrived.`,
+    /** @param {string} reason */
+    worried: (reason) => `The council is losing patience with you. Latest trouble: ${reason}.`,
+    /** @param {number} day */
+    inspectorComing: (day) => `The city is sending an inspector on day ${day}.`,
+    inspectorHere: "The inspector is here today, waiting for you to show them round.",
+    inspectorIgnored: "The inspector left. Nobody had time for them.",
+    inspectorPleased: "The inspector was pleased with what they saw.",
+    inspectorDispleased: "The inspector was not happy with what they saw."
+  };
+  var PANEL = {
+    idle: "You are free",
+    /** @type {Record<TaskKind, (name: string) => string>} */
+    doing: {
+      interview: (name) => `Interviewing ${name}`,
+      feed: () => "Filling the bowls",
+      watch: () => "Checking on cats",
+      fundraiser: () => "Running a fundraiser",
+      inspector: () => "Showing the inspector round"
+    },
+    notMet: "You have not talked with them yet.",
+    noStaff: "Nobody works for you yet.",
+    noApplicants: "Nobody right now.",
+    /** @type {Record<Job, string>} */
+    jobs: { feed: "Fill the bowls", watch: "Check on cats", guard: "Guard the bowls at night" },
+    /**
+     * @param {number} came
+     * @param {number} missed
+     * @param {number} startsDay
+     */
+    record: (came, missed, startsDay) => came + missed ? `Came ${came} of ${came + missed} days.` : `Starts on day ${startsDay}.`,
+    pay: "$15 an hour. Hours from 10 pm to 6 am cost 20% more, and hours after the eighth 50% more.",
+    /**
+     * @param {string} out
+     * @param {number} cats
+     * @param {string} stolen
+     */
+    foodYesterday: (out, cats, stolen2) => `Yesterday ${out} went into the bowls, for the ${cats} cats people counted. Raccoons and other wild animals ate ${stolen2} of it.`,
+    /** @param {number} size */
+    bag: (size) => `A bag is ${size} lb and comes the next morning. If cats look thin, ask for more. Food left out at night draws raccoons.`,
+    /** @param {number} days */
+    strings: (days) => `For the next ${days} days the city would then have to approve each hire, which takes an extra day.`,
+    /** @param {number} day */
+    approval: (day) => `Until day ${day} the city must approve each hire, which takes an extra day.`
+  };
+  function staffDoing({ working, doing }, catName2) {
+    if (!working) return "Not at work.";
+    if (!doing) return "Nothing to do right now.";
+    const what = {
+      feed: "Filling a bowl",
+      watch: `Checking on ${catName2}`,
+      guard: "Guarding a bowl"
+    }[doing.job], why = {
+      near: ", because it was close by",
+      likes: ", because they like it better",
+      nothing: ""
+    };
+    return `${what}${doing.why ? why[doing.why] : ""}.`;
+  }
+  var clock = (hour) => `${hour % 12 || 12} ${hour % 24 < 12 ? "am" : "pm"}`;
+  var signed = (amount) => amount < 0 ? `−${-amount}` : `+${amount}`;
+  var verdict = (confidence) => confidence >= 70 ? "The city is delighted with your work and asks you to stay." : confidence >= 30 ? "The city is satisfied and keeps you on." : "The city thanks you for your work and will look for someone else.";
+  var REASONS = {
+    empty: "the bowls were empty all day",
+    thin: "many of the cats look thin",
+    fedSeason: "a season of filled bowls",
+    council: "you asked for emergency money",
+    inspectorIgnored: "nobody met the inspector",
+    inspectorPleased: "a good inspection",
+    inspectorDispleased: "a poor inspection"
+  };
   var CLOSING = {
+    dismissed: {
+      title: "You have been dismissed",
+      text: "The city has lost confidence in you and is looking for someone else."
+    },
     empty: { title: "The last cat is gone", text: "There is nobody left to feed on this street." },
-    year: (count) => ({
+    /**
+     * @param {number} count
+     * @param {number} confidence
+     */
+    year: (count, confidence) => ({
       title: "A year has passed",
-      text: count === 1 ? "One cat is still here." : `${count} cats are still here.`
+      text: `${count === 1 ? "One cat is" : `${count} cats are`} still here. The city's confidence in you is ${confidence} out of 100. ${verdict(confidence)}`
     })
   };
   var cap = (text) => text[0].toUpperCase() + text.slice(1);
@@ -10958,7 +11499,14 @@ dialog .log {
   }
 
   // src/stories.js
-  function randomFrom(seed) {
+  var SIGHT = 160;
+  var LEAST_SEEN = 0.4;
+  var HEARD = 0.3;
+  var FACT_COST = 20;
+  var FOLLOWING = 5 / STEPS_PER_DAY;
+  var EVENT_SEEN = 4;
+  var CHECKED = 30;
+  function randomFrom2(seed) {
     let state = seed >>> 0;
     return () => {
       state = Math.imul(state, 1664525) + 1013904223 >>> 0;
@@ -10966,18 +11514,29 @@ dialog .log {
     };
   }
   function createStories(seed) {
-    const random = randomFrom(seed + 1), names = [...CAT_NAMES];
+    const random = randomFrom2(seed + 1), names = [...CAT_NAMES];
     for (let i = names.length - 1; i > 0; i--) {
       const j = Math.floor(random() * (i + 1));
       [names[i], names[j]] = [names[j], names[i]];
     }
     const lives = /* @__PURE__ */ new Map();
-    const followed = /* @__PURE__ */ new Set();
+    let followed = null;
     const news = [];
     let named = 0, begun = false;
     function nextName() {
       const round = Math.floor(named / names.length), name = names[named++ % names.length];
       return round ? `${name} ${round + 1}` : name;
+    }
+    function shuffledFacts() {
+      const facts = (
+        /** @type {Fact[]} */
+        Object.keys(FACTS)
+      );
+      for (let i = facts.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [facts[i], facts[j]] = [facts[j], facts[i]];
+      }
+      return facts;
     }
     const nameOf = (id) => lives.get(id)?.name ?? "another cat";
     const withNames = (text) => text.replace(
@@ -11006,7 +11565,8 @@ dialog .log {
         to: null,
         ending: null,
         story: [],
-        counts: {},
+        attention: 0,
+        facts: shuffledFacts(),
         met: {},
         seen: null,
         motherId: mother ? mother.id : null
@@ -11027,10 +11587,22 @@ dialog .log {
       life.seen = events[0];
       return events.slice(0, known < 0 ? events.length : known).reverse();
     }
-    function take(life, event) {
-      life.counts[event.k] = (life.counts[event.k] || 0) + 1;
+    function wasSeen(life, onlookers) {
+      if (life === followed) return true;
+      const { x, y } = positionOf(life.cat);
+      return onlookers.some(
+        (person) => Math.hypot(person.x - x, person.y - y) < SIGHT && random() < LEAST_SEEN + (1 - LEAST_SEEN) * person.eye
+      );
+    }
+    function take(life, event, onlookers) {
       const rule = EVENTS[event.k];
       if (!rule || event.k === "raptor" && event.text.startsWith("Lost")) return;
+      if (!rule.known && !wasSeen(life, onlookers)) {
+        const found = rule.noisy && random() < HEARD ? rule.noisy : rule.trace ? rule.trace(life) : null;
+        if (found) add(life, found, rule);
+        return;
+      }
+      if (!rule.known) life.attention += EVENT_SEEN;
       let text = rule.text ? rule.text(life) : plainWords(withNames(event.text), life);
       if (!/[.!?]$/.test(text)) text += ".";
       if (rule.versus) {
@@ -11046,12 +11618,15 @@ dialog .log {
       }
       const waiting = ["starve", "trapped", "raccoon", "dog", "carhurt", "carx"].includes(event.k) ? kittensInNest(life.cat) : 0;
       if (waiting) text += kittensWaiting(waiting, life);
+      add(life, text, rule);
+    }
+    function add(life, text, rule) {
       const day = today();
       if (life.story.some((entry) => entry.day === day && entry.text === text)) return;
       remember(life, text);
-      if (rule.news) tell(life, `${life.name} ${text[0].toLowerCase()}${text.slice(1)}`);
-      else if (followed.has(life))
-        tell(life, `${life.name}: ${text[0].toLowerCase()}${text.slice(1)}`);
+      const rest = `${text[0].toLowerCase()}${text.slice(1)}`;
+      if (rule.news) tell(life, `${life.name} ${rest}`);
+      else if (life === followed) tell(life, `${life.name}: ${rest}`);
     }
     function end(life, cause) {
       const left = cause === "Dispersed";
@@ -11065,6 +11640,7 @@ dialog .log {
         tell(life, life.ending, "gone");
       }
       remember(life, life.ending);
+      if (life === followed) followed = null;
       if (left) return;
       for (const other of livingCats()) {
         const survivor = lives.get(other.id);
@@ -11076,29 +11652,650 @@ dialog .log {
           remember(survivor, lostFriend(life.name));
       }
     }
-    function look2() {
+    function look2(onlookers = []) {
+      if (followed) followed.attention += FOLLOWING;
       for (const cat of livingCats()) if (!lives.has(cat.id)) enter(cat);
       for (const life of lives.values()) {
         if (life.to) continue;
-        for (const event of newEvents(life)) take(life, event);
+        for (const event of newEvents(life)) take(life, event, onlookers);
         const cause = howGone(life.cat);
         if (cause) end(life, cause);
       }
     }
     look2();
     begun = true;
+    const knownFacts = (life) => life.facts.slice(0, Math.floor(life.attention / FACT_COST + 1e-6));
     return {
       news,
-      followed,
+      get followed() {
+        return followed;
+      },
+      // Follows this cat and no other; null follows nobody.
+      /** @param {Life | null} life */
+      follow(life) {
+        followed = life && !life.to ? life : null;
+      },
+      // news that is not about a cat
+      /** @param {string} text */
+      announce(text) {
+        news.unshift({ day: today(), text, kind: "program", ids: [], names: [] });
+        if (news.length > 80) news.pop();
+      },
       look: look2,
+      // Someone with this eye for cats has spent an hour with the cat.
+      /**
+       * @param {Cat} cat
+       * @param {number} eye
+       */
+      checkedOn(cat, eye) {
+        const life = lives.get(cat.id);
+        if (life) life.attention += CHECKED * eye;
+      },
       nameOf,
       lifeOf: (id) => lives.get(id),
       allLives: () => [...lives.values()],
-      // what you have come to think of the cat, from what it has done
-      impressions: (life) => IMPRESSIONS.filter(
-        ({ events, times }) => events.reduce((sum, key) => sum + (life.counts[key] || 0), 0) >= times
-      ).map(({ text }) => text)
+      knownFacts,
+      // what you know about the cat, in sentences
+      /** @param {Life} life */
+      impressions(life) {
+        const character = characterOf(life.cat);
+        return knownFacts(life).map((fact) => describeFact(fact, character[fact]));
+      }
     };
+  }
+
+  // src/program.js
+  var RULES = {
+    money: 3e3,
+    // dollars at the start
+    bag: 320,
+    // ounces: 20 pounds
+    bagPrice: 100,
+    // dollars; far more than dry food costs in a shop, so that food matters beside wages
+    bags: 1,
+    // in the storeroom at the start
+    portion: 1.5,
+    // ounces of food a cat a day you ask for, until you change it
+    portionStep: 0.25,
+    portions: [0.5, 4],
+    // the least and most you can ask for
+    miscount: 0.3,
+    // how far off someone who notices nothing can be about how much is needed
+    lowDays: 2,
+    // days of food left when you are warned
+    grant: 2400,
+    // dollars at the start of each later season, at 60 confidence
+    grantMiddle: 60,
+    // each point of confidence above or below this is worth `grantPoint` more or less
+    grantPoint: 10,
+    // dollars
+    donations: 0.25,
+    // dollars a day for each point of confidence
+    fundraiser: 600,
+    fundraiserRest: 10,
+    // days; sooner than this it brings in half
+    hireCost: 200,
+    // The wage, hours and extra pay follow real ones; sources are in
+    // docs/design/staff.md, section 2.
+    wage: 15,
+    // dollars an hour
+    nightPremium: 0.2,
+    // the top of what is common in the US, or a little above
+    overtimeAfter: 8,
+    // hours in a day
+    overtimePremium: 0.5,
+    nightFrom: 22,
+    // night hours, for pay: 10 pm to 6 am
+    nightTo: 6,
+    firstHour: 9,
+    // the hours of someone new, until the player changes them
+    hours: 8,
+    mostHours: 12,
+    unpaidDays: 3,
+    // days without pay before someone quits
+    applicants: 3,
+    // people waiting at any time
+    newApplicantDays: [2, 5],
+    // how long until the next one, at random
+    leastReliable: 0.5,
+    // share of dry days the worst applicant turns up
+    // How someone picks their next job: points for its place on their list, up to
+    // `liking` more or less for how they feel about it, up to `nearness` more for
+    // being right beside it and none from `nearRange` px away.
+    jobPoints: [100, 60, 35],
+    // first, second and third
+    liking: 15,
+    nearness: 50,
+    nearRange: 400,
+    fillHours: 0.4,
+    // time at a bowl
+    watchHours: 1,
+    // time with a cat, or beside a bowl to keep raccoons off
+    yourEye: 0.6,
+    // how much you notice about cats, 0 to 1
+    confidence: 50,
+    // at the start; the game is lost at 0
+    emptyDay: -3,
+    // nobody fed the cats and nothing is left in the bowls
+    thinDay: -1,
+    // more than a third of the cats look thin
+    thinShare: 1 / 3,
+    fedSeason: 8,
+    // a season with at most `emptyDaysAllowed` days of empty bowls
+    emptyDaysAllowed: 2,
+    worried: 20,
+    // below this the council says so
+    inspectorBelow: 40,
+    // confidence under which the city sends an inspector
+    inspectorNotice: 2,
+    // days between hearing of the visit and the visit
+    inspectorRest: 10,
+    // days between visits, at least
+    inspectorIgnored: -4,
+    inspectorPleased: 4,
+    inspectorDispleased: -2,
+    councilMoney: 1e3,
+    // once a year
+    councilPrice: -10,
+    // confidence
+    councilStrings: 14
+    // days during which the city must approve every hire
+  };
+  var TASK_DAYS = { interview: 1, feed: 1, watch: 1, fundraiser: 3, inspector: 1 };
+  var JOBS = ["feed", "watch", "guard"];
+  var EMPTY = 1.5;
+  var SCALES = {
+    missed: [0, (1 - RULES.leastReliable) * 10],
+    rain: [0, RAIN_KEEPS_HOME * 10],
+    food: [-30, 30],
+    eye: [0, 1],
+    likes: [-1, 1]
+  };
+  var WIDTHS = [0.2, 0.5, 1];
+  var isNightHour = (hour) => hour >= RULES.nightFrom || hour < RULES.nightTo;
+  var payRate = (hour, into) => RULES.wage * (isNightHour(hour) ? 1 + RULES.nightPremium : 1) * (into >= RULES.overtimeAfter ? 1 + RULES.overtimePremium : 1);
+  function wageFor(from, hours) {
+    let pay = 0;
+    for (let i = 0; i < hours; i++) pay += payRate((from + i) % 24, i);
+    return pay;
+  }
+  function createProgram(seed) {
+    const random = randomFrom(seed + 2);
+    const applicants = [];
+    const staff = [];
+    const changes = [];
+    const news = [];
+    const checked = [];
+    const lastChecked = /* @__PURE__ */ new Map();
+    let money = RULES.money, confidence = RULES.confidence, steps = 0, peopleSeen = 0, nextApplicantDay = 0, stock = RULES.bag * RULES.bags, ordered = 0, portion = RULES.portion, outToday = 0, emptyDays = 0, fundraiserDay = -Infinity, outDay = 0, approvalUntil = 0, visitDay = 0, lastVisit = -Infinity, askedCouncil = false, worried = false;
+    let task = null;
+    let you2 = null;
+    const emptyLedger = () => ({ food: 0, wages: 0, donations: 0, other: 0 });
+    let ledger = emptyLedger(), yesterday = emptyLedger();
+    let foodYesterday = null;
+    const bowlful = (share2) => portion * catsCounted() * share2 / bowlCount();
+    const tell = (text, place = "program") => news.push({ text, place });
+    const between = (low, high) => low + random() * (high - low);
+    function findApplicant() {
+      let person;
+      const taken = [...applicants, ...staff].map(({ name }) => name);
+      do
+        person = makePerson(++peopleSeen, RULES.leastReliable);
+      while (taken.includes(person.name) && peopleSeen % 50);
+      const { reliability, hardiness, generosity } = traitsOf(person), truth = {
+        missed: (1 - reliability) * 10,
+        rain: RAIN_KEEPS_HOME * (1 - hardiness) * 10,
+        food: (generosity - 1) * 100,
+        eye: random(),
+        likes: between(-1, 1)
+      };
+      const claims = CLAIMED, best = claims.reduce((a, b) => goodness(truth, b) > goodness(truth, a) ? b : a), claim = random() < 2 / 3 ? best : claims[Math.floor(random() * claims.length)];
+      applicants.push({
+        person,
+        name: person.name,
+        age: person.age0,
+        claim,
+        truth,
+        known: null,
+        interviews: 0
+      });
+    }
+    function awaitApplicant() {
+      const [soonest, latest] = RULES.newApplicantDays;
+      nextApplicantDay = today() + Math.floor(between(soonest, latest + 1));
+    }
+    function removeApplicant(applicant) {
+      if (task && task.applicant === applicant) task = null;
+      if (applicants.length === RULES.applicants) awaitApplicant();
+      applicants.splice(applicants.indexOf(applicant), 1);
+    }
+    function interview(applicant) {
+      const known = (
+        /** @type {Record<Trait, Span>} */
+        {}
+      );
+      for (const trait of TRAITS2) {
+        const truth = applicant.truth[trait], [low, high] = applicant.known?.[trait] ?? SCALES[trait], share2 = applicant.known ? 0.5 : WIDTHS[Math.floor(random() * WIDTHS.length)], width = (high - low) * share2, start2 = between(Math.max(low, truth - width), Math.min(truth, high - width));
+        known[trait] = [start2, start2 + width];
+      }
+      applicant.known = known;
+      applicant.interviews++;
+    }
+    function changeConfidence(amount, reason) {
+      confidence = Math.max(0, Math.min(100, confidence + amount));
+      changes.unshift({ day: today(), amount, reason });
+      if (confidence < RULES.worried && !worried) tell(PROGRAM.worried(reason));
+      worried = confidence < RULES.worried;
+    }
+    const manyThin = () => {
+      const cats = livingCats();
+      return cats.filter(isThin).length > cats.length * RULES.thinShare;
+    };
+    function chooseJob(worker) {
+      const here = positionOf(worker.person), others = you2 ? [...staff, you2] : staff, nearness = ([x, y]) => RULES.nearness * Math.max(0, 1 - Math.hypot(x - here.x, y - here.y) / RULES.nearRange), options = [];
+      worker.jobs.forEach((job, rank) => {
+        const liking = RULES.liking * worker.likes * { feed: -1, watch: 1, guard: 0 }[job], add = (place, bowl, cat) => {
+          const near2 = nearness(place);
+          options.push({
+            job,
+            place,
+            bowl,
+            cat,
+            near: near2,
+            liking,
+            score: RULES.jobPoints[rank] + liking + near2
+          });
+        };
+        if (job === "feed") {
+          if (stock < 1) return;
+          for (const { bowl, place } of bowlsToFill())
+            if (!isTaken(bowl)) add(place, bowl, null);
+        } else if (job === "guard") {
+          for (const { bowl, place } of bowlsToGuard())
+            if (!others.some((other) => other !== worker && other.doing?.guards === bowl))
+              add(place, bowl, null);
+        } else {
+          let longest = null, when = Infinity;
+          for (const cat of livingCats()) {
+            const last = lastChecked.get(cat.id) ?? -1;
+            if (last >= when || !isAbout(cat)) continue;
+            if (others.some((other) => other.doing?.cat === cat)) continue;
+            [longest, when] = [cat, last];
+          }
+          if (longest) add([longest.x, longest.y], null, longest);
+        }
+      });
+      if (!options.length) return null;
+      const best = options.reduce((a, b) => b.score > a.score ? b : a), first = options.filter(({ job }) => job === worker.jobs[0]).reduce(
+        (a, b) => a && a.score >= b.score ? a : b,
+        null
+      );
+      let why = null;
+      if (!first) why = "nothing";
+      else if (best.job !== first.job)
+        why = best.near - first.near >= best.liking - first.liking ? "near" : "likes";
+      return { ...best, why };
+    }
+    function work(worker) {
+      const { person, doing } = worker, watchSteps = RULES.watchHours * STEPS_PER_HOUR;
+      if (doing?.cat) {
+        const gone = !isAbout(doing.cat);
+        if (gone || steps > doing.until) {
+          lastChecked.set(doing.cat.id, steps);
+          worker.doing = null;
+        } else if (isOnTheWay(person)) {
+          const at = positionOf(doing.cat), me = positionOf(person);
+          const close = Math.hypot(at.x - me.x, at.y - me.y) < 40;
+          const [x, y] = close ? [me.x, me.y] : [at.x, at.y];
+          [person.route[0][0], person.route[0][1]] = [x, y];
+          return;
+        } else if (isFree(person)) {
+          lastChecked.set(doing.cat.id, steps);
+          checked.push({ cat: doing.cat, eye: worker.eye });
+          worker.doing = null;
+        } else return;
+      } else if (!isFree(person)) return;
+      worker.doing = null;
+      const next = chooseJob(worker);
+      if (!next) return standStill(person, watchSteps / 2);
+      const { job, cat, bowl, why } = next, fills = job === "feed";
+      worker.doing = {
+        job,
+        cat,
+        why,
+        guards: fills ? null : bowl,
+        until: steps + watchSteps * 6
+      };
+      sendTo(
+        person,
+        next.place,
+        fills ? RULES.fillHours * STEPS_PER_HOUR : watchSteps,
+        fills ? bowl : null,
+        bowlful(worker.portion)
+      );
+    }
+    function payWages(amount) {
+      money -= amount;
+      ledger.wages += amount;
+    }
+    function endShift(employee) {
+      employee.working = false;
+      employee.doing = null;
+      sendHome(employee.person);
+      if (money >= employee.earned) payWages(employee.earned);
+      else {
+        employee.owed += employee.earned;
+        tell(PROGRAM.unpaid(employee.name), "office");
+      }
+      employee.earned = 0;
+    }
+    function startShift(employee, shift) {
+      employee.shift = shift;
+      if (employee.owed && money >= employee.owed) {
+        payWages(employee.owed);
+        employee.owed = employee.unpaidDays = 0;
+      }
+      if (employee.owed) {
+        if (++employee.unpaidDays >= RULES.unpaidDays) {
+          tell(PROGRAM.quit(employee.name), "office");
+          remove(employee);
+        }
+        return;
+      }
+      if (random() >= chanceToCome(employee.person)) {
+        employee.missed++;
+        tell(PROGRAM.missed(employee.name), "office");
+        return;
+      }
+      employee.came++;
+      employee.working = true;
+      const { food, eye } = employee.truth;
+      employee.portion = (1 + food / 100) * (1 + between(-1, 1) * RULES.miscount * (1 - eye));
+      goOut(employee.person);
+    }
+    function remove(employee) {
+      letGo(employee.person);
+      staff.splice(staff.indexOf(employee), 1);
+    }
+    function moveOn(employee) {
+      const hour = hourNow(), into = (hour - employee.from + 24) % 24, shift = Math.floor((steps / STEPS_PER_HOUR - into) / 24 + 1e-9) + 1, onShift = into < employee.hours;
+      if (employee.working) {
+        if (!onShift) return endShift(employee);
+        if (!isOut(employee.person)) goOut(employee.person);
+        employee.earned += payRate(hour, into) / STEPS_PER_HOUR;
+        work(employee);
+      } else if (onShift && shift >= employee.startsDay && shift > employee.shift)
+        startShift(employee, shift);
+    }
+    function endDay(day) {
+      money += confidence * RULES.donations;
+      ledger.donations += confidence * RULES.donations;
+      if (!outToday && foodInBowls() < EMPTY) {
+        emptyDays++;
+        changeConfidence(RULES.emptyDay, REASONS.empty);
+      }
+      if (manyThin()) changeConfidence(RULES.thinDay, REASONS.thin);
+      foodYesterday = { out: outToday, stolen: stolenFood(), cats: catsCounted() };
+      if (!ordered && stock >= 1 && stock < outToday * RULES.lowDays)
+        tell(PROGRAM.lowFood(Math.floor(stock / outToday)));
+      if (ordered) {
+        stock += ordered * RULES.bag;
+        tell(PROGRAM.delivered(ordered));
+        ordered = 0;
+      }
+      outToday = 0;
+      if (day % SEASON_DAYS === 0) {
+        if (emptyDays <= RULES.emptyDaysAllowed)
+          changeConfidence(RULES.fedSeason, REASONS.fedSeason);
+        emptyDays = 0;
+        if (day < YEAR_DAYS) {
+          const grant = Math.round(RULES.grant + (confidence - RULES.grantMiddle) * RULES.grantPoint);
+          money += grant;
+          ledger.other += grant;
+          tell(PROGRAM.grant(grant));
+        }
+      }
+      countBowls();
+      if (applicants.length < RULES.applicants && day >= nextApplicantDay) {
+        findApplicant();
+        awaitApplicant();
+        tell(PROGRAM.newApplicant(applicants[applicants.length - 1].name), "office");
+      }
+      if (visitDay && day >= visitDay && task?.kind !== "inspector") {
+        endVisit(RULES.inspectorIgnored, REASONS.inspectorIgnored);
+        tell(PROGRAM.inspectorIgnored);
+      }
+      if (!visitDay && confidence < RULES.inspectorBelow && day - lastVisit >= RULES.inspectorRest) {
+        visitDay = day + 1 + RULES.inspectorNotice;
+        tell(PROGRAM.inspectorComing(visitDay));
+      } else if (visitDay === day + 1) tell(PROGRAM.inspectorHere);
+      yesterday = ledger;
+      ledger = emptyLedger();
+    }
+    function endVisit(amount, reason) {
+      visitDay = 0;
+      lastVisit = today();
+      changeConfidence(amount, reason);
+    }
+    function finishTask(done) {
+      if (done.kind === "interview" && done.applicant) {
+        interview(done.applicant);
+        tell(PROGRAM.interviewed(done.applicant.name), "office");
+      } else if (done.kind === "fundraiser") {
+        const soon = today() - fundraiserDay < RULES.fundraiserRest, raised = soon ? RULES.fundraiser / 2 : RULES.fundraiser;
+        fundraiserDay = today();
+        money += raised;
+        ledger.other += raised;
+        tell(PROGRAM.raised(raised, soon));
+      } else if (done.kind === "inspector") {
+        const pleased = foodInBowls() >= EMPTY && !manyThin();
+        tell(pleased ? PROGRAM.inspectorPleased : PROGRAM.inspectorDispleased);
+        endVisit(
+          pleased ? RULES.inspectorPleased : RULES.inspectorDispleased,
+          pleased ? REASONS.inspectorPleased : REASONS.inspectorDispleased
+        );
+      } else {
+        tell(done.kind === "watch" ? PROGRAM.watched : PROGRAM.fed);
+        goHome();
+      }
+    }
+    function goHome() {
+      if (you2 || task?.kind === "feed") sendHome(yourself());
+      you2 = null;
+    }
+    function step2() {
+      const day = today(), food = runStep(stock);
+      steps++;
+      if (food) {
+        stock = Math.max(0, stock - food);
+        outToday += food;
+        if (stock < 1 && outDay !== day) {
+          outDay = day;
+          tell(PROGRAM.outOfFood);
+        }
+      }
+      for (const employee of [...staff]) moveOn(employee);
+      if (you2) work(you2);
+      if (steps % STEPS_PER_DAY === 0) endDay(day);
+      if (!task || steps < task.ends) return;
+      const done = task;
+      task = null;
+      finishTask(done);
+    }
+    function begin(kind, applicant) {
+      if (task || kind === "inspector" && visitDay !== today()) return;
+      task = {
+        kind,
+        began: steps,
+        ends: steps + TASK_DAYS[kind] * STEPS_PER_DAY,
+        applicant
+      };
+      if (kind === "feed") feedYourself(bowlful(1));
+      if (kind === "watch") {
+        const person = yourself();
+        you2 = { person, eye: RULES.yourEye, likes: 0, jobs: ["watch"], portion: 1, doing: null };
+        goOut(person);
+      }
+    }
+    while (applicants.length < RULES.applicants) findApplicant();
+    return {
+      applicants,
+      staff,
+      changes,
+      step: step2,
+      begin,
+      get money() {
+        return money;
+      },
+      get confidence() {
+        return confidence;
+      },
+      get dismissed() {
+        return confidence <= 0;
+      },
+      get task() {
+        return task;
+      },
+      get yesterday() {
+        return yesterday;
+      },
+      get askedCouncil() {
+        return askedCouncil;
+      },
+      // whether the city must approve anyone hired today
+      get needsApproval() {
+        return today() <= approvalUntil;
+      },
+      get approvalUntil() {
+        return approvalUntil;
+      },
+      // the day the inspector comes, or 0
+      get visitDay() {
+        return visitDay;
+      },
+      get fundraiserIsSoon() {
+        const ends = today() + TASK_DAYS.fundraiser;
+        return ends - fundraiserDay < RULES.fundraiserRest;
+      },
+      // share of the task that is done, 0 to 1
+      progress: () => task ? (steps - task.began) / (task.ends - task.began) : 0,
+      daysLeft: () => task ? Math.ceil((task.ends - steps) / STEPS_PER_DAY) : 0,
+      collectNews: () => news.splice(0),
+      // cats someone has spent time with since the last call
+      collectChecked: () => checked.splice(0),
+      // everyone who is out on the street and could see something happen
+      /** @returns {Onlooker[]} */
+      onlookers() {
+        const out = staff.filter((employee) => employee.working).map(({ person, eye }) => ({ ...positionOf(person), eye }));
+        const me = yourself();
+        if (isOut(me)) out.push({ ...positionOf(me), eye: RULES.yourEye });
+        return out;
+      },
+      // ounces in the storeroom
+      get stock() {
+        return stock;
+      },
+      // bags that come tomorrow morning
+      get ordered() {
+        return ordered;
+      },
+      get portion() {
+        return portion;
+      },
+      get foodYesterday() {
+        return foodYesterday;
+      },
+      /** @param {number} bags */
+      orderFood(bags) {
+        const price = bags * RULES.bagPrice;
+        if (money < price) return;
+        money -= price;
+        ledger.food += price;
+        ordered += bags;
+      },
+      // Sets how much food a cat you ask for, in ounces a day.
+      /** @param {number} ounces */
+      setPortion(ounces) {
+        const [least, most] = RULES.portions;
+        portion = Math.max(least, Math.min(most, ounces));
+      },
+      // Stops the task. The time already spent on it is lost.
+      cancel() {
+        goHome();
+        task = null;
+      },
+      /** @param {Applicant} applicant */
+      dismissApplicant(applicant) {
+        if (applicants.includes(applicant)) removeApplicant(applicant);
+      },
+      /** @param {Applicant} applicant */
+      hire(applicant) {
+        if (money < RULES.hireCost || !applicants.includes(applicant)) return;
+        removeApplicant(applicant);
+        money -= RULES.hireCost;
+        ledger.other -= RULES.hireCost;
+        const startsDay = today() + 1 + (this.needsApproval ? 1 : 0);
+        staff.push({
+          ...applicant,
+          eye: applicant.truth.eye,
+          likes: applicant.truth.likes,
+          jobs: [...JOBS],
+          portion: 1,
+          doing: null,
+          startsDay,
+          from: RULES.firstHour,
+          hours: RULES.hours,
+          came: 0,
+          missed: 0,
+          working: false,
+          shift: 0,
+          earned: 0,
+          owed: 0,
+          unpaidDays: 0
+        });
+        tell(PROGRAM.hired(applicant.name, startsDay), "office");
+      },
+      // They are paid for the hours they have worked, if there is money.
+      /** @param {Employee} employee */
+      letGo(employee) {
+        if (!staff.includes(employee)) return;
+        payWages(Math.min(money, employee.earned + employee.owed));
+        remove(employee);
+        tell(PROGRAM.letGo(employee.name), "office");
+      },
+      /**
+       * @param {Employee} employee
+       * @param {number} from the hour they start, any whole number
+       * @param {number} hours
+       */
+      setHours(employee, from, hours) {
+        employee.from = (from + 24) % 24;
+        employee.hours = Math.max(1, Math.min(RULES.mostHours, hours));
+      },
+      // Moves a job one place up someone's list.
+      /**
+       * @param {Employee} employee
+       * @param {Job} job
+       */
+      raiseJob(employee, job) {
+        const place = employee.jobs.indexOf(job);
+        if (place < 1) return;
+        employee.jobs.splice(place, 1);
+        employee.jobs.splice(place - 1, 0, job);
+      },
+      askCouncil() {
+        if (askedCouncil) return;
+        askedCouncil = true;
+        approvalUntil = today() + RULES.councilStrings - 1;
+        money += RULES.councilMoney;
+        ledger.other += RULES.councilMoney;
+        changeConfidence(RULES.councilPrice, REASONS.council);
+      }
+    };
+  }
+  function goodness(truth, trait) {
+    const [low, high] = SCALES[trait], share2 = (truth[trait] - low) / (high - low);
+    return trait === "missed" || trait === "rain" ? 1 - share2 : share2;
   }
 
   // src/portrait.js
@@ -12071,12 +13268,12 @@ dialog .log {
   function fadeToNewBg() {
     if (!S) return;
     if (!bg || bg.width !== map.width || bg.height !== map.height) return paintBg();
-    const now = performance.now(), share = fadeShare(now), shown = bg;
+    const now = performance.now(), share2 = fadeShare(now), shown = bg;
     let spare = lastBg;
-    if (share < 1) {
+    if (share2 < 1) {
       const g = lastBg.getContext("2d");
       g.setTransform(1, 0, 0, 1, 0, 0);
-      g.globalAlpha = share;
+      g.globalAlpha = share2;
       g.drawImage(shown, 0, 0);
       g.globalAlpha = 1;
       spare = shown;
@@ -12108,10 +13305,10 @@ dialog .log {
     noteRepaint(performance.now());
   }
   function drawBg(g) {
-    const share = fadeShare(performance.now());
-    if (share < 1) {
+    const share2 = fadeShare(performance.now());
+    if (share2 < 1) {
       g.drawImage(lastBg, 0, 0);
-      g.globalAlpha = share;
+      g.globalAlpha = share2;
     }
     g.drawImage(bg, 0, 0);
     g.globalAlpha = 1;
@@ -13491,10 +14688,13 @@ dialog .log {
   var FRAME_MS = 1e3 / 30;
   var STEP_BUDGET_MS = 26;
   var CLICK_RANGE = 26;
+  var NOTE_MS = 8e3;
+  var MOST_NOTES = 3;
   var $2 = (id) => document.getElementById(id);
   var map2 = $2("map");
   var card = $2("card");
   var stories;
+  var program;
   var viewed;
   var running = false;
   var speed = 1;
@@ -13503,7 +14703,7 @@ dialog .log {
   var lastFrame = 0;
   var frames = 0;
   var escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  var logHtml = (entries) => `<ol class="log">${entries.map(({ day, text, ids }) => `<li${ids && ids.some((id) => stories.followed.has(stories.lifeOf(id))) ? ' class="mine"' : ""}><span>Day ${day}</span>${escapeHtml(text)}</li>`).join("")}</ol>`;
+  var logHtml = (entries) => `<ol class="log">${entries.map(({ day, text, ids }) => `<li${ids && ids.some((id) => stories.followed && stories.followed.id === id) ? ' class="mine"' : ""}><span>Day ${day}</span>${escapeHtml(text)}</li>`).join("")}</ol>`;
   var looksOf = (life) => {
     const kind = isKitten(life.cat) ? "kitten" : isFemale(life.cat) ? "female" : "male";
     return `${cap(coatOf2(life.cat).name)}, ${kind}`;
@@ -13529,16 +14729,36 @@ dialog .log {
     stepsOwed += elapsed / 1e3 * STEPS_PER_SECOND * speed;
     const started = performance.now();
     while (stepsOwed >= 1 && running) {
-      runStep();
-      stories.look();
+      program.step();
+      stories.look(program.onlookers());
+      for (const { cat, eye } of program.collectChecked()) stories.checkedOn(cat, eye);
+      tellNews();
       stepsOwed--;
+      if (program.dismissed) return finish(CLOSING.dismissed);
       if (!livingCats().length) return finish(CLOSING.empty);
       if (today() > YEAR_DAYS)
-        return finish(CLOSING.year(livingCats().length));
+        return finish(CLOSING.year(livingCats().length, Math.round(program.confidence)));
       if (performance.now() - started > STEP_BUDGET_MS) break;
     }
     if (stepsOwed > speed * 15) stepsOwed = 0;
   }
+  function tellNews() {
+    for (const { text, place } of program.collectNews()) {
+      stories.announce(text);
+      const note = document.createElement("button");
+      note.type = "button";
+      note.textContent = text;
+      note.onclick = () => {
+        note.remove();
+        showTab(place);
+        showPanels();
+      };
+      $2("notes").append(note);
+      setTimeout(() => note.remove(), NOTE_MS);
+      while ($2("notes").children.length > MOST_NOTES) $2("notes").firstChild.remove();
+    }
+  }
+  $2("idle").onclick = () => showTab("program");
   function frame(now) {
     requestAnimationFrame(frame);
     if (document.hidden || now - lastFrame < FRAME_MS - 3) return;
@@ -13553,7 +14773,10 @@ dialog .log {
     }
   }
   function placeTags() {
-    const scale2 = map2.clientWidth / mapWidth(), shown = [...stories.followed].filter((life) => !life.to && !life.cat.held), tags = $2("tags");
+    const office = officeAt();
+    $2("officeSign").style.left = `${office.x / mapWidth() * 100}%`;
+    $2("officeSign").style.top = `${(office.y + 65) / mapWidth() * map2.clientWidth}px`;
+    const scale2 = map2.clientWidth / mapWidth(), shown = [stories.followed].filter((life) => life && !life.to && !life.cat.held), tags = $2("tags");
     while (tags.children.length > shown.length) tags.lastChild.remove();
     while (tags.children.length < shown.length) tags.append(document.createElement("span"));
     shown.forEach((life, i) => {
@@ -13565,6 +14788,8 @@ dialog .log {
   }
   map2.addEventListener("click", (event) => {
     const scale2 = mapWidth() / map2.clientWidth, box = map2.getBoundingClientRect(), x = (event.clientX - box.left) * scale2, y = (event.clientY - box.top) * scale2;
+    const office = officeAt();
+    if (Math.abs(x - office.x) < 72 && Math.abs(y - office.y) < 46) return showTab("office");
     let nearest = null, distance = CLICK_RANGE;
     for (const cat of livingCats()) {
       const at = positionOf(cat), away = Math.hypot(at.x - x, at.y - y);
@@ -13575,23 +14800,27 @@ dialog .log {
   function view2(life) {
     viewed = life;
     outlineOnMap(life && !life.to ? life.cat : null);
+    showTab("cat");
     showPanels();
   }
   var shownCat = "";
   var shownNews = "";
   var shownLife = null;
   function put(element, html, before) {
-    if (html !== before) element.innerHTML = html;
+    if (html === before) return html;
+    const used = element.contains(document.activeElement) ? document.activeElement : null, same = used && Object.entries(used.dataset).map(([key, value]) => `[data-${key}="${value}"]`).join("");
+    element.innerHTML = html;
+    if (same) element.querySelector(same)?.focus({ preventScroll: true });
     return html;
   }
   var tie = (label, life) => life ? `<p class="ties">${label} <button type="button" data-cat="${Number(life.id)}">${escapeHtml(life.name)}</button></p>` : "";
   var conditionOf = (cat) => isThin(cat) ? "thin" : isOutOfEnergy(cat) ? "hungry" : "";
   function listHtml() {
     const lives = stories.allLives().sort(
-      (a, b) => stories.followed.has(b) - stories.followed.has(a) || a.name.localeCompare(b.name)
+      (a, b) => (b === stories.followed) - (a === stories.followed) || a.name.localeCompare(b.name)
     ), row = (life) => {
       const note = life.to ? `until day ${life.to}` : conditionOf(life.cat);
-      return `<li><button type="button" data-cat="${Number(life.id)}">${portrait(coatOf2(life.cat))}<b>${escapeHtml(life.name)}</b>${stories.followed.has(life) ? "<i>following</i>" : ""}<small>${note}</small></button></li>`;
+      return `<li><button type="button" data-cat="${Number(life.id)}">${portrait(coatOf2(life.cat))}<b>${escapeHtml(life.name)}</b>${stories.followed === life ? "<i>following</i>" : ""}<small>${note}</small></button></li>`;
     }, here = lives.filter((life) => !life.to), gone = lives.filter((life) => life.to);
     return `<h2>The cats</h2><ul class="cats">${here.map(row).join("")}</ul>${gone.length ? `<h2>No longer here</h2><ul class="cats">${gone.map(row).join("")}</ul>` : ""}`;
   }
@@ -13604,19 +14833,174 @@ dialog .log {
       const condition = conditionOf(cat);
       html += `<p class="state">${ACTIVITY[activityOf(cat)]}${condition ? `. Looks ${condition}` : ""}</p>`;
     }
-    const impressions = stories.impressions(life);
-    html += `<p class="impressions">${escapeHtml(impressions.length ? impressions.join(". ") + "." : NO_IMPRESSION)}</p>`;
+    const known = stories.knownFacts(life);
+    html += `<p class="impressions">${escapeHtml(known.length ? `${stories.impressions(life).join(". ")}. ${howMuchKnown(known.length, life.facts.length)}` : NOTHING_KNOWN)}</p>`;
     if (!gone) {
       const rival = rivalOf(cat), friend2 = friendIds(cat).map(stories.lifeOf).find((other) => other && !other.to);
-      html += tie("Often with", friend2) + tie("Has been losing to", rival && stories.lifeOf(rival.id));
-      html += `<button id="follow" type="button" aria-pressed="${stories.followed.has(life)}">${stories.followed.has(life) ? "Stop following" : "Follow"} ${escapeHtml(life.name)}</button>`;
+      if (known.includes("company")) html += tie("Often with", friend2);
+      if (known.includes("temper"))
+        html += tie("Has been losing to", rival && stories.lifeOf(rival.id));
+      html += `<button id="follow" type="button" aria-pressed="${stories.followed === life}">${stories.followed === life ? "Stop following" : "Follow"} ${escapeHtml(life.name)}</button>`;
     }
     return html + `<h3>${escapeHtml(life.name)}'s story</h3>` + logHtml([...life.story].reverse());
   }
+  var dollars = (amount) => `$${Math.floor(amount).toLocaleString("en-US")}`;
+  var plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+  function choice(action, label, cost, disabled, data = "") {
+    return `<button type="button" data-do="${action}" ${data} ${disabled ? "disabled" : ""}>${escapeHtml(label)} <small>${escapeHtml(cost)}</small></button>`;
+  }
+  var stepper = (action, label, value, who = "") => `<p class="stepper"><span>${escapeHtml(label)}</span><button type="button" data-do="${action}" data-by="-1" ${who} aria-label="${escapeHtml(label)}: less">−</button><b>${escapeHtml(value)}</b><button type="button" data-do="${action}" data-by="1" ${who} aria-label="${escapeHtml(label)}: more">+</button></p>`;
+  var pounds = (ounces) => `${(ounces / 16).toFixed(1)} lb`;
+  var knownHtml = ({ known, claim }) => `<p>${CLAIMS[claim]}</p>` + (known ? TRAITS2.map(
+    (trait) => `<p class="known">${escapeHtml(describeTrait(trait, known[trait]))}</p>`
+  ).join("") : `<p class="known">${PANEL.notMet}</p>`);
+  function applicantHtml(applicant, i) {
+    const who = `data-applicant="${i}"`, { name, age, known } = applicant;
+    return `<div class="person"><h3>${escapeHtml(name)}, ${age}</h3>${knownHtml(applicant)}${choice(
+      "interview",
+      known ? "Interview again" : "Interview",
+      `${plural(TASK_DAYS.interview, "day")}${known ? ", to know more exactly" : ""}`,
+      program.task,
+      who
+    )}${choice("hire", `Hire ${name}`, dollars(RULES.hireCost), program.money < RULES.hireCost, who)}${choice("dismiss", "Turn down", "free", false, who)}</div>`;
+  }
+  function employeeHtml(employee, i) {
+    const who = `data-employee="${i}"`, { name, age, from, hours, jobs, came, missed, startsDay } = employee, ranks = ["First", "Then", "Last"], list2 = jobs.map(
+      (job, rank) => `<li><span>${ranks[rank]}</span>${PANEL.jobs[job]}${rank ? `<button type="button" data-do="raise" data-job="${job}" ${who} aria-label="${PANEL.jobs[job]}: more important">↑</button>` : ""}</li>`
+    ).join("");
+    return `<div class="person"><h3>${escapeHtml(name)}, ${age}</h3><p data-doing="${i}"></p><p>${PANEL.record(came, missed, startsDay)} ${dollars(wageFor(from, hours))} a day.</p>${stepper("from", "Starts at", clock(from), who)}${stepper("hours", `Works until ${clock((from + hours) % 24)}`, plural(hours, "hour"), who)}<ol class="jobs">${list2}</ol><details data-known="${escapeHtml(name)}" ${opened.has(name) ? "open" : ""}><summary>What you know about ${escapeHtml(name)}</summary>${knownHtml(employee)}</details>${choice("letGo", `Let ${name} go`, "free", false, who)}</div>`;
+  }
+  var opened = /* @__PURE__ */ new Set();
+  $2("office").addEventListener(
+    "toggle",
+    ({ target }) => opened[target.open ? "add" : "delete"](target.dataset.known),
+    true
+  );
+  function officeHtml() {
+    const { staff, applicants } = program;
+    return `<section><h2>Staff</h2>${staff.map(employeeHtml).join("") || `<p>${PANEL.noStaff}</p>`}<p class="known">${PANEL.pay}</p></section><section><h2>Would like to work here</h2>${program.needsApproval ? `<p>${PANEL.approval(program.approvalUntil)}</p>` : ""}${applicants.map(applicantHtml).join("") || `<p>${PANEL.noApplicants}</p>`}</section>`;
+  }
+  function foodHtml() {
+    const { stock, ordered, portion, foodYesterday } = program, order = (bags) => choice(
+      "order",
+      `Order ${plural(bags, "bag")}`,
+      dollars(bags * RULES.bagPrice),
+      program.money < bags * RULES.bagPrice,
+      `data-bags="${bags}"`
+    );
+    return `<section><h2>Food</h2><p>${pounds(stock)} in the storeroom.${ordered ? ` ${plural(ordered, "bag")} coming tomorrow morning.` : ""}</p>${foodYesterday?.out ? `<p>${PANEL.foodYesterday(pounds(foodYesterday.out), foodYesterday.cats, pounds(foodYesterday.stolen))}</p>` : ""}${stepper("portion", "Ask staff for, per cat a day", `${portion} oz`)}${order(1)}${order(5)}<p class="known">${PANEL.bag(RULES.bag / 16)}</p></section>`;
+  }
+  function programHtml() {
+    const { task, changes, yesterday } = program, raised = program.fundraiserIsSoon ? RULES.fundraiser / 2 : RULES.fundraiser;
+    const now = task ? `<section class="task"><h2>${escapeHtml(PANEL.doing[task.kind](task.applicant?.name))}</h2><div class="bar"><i id="progress"></i></div><p>${plural(program.daysLeft(), "day")} left</p>${choice("stop", "Stop", "loses the time spent", false)}</section>` : "";
+    const actions2 = [
+      choice(
+        "fundraiser",
+        "Run a fundraiser",
+        `${plural(TASK_DAYS.fundraiser, "day")}, brings ${dollars(raised)}`,
+        task
+      ),
+      choice(
+        "feed",
+        "Fill the bowls yourself",
+        `${plural(TASK_DAYS.feed, "day")}`,
+        task || program.stock < 1
+      ),
+      choice("watch", "Check on cats yourself", plural(TASK_DAYS.watch, "day"), task)
+    ];
+    if (program.visitDay === today())
+      actions2.unshift(
+        choice("inspector", "Show the inspector round", plural(TASK_DAYS.inspector, "day"), task)
+      );
+    if (!program.askedCouncil)
+      actions2.push(
+        choice(
+          "council",
+          `Ask the city for ${dollars(RULES.councilMoney)}`,
+          `${signed(RULES.councilPrice)} confidence`,
+          false
+        ) + `<p class="known">${PANEL.strings(RULES.councilStrings)}</p>`
+      );
+    const reasons = changes.slice(0, 5).map(
+      ({ day, amount, reason }) => `<li><b>${signed(amount)}</b><span>${cap(reason)} (day ${day})</span></li>`
+    );
+    const { food, wages, donations, other } = yesterday, money = [
+      ["Donations", donations],
+      ["Grants, fundraisers and hiring", other],
+      ["Wages", -wages],
+      ["Food", -food]
+    ].filter(([, amount]) => Math.round(amount));
+    const visit = program.visitDay > today() ? `<p>${PROGRAM.inspectorComing(program.visitDay)}</p>` : "";
+    return `${now}<section><h2>${task ? "Your time after this" : PANEL.idle}</h2>${visit}${actions2.join("")}</section>${foodHtml()}${money.length ? `<section><h2>Money yesterday</h2><ul class="ledger">${money.map(([label, amount]) => `<li><span>${label}</span><b>${amount < 0 ? "−" : "+"}${dollars(Math.abs(amount) + 0.5)}</b></li>`).join("")}</ul></section>` : ""}${reasons.length ? `<section><h2>What the city noticed</h2><ul class="changes">${reasons.join("")}</ul></section>` : ""}`;
+  }
+  var actions = {
+    interview: ({ applicant }) => program.begin("interview", applicant),
+    hire: ({ applicant }) => program.hire(applicant),
+    dismiss: ({ applicant }) => program.dismissApplicant(applicant),
+    letGo: ({ employee }) => program.letGo(employee),
+    from: ({ employee, by }) => program.setHours(employee, employee.from + by, employee.hours),
+    hours: ({ employee, by }) => program.setHours(employee, employee.from, employee.hours + by),
+    raise: ({ employee, job }) => program.raiseJob(employee, job),
+    portion: ({ by }) => program.setPortion(program.portion + by * RULES.portionStep),
+    order: ({ bags }) => program.orderFood(bags),
+    council: () => program.askCouncil(),
+    stop: () => program.cancel()
+  };
+  function press(event) {
+    const button = event.target.closest("button");
+    if (!button || over) return;
+    const { do: action, applicant, employee, by, bags, job } = button.dataset;
+    if (actions[action])
+      actions[action]({
+        applicant: program.applicants[Number(applicant)],
+        employee: program.staff[Number(employee)],
+        by: Number(by),
+        bags: Number(bags),
+        job
+      });
+    else program.begin(action);
+    tellNews();
+    if (program.dismissed) return finish(CLOSING.dismissed);
+    showPanels();
+  }
+  $2("program").addEventListener("click", press);
+  $2("office").addEventListener("click", press);
+  function showTab(name) {
+    for (const id of ["program", "office", "cat"]) $2(id).hidden = id !== name;
+    $2("programTab").setAttribute("aria-selected", String(name === "program"));
+    $2("officeTab").setAttribute("aria-selected", String(name === "office"));
+    $2("catsTab").setAttribute("aria-selected", String(name === "cat"));
+  }
+  $2("programTab").onclick = () => showTab("program");
+  $2("officeTab").onclick = $2("officeSign").onclick = () => showTab("office");
+  $2("catsTab").onclick = () => showTab("cat");
+  var shownProgram = "";
+  var shownOffice = "";
+  function showProgram() {
+    const confidence = Math.round(program.confidence);
+    $2("confidence").textContent = confidence;
+    $2("confidenceBar").setAttribute("aria-valuenow", confidence);
+    $2("confidenceBar").firstChild.style.width = `${confidence}%`;
+    $2("money").textContent = dollars(program.money);
+    shownProgram = put($2("program"), programHtml(), shownProgram);
+    shownOffice = put($2("office"), officeHtml(), shownOffice);
+    program.staff.forEach((employee, i) => {
+      const cat = employee.doing?.cat, text = staffDoing(employee, cat && stories.nameOf(cat.id)), line = document.querySelector(`[data-doing="${i}"]`);
+      if (line.textContent !== text) line.textContent = text;
+    });
+    const waiting = program.applicants.length;
+    $2("waiting").hidden = !waiting;
+    $2("waiting").textContent = waiting;
+    $2("waiting").title = `${plural(waiting, "person").replace("persons", "people")} would like to work here`;
+    $2("idle").hidden = Boolean(program.task) || over;
+    $2("idle").textContent = PANEL.idle;
+    if (program.task) $2("progress").style.width = `${program.progress() * 100}%`;
+  }
   function showPanels() {
     if (!stories) return;
+    showProgram();
     const day = Math.min(today(), YEAR_DAYS), cats = livingCats(), thin = cats.filter(isThin).length;
-    $2("date").textContent = `${SEASONS[Math.min(3, Math.floor((day - 1) / 10))]}, day ${day} of ${YEAR_DAYS}`;
+    $2("date").textContent = `${SEASONS[Math.min(3, Math.floor((day - 1) / SEASON_DAYS))]}, day ${day} of ${YEAR_DAYS}`;
     $2("count").textContent = `${cats.length} ${cats.length === 1 ? "cat" : "cats"}${thin ? `, ${thin} thin` : ""}`;
     if (viewed !== shownLife) $2("cat").scrollTop = 0;
     shownLife = viewed;
@@ -13632,9 +15016,9 @@ dialog .log {
     if (!button) return;
     if (button.id === "back") view2(null);
     else if (button.id === "follow") {
-      if (!stories.followed.delete(viewed)) stories.followed.add(viewed);
+      stories.follow(stories.followed === viewed ? null : viewed);
       showPanels();
-    } else view2(stories.lifeOf(Number(button.dataset.cat)));
+    } else if (button.dataset.cat) view2(stories.lifeOf(Number(button.dataset.cat)));
   });
   function openCard(html, onClose) {
     setRunning(false);
@@ -13650,6 +15034,7 @@ dialog .log {
   card.addEventListener("cancel", (event) => event.preventDefault());
   function finish({ title, text }) {
     over = true;
+    setRunning(false);
     showPanels();
     openCard(
       `<h2>${escapeHtml(title)}</h2><p>${escapeHtml(text)}</p><button class="main" type="button" autofocus>Start again</button>`,
@@ -13661,6 +15046,10 @@ dialog .log {
     viewed = null;
     startColony(SEED);
     stories = createStories(SEED);
+    program = createProgram(SEED);
+    $2("notes").replaceChildren();
+    opened.clear();
+    showTab("program");
     resize();
     setSpeed(1);
     showPanels();
@@ -13678,9 +15067,12 @@ dialog .log {
       setRunning(true);
     };
   addEventListener("keydown", (event) => {
-    if (event.code !== "Space" || card.open || event.target.closest("button")) return;
+    if (event.code !== "Space" || card.open) return;
     event.preventDefault();
-    setRunning(!running);
+    if (!event.repeat) setRunning(!running);
+  });
+  addEventListener("keyup", (event) => {
+    if (event.code === "Space" && !card.open) event.preventDefault();
   });
   var mapWidthShown = 0;
   var mapSize = new ResizeObserver(() => {

@@ -3,8 +3,21 @@
 // only a cat's 3 latest events, so this reads them after every step and keeps
 // the big moments, adds what the simulator does not say (a lost kitten, a
 // fourth defeat by the same cat), and passes on what is worth telling as news.
+// Only what somebody saw, heard or found out later gets into a story.
 import * as colony from './colony.js';
 import * as say from './messages.js';
+
+// How the player gets to know a cat. All guesses. Someone notices an event
+// within SIGHT px with chance LEAST_SEEN to 1, by their eye for cats.
+const SIGHT = 160,
+  LEAST_SEEN = 0.4,
+  HEARD = 0.3; // chance that a noisy event nobody saw is heard
+// Attention adds up, and every FACT_COST of it one more thing is known:
+// following a cat takes about 4 days for each, someone checking on it 1 or 2 visits.
+const FACT_COST = 20,
+  FOLLOWING = 5 / colony.STEPS_PER_DAY, // attention a step
+  EVENT_SEEN = 4,
+  CHECKED = 30; // times the eye of whoever checked on it
 
 // The game's own random numbers, so that naming cats never changes what the
 // simulator does.
@@ -27,8 +40,8 @@ export function createStories(seed) {
   }
   /** @type {Map<number, Life>} */
   const lives = new Map(); // by cat id
-  /** @type {Set<Life>} */
-  const followed = new Set(); // lives whose every big moment is also told as news
+  /** @type {Life | null} */
+  let followed = null; // the one cat whose every big moment is seen and told as news
   /** @type {NewsEntry[]} */
   const news = []; // newest first
   let named = 0,
@@ -38,6 +51,15 @@ export function createStories(seed) {
     const round = Math.floor(named / names.length),
       name = names[named++ % names.length];
     return round ? `${name} ${round + 1}` : name; // only after every name is used
+  }
+
+  function shuffledFacts() {
+    const facts = /** @type {Fact[]} */ (Object.keys(say.FACTS));
+    for (let i = facts.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [facts[i], facts[j]] = [facts[j], facts[i]];
+    }
+    return facts;
   }
 
   /** @param {number} id */
@@ -85,7 +107,8 @@ export function createStories(seed) {
         to: null,
         ending: null,
         story: [],
-        counts: {},
+        attention: 0,
+        facts: shuffledFacts(),
         met: {},
         seen: null,
         motherId: mother ? mother.id : null,
@@ -110,15 +133,37 @@ export function createStories(seed) {
     return events.slice(0, known < 0 ? events.length : known).reverse();
   }
 
+  // whether anyone was near enough to see what just happened to the cat, and noticed
+  /**
+   * @param {Life} life
+   * @param {Onlooker[]} onlookers
+   */
+  function wasSeen(life, onlookers) {
+    if (life === followed) return true;
+    const { x, y } = colony.positionOf(life.cat);
+    return onlookers.some(
+      person =>
+        Math.hypot(person.x - x, person.y - y) < SIGHT &&
+        random() < LEAST_SEEN + (1 - LEAST_SEEN) * person.eye,
+    );
+  }
+
   /**
    * @param {Life} life
    * @param {CatEvent} event
+   * @param {Onlooker[]} onlookers
    */
-  function take(life, event) {
-    life.counts[event.k] = (life.counts[event.k] || 0) + 1;
+  function take(life, event, onlookers) {
     const rule = say.EVENTS[event.k];
     // a lost kitten is told once, by name, when the kitten's own story ends
     if (!rule || (event.k === 'raptor' && event.text.startsWith('Lost'))) return;
+    if (!rule.known && !wasSeen(life, onlookers)) {
+      const found =
+        rule.noisy && random() < HEARD ? rule.noisy : rule.trace ? rule.trace(life) : null;
+      if (found) add(life, found, rule);
+      return;
+    }
+    if (!rule.known) life.attention += EVENT_SEEN;
     let text = rule.text ? rule.text(life) : say.plainWords(withNames(event.text), life);
     if (!/[.!?]$/.test(text)) text += '.';
     if (rule.versus) {
@@ -137,12 +182,21 @@ export function createStories(seed) {
       ? colony.kittensInNest(life.cat)
       : 0;
     if (waiting) text += say.kittensWaiting(waiting, life);
+    add(life, text, rule);
+  }
+  // Puts a line in the cat's story, and in the news if it belongs there.
+  /**
+   * @param {Life} life
+   * @param {string} text
+   * @param {EventRule} rule
+   */
+  function add(life, text, rule) {
     const day = colony.today();
     if (life.story.some(entry => entry.day === day && entry.text === text)) return; // once a day is enough
     remember(life, text);
-    if (rule.news) tell(life, `${life.name} ${text[0].toLowerCase()}${text.slice(1)}`);
-    else if (followed.has(life))
-      tell(life, `${life.name}: ${text[0].toLowerCase()}${text.slice(1)}`);
+    const rest = `${text[0].toLowerCase()}${text.slice(1)}`;
+    if (rule.news) tell(life, `${life.name} ${rest}`);
+    else if (life === followed) tell(life, `${life.name}: ${rest}`);
   }
 
   /**
@@ -168,6 +222,7 @@ export function createStories(seed) {
       tell(life, life.ending, 'gone');
     }
     remember(life, life.ending);
+    if (life === followed) followed = null;
     if (left) return;
     // those it leaves behind
     for (const other of colony.livingCats()) {
@@ -181,12 +236,14 @@ export function createStories(seed) {
     }
   }
 
-  // Call after every step of the colony.
-  function look() {
+  // Call after every step of the colony, with everyone out on the street.
+  /** @param {Onlooker[]} [onlookers] */
+  function look(onlookers = []) {
+    if (followed) followed.attention += FOLLOWING;
     for (const cat of colony.livingCats()) if (!lives.has(cat.id)) enter(cat);
     for (const life of lives.values()) {
       if (life.to) continue;
-      for (const event of newEvents(life)) take(life, event);
+      for (const event of newEvents(life)) take(life, event, onlookers);
       const cause = colony.howGone(life.cat);
       if (cause) end(life, cause);
     }
@@ -195,18 +252,47 @@ export function createStories(seed) {
   look();
   begun = true;
 
+  /**
+   * @param {Life} life
+   * @returns {Fact[]}
+   */
+  const knownFacts = life => life.facts.slice(0, Math.floor(life.attention / FACT_COST + 1e-6));
+
   return {
     news,
-    followed,
+    get followed() {
+      return followed;
+    },
+    // Follows this cat and no other; null follows nobody.
+    /** @param {Life | null} life */
+    follow(life) {
+      followed = life && !life.to ? life : null;
+    },
+    // news that is not about a cat
+    /** @param {string} text */
+    announce(text) {
+      news.unshift({ day: colony.today(), text, kind: 'program', ids: [], names: [] });
+      if (news.length > 80) news.pop();
+    },
     look,
+    // Someone with this eye for cats has spent an hour with the cat.
+    /**
+     * @param {Cat} cat
+     * @param {number} eye
+     */
+    checkedOn(cat, eye) {
+      const life = lives.get(cat.id);
+      if (life) life.attention += CHECKED * eye;
+    },
     nameOf,
     lifeOf: (/** @type {number} */ id) => lives.get(id),
     allLives: () => [...lives.values()],
-    // what you have come to think of the cat, from what it has done
-    impressions: (/** @type {Life} */ life) =>
-      say.IMPRESSIONS.filter(
-        ({ events, times }) =>
-          events.reduce((sum, key) => sum + (life.counts[key] || 0), 0) >= times,
-      ).map(({ text }) => text),
+    knownFacts,
+    // what you know about the cat, in sentences
+    /** @param {Life} life */
+    impressions(life) {
+      const character = colony.characterOf(life.cat);
+      return knownFacts(life).map(fact => say.describeFact(fact, character[fact]));
+    },
   };
 }

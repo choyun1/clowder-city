@@ -1,0 +1,721 @@
+// @ts-check
+// The player's side of the game: time, money, staff and the city's
+// confidence. It runs the colony one step at a time and knows nothing about
+// the page. The rules are from docs/design/staff.md and
+// docs/design/first-playable-version.md. Every number in RULES is a guess, to
+// be tuned by playing, unless it says otherwise.
+import * as colony from './colony.js';
+import * as say from './messages.js';
+
+export const RULES = {
+  money: 3000, // dollars at the start
+  bag: 320, // ounces: 20 pounds
+  bagPrice: 100, // dollars; far more than dry food costs in a shop, so that food matters beside wages
+  bags: 1, // in the storeroom at the start
+  portion: 1.5, // ounces of food a cat a day you ask for, until you change it
+  portionStep: 0.25,
+  portions: [0.5, 4], // the least and most you can ask for
+  miscount: 0.3, // how far off someone who notices nothing can be about how much is needed
+  lowDays: 2, // days of food left when you are warned
+  grant: 2400, // dollars at the start of each later season, at 60 confidence
+  grantMiddle: 60, // each point of confidence above or below this is worth `grantPoint` more or less
+  grantPoint: 10, // dollars
+  donations: 0.25, // dollars a day for each point of confidence
+  fundraiser: 600,
+  fundraiserRest: 10, // days; sooner than this it brings in half
+
+  hireCost: 200,
+  // The wage, hours and extra pay follow real ones; sources are in
+  // docs/design/staff.md, section 2.
+  wage: 15, // dollars an hour
+  nightPremium: 0.2, // the top of what is common in the US, or a little above
+  overtimeAfter: 8, // hours in a day
+  overtimePremium: 0.5,
+  nightFrom: 22, // night hours, for pay: 10 pm to 6 am
+  nightTo: 6,
+  firstHour: 9, // the hours of someone new, until the player changes them
+  hours: 8,
+  mostHours: 12,
+  unpaidDays: 3, // days without pay before someone quits
+  applicants: 3, // people waiting at any time
+  newApplicantDays: [2, 5], // how long until the next one, at random
+  leastReliable: 0.5, // share of dry days the worst applicant turns up
+
+  // How someone picks their next job: points for its place on their list, up to
+  // `liking` more or less for how they feel about it, up to `nearness` more for
+  // being right beside it and none from `nearRange` px away.
+  jobPoints: [100, 60, 35], // first, second and third
+  liking: 15,
+  nearness: 50,
+  nearRange: 400,
+  fillHours: 0.4, // time at a bowl
+  watchHours: 1, // time with a cat, or beside a bowl to keep raccoons off
+  yourEye: 0.6, // how much you notice about cats, 0 to 1
+
+  confidence: 50, // at the start; the game is lost at 0
+  emptyDay: -3, // nobody fed the cats and nothing is left in the bowls
+  thinDay: -1, // more than a third of the cats look thin
+  thinShare: 1 / 3,
+  fedSeason: 8, // a season with at most `emptyDaysAllowed` days of empty bowls
+  emptyDaysAllowed: 2,
+  worried: 20, // below this the council says so
+
+  inspectorBelow: 40, // confidence under which the city sends an inspector
+  inspectorNotice: 2, // days between hearing of the visit and the visit
+  inspectorRest: 10, // days between visits, at least
+  inspectorIgnored: -4,
+  inspectorPleased: 4,
+  inspectorDispleased: -2,
+  councilMoney: 1000, // once a year
+  councilPrice: -10, // confidence
+  councilStrings: 14, // days during which the city must approve every hire
+};
+/** @type {Record<TaskKind, number>} */
+export const TASK_DAYS = { interview: 1, feed: 1, watch: 1, fundraiser: 3, inspector: 1 };
+/** @type {Job[]} */
+export const JOBS = ['feed', 'watch', 'guard'];
+const EMPTY = 1.5; // ounces; less than this in all the bowls together is nothing to a cat
+
+// The lowest and highest each trait can be. missed and rain are days in 10,
+// food is percent more or less than the player asked for.
+/** @type {Record<Trait, Span>} */
+export const SCALES = {
+  missed: [0, (1 - RULES.leastReliable) * 10],
+  rain: [0, colony.RAIN_KEEPS_HOME * 10],
+  food: [-30, 30],
+  eye: [0, 1],
+  likes: [-1, 1],
+};
+const WIDTHS = [0.2, 0.5, 1]; // how much of the scale one interview leaves open
+
+/** @param {number} hour 0 to 24 */
+export const isNightHour = hour => hour >= RULES.nightFrom || hour < RULES.nightTo;
+// Dollars an hour at this time of day, for someone this many hours into their
+// shift. Overtime counts on top of night pay.
+/**
+ * @param {number} hour
+ * @param {number} into
+ */
+export const payRate = (hour, into) =>
+  RULES.wage *
+  (isNightHour(hour) ? 1 + RULES.nightPremium : 1) *
+  (into >= RULES.overtimeAfter ? 1 + RULES.overtimePremium : 1);
+// what someone costs a day if they come
+/**
+ * @param {number} from
+ * @param {number} hours
+ */
+export function wageFor(from, hours) {
+  let pay = 0;
+  for (let i = 0; i < hours; i++) pay += payRate((from + i) % 24, i);
+  return pay;
+}
+
+/** @param {number} seed */
+export function createProgram(seed) {
+  const random = colony.randomFrom(seed + 2);
+  /** @type {Applicant[]} */
+  const applicants = [];
+  /** @type {Employee[]} */
+  const staff = [];
+  /** @type {ConfidenceChange[]} */
+  const changes = []; // newest first
+  /** @type {Notice[]} */
+  const news = []; // what the page has not collected yet
+  /** @type {{ cat: Cat, eye: number }[]} */
+  const checked = []; // cats someone has just spent time with, not collected yet
+  /** @type {Map<number, number>} */
+  const lastChecked = new Map(); // by cat id, the step it was last checked on
+  let money = RULES.money,
+    confidence = RULES.confidence,
+    steps = 0,
+    peopleSeen = 0,
+    nextApplicantDay = 0,
+    stock = RULES.bag * RULES.bags, // ounces in the storeroom
+    ordered = 0, // bags that come tomorrow morning
+    portion = RULES.portion,
+    outToday = 0, // ounces put in the bowls
+    emptyDays = 0, // this season
+    fundraiserDay = -Infinity, // when the last one ended
+    outDay = 0, // when the food last ran out
+    approvalUntil = 0, // the last day the city must approve hires
+    visitDay = 0, // the day the inspector comes; 0 if no visit is planned
+    lastVisit = -Infinity,
+    askedCouncil = false,
+    worried = false;
+  /** @type {Task | null} */
+  let task = null;
+  /** @type {Helper | null} */
+  let you = null; // the player, while checking on cats
+  /** @returns {Ledger} */
+  const emptyLedger = () => ({ food: 0, wages: 0, donations: 0, other: 0 });
+  let ledger = emptyLedger(),
+    yesterday = emptyLedger();
+  /** @type {FoodLog | null} */
+  let foodYesterday = null;
+  // what to put in each bowl, for someone who puts out this share of what is asked
+  const bowlful = (/** @type {number} */ share) =>
+    (portion * colony.catsCounted() * share) / colony.bowlCount();
+
+  /**
+   * @param {string} text
+   * @param {Notice['place']} [place]
+   */
+  const tell = (text, place = 'program') => news.push({ text, place });
+  const between = (/** @type {number} */ low, /** @type {number} */ high) =>
+    low + random() * (high - low);
+
+  // ---------- applicants ----------
+  function findApplicant() {
+    let person;
+    const taken = [...applicants, ...staff].map(({ name }) => name);
+    do person = colony.makePerson(++peopleSeen, RULES.leastReliable);
+    while (taken.includes(person.name) && peopleSeen % 50); // give up when names run out
+    const { reliability, hardiness, generosity } = colony.traitsOf(person),
+      /** @type {Record<Trait, number>} */
+      truth = {
+        missed: (1 - reliability) * 10,
+        rain: colony.RAIN_KEEPS_HOME * (1 - hardiness) * 10,
+        food: (generosity - 1) * 100,
+        eye: random(),
+        likes: between(-1, 1),
+      };
+    // two in three praise what they are really best at; the rest just talk
+    const claims = say.CLAIMED,
+      best = claims.reduce((a, b) => (goodness(truth, b) > goodness(truth, a) ? b : a)),
+      claim = random() < 2 / 3 ? best : claims[Math.floor(random() * claims.length)];
+    applicants.push({
+      person,
+      name: person.name,
+      age: person.age0,
+      claim,
+      truth,
+      known: null,
+      interviews: 0,
+    });
+  }
+  // a place among the applicants is free: someone new comes in a few days
+  function awaitApplicant() {
+    const [soonest, latest] = RULES.newApplicantDays;
+    nextApplicantDay = colony.today() + Math.floor(between(soonest, latest + 1));
+  }
+  /** @param {Applicant} applicant */
+  function removeApplicant(applicant) {
+    if (task && task.applicant === applicant) task = null;
+    if (applicants.length === RULES.applicants) awaitApplicant();
+    applicants.splice(applicants.indexOf(applicant), 1);
+  }
+
+  // The first interview gives a range for each trait, of a width left to
+  // chance; each later one halves it. The truth is always inside, anywhere in it.
+  /** @param {Applicant} applicant */
+  function interview(applicant) {
+    const known = /** @type {Record<Trait, Span>} */ ({});
+    for (const trait of say.TRAITS) {
+      const truth = applicant.truth[trait],
+        [low, high] = applicant.known?.[trait] ?? SCALES[trait],
+        share = applicant.known ? 0.5 : WIDTHS[Math.floor(random() * WIDTHS.length)],
+        width = (high - low) * share,
+        // slid so that it holds the truth and stays inside the range before it
+        start = between(Math.max(low, truth - width), Math.min(truth, high - width));
+      known[trait] = [start, start + width];
+    }
+    applicant.known = known;
+    applicant.interviews++;
+  }
+
+  // ---------- confidence ----------
+  /**
+   * @param {number} amount
+   * @param {string} reason
+   */
+  function changeConfidence(amount, reason) {
+    confidence = Math.max(0, Math.min(100, confidence + amount));
+    changes.unshift({ day: colony.today(), amount, reason });
+    if (confidence < RULES.worried && !worried) tell(say.PROGRAM.worried(reason));
+    worried = confidence < RULES.worried;
+  }
+  const manyThin = () => {
+    const cats = colony.livingCats();
+    return cats.filter(colony.isThin).length > cats.length * RULES.thinShare;
+  };
+
+  // ---------- staff at work ----------
+  // The best next job for someone, or null if there is nothing to do.
+  /** @param {Helper} worker */
+  function chooseJob(worker) {
+    const here = colony.positionOf(worker.person),
+      others = you ? [...staff, you] : staff,
+      /** @type {(place: Point) => number} */
+      nearness = ([x, y]) =>
+        RULES.nearness * Math.max(0, 1 - Math.hypot(x - here.x, y - here.y) / RULES.nearRange),
+      /** @type {{ job: Job, place: Point, bowl: Bowl | null, cat: Cat | null, near: number, liking: number, score: number }[]} */
+      options = [];
+    worker.jobs.forEach((job, rank) => {
+      const liking = RULES.liking * worker.likes * { feed: -1, watch: 1, guard: 0 }[job],
+        /** @type {(place: Point, bowl: Bowl | null, cat: Cat | null) => void} */
+        add = (place, bowl, cat) => {
+          const near = nearness(place);
+          options.push({
+            job,
+            place,
+            bowl,
+            cat,
+            near,
+            liking,
+            score: RULES.jobPoints[rank] + liking + near,
+          });
+        };
+      if (job === 'feed') {
+        if (stock < 1) return;
+        for (const { bowl, place } of colony.bowlsToFill())
+          if (!colony.isTaken(bowl)) add(place, bowl, null);
+      } else if (job === 'guard') {
+        // stay with the bowl they are at while there is food in it
+        for (const { bowl, place } of colony.bowlsToGuard())
+          if (!others.some(other => other !== worker && other.doing?.guards === bowl))
+            add(place, bowl, null);
+      } else {
+        // the cat nobody has looked at for longest, not the nearest one, so that every cat gets a turn
+        let longest = null,
+          when = Infinity;
+        for (const cat of colony.livingCats()) {
+          const last = lastChecked.get(cat.id) ?? -1;
+          if (last >= when || !colony.isAbout(cat)) continue;
+          if (others.some(other => other.doing?.cat === cat)) continue;
+          [longest, when] = [cat, last];
+        }
+        if (longest) add([longest.x, longest.y], null, longest);
+      }
+    });
+    if (!options.length) return null;
+    const best = options.reduce((a, b) => (b.score > a.score ? b : a)),
+      first = options
+        .filter(({ job }) => job === worker.jobs[0])
+        .reduce(
+          (/** @type {typeof best | null} */ a, b) => (a && a.score >= b.score ? a : b),
+          null,
+        );
+    /** @type {Doing['why']} */
+    let why = null;
+    if (!first) why = 'nothing';
+    else if (best.job !== first.job)
+      why = best.near - first.near >= best.liking - first.liking ? 'near' : 'likes';
+    return { ...best, why };
+  }
+
+  // Moves someone's work on by one step.
+  /** @param {Helper} worker */
+  function work(worker) {
+    const { person, doing } = worker,
+      watchSteps = RULES.watchHours * colony.STEPS_PER_HOUR;
+    if (doing?.cat) {
+      const gone = !colony.isAbout(doing.cat);
+      if (gone || steps > doing.until) {
+        lastChecked.set(doing.cat.id, steps); // not again right away
+        worker.doing = null;
+      } else if (colony.isOnTheWay(person)) {
+        const at = colony.positionOf(doing.cat),
+          me = colony.positionOf(person);
+        // close enough to see it: stop here rather than walk into it
+        const close = Math.hypot(at.x - me.x, at.y - me.y) < 40;
+        const [x, y] = close ? [me.x, me.y] : [at.x, at.y];
+        [person.route[0][0], person.route[0][1]] = [x, y];
+        return;
+      } else if (colony.isFree(person)) {
+        lastChecked.set(doing.cat.id, steps);
+        checked.push({ cat: doing.cat, eye: worker.eye });
+        worker.doing = null;
+      } else return;
+    } else if (!colony.isFree(person)) return;
+    worker.doing = null;
+    const next = chooseJob(worker);
+    if (!next) return colony.standStill(person, watchSteps / 2);
+    const { job, cat, bowl, why } = next,
+      fills = job === 'feed';
+    worker.doing = {
+      job,
+      cat,
+      why,
+      guards: fills ? null : bowl,
+      until: steps + watchSteps * 6,
+    };
+    colony.sendTo(
+      person,
+      next.place,
+      fills ? RULES.fillHours * colony.STEPS_PER_HOUR : watchSteps,
+      fills ? bowl : null,
+      bowlful(worker.portion),
+    );
+  }
+
+  /**
+   * @param {number} amount
+   */
+  function payWages(amount) {
+    money -= amount;
+    ledger.wages += amount;
+  }
+  // Someone's shift is over: they go home and are paid for the hours they worked.
+  /** @param {Employee} employee */
+  function endShift(employee) {
+    employee.working = false;
+    employee.doing = null;
+    colony.sendHome(employee.person);
+    if (money >= employee.earned) payWages(employee.earned);
+    else {
+      employee.owed += employee.earned;
+      tell(say.PROGRAM.unpaid(employee.name), 'office');
+    }
+    employee.earned = 0;
+  }
+  /**
+   * @param {Employee} employee
+   * @param {number} shift
+   */
+  function startShift(employee, shift) {
+    employee.shift = shift;
+    if (employee.owed && money >= employee.owed) {
+      payWages(employee.owed);
+      employee.owed = employee.unpaidDays = 0;
+    }
+    if (employee.owed) {
+      if (++employee.unpaidDays >= RULES.unpaidDays) {
+        tell(say.PROGRAM.quit(employee.name), 'office');
+        remove(employee);
+      }
+      return;
+    }
+    if (random() >= colony.chanceToCome(employee.person)) {
+      employee.missed++;
+      tell(say.PROGRAM.missed(employee.name), 'office');
+      return;
+    }
+    employee.came++;
+    employee.working = true;
+    // how generous they are, and how well they judge how many cats there are
+    const { food, eye } = employee.truth;
+    employee.portion = (1 + food / 100) * (1 + between(-1, 1) * RULES.miscount * (1 - eye));
+    colony.goOut(employee.person);
+  }
+  /** @param {Employee} employee */
+  function remove(employee) {
+    colony.letGo(employee.person);
+    staff.splice(staff.indexOf(employee), 1);
+  }
+  /** @param {Employee} employee */
+  function moveOn(employee) {
+    const hour = colony.hourNow(),
+      into = (hour - employee.from + 24) % 24, // hours since their shift began
+      // the day it began: the day changes at 6, not when they start
+      shift = Math.floor((steps / colony.STEPS_PER_HOUR - into) / 24 + 1e-9) + 1,
+      onShift = into < employee.hours;
+    if (employee.working) {
+      if (!onShift) return endShift(employee);
+      if (!colony.isOut(employee.person)) colony.goOut(employee.person);
+      employee.earned += payRate(hour, into) / colony.STEPS_PER_HOUR;
+      work(employee);
+    } else if (onShift && shift >= employee.startsDay && shift > employee.shift)
+      startShift(employee, shift);
+  }
+
+  // ---------- the end of a day ----------
+  /** @param {number} day the one that just ended */
+  function endDay(day) {
+    money += confidence * RULES.donations;
+    ledger.donations += confidence * RULES.donations;
+    if (!outToday && colony.foodInBowls() < EMPTY) {
+      emptyDays++;
+      changeConfidence(RULES.emptyDay, say.REASONS.empty);
+    }
+    if (manyThin()) changeConfidence(RULES.thinDay, say.REASONS.thin);
+    foodYesterday = { out: outToday, stolen: colony.stolenFood(), cats: colony.catsCounted() };
+    if (!ordered && stock >= 1 && stock < outToday * RULES.lowDays)
+      tell(say.PROGRAM.lowFood(Math.floor(stock / outToday)));
+    if (ordered) {
+      stock += ordered * RULES.bag;
+      tell(say.PROGRAM.delivered(ordered));
+      ordered = 0;
+    }
+    outToday = 0;
+    if (day % colony.SEASON_DAYS === 0) {
+      if (emptyDays <= RULES.emptyDaysAllowed)
+        changeConfidence(RULES.fedSeason, say.REASONS.fedSeason);
+      emptyDays = 0;
+      if (day < colony.YEAR_DAYS) {
+        const grant = Math.round(RULES.grant + (confidence - RULES.grantMiddle) * RULES.grantPoint);
+        money += grant;
+        ledger.other += grant;
+        tell(say.PROGRAM.grant(grant));
+      }
+    }
+    colony.countBowls();
+    if (applicants.length < RULES.applicants && day >= nextApplicantDay) {
+      findApplicant();
+      awaitApplicant();
+      tell(say.PROGRAM.newApplicant(applicants[applicants.length - 1].name), 'office');
+    }
+    // the inspector waits all day on the day of the visit
+    if (visitDay && day >= visitDay && task?.kind !== 'inspector') {
+      endVisit(RULES.inspectorIgnored, say.REASONS.inspectorIgnored);
+      tell(say.PROGRAM.inspectorIgnored);
+    }
+    if (!visitDay && confidence < RULES.inspectorBelow && day - lastVisit >= RULES.inspectorRest) {
+      visitDay = day + 1 + RULES.inspectorNotice;
+      tell(say.PROGRAM.inspectorComing(visitDay));
+    } else if (visitDay === day + 1) tell(say.PROGRAM.inspectorHere);
+    yesterday = ledger;
+    ledger = emptyLedger();
+  }
+  /**
+   * @param {number} amount
+   * @param {string} reason
+   */
+  function endVisit(amount, reason) {
+    visitDay = 0;
+    lastVisit = colony.today();
+    changeConfidence(amount, reason);
+  }
+
+  // ---------- the player's own tasks ----------
+  /** @param {Task} done */
+  function finishTask(done) {
+    if (done.kind === 'interview' && done.applicant) {
+      interview(done.applicant);
+      tell(say.PROGRAM.interviewed(done.applicant.name), 'office');
+    } else if (done.kind === 'fundraiser') {
+      const soon = colony.today() - fundraiserDay < RULES.fundraiserRest,
+        raised = soon ? RULES.fundraiser / 2 : RULES.fundraiser;
+      fundraiserDay = colony.today();
+      money += raised;
+      ledger.other += raised;
+      tell(say.PROGRAM.raised(raised, soon));
+    } else if (done.kind === 'inspector') {
+      const pleased = colony.foodInBowls() >= EMPTY && !manyThin();
+      tell(pleased ? say.PROGRAM.inspectorPleased : say.PROGRAM.inspectorDispleased);
+      endVisit(
+        pleased ? RULES.inspectorPleased : RULES.inspectorDispleased,
+        pleased ? say.REASONS.inspectorPleased : say.REASONS.inspectorDispleased,
+      );
+    } else {
+      tell(done.kind === 'watch' ? say.PROGRAM.watched : say.PROGRAM.fed);
+      goHome();
+    }
+  }
+  function goHome() {
+    if (you || task?.kind === 'feed') colony.sendHome(colony.yourself());
+    you = null;
+  }
+
+  // Runs the colony and everyone in it for one step.
+  function step() {
+    const day = colony.today(),
+      food = colony.runStep(stock);
+    steps++;
+    if (food) {
+      stock = Math.max(0, stock - food);
+      outToday += food;
+      if (stock < 1 && outDay !== day) {
+        outDay = day;
+        tell(say.PROGRAM.outOfFood);
+      }
+    }
+    for (const employee of [...staff]) moveOn(employee);
+    if (you) work(you);
+    if (steps % colony.STEPS_PER_DAY === 0) endDay(day);
+    if (!task || steps < task.ends) return;
+    const done = task;
+    task = null;
+    finishTask(done);
+  }
+
+  /**
+   * @param {TaskKind} kind
+   * @param {Applicant} [applicant] whom to interview
+   */
+  function begin(kind, applicant) {
+    if (task || (kind === 'inspector' && visitDay !== colony.today())) return;
+    task = {
+      kind,
+      began: steps,
+      ends: steps + TASK_DAYS[kind] * colony.STEPS_PER_DAY,
+      applicant,
+    };
+    if (kind === 'feed') colony.feedYourself(bowlful(1));
+    if (kind === 'watch') {
+      const person = colony.yourself();
+      you = { person, eye: RULES.yourEye, likes: 0, jobs: ['watch'], portion: 1, doing: null };
+      colony.goOut(person);
+    }
+  }
+
+  while (applicants.length < RULES.applicants) findApplicant();
+
+  return {
+    applicants,
+    staff,
+    changes,
+    step,
+    begin,
+    get money() {
+      return money;
+    },
+    get confidence() {
+      return confidence;
+    },
+    get dismissed() {
+      return confidence <= 0;
+    },
+    get task() {
+      return task;
+    },
+    get yesterday() {
+      return yesterday;
+    },
+    get askedCouncil() {
+      return askedCouncil;
+    },
+    // whether the city must approve anyone hired today
+    get needsApproval() {
+      return colony.today() <= approvalUntil;
+    },
+    get approvalUntil() {
+      return approvalUntil;
+    },
+    // the day the inspector comes, or 0
+    get visitDay() {
+      return visitDay;
+    },
+    get fundraiserIsSoon() {
+      const ends = colony.today() + TASK_DAYS.fundraiser;
+      return ends - fundraiserDay < RULES.fundraiserRest;
+    },
+    // share of the task that is done, 0 to 1
+    progress: () => (task ? (steps - task.began) / (task.ends - task.began) : 0),
+    daysLeft: () => (task ? Math.ceil((task.ends - steps) / colony.STEPS_PER_DAY) : 0),
+    collectNews: () => news.splice(0),
+    // cats someone has spent time with since the last call
+    collectChecked: () => checked.splice(0),
+    // everyone who is out on the street and could see something happen
+    /** @returns {Onlooker[]} */
+    onlookers() {
+      const out = staff
+        .filter(employee => employee.working)
+        .map(({ person, eye }) => ({ ...colony.positionOf(person), eye }));
+      const me = colony.yourself();
+      if (colony.isOut(me)) out.push({ ...colony.positionOf(me), eye: RULES.yourEye });
+      return out;
+    },
+    // ounces in the storeroom
+    get stock() {
+      return stock;
+    },
+    // bags that come tomorrow morning
+    get ordered() {
+      return ordered;
+    },
+    get portion() {
+      return portion;
+    },
+    get foodYesterday() {
+      return foodYesterday;
+    },
+    /** @param {number} bags */
+    orderFood(bags) {
+      const price = bags * RULES.bagPrice;
+      if (money < price) return;
+      money -= price;
+      ledger.food += price;
+      ordered += bags;
+    },
+    // Sets how much food a cat you ask for, in ounces a day.
+    /** @param {number} ounces */
+    setPortion(ounces) {
+      const [least, most] = RULES.portions;
+      portion = Math.max(least, Math.min(most, ounces));
+    },
+    // Stops the task. The time already spent on it is lost.
+    cancel() {
+      goHome();
+      task = null;
+    },
+    /** @param {Applicant} applicant */
+    dismissApplicant(applicant) {
+      if (applicants.includes(applicant)) removeApplicant(applicant);
+    },
+    /** @param {Applicant} applicant */
+    hire(applicant) {
+      if (money < RULES.hireCost || !applicants.includes(applicant)) return;
+      removeApplicant(applicant);
+      money -= RULES.hireCost;
+      ledger.other -= RULES.hireCost;
+      const startsDay = colony.today() + 1 + (this.needsApproval ? 1 : 0);
+      staff.push({
+        ...applicant,
+        eye: applicant.truth.eye,
+        likes: applicant.truth.likes,
+        jobs: [...JOBS],
+        portion: 1,
+        doing: null,
+        startsDay,
+        from: RULES.firstHour,
+        hours: RULES.hours,
+        came: 0,
+        missed: 0,
+        working: false,
+        shift: 0,
+        earned: 0,
+        owed: 0,
+        unpaidDays: 0,
+      });
+      tell(say.PROGRAM.hired(applicant.name, startsDay), 'office');
+    },
+    // They are paid for the hours they have worked, if there is money.
+    /** @param {Employee} employee */
+    letGo(employee) {
+      if (!staff.includes(employee)) return;
+      payWages(Math.min(money, employee.earned + employee.owed));
+      remove(employee);
+      tell(say.PROGRAM.letGo(employee.name), 'office');
+    },
+    /**
+     * @param {Employee} employee
+     * @param {number} from the hour they start, any whole number
+     * @param {number} hours
+     */
+    setHours(employee, from, hours) {
+      employee.from = (from + 24) % 24;
+      employee.hours = Math.max(1, Math.min(RULES.mostHours, hours));
+    },
+    // Moves a job one place up someone's list.
+    /**
+     * @param {Employee} employee
+     * @param {Job} job
+     */
+    raiseJob(employee, job) {
+      const place = employee.jobs.indexOf(job);
+      if (place < 1) return;
+      employee.jobs.splice(place, 1);
+      employee.jobs.splice(place - 1, 0, job);
+    },
+    askCouncil() {
+      if (askedCouncil) return;
+      askedCouncil = true;
+      approvalUntil = colony.today() + RULES.councilStrings - 1;
+      money += RULES.councilMoney;
+      ledger.other += RULES.councilMoney;
+      changeConfidence(RULES.councilPrice, say.REASONS.council);
+    },
+  };
+}
+
+// how good a trait is for the program, 0 to 1, to compare one with another
+/**
+ * @param {Record<Trait, number>} truth
+ * @param {Trait} trait
+ */
+function goodness(truth, trait) {
+  const [low, high] = SCALES[trait],
+    share = (truth[trait] - low) / (high - low);
+  return trait === 'missed' || trait === 'rain' ? 1 - share : share;
+}
