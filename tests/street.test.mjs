@@ -185,3 +185,45 @@ test('a worried city asks the neighbors once a season', () => {
   const asked = program.changes.filter(({ reason }) => reason === say.REASONS.askedNeighbors);
   assert.equal(asked.length, 1);
 });
+
+test('a nursing mother let go from a trap can be caught and neutered once her kittens are weaned', () => {
+  colony.startColony(SEED);
+  const step = () => {
+    colony.runStep();
+    for (const bowl of colony.bowlsOut()) bowl.stock = Math.max(bowl.stock, 300); // nobody starves
+  };
+  const steps = days => days * colony.STEPS_PER_DAY;
+  const isNursing = cat => colony.kittensInNest(cat) > 0;
+  let mother;
+  for (let i = 0; i < steps(28) && !mother; i++) {
+    step();
+    mother = colony.livingCats().find(cat => isNursing(cat) && colony.isAbout(cat));
+  }
+  assert.ok(mother, 'someone has kittens');
+  // put into the trap by hand, since which cat goes in is left to the simulator
+  const trap = colony.openTrap([mother.x, mother.y], 1);
+  Object.assign(trap, { caught: mother });
+  mother.inTrap = trap;
+  step();
+  step();
+  assert.equal(colony.whatTrapDid(trap), 'nursing');
+  assert.ok(!colony.isNeutered(mother));
+
+  let avoided = 0;
+  while (isNursing(mother)) {
+    assert.ok(mother.trapShy, 'she stays away from traps while she is nursing');
+    avoided++;
+    step();
+  }
+  assert.ok(avoided > 0);
+  assert.equal(mother.dead, null);
+  // from here on she has to walk into a trap herself
+  let open = null;
+  for (let i = 0; i < steps(8) && !colony.isNeutered(mother); i++) {
+    if (!open && colony.isAbout(mother) && !isNursing(mother))
+      open = colony.openTrap([mother.x + 20, mother.y], colony.STEPS_PER_HOUR);
+    step();
+    if (open && colony.whatTrapDid(open)) open = null;
+  }
+  assert.ok(colony.isNeutered(mother));
+});

@@ -143,7 +143,8 @@ export const EVENTS = {
   trapnurse: {
     known: true,
     news: true,
-    text: () => 'Was trapped, but let go to get back to her kittens.',
+    text: () =>
+      'Was trapped, but let go to get back to her kittens. Once they are weaned, she can be trapped again.',
   },
   carhurt: { trace: () => 'Came back limping.' },
   carx: {},
