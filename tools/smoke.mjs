@@ -110,7 +110,10 @@ try {
   await page.locator('#notes .arrived').waitFor();
   await page.locator('#pause').click();
   assert.ok(!/came to work/.test(await text('#news')), 'arrivals are not kept in the list of news');
-  assert.match(await page.locator('[data-person] .name').textContent(), /At work since 9 am/);
+  // the panel is drawn a few times a second, so it can be a moment behind the note
+  await page
+    .locator('[data-person] .name', { hasText: 'At work since 9 am' })
+    .waitFor({ state: 'attached' });
   assert.equal(
     await page.locator('#office .face').count(),
     await page.locator('#office .person').count(),
