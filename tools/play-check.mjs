@@ -10,7 +10,8 @@
 //             interviews, and fills the bowls yourself that day
 // Adding "+" also runs a fundraiser whenever money is under $600, and shows
 // the inspector round. Adding "n" gives the last person hired night hours and
-// has them guard the bowls first. Adding "f" keeps the portion fixed; otherwise
+// has them guard the bowls first; "e" does the same with 2 pm to 10 pm.
+// Adding "f" keeps the portion fixed; otherwise
 // it goes up while more than 12% of the cats are thin.
 // Prints one JSON line. Money is in dollars.
 import * as colony from '../src/colony.js';
@@ -49,6 +50,12 @@ function decide() {
   }
   if (program.staff.length < people && colony.today() === 1) {
     while (program.staff.length < people) program.hire(program.applicants[0]);
+    if (planName.includes('e')) {
+      const last = program.staff.at(-1);
+      program.setHours(last, 14, RULES.hours);
+      program.raiseJob(last, 'guard');
+      program.raiseJob(last, 'guard');
+    }
     if (planName.includes('n')) {
       const last = program.staff.at(-1);
       program.setHours(last, 22, RULES.hours);

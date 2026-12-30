@@ -11026,7 +11026,7 @@ dialog .log {
     scareRaiders();
     return added > FILL ? Math.min(added, affordable) / ENERGY_PER_OUNCE : 0;
   }
-  var APPETITE = 7;
+  var APPETITE = 16;
   function letRaidersEat() {
     for (const bowl of S.act) {
       if (bowl.raid !== S.tick || !bowl.raidK) continue;
@@ -11710,8 +11710,8 @@ dialog .log {
     // dollars at the start
     bag: 320,
     // ounces: 20 pounds
-    bagPrice: 60,
-    // dollars; more than dry food costs in a shop, so that food matters beside wages
+    bagPrice: 100,
+    // dollars; far more than dry food costs in a shop, so that food matters beside wages
     bags: 1,
     // in the storeroom at the start
     portion: 1.5,
@@ -11723,7 +11723,7 @@ dialog .log {
     // how far off someone who notices nothing can be about how much is needed
     lowDays: 2,
     // days of food left when you are warned
-    grant: 2300,
+    grant: 2400,
     // dollars at the start of each later season, at 60 confidence
     grantMiddle: 60,
     // each point of confidence above or below this is worth `grantPoint` more or less

@@ -110,17 +110,17 @@ So a second person covers for missed days without any extra rule. The bowls are 
 
 **Food**
 
-- A bag is 20 lb, costs $60 and comes the next morning. The storeroom starts with one, about 6 days' worth. $3 a pound is a guess, on the high side so that food matters beside wages.
+- A bag is 20 lb, costs $100 and comes the next morning. The storeroom starts with one, about 6 days' worth. $5 a pound is a guess, and far more than dry food costs in a shop, so that food matters beside wages.
 - You ask for an amount per cat, 1.5 oz a day to begin with. The simulator's normal is about 1.3 oz (38 g), from the feeders in Gunther et al. 2016.
 - What goes into the bowls is that, times the cats staff have counted in the last 7 working days, times the person: up to 30% more or less by how generous they are, and up to
   30% more or less each day for someone who notices nothing, less for someone who notices a lot.
 - Bowls hold only so much. Food left over at night is there for raccoons.
 
-**Raiders.** The simulator already sends raccoons, opossums and skunks to the bowls, but they eat almost nothing: 0.6 oz a night for a raccoon. A real one needs about
-[476 kcal a day](https://qrg.northwestern.edu/projects/MarsSim/SimHTML/organisms/raccoon.html), some 4.5 oz of dry food, so the game makes them eat 7 times as much. They run home when a person
-comes within 120 px, which is a guess.
+**Raiders.** The simulator already sends raccoons, opossums and skunks to the bowls, but they eat almost nothing: 0.6 oz a night for a raccoon. Wild raccoons
+kept outdoors [for a study](https://seafwa.org/journal/1992/evaluation-outdoor-facility-maintaining-wild-raccoons) were given 250 to 300 g of dry dog food a day, about 10 oz. So the game makes
+raiders eat 16 times as much as in the simulator. They run home when a person comes within 120 px, which is a guess.
 
-**Money.** All sums are larger than before, because $15 an hour is a wage people recognize. You start with $3,000, the city pays $2,300 at 60 confidence at the start of summer, fall and winter,
+**Money.** All sums are larger than before, because $15 an hour is a wage people recognize. You start with $3,000, the city pays $2,400 at 60 confidence at the start of summer, fall and winter,
 donations bring $15 a day at 60 confidence, a fundraiser brings $600, and hiring costs $200.
 
 ## 3. What does an interview tell you?
@@ -205,25 +205,27 @@ $20 over a 40-day year and the 3 later grants by $30 in all. You are $50 better 
 
 ## What came of it (2026-12-30)
 
-All of it is built, in PR 2. One year each on 4 streets (seeds 1001 to 1004), by script: `tools/play-check.mjs`, results in
-`results/staff-play-2026-12-30.jsonl`. The script hires the first two applicants on day 1 without an interview, keeps the storeroom filled,
-and runs a fundraiser when money is under $600.
+All of it is built, in PR 2. After trying the first version, Cho asked for raiders and food to matter more, so raiders went from eating 7 times
+as much as in the simulator to 16, a bag from $60 to $100, and the grant from $2,300 to $2,400 to make up for it.
+
+One year each on 4 streets (seeds 1001 to 1004), by script: `tools/play-check.mjs`, results in `results/staff-play-2026-12-30.jsonl`.
+The script hires the first two applicants on day 1 without an interview, keeps the storeroom filled, and runs a fundraiser when money is under $600.
 
 | Two people, 9 to 5 | Seed 1001 | 1002 | 1003 | 1004 | Average ± standard error |
 |---|---|---|---|---|---|
-| Money at the end, without what fundraisers brought | −$2,332 | −$1,665 | −$346 | +$721 | **−$905 ± 681** |
-| Fundraisers it ran | 5 | 3 | 2 | 1 | 2.8 |
-| Days the two came, of 110 | 101 | 91 | 86 | 75 | 88 |
-| Cats at year's end | 35 | 83 | 63 | 60 | 60 |
-| Days with empty bowls | 1 | 0 | 0 | 2 | 0.8 |
-| Food put out | 191 lb | 224 lb | 186 lb | 189 lb | 198 lb |
-| Of that, stolen | 19 lb | 6 lb | 18 lb | 15 lb | 15 lb |
+| Money at the end, without what fundraisers brought | −$2,473 | −$1,645 | −$1,266 | +$1,125 | **−$1,065 ± 772** |
+| Fundraisers it ran | 5 | 3 | 3 | 1 | 3 |
+| Days the two came, of 110 | 98 | 91 | 87 | 71 | 87 |
+| Cats at year's end | 40 | 68 | 66 | 60 | 59 |
+| Food put out | 203 lb | 192 lb | 218 lb | 204 lb | 204 lb |
+| Of that, stolen | 32 lb | 12 lb | 27 lb | 29 lb | 25 lb |
 
-- **Two people leave you about $900 short**, or 1 or 2 fundraisers. The more reliable they are, the more they cost: from $721 left over to $2,332 short.
-- **Wages are the big cost,** about $10,500 against $630 for food. If food should matter more, its price has to go up.
-- **Raiders take about 7% of the food.** That is mild for an adversary. With the second person on nights guarding (3 streets), they took 7 lb instead of 13. That saves about $20 a year and costs
-  20% more in wages, so guarding is not worth it yet.
+- **Two people leave you about $1,065 short**, or about 2 fundraisers. The more reliable they are, the more they cost.
+- **Raiders take about 12% of the food,** up from 7%.
+- **An evening guard pays off a little.** With the second person working 2 pm to 10 pm and guarding first, raiders took 14 lb instead of 25, at no extra wage. That is about $55
+  of food a year. Money at the end was about the same (−$967 ± 875). Guarding after 10 pm costs 20% more, and more than it saves.
+- **Wages are still the big cost,** about $10,300 against $1,075 for food.
 - **Doing nothing** gets you dismissed on day 14 (2 streets).
-- **Someone jumps their order** for a closer or nicer job in about 2% of the jobs they take. It is rare because most jobs are far away.
+- **Someone jumps their order** for a closer or nicer job in about 2% of the jobs they take, because most jobs are far away.
 
 Every number is a guess until played, apart from those with a source.

@@ -10,14 +10,14 @@ import * as say from './messages.js';
 export const RULES = {
   money: 3000, // dollars at the start
   bag: 320, // ounces: 20 pounds
-  bagPrice: 60, // dollars; more than dry food costs in a shop, so that food matters beside wages
+  bagPrice: 100, // dollars; far more than dry food costs in a shop, so that food matters beside wages
   bags: 1, // in the storeroom at the start
   portion: 1.5, // ounces of food a cat a day you ask for, until you change it
   portionStep: 0.25,
   portions: [0.5, 4], // the least and most you can ask for
   miscount: 0.3, // how far off someone who notices nothing can be about how much is needed
   lowDays: 2, // days of food left when you are warned
-  grant: 2300, // dollars at the start of each later season, at 60 confidence
+  grant: 2400, // dollars at the start of each later season, at 60 confidence
   grantMiddle: 60, // each point of confidence above or below this is worth `grantPoint` more or less
   grantPoint: 10, // dollars
   donations: 0.25, // dollars a day for each point of confidence

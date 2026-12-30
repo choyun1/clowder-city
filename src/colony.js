@@ -136,10 +136,10 @@ export function runStep(stock = Infinity) {
   return added > FILL ? Math.min(added, affordable) / ENERGY_PER_OUNCE : 0;
 }
 // The simulator's raccoons fill up on 0.6 ounces a night, since they matter
-// there mostly for fights. A real one needs about 476 kcal a day (Northwestern
-// University's ecosystem model), or some 4.5 ounces of dry cat food. So
-// everything a raider eats from a bowl counts for APPETITE times as much.
-const APPETITE = 7;
+// there mostly for fights. Wild raccoons kept outdoors for a study were given
+// 250 to 300 g of dry dog food a day, about 10 ounces. So everything a raider
+// eats from a bowl counts for APPETITE times as much.
+const APPETITE = 16;
 function letRaidersEat() {
   for (const bowl of S.act) {
     if (bowl.raid !== S.tick || !bowl.raidK) continue; // nobody ate in the step just run
