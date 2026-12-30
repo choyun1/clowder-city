@@ -16,7 +16,7 @@ export const OPENING = {
   paragraphs: [
     'For years, someone on this street put food out for the neighborhood cats. Yesterday they moved away.',
     'The bowls are empty. 36 cats are still coming to them.',
-    'The city has asked you to run the cat program. Three people would like to work for you. You can talk to them at the office, or fill the bowls yourself, but you can only do one thing at a time.',
+    'You are the director of a small nonprofit that looks after them, under an agreement with the city. It runs on donations and a city grant each season. Three people would like to work for you. You can talk to them at the office, or fill the bowls yourself, but you can only do one thing at a time.',
   ],
   begin: 'Look around',
 };
@@ -261,6 +261,12 @@ export function describeTrait(trait, [low, high]) {
   if (high < 0) return 'Would rather fill bowls than check on cats.';
   return 'Hard to say which work they like best.';
 }
+/** @type {Record<LenderId, string>} */
+export const LENDER_NAMES = {
+  fund: 'the neighborhood fund',
+  bank: 'the city bank',
+  quick: 'QuickCash',
+};
 export const PROGRAM = {
   /**
    * @param {string} name
@@ -286,9 +292,32 @@ export const PROGRAM = {
    * @param {boolean} soon
    */
   raised: (amount, soon) =>
-    `The fundraiser brought in $${amount}.${soon ? ' People gave less so soon after the last one.' : ''}`,
+    `The fundraiser brought in ${dollars(amount)}.${soon ? ' People gave less so soon after the last one.' : ''}`,
   /** @param {number} amount */
-  grant: amount => `The city paid its grant for the season: $${amount}.`,
+  grant: amount => `The city paid its grant for the season: ${dollars(amount)}.`,
+  /** @param {Loan} loan */
+  repaid: ({ lender }) => `The loan from ${LENDER_NAMES[lender]} is paid back.`,
+  /** @param {Loan} loan */
+  lateLoan: ({ lender, owed, due, missed }) =>
+    missed > 1
+      ? `You could not pay back ${LENDER_NAMES[lender]} again. Half of your donations and grants now go to them. If any of the ${dollars(owed)} is left on day ${due}, collectors come.`
+      : `You could not pay back ${LENDER_NAMES[lender]}. You now owe ${dollars(owed)}, due on day ${due}.`,
+  /**
+   * @param {number} owed
+   * @param {number} until
+   */
+  collectorsCome: (owed, until) =>
+    `You are bankrupt. Collectors want ${dollars(owed)} by the end of day ${until}, and take all the money you have.`,
+  /** @param {number} amount */
+  foodSold: amount => `The collectors sold food from the storeroom for ${dollars(amount)}.`,
+  collectorsLeave: 'The debt is paid and the collectors have left.',
+  /** @param {number} amount */
+  loanCame: amount => `The ${dollars(amount)} you borrowed has arrived.`,
+  /** @param {Loan} loan */
+  loanDue: ({ lender, owed, due, missed }) =>
+    missed > 1
+      ? `Collectors come if you have not paid ${LENDER_NAMES[lender]} ${dollars(owed)} by the end of day ${due}.`
+      : `You owe ${LENDER_NAMES[lender]} ${dollars(owed)} on day ${due}.`,
   outOfFood: 'The storeroom is out of food.',
   /** @param {number} days */
   lowFood: days =>
@@ -344,6 +373,32 @@ export const PANEL = {
   /** @param {number} day */
   approval: day => `Until day ${day} the city must approve each hire, which takes an extra day.`,
 };
+// What the player reads about borrowing.
+export const LOANS = {
+  title: 'Borrow money',
+  /** @param {Lender} lender */
+  terms: ({ days, fee, wait }) =>
+    `Due after ${days} days, with ${Math.round(fee * 100)}% on top. The money comes ${wait === 0 ? 'at once' : wait === 1 ? 'the next morning' : `after ${wait} days`}.`,
+  /** @type {Record<string, (lender: Lender) => string>} */
+  refused: {
+    collectors: () => 'Nobody lends to you while the collectors are here.',
+    open: () => 'You already have a loan from them.',
+    year: () => 'They lend nothing that would be due after the year ends.',
+    confidence: ({ confidence }) =>
+      `They lend only if the city's confidence in you is ${confidence} or more.`,
+    other: () => 'They lend only if you have no other loan.',
+  },
+  late: 'If you cannot pay on the day, 10% is added, you lose 5 confidence, and you have 7 more days. After that, half of your donations and grants go to the lender. If anything is left 7 days later, collectors come. Every $100 still owed when the year ends costs 1 confidence.',
+  /**
+   * @param {number} owed
+   * @param {number} until
+   */
+  collectors: (owed, until) =>
+    `You are bankrupt. You owe ${dollars(owed)}, and the collectors take all your money at the end of each day. If it is not paid by the end of day ${until}, the nonprofit closes. You cannot hire or borrow, but you can still run fundraisers.`,
+  /** @param {Loan} loan */
+  status: ({ owed, due, coming, comes, missed }) =>
+    `${dollars(owed)} ${missed > 1 ? `left. Half of your donations and grants go to them, and collectors come after day ${due}` : `due on day ${due}`}.${coming ? ` The money comes on day ${comes}.` : ''}`,
+};
 // What a staff member is doing right now, and why if it is not their first job.
 /**
  * @param {Employee} employee
@@ -371,10 +426,10 @@ export const signed = amount => (amount < 0 ? `−${-amount}` : `+${amount}`);
 /** @param {number} confidence */
 export const verdict = confidence =>
   confidence >= 70
-    ? 'The city is delighted with your work and asks you to stay.'
+    ? 'The city is delighted with your work and renews the agreement.'
     : confidence >= 30
-      ? 'The city is satisfied and keeps you on.'
-      : 'The city thanks you for your work and will look for someone else.';
+      ? 'The city is satisfied and renews the agreement.'
+      : 'The city thanks you for your work and will not renew the agreement.';
 
 // Why confidence changed. Also used inside a sentence, so without a capital.
 export const REASONS = {
@@ -382,6 +437,9 @@ export const REASONS = {
   thin: 'many of the cats look thin',
   fedSeason: 'a season of filled bowls',
   council: 'you asked for emergency money',
+  lateLoan: 'you did not pay back a loan in time',
+  bankrupt: 'the nonprofit went bankrupt',
+  debt: 'you still owed money when the year ended',
   inspectorIgnored: 'nobody met the inspector',
   inspectorPleased: 'a good inspection',
   inspectorDispleased: 'a poor inspection',
@@ -390,18 +448,25 @@ export const REASONS = {
 export const CLOSING = {
   dismissed: {
     title: 'You have been dismissed',
-    text: 'The city has lost confidence in you and is looking for someone else.',
+    text: 'The city has lost confidence in you. It has ended the agreement, and the nonprofit is looking for a new director.',
+  },
+  ruined: {
+    title: 'The nonprofit is bankrupt',
+    text: 'The collectors took everything and it was not enough. The nonprofit has closed. The cats are still out there.',
   },
   empty: { title: 'The last cat is gone', text: 'There is nobody left to feed on this street.' },
   /**
    * @param {number} count
    * @param {number} confidence
+   * @param {number} owed dollars
    */
-  year: (count, confidence) => ({
+  year: (count, confidence, owed) => ({
     title: 'A year has passed',
-    text: `${count === 1 ? 'One cat is' : `${count} cats are`} still here. The city's confidence in you is ${confidence} out of 100. ${verdict(confidence)}`,
+    text: `${count === 1 ? 'One cat is' : `${count} cats are`} still here. The city's confidence in you is ${confidence} out of 100.${owed ? ` You still owe ${dollars(owed)}.` : ''} ${verdict(confidence)}`,
   }),
 };
+/** @param {number} amount */
+const dollars = amount => `$${Math.round(amount).toLocaleString('en-US')}`;
 /** @param {string} text */
 export const cap = text => text[0].toUpperCase() + text.slice(1);
 /** @param {string[]} names */

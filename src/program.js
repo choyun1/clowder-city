@@ -6,6 +6,7 @@
 // be tuned by playing, unless it says otherwise.
 import * as colony from './colony.js';
 import * as say from './messages.js';
+import { createLoans, LATE, COLLECTORS } from './loans.js';
 
 export const RULES = {
   money: 3000, // dollars at the start
@@ -126,6 +127,7 @@ export function createProgram(seed) {
   const checked = []; // cats someone has just spent time with, not collected yet
   /** @type {Map<number, number>} */
   const lastChecked = new Map(); // by cat id, the step it was last checked on
+  const loans = createLoans();
   let money = RULES.money,
     confidence = RULES.confidence,
     steps = 0,
@@ -142,13 +144,14 @@ export function createProgram(seed) {
     visitDay = 0, // the day the inspector comes; 0 if no visit is planned
     lastVisit = -Infinity,
     askedCouncil = false,
+    ruined = false, // the collectors' time ran out
     worried = false;
   /** @type {Task | null} */
   let task = null;
   /** @type {Helper | null} */
   let you = null; // the player, while checking on cats
   /** @returns {Ledger} */
-  const emptyLedger = () => ({ food: 0, wages: 0, donations: 0, other: 0 });
+  const emptyLedger = () => ({ food: 0, wages: 0, donations: 0, loans: 0, other: 0 });
   let ledger = emptyLedger(),
     yesterday = emptyLedger();
   /** @type {FoodLog | null} */
@@ -419,11 +422,85 @@ export function createProgram(seed) {
       startShift(employee, shift);
   }
 
+  // ---------- loans ----------
+  // Donations or a grant. A lender who has waited too long takes part of it.
+  /**
+   * @param {number} amount
+   * @param {'donations' | 'other'} kind
+   */
+  function receive(amount, kind) {
+    const claimed = loans.claim(amount);
+    money += amount - claimed;
+    ledger[kind] += amount;
+    ledger.loans -= claimed;
+  }
+  // Debt left at the end of the year counts against the player.
+  function endLoans() {
+    const taken = loans.collectAll(money);
+    money -= taken;
+    ledger.loans -= taken;
+    const points = loans.pointsLost();
+    if (points) changeConfidence(-points, say.REASONS.debt);
+  }
+  /** @param {number} day the one that just ended */
+  function settleLoans(day) {
+    if (loans.collectors) return payCollectors(day);
+    const { taken, results } = loans.collect(day, money);
+    money -= taken;
+    ledger.loans -= taken;
+    for (const { loan, paid } of results) {
+      if (paid) tell(say.PROGRAM.repaid(loan));
+      else if (loan.missed > 2) return bankrupt(day + 1);
+      else {
+        tell(say.PROGRAM.lateLoan(loan));
+        changeConfidence(LATE.confidence, say.REASONS.lateLoan);
+      }
+    }
+    const arrived = loans.arrivals(day + 1);
+    if (arrived) {
+      money += arrived;
+      ledger.loans += arrived;
+      tell(say.PROGRAM.loanCame(arrived));
+    }
+    for (const loan of loans.dueSoon(day + 1)) tell(say.PROGRAM.loanDue(loan));
+  }
+
+  // The collectors arrive and sell what the player has: for now, only food.
+  // Property the player can own later belongs here too.
+  /** @param {number} day the day they come */
+  function bankrupt(day) {
+    loans.sendCollectors(day);
+    tell(say.PROGRAM.collectorsCome(loans.owed(), day + COLLECTORS.days - 1));
+    // money that came in since, and bags on their way, count as well
+    const aBag = RULES.bagPrice * COLLECTORS.resale,
+      sold = loans.seize((stock / RULES.bag + ordered) * aBag);
+    let bags = sold / aBag;
+    const onTheWay = Math.min(ordered, bags);
+    ordered -= onTheWay;
+    bags -= onTheWay;
+    stock = Math.max(0, stock - bags * RULES.bag);
+    if (sold) tell(say.PROGRAM.foodSold(sold));
+    afterSeizure(day - 1);
+  }
+  /** @param {number} day the one that just ended */
+  function payCollectors(day) {
+    const taken = loans.seize(money);
+    money -= taken;
+    ledger.loans -= taken;
+    afterSeizure(day);
+  }
+  /** @param {number} day the one that just ended */
+  function afterSeizure(day) {
+    if (!loans.collectors) {
+      tell(say.PROGRAM.collectorsLeave);
+      changeConfidence(COLLECTORS.confidence, say.REASONS.bankrupt);
+    } else if (day >= loans.collectors.until) ruined = true;
+  }
+
   // ---------- the end of a day ----------
   /** @param {number} day the one that just ended */
   function endDay(day) {
-    money += confidence * RULES.donations;
-    ledger.donations += confidence * RULES.donations;
+    receive(confidence * RULES.donations, 'donations');
     if (!outToday && colony.foodInBowls() < EMPTY) {
       emptyDays++;
       changeConfidence(RULES.emptyDay, say.REASONS.empty);
@@ -444,11 +521,12 @@ export function createProgram(seed) {
       emptyDays = 0;
       if (day < colony.YEAR_DAYS) {
         const grant = Math.round(RULES.grant + (confidence - RULES.grantMiddle) * RULES.grantPoint);
-        money += grant;
-        ledger.other += grant;
+        receive(grant, 'other');
         tell(say.PROGRAM.grant(grant));
       }
     }
+    settleLoans(day);
+    if (day === colony.YEAR_DAYS) endLoans();
     colony.countBowls();
     if (applicants.length < RULES.applicants && day >= nextApplicantDay) {
       findApplicant();
@@ -566,6 +644,10 @@ export function createProgram(seed) {
     get dismissed() {
       return confidence <= 0;
     },
+    // whether the collectors' time ran out before the debt was paid
+    get ruined() {
+      return ruined;
+    },
     get task() {
       return task;
     },
@@ -645,7 +727,7 @@ export function createProgram(seed) {
     },
     /** @param {Applicant} applicant */
     hire(applicant) {
-      if (money < RULES.hireCost || !applicants.includes(applicant)) return;
+      if (loans.collectors || money < RULES.hireCost || !applicants.includes(applicant)) return;
       removeApplicant(applicant);
       money -= RULES.hireCost;
       ledger.other -= RULES.hireCost;
@@ -697,6 +779,25 @@ export function createProgram(seed) {
       if (place < 1) return;
       employee.jobs.splice(place, 1);
       employee.jobs.splice(place - 1, 0, job);
+    },
+    loans,
+    /**
+     * @param {LenderId} lender
+     * @param {number} amount
+     */
+    borrow(lender, amount) {
+      if (loans.refusal(lender, colony.today(), confidence)) return;
+      const now = loans.borrow(lender, amount, colony.today());
+      money += now;
+      ledger.loans += now;
+    },
+    /** @param {Loan} loan */
+    repay(loan) {
+      if (!loans.open.includes(loan) || loan.coming || money < loan.owed) return;
+      const paid = loans.settle(loan);
+      money -= paid;
+      ledger.loans -= paid;
+      tell(say.PROGRAM.repaid(loan));
     },
     askCouncil() {
       if (askedCouncil) return;

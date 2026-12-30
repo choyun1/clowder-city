@@ -11,11 +11,14 @@
 // Adding "+" also runs a fundraiser whenever money is under $600, and shows
 // the inspector round. Adding "n" gives the last person hired night hours and
 // has them guard the bowls first; "e" does the same with 2 pm to 10 pm.
+// Adding "l" borrows as much as it can from QuickCash whenever it has no loan
+// there, and "k" from the fund, or the bank if it lends more.
 // Adding "f" keeps the portion fixed; otherwise
 // it goes up while more than 12% of the cats are thin.
 // Prints one JSON line. Money is in dollars.
 import * as colony from '../src/colony.js';
 import { createProgram, RULES } from '../src/program.js';
+import * as say from '../src/messages.js';
 import { createStories } from '../src/stories.js';
 
 const [seed, planName] = process.argv.slice(2),
@@ -24,9 +27,10 @@ const [seed, planName] = process.argv.slice(2),
 colony.startColony(Number(seed));
 const program = createProgram(Number(seed)),
   stories = createStories(Number(seed)),
-  totals = { food: 0, wages: 0, donations: 0, other: 0 },
+  totals = { food: 0, wages: 0, donations: 0, loans: 0, other: 0 },
   seasons = [];
 let fundraisers = 0,
+  collectorsCame = null,
   portionDay = 0,
   stolen = 0,
   out = 0,
@@ -39,6 +43,12 @@ let fundraisers = 0,
 
 function decide() {
   if (planName === 'nothing') return;
+  const canBorrow = id => !program.loans.refusal(id, colony.today(), program.confidence);
+  if (planName.includes('l') && canBorrow('quick')) program.borrow('quick', 5000);
+  if (planName.includes('k')) {
+    if (canBorrow('bank')) program.borrow('bank', 3000);
+    else if (!program.loans.open.length && canBorrow('fund')) program.borrow('fund', 1000);
+  }
   // keeps a few days of food, and asks for more of it while many cats are thin
   if (!program.ordered && program.stock < RULES.bag) program.orderFood(1);
   const cats = colony.livingCats(),
@@ -75,8 +85,8 @@ function decide() {
 }
 
 const doing = new Map();
-for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed; day++) {
-  for (let step = 0; step < colony.STEPS_PER_DAY && !program.dismissed; step++) {
+for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruined; day++) {
+  for (let step = 0; step < colony.STEPS_PER_DAY && !program.dismissed && !program.ruined; step++) {
     if (step % 100 === 0) decide();
     program.step();
     stories.look(program.onlookers());
@@ -91,6 +101,7 @@ for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed; day++) {
   }
   for (const key in totals) totals[key] += program.yesterday[key];
   if (program.money < 1) brokeDays++;
+  if (program.loans.collectors && !collectorsCame) collectorsCame = colony.today();
   out += program.foodYesterday.out / 16;
   stolen += program.foodYesterday.stolen / 16;
   portionSum += program.portion;
@@ -111,9 +122,13 @@ console.log(
     seed: Number(seed),
     plan: planName,
     dismissed: program.dismissed ? colony.today() : null,
+    ruined: program.ruined ? colony.today() : null,
+    collectorsCame,
     ...seasons.at(-1),
     totals,
     fundraisers,
+    owed: Math.round(program.loans.owed()),
+    late: program.changes.filter(({ reason }) => reason === say.REASONS.lateLoan).length,
     pounds: Math.round(out),
     poundsStolen: Math.round(stolen),
     averagePortion: Number((portionSum / colony.YEAR_DAYS).toFixed(2)),

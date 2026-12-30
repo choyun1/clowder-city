@@ -11223,7 +11223,7 @@ dialog .log {
     paragraphs: [
       "For years, someone on this street put food out for the neighborhood cats. Yesterday they moved away.",
       "The bowls are empty. 36 cats are still coming to them.",
-      "The city has asked you to run the cat program. Three people would like to work for you. You can talk to them at the office, or fill the bowls yourself, but you can only do one thing at a time."
+      "You are the director of a small nonprofit that looks after them, under an agreement with the city. It runs on donations and a city grant each season. Three people would like to work for you. You can talk to them at the office, or fill the bowls yourself, but you can only do one thing at a time."
     ],
     begin: "Look around"
   };
@@ -11374,6 +11374,11 @@ dialog .log {
     if (high < 0) return "Would rather fill bowls than check on cats.";
     return "Hard to say which work they like best.";
   }
+  var LENDER_NAMES = {
+    fund: "the neighborhood fund",
+    bank: "the city bank",
+    quick: "QuickCash"
+  };
   var PROGRAM = {
     /**
      * @param {string} name
@@ -11398,9 +11403,25 @@ dialog .log {
      * @param {number} amount
      * @param {boolean} soon
      */
-    raised: (amount, soon) => `The fundraiser brought in $${amount}.${soon ? " People gave less so soon after the last one." : ""}`,
+    raised: (amount, soon) => `The fundraiser brought in ${dollars(amount)}.${soon ? " People gave less so soon after the last one." : ""}`,
     /** @param {number} amount */
-    grant: (amount) => `The city paid its grant for the season: $${amount}.`,
+    grant: (amount) => `The city paid its grant for the season: ${dollars(amount)}.`,
+    /** @param {Loan} loan */
+    repaid: ({ lender }) => `The loan from ${LENDER_NAMES[lender]} is paid back.`,
+    /** @param {Loan} loan */
+    lateLoan: ({ lender, owed, due, missed }) => missed > 1 ? `You could not pay back ${LENDER_NAMES[lender]} again. Half of your donations and grants now go to them. If any of the ${dollars(owed)} is left on day ${due}, collectors come.` : `You could not pay back ${LENDER_NAMES[lender]}. You now owe ${dollars(owed)}, due on day ${due}.`,
+    /**
+     * @param {number} owed
+     * @param {number} until
+     */
+    collectorsCome: (owed, until) => `You are bankrupt. Collectors want ${dollars(owed)} by the end of day ${until}, and take all the money you have.`,
+    /** @param {number} amount */
+    foodSold: (amount) => `The collectors sold food from the storeroom for ${dollars(amount)}.`,
+    collectorsLeave: "The debt is paid and the collectors have left.",
+    /** @param {number} amount */
+    loanCame: (amount) => `The ${dollars(amount)} you borrowed has arrived.`,
+    /** @param {Loan} loan */
+    loanDue: ({ lender, owed, due, missed }) => missed > 1 ? `Collectors come if you have not paid ${LENDER_NAMES[lender]} ${dollars(owed)} by the end of day ${due}.` : `You owe ${LENDER_NAMES[lender]} ${dollars(owed)} on day ${due}.`,
     outOfFood: "The storeroom is out of food.",
     /** @param {number} days */
     lowFood: (days) => `Food is running low: ${days < 1 ? "not enough for tomorrow" : `about ${days} ${days === 1 ? "day" : "days"} left`}.`,
@@ -11450,6 +11471,27 @@ dialog .log {
     /** @param {number} day */
     approval: (day) => `Until day ${day} the city must approve each hire, which takes an extra day.`
   };
+  var LOANS = {
+    title: "Borrow money",
+    /** @param {Lender} lender */
+    terms: ({ days, fee, wait }) => `Due after ${days} days, with ${Math.round(fee * 100)}% on top. The money comes ${wait === 0 ? "at once" : wait === 1 ? "the next morning" : `after ${wait} days`}.`,
+    /** @type {Record<string, (lender: Lender) => string>} */
+    refused: {
+      collectors: () => "Nobody lends to you while the collectors are here.",
+      open: () => "You already have a loan from them.",
+      year: () => "They lend nothing that would be due after the year ends.",
+      confidence: ({ confidence }) => `They lend only if the city's confidence in you is ${confidence} or more.`,
+      other: () => "They lend only if you have no other loan."
+    },
+    late: "If you cannot pay on the day, 10% is added, you lose 5 confidence, and you have 7 more days. After that, half of your donations and grants go to the lender. If anything is left 7 days later, collectors come. Every $100 still owed when the year ends costs 1 confidence.",
+    /**
+     * @param {number} owed
+     * @param {number} until
+     */
+    collectors: (owed, until) => `You are bankrupt. You owe ${dollars(owed)}, and the collectors take all your money at the end of each day. If it is not paid by the end of day ${until}, the nonprofit closes. You cannot hire or borrow, but you can still run fundraisers.`,
+    /** @param {Loan} loan */
+    status: ({ owed, due, coming, comes, missed }) => `${dollars(owed)} ${missed > 1 ? `left. Half of your donations and grants go to them, and collectors come after day ${due}` : `due on day ${due}`}.${coming ? ` The money comes on day ${comes}.` : ""}`
+  };
   function staffDoing({ working, doing }, catName2) {
     if (!working) return "Not at work.";
     if (!doing) return "Nothing to do right now.";
@@ -11466,12 +11508,15 @@ dialog .log {
   }
   var clock = (hour) => `${hour % 12 || 12} ${hour % 24 < 12 ? "am" : "pm"}`;
   var signed = (amount) => amount < 0 ? `−${-amount}` : `+${amount}`;
-  var verdict = (confidence) => confidence >= 70 ? "The city is delighted with your work and asks you to stay." : confidence >= 30 ? "The city is satisfied and keeps you on." : "The city thanks you for your work and will look for someone else.";
+  var verdict = (confidence) => confidence >= 70 ? "The city is delighted with your work and renews the agreement." : confidence >= 30 ? "The city is satisfied and renews the agreement." : "The city thanks you for your work and will not renew the agreement.";
   var REASONS = {
     empty: "the bowls were empty all day",
     thin: "many of the cats look thin",
     fedSeason: "a season of filled bowls",
     council: "you asked for emergency money",
+    lateLoan: "you did not pay back a loan in time",
+    bankrupt: "the nonprofit went bankrupt",
+    debt: "you still owed money when the year ended",
     inspectorIgnored: "nobody met the inspector",
     inspectorPleased: "a good inspection",
     inspectorDispleased: "a poor inspection"
@@ -11479,18 +11524,24 @@ dialog .log {
   var CLOSING = {
     dismissed: {
       title: "You have been dismissed",
-      text: "The city has lost confidence in you and is looking for someone else."
+      text: "The city has lost confidence in you. It has ended the agreement, and the nonprofit is looking for a new director."
+    },
+    ruined: {
+      title: "The nonprofit is bankrupt",
+      text: "The collectors took everything and it was not enough. The nonprofit has closed. The cats are still out there."
     },
     empty: { title: "The last cat is gone", text: "There is nobody left to feed on this street." },
     /**
      * @param {number} count
      * @param {number} confidence
+     * @param {number} owed dollars
      */
-    year: (count, confidence) => ({
+    year: (count, confidence, owed) => ({
       title: "A year has passed",
-      text: `${count === 1 ? "One cat is" : `${count} cats are`} still here. The city's confidence in you is ${confidence} out of 100. ${verdict(confidence)}`
+      text: `${count === 1 ? "One cat is" : `${count} cats are`} still here. The city's confidence in you is ${confidence} out of 100.${owed ? ` You still owe ${dollars(owed)}.` : ""} ${verdict(confidence)}`
     })
   };
+  var dollars = (amount) => `$${Math.round(amount).toLocaleString("en-US")}`;
   var cap = (text) => text[0].toUpperCase() + text.slice(1);
   function list(names) {
     if (names.length === 1) return names[0];
@@ -11704,6 +11755,185 @@ dialog .log {
     };
   }
 
+  // src/loans.js
+  var LENDERS = {
+    fund: { amounts: [500, 1e3], days: 14, fee: 0.03, confidence: 40, onlyLoan: false, wait: 1 },
+    bank: { amounts: [1500, 3e3], days: 28, fee: 0.06, confidence: 60, onlyLoan: true, wait: 3 },
+    quick: {
+      amounts: [1e3, 2500, 5e3],
+      days: 14,
+      fee: 0.25,
+      confidence: 0,
+      onlyLoan: false,
+      wait: 0
+    }
+  };
+  var LATE = {
+    fee: 0.1,
+    // added to what is left when a loan is not paid back on its day
+    days: 7,
+    // until it is due again
+    confidence: -5,
+    share: 0.5,
+    // of donations and grants, which goes to the lender after the second time
+    dollarsAPoint: 100,
+    // owed when the year ends, for each point of confidence lost
+    warning: 3
+    // days before a loan is due that the player is warned
+  };
+  var COLLECTORS = {
+    fee: 0.25,
+    // added to everything owed
+    days: 7,
+    // how long they stay before the game is over
+    confidence: -15,
+    // for having been bankrupt, once the debt is paid
+    resale: 0.5
+    // what they get for the player's things, as a share of the price
+  };
+  var toPayBack = (lender, amount) => Math.round(amount * (1 + LENDERS[lender].fee));
+  function createLoans() {
+    const open = [];
+    let collectors = null;
+    const owed = () => open.reduce((sum, loan) => sum + loan.owed, collectors ? collectors.owed : 0);
+    const close = (loan) => open.splice(open.indexOf(loan), 1);
+    return {
+      open,
+      owed,
+      get collectors() {
+        return collectors;
+      },
+      // Every loan becomes one debt, and the collectors come. A loan whose money
+      // has not arrived is called off.
+      /** @param {number} day the day they come */
+      sendCollectors(day) {
+        const sum = open.reduce((total, loan) => total + (loan.coming ? 0 : loan.owed), 0);
+        open.length = 0;
+        collectors = {
+          owed: Math.round(sum * (1 + COLLECTORS.fee)),
+          until: day + COLLECTORS.days - 1
+        };
+      },
+      // The collectors take what they can of this. Returns what they took; they
+      // leave once everything is paid.
+      /** @param {number} worth */
+      seize(worth) {
+        if (!collectors) return 0;
+        const taken = Math.min(worth, collectors.owed);
+        collectors.owed -= taken;
+        if (collectors.owed < 0.5) collectors = null;
+        return taken;
+      },
+      // Why a lender says no today, or null if they would lend.
+      /**
+       * @param {LenderId} id
+       * @param {number} day
+       * @param {number} confidence
+       * @returns {'collectors' | 'open' | 'year' | 'confidence' | 'other' | null}
+       */
+      refusal(id, day, confidence) {
+        const { days, onlyLoan, confidence: needed } = LENDERS[id];
+        if (collectors) return "collectors";
+        if (open.some((loan) => loan.lender === id)) return "open";
+        if (day + days > YEAR_DAYS) return "year";
+        if (confidence < needed) return "confidence";
+        if (onlyLoan && open.length) return "other";
+        return null;
+      },
+      // Returns the money that comes at once.
+      /**
+       * @param {LenderId} lender
+       * @param {number} amount
+       * @param {number} day
+       */
+      borrow(lender, amount, day) {
+        const { days, wait } = LENDERS[lender];
+        open.push({
+          lender,
+          owed: toPayBack(lender, amount),
+          due: day + days,
+          coming: wait ? amount : 0,
+          comes: day + wait,
+          missed: 0
+        });
+        return wait ? 0 : amount;
+      },
+      // Money that has come by the morning of this day.
+      /** @param {number} day */
+      arrivals(day) {
+        let sum = 0;
+        for (const loan of open)
+          if (loan.coming && day >= loan.comes) {
+            sum += loan.coming;
+            loan.coming = 0;
+          }
+        return sum;
+      },
+      // The part of donations or a grant that goes to a lender who was not paid twice.
+      /** @param {number} income */
+      claim(income) {
+        let left = income * LATE.share;
+        const start2 = left;
+        for (const loan of [...open]) {
+          if (loan.missed < 2) continue;
+          const part = Math.min(left, loan.owed);
+          loan.owed -= part;
+          left -= part;
+          if (loan.owed < 0.5) close(loan);
+        }
+        return start2 - left;
+      },
+      // Pays a loan back early, for the same fee.
+      /** @param {Loan} loan */
+      settle(loan) {
+        close(loan);
+        return loan.owed;
+      },
+      // At the end of a day: collects what is due from this much money. Returns
+      // what was taken and what became of each loan that was due.
+      /**
+       * @param {number} day
+       * @param {number} money
+       */
+      collect(day, money) {
+        const results = [];
+        let taken = 0;
+        for (const loan of [...open]) {
+          if (day < loan.due) continue;
+          const part = Math.min(money - taken, loan.owed), paid = part === loan.owed;
+          taken += part;
+          loan.owed -= part;
+          if (paid) close(loan);
+          else {
+            loan.missed++;
+            if (loan.missed <= 2) loan.owed = Math.round(loan.owed * (1 + LATE.fee));
+            loan.due = day + LATE.days;
+          }
+          results.push({ loan, paid });
+        }
+        return { taken, results };
+      },
+      // On the last day of the year every lender takes what they can, due or not.
+      // Returns what was taken; owed() is what is left.
+      /** @param {number} money */
+      collectAll(money) {
+        let left = money;
+        for (const loan of [...open]) {
+          const part = Math.min(left, loan.owed);
+          loan.owed -= part;
+          left -= part;
+          if (loan.owed < 0.5) close(loan);
+        }
+        return money - left + this.seize(left);
+      },
+      // confidence lost for what is owed when the year ends
+      pointsLost: () => Math.ceil(owed() / LATE.dollarsAPoint),
+      // loans the player should be warned about on the morning of this day
+      /** @param {number} day */
+      dueSoon: (day) => open.filter((loan) => loan.due - day === LATE.warning)
+    };
+  }
+
   // src/program.js
   var RULES = {
     money: 3e3,
@@ -11827,10 +12057,11 @@ dialog .log {
     const news = [];
     const checked = [];
     const lastChecked = /* @__PURE__ */ new Map();
-    let money = RULES.money, confidence = RULES.confidence, steps = 0, peopleSeen = 0, nextApplicantDay = 0, stock = RULES.bag * RULES.bags, ordered = 0, portion = RULES.portion, outToday = 0, emptyDays = 0, fundraiserDay = -Infinity, outDay = 0, approvalUntil = 0, visitDay = 0, lastVisit = -Infinity, askedCouncil = false, worried = false;
+    const loans = createLoans();
+    let money = RULES.money, confidence = RULES.confidence, steps = 0, peopleSeen = 0, nextApplicantDay = 0, stock = RULES.bag * RULES.bags, ordered = 0, portion = RULES.portion, outToday = 0, emptyDays = 0, fundraiserDay = -Infinity, outDay = 0, approvalUntil = 0, visitDay = 0, lastVisit = -Infinity, askedCouncil = false, ruined = false, worried = false;
     let task = null;
     let you2 = null;
-    const emptyLedger = () => ({ food: 0, wages: 0, donations: 0, other: 0 });
+    const emptyLedger = () => ({ food: 0, wages: 0, donations: 0, loans: 0, other: 0 });
     let ledger = emptyLedger(), yesterday = emptyLedger();
     let foodYesterday = null;
     const bowlful = (share2) => portion * catsCounted() * share2 / bowlCount();
@@ -12027,9 +12258,66 @@ dialog .log {
       } else if (onShift && shift >= employee.startsDay && shift > employee.shift)
         startShift(employee, shift);
     }
+    function receive(amount, kind) {
+      const claimed = loans.claim(amount);
+      money += amount - claimed;
+      ledger[kind] += amount;
+      ledger.loans -= claimed;
+    }
+    function endLoans() {
+      const taken = loans.collectAll(money);
+      money -= taken;
+      ledger.loans -= taken;
+      const points = loans.pointsLost();
+      if (points) changeConfidence(-points, REASONS.debt);
+    }
+    function settleLoans(day) {
+      if (loans.collectors) return payCollectors(day);
+      const { taken, results } = loans.collect(day, money);
+      money -= taken;
+      ledger.loans -= taken;
+      for (const { loan, paid } of results) {
+        if (paid) tell(PROGRAM.repaid(loan));
+        else if (loan.missed > 2) return bankrupt(day + 1);
+        else {
+          tell(PROGRAM.lateLoan(loan));
+          changeConfidence(LATE.confidence, REASONS.lateLoan);
+        }
+      }
+      const arrived2 = loans.arrivals(day + 1);
+      if (arrived2) {
+        money += arrived2;
+        ledger.loans += arrived2;
+        tell(PROGRAM.loanCame(arrived2));
+      }
+      for (const loan of loans.dueSoon(day + 1)) tell(PROGRAM.loanDue(loan));
+    }
+    function bankrupt(day) {
+      loans.sendCollectors(day);
+      tell(PROGRAM.collectorsCome(loans.owed(), day + COLLECTORS.days - 1));
+      const aBag = RULES.bagPrice * COLLECTORS.resale, sold = loans.seize((stock / RULES.bag + ordered) * aBag);
+      let bags = sold / aBag;
+      const onTheWay = Math.min(ordered, bags);
+      ordered -= onTheWay;
+      bags -= onTheWay;
+      stock = Math.max(0, stock - bags * RULES.bag);
+      if (sold) tell(PROGRAM.foodSold(sold));
+      afterSeizure(day - 1);
+    }
+    function payCollectors(day) {
+      const taken = loans.seize(money);
+      money -= taken;
+      ledger.loans -= taken;
+      afterSeizure(day);
+    }
+    function afterSeizure(day) {
+      if (!loans.collectors) {
+        tell(PROGRAM.collectorsLeave);
+        changeConfidence(COLLECTORS.confidence, REASONS.bankrupt);
+      } else if (day >= loans.collectors.until) ruined = true;
+    }
     function endDay(day) {
-      money += confidence * RULES.donations;
-      ledger.donations += confidence * RULES.donations;
+      receive(confidence * RULES.donations, "donations");
       if (!outToday && foodInBowls() < EMPTY) {
         emptyDays++;
         changeConfidence(RULES.emptyDay, REASONS.empty);
@@ -12050,11 +12338,12 @@ dialog .log {
         emptyDays = 0;
         if (day < YEAR_DAYS) {
           const grant = Math.round(RULES.grant + (confidence - RULES.grantMiddle) * RULES.grantPoint);
-          money += grant;
-          ledger.other += grant;
+          receive(grant, "other");
           tell(PROGRAM.grant(grant));
         }
       }
+      settleLoans(day);
+      if (day === YEAR_DAYS) endLoans();
       countBowls();
       if (applicants.length < RULES.applicants && day >= nextApplicantDay) {
         findApplicant();
@@ -12153,6 +12442,10 @@ dialog .log {
       get dismissed() {
         return confidence <= 0;
       },
+      // whether the collectors' time ran out before the debt was paid
+      get ruined() {
+        return ruined;
+      },
       get task() {
         return task;
       },
@@ -12230,7 +12523,7 @@ dialog .log {
       },
       /** @param {Applicant} applicant */
       hire(applicant) {
-        if (money < RULES.hireCost || !applicants.includes(applicant)) return;
+        if (loans.collectors || money < RULES.hireCost || !applicants.includes(applicant)) return;
         removeApplicant(applicant);
         money -= RULES.hireCost;
         ledger.other -= RULES.hireCost;
@@ -12282,6 +12575,25 @@ dialog .log {
         if (place < 1) return;
         employee.jobs.splice(place, 1);
         employee.jobs.splice(place - 1, 0, job);
+      },
+      loans,
+      /**
+       * @param {LenderId} lender
+       * @param {number} amount
+       */
+      borrow(lender, amount) {
+        if (loans.refusal(lender, today(), confidence)) return;
+        const now = loans.borrow(lender, amount, today());
+        money += now;
+        ledger.loans += now;
+      },
+      /** @param {Loan} loan */
+      repay(loan) {
+        if (!loans.open.includes(loan) || loan.coming || money < loan.owed) return;
+        const paid = loans.settle(loan);
+        money -= paid;
+        ledger.loans -= paid;
+        tell(PROGRAM.repaid(loan));
       },
       askCouncil() {
         if (askedCouncil) return;
@@ -14735,9 +15047,16 @@ dialog .log {
       tellNews();
       stepsOwed--;
       if (program.dismissed) return finish(CLOSING.dismissed);
+      if (program.ruined) return finish(CLOSING.ruined);
       if (!livingCats().length) return finish(CLOSING.empty);
       if (today() > YEAR_DAYS)
-        return finish(CLOSING.year(livingCats().length, Math.round(program.confidence)));
+        return finish(
+          CLOSING.year(
+            livingCats().length,
+            Math.round(program.confidence),
+            program.loans.owed()
+          )
+        );
       if (performance.now() - started > STEP_BUDGET_MS) break;
     }
     if (stepsOwed > speed * 15) stepsOwed = 0;
@@ -14844,7 +15163,7 @@ dialog .log {
     }
     return html + `<h3>${escapeHtml(life.name)}'s story</h3>` + logHtml([...life.story].reverse());
   }
-  var dollars = (amount) => `$${Math.floor(amount).toLocaleString("en-US")}`;
+  var dollars2 = (amount) => `$${Math.floor(amount).toLocaleString("en-US")}`;
   var plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
   function choice(action, label, cost, disabled, data = "") {
     return `<button type="button" data-do="${action}" ${data} ${disabled ? "disabled" : ""}>${escapeHtml(label)} <small>${escapeHtml(cost)}</small></button>`;
@@ -14862,20 +15181,21 @@ dialog .log {
       `${plural(TASK_DAYS.interview, "day")}${known ? ", to know more exactly" : ""}`,
       program.task,
       who
-    )}${choice("hire", `Hire ${name}`, dollars(RULES.hireCost), program.money < RULES.hireCost, who)}${choice("dismiss", "Turn down", "free", false, who)}</div>`;
+    )}${choice("hire", `Hire ${name}`, dollars2(RULES.hireCost), program.loans.collectors || program.money < RULES.hireCost, who)}${choice("dismiss", "Turn down", "free", false, who)}</div>`;
   }
   function employeeHtml(employee, i) {
     const who = `data-employee="${i}"`, { name, age, from, hours, jobs, came, missed, startsDay } = employee, ranks = ["First", "Then", "Last"], list2 = jobs.map(
       (job, rank) => `<li><span>${ranks[rank]}</span>${PANEL.jobs[job]}${rank ? `<button type="button" data-do="raise" data-job="${job}" ${who} aria-label="${PANEL.jobs[job]}: more important">↑</button>` : ""}</li>`
     ).join("");
-    return `<div class="person"><h3>${escapeHtml(name)}, ${age}</h3><p data-doing="${i}"></p><p>${PANEL.record(came, missed, startsDay)} ${dollars(wageFor(from, hours))} a day.</p>${stepper("from", "Starts at", clock(from), who)}${stepper("hours", `Works until ${clock((from + hours) % 24)}`, plural(hours, "hour"), who)}<ol class="jobs">${list2}</ol><details data-known="${escapeHtml(name)}" ${opened.has(name) ? "open" : ""}><summary>What you know about ${escapeHtml(name)}</summary>${knownHtml(employee)}</details>${choice("letGo", `Let ${name} go`, "free", false, who)}</div>`;
+    return `<div class="person"><h3>${escapeHtml(name)}, ${age}</h3><p data-doing="${i}"></p><p>${PANEL.record(came, missed, startsDay)} ${dollars2(wageFor(from, hours))} a day.</p>${stepper("from", "Starts at", clock(from), who)}${stepper("hours", `Works until ${clock((from + hours) % 24)}`, plural(hours, "hour"), who)}<ol class="jobs">${list2}</ol><details data-known="${escapeHtml(name)}" ${opened.has(name) ? "open" : ""}><summary>What you know about ${escapeHtml(name)}</summary>${knownHtml(employee)}</details>${choice("letGo", `Let ${name} go`, "free", false, who)}</div>`;
   }
   var opened = /* @__PURE__ */ new Set();
-  $2("office").addEventListener(
-    "toggle",
-    ({ target }) => opened[target.open ? "add" : "delete"](target.dataset.known),
-    true
-  );
+  for (const id of ["office", "program"])
+    $2(id).addEventListener(
+      "toggle",
+      ({ target }) => opened[target.open ? "add" : "delete"](target.dataset.known),
+      true
+    );
   function officeHtml() {
     const { staff, applicants } = program;
     return `<section><h2>Staff</h2>${staff.map(employeeHtml).join("") || `<p>${PANEL.noStaff}</p>`}<p class="known">${PANEL.pay}</p></section><section><h2>Would like to work here</h2>${program.needsApproval ? `<p>${PANEL.approval(program.approvalUntil)}</p>` : ""}${applicants.map(applicantHtml).join("") || `<p>${PANEL.noApplicants}</p>`}</section>`;
@@ -14884,11 +15204,28 @@ dialog .log {
     const { stock, ordered, portion, foodYesterday } = program, order = (bags) => choice(
       "order",
       `Order ${plural(bags, "bag")}`,
-      dollars(bags * RULES.bagPrice),
+      dollars2(bags * RULES.bagPrice),
       program.money < bags * RULES.bagPrice,
       `data-bags="${bags}"`
     );
     return `<section><h2>Food</h2><p>${pounds(stock)} in the storeroom.${ordered ? ` ${plural(ordered, "bag")} coming tomorrow morning.` : ""}</p>${foodYesterday?.out ? `<p>${PANEL.foodYesterday(pounds(foodYesterday.out), foodYesterday.cats, pounds(foodYesterday.stolen))}</p>` : ""}${stepper("portion", "Ask staff for, per cat a day", `${portion} oz`)}${order(1)}${order(5)}<p class="known">${PANEL.bag(RULES.bag / 16)}</p></section>`;
+  }
+  function loansHtml() {
+    const { open, refusal, collectors } = program.loans, owing = open.map(
+      (loan, i) => `<p><b>${escapeHtml(cap(LENDER_NAMES[loan.lender]))}.</b> ${LOANS.status(loan)}</p>${loan.coming ? "" : choice("repay", "Pay back now", dollars2(Math.ceil(loan.owed)), program.money < loan.owed, `data-loan="${i}"`)}`
+    ).join(""), offers = Object.entries(LENDERS).map(([id, lender]) => {
+      const refused = refusal(id, today(), program.confidence);
+      return `<h3>${escapeHtml(cap(LENDER_NAMES[id]))}</h3><p class="known">${refused ? LOANS.refused[refused](lender) : LOANS.terms(lender)}</p>${refused ? "" : lender.amounts.map(
+        (amount) => choice(
+          "borrow",
+          `Borrow ${dollars2(amount)}`,
+          `pay back ${dollars2(toPayBack(id, amount))}`,
+          false,
+          `data-lender="${id}" data-amount="${amount}"`
+        )
+      ).join("")}`;
+    }).join("");
+    return `<section>${collectors ? `<h2>Collectors</h2><p>${LOANS.collectors(collectors.owed, collectors.until)}</p>` : ""}${owing ? `<h2>Loans</h2>${owing}` : ""}<details data-known="loans" ${opened.has("loans") ? "open" : ""}><summary>${LOANS.title}</summary>${offers}<p class="known">${LOANS.late}</p></details></section>`;
   }
   function programHtml() {
     const { task, changes, yesterday } = program, raised = program.fundraiserIsSoon ? RULES.fundraiser / 2 : RULES.fundraiser;
@@ -14897,7 +15234,7 @@ dialog .log {
       choice(
         "fundraiser",
         "Run a fundraiser",
-        `${plural(TASK_DAYS.fundraiser, "day")}, brings ${dollars(raised)}`,
+        `${plural(TASK_DAYS.fundraiser, "day")}, brings ${dollars2(raised)}`,
         task
       ),
       choice(
@@ -14916,7 +15253,7 @@ dialog .log {
       actions2.push(
         choice(
           "council",
-          `Ask the city for ${dollars(RULES.councilMoney)}`,
+          `Ask the city for ${dollars2(RULES.councilMoney)}`,
           `${signed(RULES.councilPrice)} confidence`,
           false
         ) + `<p class="known">${PANEL.strings(RULES.councilStrings)}</p>`
@@ -14924,14 +15261,15 @@ dialog .log {
     const reasons = changes.slice(0, 5).map(
       ({ day, amount, reason }) => `<li><b>${signed(amount)}</b><span>${cap(reason)} (day ${day})</span></li>`
     );
-    const { food, wages, donations, other } = yesterday, money = [
+    const { food, wages, donations, loans, other } = yesterday, money = [
       ["Donations", donations],
       ["Grants, fundraisers and hiring", other],
+      ["Loans", loans],
       ["Wages", -wages],
       ["Food", -food]
     ].filter(([, amount]) => Math.round(amount));
     const visit = program.visitDay > today() ? `<p>${PROGRAM.inspectorComing(program.visitDay)}</p>` : "";
-    return `${now}<section><h2>${task ? "Your time after this" : PANEL.idle}</h2>${visit}${actions2.join("")}</section>${foodHtml()}${money.length ? `<section><h2>Money yesterday</h2><ul class="ledger">${money.map(([label, amount]) => `<li><span>${label}</span><b>${amount < 0 ? "−" : "+"}${dollars(Math.abs(amount) + 0.5)}</b></li>`).join("")}</ul></section>` : ""}${reasons.length ? `<section><h2>What the city noticed</h2><ul class="changes">${reasons.join("")}</ul></section>` : ""}`;
+    return `${now}<section><h2>${task ? "Your time after this" : PANEL.idle}</h2>${visit}${actions2.join("")}</section>${foodHtml()}${loansHtml()}${money.length ? `<section><h2>Money yesterday</h2><ul class="ledger">${money.map(([label, amount]) => `<li><span>${label}</span><b>${amount < 0 ? "−" : "+"}${dollars2(Math.abs(amount) + 0.5)}</b></li>`).join("")}</ul></section>` : ""}${reasons.length ? `<section><h2>What the city noticed</h2><ul class="changes">${reasons.join("")}</ul></section>` : ""}`;
   }
   var actions = {
     interview: ({ applicant }) => program.begin("interview", applicant),
@@ -14943,19 +15281,24 @@ dialog .log {
     raise: ({ employee, job }) => program.raiseJob(employee, job),
     portion: ({ by }) => program.setPortion(program.portion + by * RULES.portionStep),
     order: ({ bags }) => program.orderFood(bags),
+    borrow: ({ lender, amount }) => program.borrow(lender, amount),
+    repay: ({ loan }) => program.repay(loan),
     council: () => program.askCouncil(),
     stop: () => program.cancel()
   };
   function press(event) {
     const button = event.target.closest("button");
     if (!button || over) return;
-    const { do: action, applicant, employee, by, bags, job } = button.dataset;
+    const { do: action, applicant, employee, by, bags, job, loan, lender, amount } = button.dataset;
     if (actions[action])
       actions[action]({
         applicant: program.applicants[Number(applicant)],
         employee: program.staff[Number(employee)],
         by: Number(by),
         bags: Number(bags),
+        loan: program.loans.open[Number(loan)],
+        lender,
+        amount: Number(amount),
         job
       });
     else program.begin(action);
@@ -14981,7 +15324,7 @@ dialog .log {
     $2("confidence").textContent = confidence;
     $2("confidenceBar").setAttribute("aria-valuenow", confidence);
     $2("confidenceBar").firstChild.style.width = `${confidence}%`;
-    $2("money").textContent = dollars(program.money);
+    $2("money").textContent = dollars2(program.money);
     shownProgram = put($2("program"), programHtml(), shownProgram);
     shownOffice = put($2("office"), officeHtml(), shownOffice);
     program.staff.forEach((employee, i) => {

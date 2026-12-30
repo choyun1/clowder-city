@@ -5,6 +5,7 @@ import * as colony from './colony.js';
 import * as say from './messages.js';
 import { createStories } from './stories.js';
 import { createProgram, wageFor, RULES, TASK_DAYS } from './program.js';
+import { LENDERS, toPayBack } from './loans.js';
 import { portrait } from './portrait.js';
 import { draw } from '../vendor/cat-colony-sim/src/ui/draw.js';
 import { resize, seasonRepaint } from '../vendor/cat-colony-sim/src/ui/paint.js';
@@ -67,9 +68,16 @@ function advance(elapsed) {
     tellNews();
     stepsOwed--;
     if (program.dismissed) return finish(say.CLOSING.dismissed);
+    if (program.ruined) return finish(say.CLOSING.ruined);
     if (!colony.livingCats().length) return finish(say.CLOSING.empty);
     if (colony.today() > colony.YEAR_DAYS)
-      return finish(say.CLOSING.year(colony.livingCats().length, Math.round(program.confidence)));
+      return finish(
+        say.CLOSING.year(
+          colony.livingCats().length,
+          Math.round(program.confidence),
+          program.loans.owed(),
+        ),
+      );
     if (performance.now() - started > STEP_BUDGET_MS) break;
   }
   // a slow computer runs slower instead of falling further behind
@@ -257,7 +265,7 @@ function applicantHtml(applicant, i) {
     `${plural(TASK_DAYS.interview, 'day')}${known ? ', to know more exactly' : ''}`,
     program.task,
     who,
-  )}${choice('hire', `Hire ${name}`, dollars(RULES.hireCost), program.money < RULES.hireCost, who)}${choice('dismiss', 'Turn down', 'free', false, who)}</div>`;
+  )}${choice('hire', `Hire ${name}`, dollars(RULES.hireCost), program.loans.collectors || program.money < RULES.hireCost, who)}${choice('dismiss', 'Turn down', 'free', false, who)}</div>`;
 }
 
 function employeeHtml(employee, i) {
@@ -272,12 +280,13 @@ function employeeHtml(employee, i) {
       .join('');
   return `<div class="person"><h3>${escapeHtml(name)}, ${age}</h3><p data-doing="${i}"></p><p>${say.PANEL.record(came, missed, startsDay)} ${dollars(wageFor(from, hours))} a day.</p>${stepper('from', 'Starts at', say.clock(from), who)}${stepper('hours', `Works until ${say.clock((from + hours) % 24)}`, plural(hours, 'hour'), who)}<ol class="jobs">${list}</ol><details data-known="${escapeHtml(name)}" ${opened.has(name) ? 'open' : ''}><summary>What you know about ${escapeHtml(name)}</summary>${knownHtml(employee)}</details>${choice('letGo', `Let ${name} go`, 'free', false, who)}</div>`;
 }
-const opened = new Set(); // names of the staff whose details are open
-$('office').addEventListener(
-  'toggle',
-  ({ target }) => opened[target.open ? 'add' : 'delete'](target.dataset.known),
-  true,
-);
+const opened = new Set(); // which details are open: names of staff, or loans
+for (const id of ['office', 'program'])
+  $(id).addEventListener(
+    'toggle',
+    ({ target }) => opened[target.open ? 'add' : 'delete'](target.dataset.known),
+    true,
+  );
 
 function officeHtml() {
   const { staff, applicants } = program;
@@ -300,6 +309,37 @@ function foodHtml() {
       ? `<p>${say.PANEL.foodYesterday(pounds(foodYesterday.out), foodYesterday.cats, pounds(foodYesterday.stolen))}</p>`
       : ''
   }${stepper('portion', 'Ask staff for, per cat a day', `${portion} oz`)}${order(1)}${order(5)}<p class="known">${say.PANEL.bag(RULES.bag / 16)}</p></section>`;
+}
+
+function loansHtml() {
+  const { open, refusal, collectors } = program.loans,
+    owing = open
+      .map(
+        (loan, i) =>
+          `<p><b>${escapeHtml(say.cap(say.LENDER_NAMES[loan.lender]))}.</b> ${say.LOANS.status(loan)}</p>${loan.coming ? '' : choice('repay', 'Pay back now', dollars(Math.ceil(loan.owed)), program.money < loan.owed, `data-loan="${i}"`)}`,
+      )
+      .join(''),
+    offers = Object.entries(LENDERS)
+      .map(([id, lender]) => {
+        const refused = refusal(id, colony.today(), program.confidence);
+        return `<h3>${escapeHtml(say.cap(say.LENDER_NAMES[id]))}</h3><p class="known">${refused ? say.LOANS.refused[refused](lender) : say.LOANS.terms(lender)}</p>${
+          refused
+            ? ''
+            : lender.amounts
+                .map(amount =>
+                  choice(
+                    'borrow',
+                    `Borrow ${dollars(amount)}`,
+                    `pay back ${dollars(toPayBack(id, amount))}`,
+                    false,
+                    `data-lender="${id}" data-amount="${amount}"`,
+                  ),
+                )
+                .join('')
+        }`;
+      })
+      .join('');
+  return `<section>${collectors ? `<h2>Collectors</h2><p>${say.LOANS.collectors(collectors.owed, collectors.until)}</p>` : ''}${owing ? `<h2>Loans</h2>${owing}` : ''}<details data-known="loans" ${opened.has('loans') ? 'open' : ''}><summary>${say.LOANS.title}</summary>${offers}<p class="known">${say.LOANS.late}</p></details></section>`;
 }
 
 function programHtml() {
@@ -342,10 +382,11 @@ function programHtml() {
       ({ day, amount, reason }) =>
         `<li><b>${say.signed(amount)}</b><span>${say.cap(reason)} (day ${day})</span></li>`,
     );
-  const { food, wages, donations, other } = yesterday,
+  const { food, wages, donations, loans, other } = yesterday,
     money = [
       ['Donations', donations],
       ['Grants, fundraisers and hiring', other],
+      ['Loans', loans],
       ['Wages', -wages],
       ['Food', -food],
     ].filter(([, amount]) => Math.round(amount));
@@ -353,7 +394,7 @@ function programHtml() {
     program.visitDay > colony.today()
       ? `<p>${say.PROGRAM.inspectorComing(program.visitDay)}</p>`
       : '';
-  return `${now}<section><h2>${task ? 'Your time after this' : say.PANEL.idle}</h2>${visit}${actions.join('')}</section>${foodHtml()}${
+  return `${now}<section><h2>${task ? 'Your time after this' : say.PANEL.idle}</h2>${visit}${actions.join('')}</section>${foodHtml()}${loansHtml()}${
     money.length
       ? `<section><h2>Money yesterday</h2><ul class="ledger">${money.map(([label, amount]) => `<li><span>${label}</span><b>${amount < 0 ? '−' : '+'}${dollars(Math.abs(amount) + 0.5)}</b></li>`).join('')}</ul></section>`
       : ''
@@ -375,19 +416,24 @@ const actions = {
   raise: ({ employee, job }) => program.raiseJob(employee, job),
   portion: ({ by }) => program.setPortion(program.portion + by * RULES.portionStep),
   order: ({ bags }) => program.orderFood(bags),
+  borrow: ({ lender, amount }) => program.borrow(lender, amount),
+  repay: ({ loan }) => program.repay(loan),
   council: () => program.askCouncil(),
   stop: () => program.cancel(),
 };
 function press(event) {
   const button = event.target.closest('button');
   if (!button || over) return;
-  const { do: action, applicant, employee, by, bags, job } = button.dataset;
+  const { do: action, applicant, employee, by, bags, job, loan, lender, amount } = button.dataset;
   if (actions[action])
     actions[action]({
       applicant: program.applicants[Number(applicant)],
       employee: program.staff[Number(employee)],
       by: Number(by),
       bags: Number(bags),
+      loan: program.loans.open[Number(loan)],
+      lender,
+      amount: Number(amount),
       job,
     });
   else program.begin(action);

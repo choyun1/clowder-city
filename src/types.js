@@ -132,9 +132,29 @@
  * News from the program. place is what a click on it should open.
  * @typedef {{ text: string, place: 'program' | 'office' }} Notice
  */
+/** @typedef {'fund' | 'bank' | 'quick'} LenderId */
+/**
+ * What a lender offers and asks for (loans.js).
+ * @typedef {object} Lender
+ * @property {number[]} amounts dollars
+ * @property {number} days until a loan is due
+ * @property {number} fee share of the amount
+ * @property {number} confidence the least they lend at
+ * @property {boolean} onlyLoan lends only to someone with no other loan
+ * @property {number} wait days until the money comes
+ */
+/**
+ * @typedef {object} Loan
+ * @property {LenderId} lender
+ * @property {number} owed dollars, with the fee
+ * @property {number} due day
+ * @property {number} coming dollars that have not come yet
+ * @property {number} comes the day they come
+ * @property {number} missed times it was not paid back when due
+ */
 /**
  * Money in and out during one day.
- * @typedef {{ food: number, wages: number, donations: number, other: number }} Ledger
+ * @typedef {{ food: number, wages: number, donations: number, loans: number, other: number }} Ledger
  */
 
 /**

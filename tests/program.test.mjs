@@ -188,3 +188,69 @@ test('the same choices give the same game', () => {
   };
   assert.equal(play(), play());
 });
+
+test('a loan is paid back with its fee on the due day', () => {
+  const program = newGame();
+  program.begin('feed');
+  program.borrow('quick', 1000);
+  assert.equal(program.money, RULES.money + 1000);
+  program.borrow('quick', 2500);
+  assert.equal(program.loans.open.length, 1, 'one loan from each lender');
+  program.borrow('bank', 1500);
+  assert.equal(program.loans.open.length, 1, 'the bank asks for more confidence');
+  const [loan] = program.loans.open;
+  assert.equal(loan.due, 15);
+  loan.due = 2;
+  runDays(program, 2);
+  assert.equal(program.loans.open.length, 0);
+  const without = newGame();
+  without.begin('feed');
+  runDays(without, 2);
+  assert.ok(Math.abs(without.money - program.money - 250) < 1e-6, 'it cost its fee and no more');
+});
+
+test('money from the fund comes the next morning', () => {
+  const program = newGame();
+  program.borrow('fund', 500);
+  assert.equal(program.money, RULES.money);
+  runDays(program, 1);
+  assert.ok(program.money > RULES.money + 500);
+});
+
+// a game in which collectors come at the end of the first day
+function bankruptGame(owed) {
+  const program = newGame();
+  program.begin('feed');
+  program.borrow('quick', 1000);
+  program.orderFood(Math.floor(program.money / RULES.bagPrice)); // no cash left
+  Object.assign(program.loans.open[0], { missed: 2, due: 1, owed });
+  runDays(program, 1);
+  return program;
+}
+
+test('collectors sell the food and close the program after 7 days', () => {
+  const program = bankruptGame(9000);
+  assert.ok(program.loans.collectors);
+  assert.ok(program.stock < 1 && program.ordered < 0.01, 'the food is sold');
+  assert.ok(program.loans.owed() < 9000 * 1.25 - 40 * RULES.bagPrice * 0.5);
+  program.borrow('fund', 500);
+  assert.equal(program.loans.open.length, 0, 'nobody lends');
+  runDays(program, 6);
+  assert.equal(program.ruined, false);
+  assert.ok(program.money < 1e-6, 'they take every dollar');
+  runDays(program, 1);
+  assert.equal(program.ruined, true);
+});
+
+test('a small debt can be paid off, and the program goes on', () => {
+  const program = bankruptGame(1900);
+  // the food was worth about $2,000; owe a little more than that
+  assert.ok(program.loans.owed() > 0 && program.loans.owed() < 590);
+  const confidence = program.confidence;
+  program.begin('fundraiser');
+  runDays(program, 4); // the money comes on the fourth morning, and they take it that evening
+  assert.equal(program.loans.collectors, null);
+  assert.equal(program.ruined, false);
+  assert.ok(program.confidence <= confidence - 15);
+  assert.ok(program.money > 0);
+});

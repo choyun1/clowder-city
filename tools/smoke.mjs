@@ -59,6 +59,17 @@ try {
   assert.match(await text('#program'), /1 bag coming/);
   assert.match(await text('#program'), /1\.75 oz/);
   await shoot('4-program');
+  // borrow from the one lender who asks no questions, and pay it back
+  await page.locator('#program summary').click();
+  const money = async () => Number((await text('#money')).replace(/\D/g, ''));
+  const before$ = await money();
+  await page.locator('[data-lender=quick][data-amount="1000"]').click();
+  assert.ok((await money()) >= before$ + 999);
+  assert.match(await text('#program'), /\$1,250 due on day/);
+  await page.locator('[data-do=repay]').scrollIntoViewIfNeeded();
+  await shoot('4-loans');
+  await page.locator('[data-do=repay]').click();
+  assert.equal(await page.locator('[data-do=repay]').count(), 0);
 
   await page.locator('#speed8').click();
   await page.waitForFunction(
