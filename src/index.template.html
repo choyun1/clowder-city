@@ -11,52 +11,66 @@
 </style>
 </head>
 <body>
-<header>
-  <h1>Clowder City</h1>
-  <div class="confidence">
-    <p><span id="confidenceLabel">City's confidence</span> <b id="confidence"></b></p>
-    <div class="bar" role="meter" aria-labelledby="confidenceLabel" aria-valuemin="0" aria-valuemax="100" id="confidenceBar"><i></i></div>
+<main class="street" id="street" aria-label="Map">
+  <div class="map" id="sheet">
+    <canvas id="map"></canvas>
+    <svg id="marks" aria-hidden="true"></svg>
+    <div id="tags"></div>
+    <button id="officeSign" type="button">Office</button>
   </div>
-  <p id="money"></p>
-  <p id="date"></p>
-  <p id="count"></p>
-  <div class="speeds" role="group" aria-label="Speed">
-    <button id="pause" type="button" title="Space bar">Play</button>
-    <button id="speed1" type="button" data-speed="1">1×</button>
-    <button id="speed3" type="button" data-speed="3">3×</button>
-    <button id="speed8" type="button" data-speed="8">8×</button>
+</main>
+<header>
+  <h1 class="unseen">Clowder City</h1>
+  <div class="panel dark status">
+    <button id="showCity" type="button" class="confidence">
+      <span><span id="confidenceLabel">City's confidence</span> <b id="confidence"></b></span>
+      <span class="bar" role="meter" aria-labelledby="confidenceLabel" aria-valuemin="0" aria-valuemax="100" id="confidenceBar"><i></i></span>
+    </button>
+    <button id="money" type="button"></button>
+    <button id="count" type="button"></button>
+  </div>
+  <div class="panel dark clock">
+    <p><b id="time"></b><span id="date"></span></p>
+    <div id="sun" aria-hidden="true"><i></i></div>
+    <div class="speeds" role="group" aria-label="Speed">
+      <button id="pause" type="button" title="Pause (space bar)" aria-label="Pause"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button>
+      <button id="normal" type="button" data-speed="0.66" title="Normal (0.66×)" aria-label="Normal speed"></button>
+      <button id="fast" type="button" data-speed="1" title="Fast (1×)" aria-label="Fast"></button>
+      <button id="faster" type="button" data-speed="3" title="Faster (3×)" aria-label="Faster"></button>
+      <button id="fastest" type="button" data-speed="8" title="Fastest (8×)" aria-label="Fastest"></button>
+    </div>
   </div>
 </header>
-<main>
-  <section class="street" aria-label="Map">
-    <div class="map">
-      <canvas id="map"></canvas>
-      <svg id="marks" aria-hidden="true"></svg>
-      <div id="tags"></div>
-      <p id="placing" role="status" hidden></p>
-      <button id="officeSign" type="button">Office</button>
-      <p id="paused" hidden>Paused</p>
-      <div class="notes" id="corner">
-        <div id="notes" role="status"></div>
-        <button id="idle" type="button" hidden></button>
-      </div>
-    </div>
-  </section>
-  <aside>
-    <div class="tabs" role="tablist">
-      <button type="button" role="tab" id="programTab" aria-controls="program">Program</button>
-      <button type="button" role="tab" id="officeTab" aria-controls="office">Office <b id="waiting" hidden></b></button>
-      <button type="button" role="tab" id="catsTab" aria-controls="cat">Cats</button>
-    </div>
-    <section id="program" role="tabpanel" aria-labelledby="programTab"></section>
-    <section id="office" role="tabpanel" aria-labelledby="officeTab" hidden></section>
-    <section id="cat" role="tabpanel" aria-labelledby="catsTab" hidden></section>
-    <section class="news" aria-label="News">
-      <h2>On the street</h2>
-      <ol id="news"></ol>
-    </section>
-  </aside>
-</main>
+<p id="placing" role="status" hidden></p>
+<p id="paused" hidden>Paused</p>
+<section class="panel crew" id="crew" aria-label="Who is working">
+  <button id="you" type="button"><b>You</b><small id="yourTask"></small><span class="bar" id="yourProgress"><i id="progress"></i></span></button>
+  <div id="staff"></div>
+  <button id="applicants" type="button" hidden><b id="waiting"></b><span id="waitingText"></span></button>
+</section>
+<section id="window" class="panel" aria-label="Details" hidden>
+  <button id="close" type="button" aria-label="Close">×</button>
+  <div id="content"></div>
+</section>
+<footer>
+  <div class="corner" id="corner">
+    <div id="notes" role="status"></div>
+    <section class="panel news" aria-label="News"><ol id="news"></ol></section>
+  </div>
+  <nav class="panel dock" id="dock" aria-label="Windows">
+    <button type="button" data-window="you">Your time</button>
+    <button type="button" data-window="staff">Staff</button>
+    <button type="button" data-window="food">Food</button>
+    <button type="button" data-window="traps">Traps &amp; bowls</button>
+    <button type="button" data-window="neighbors">Neighbors</button>
+    <button type="button" data-window="money">Money</button>
+    <button type="button" data-window="cats">Cats</button>
+  </nav>
+  <div class="zoom">
+    <button id="closer" type="button" aria-label="Closer">+</button>
+    <button id="farther" type="button" aria-label="Farther">−</button>
+  </div>
+</footer>
 <dialog id="card"></dialog>
 <script>
 // @include script
