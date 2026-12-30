@@ -213,6 +213,10 @@ button:focus-visible {
   background: var(--marmalade);
   color: var(--plum);
 }
+/* while paused, the speed the game will play at */
+.speeds button.next {
+  box-shadow: inset 0 0 0 2px var(--marmalade);
+}
 .speeds svg {
   height: 16px;
   fill: currentColor;
@@ -392,6 +396,7 @@ canvas {
   inset: 0;
   width: 100%;
   height: 100%;
+  overflow: visible; /* a sign at the edge of the map sticks out */
   pointer-events: none;
 }
 #marks text {
@@ -911,10 +916,10 @@ dialog .log {
     <div id="sun" aria-hidden="true"><i></i></div>
     <div class="speeds" role="group" aria-label="Speed">
       <button id="pause" type="button" title="Pause (space bar)" aria-label="Pause"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button>
-      <button id="normal" type="button" data-speed="0.66" title="Normal (0.66×)" aria-label="Normal speed"></button>
-      <button id="fast" type="button" data-speed="1" title="Fast (1×)" aria-label="Fast"></button>
-      <button id="faster" type="button" data-speed="3" title="Faster (3×)" aria-label="Faster"></button>
-      <button id="fastest" type="button" data-speed="8" title="Fastest (8×)" aria-label="Fastest"></button>
+      <button id="normal" type="button" data-speed="0.66" title="Normal (0.66×, Shift + &lt; or &gt; to change)" aria-label="Normal speed"></button>
+      <button id="fast" type="button" data-speed="1" title="Fast (1×, Shift + &lt; or &gt; to change)" aria-label="Fast"></button>
+      <button id="faster" type="button" data-speed="3" title="Faster (3×, Shift + &lt; or &gt; to change)" aria-label="Faster"></button>
+      <button id="fastest" type="button" data-speed="8" title="Fastest (8×, Shift + &lt; or &gt; to change)" aria-label="Fastest"></button>
     </div>
   </div>
 </header>
@@ -11426,8 +11431,7 @@ dialog .log {
   function runStep(stock = Infinity) {
     S.carers[0].went = S.carers[0].went2 = true;
     const before = new Map(S.stn.map((bowl) => [bowl, bowl.stock])), gained = (bowl) => bowl.stock - (before.get(bowl) ?? 0), total = foodOut();
-    step();
-    walkOn();
+    walkEveryone(step);
     const added = foodOut() - total, affordable = stock * ENERGY_PER_OUNCE;
     if (added > FILL) {
       let excess = Math.max(0, added - affordable);
@@ -11595,21 +11599,76 @@ dialog .log {
     person.route = [[person.home[0], person.home[1], null]];
   }
   var WALKS = { times: 3, px: 6 };
-  function walkOn() {
-    for (const person of S.hum) {
-      if (person.kind !== "care" || person.wait > 0) continue;
-      for (let i = 1; i < WALKS.times && person.route.length; i++) {
-        const [x, y] = person.route[0], away = Math.hypot(x - person.x, y - person.y);
-        if (away < 3) break;
-        const part = Math.min(1, WALKS.px / away);
-        [person.x, person.y] = moveAround(
-          person.x,
-          person.y,
-          person.x + (x - person.x) * part,
-          person.y + (y - person.y) * part,
-          person
-        );
+  var ARRIVED = 3;
+  var STOP_MOVED = 32;
+  var waysRound = /* @__PURE__ */ new WeakMap();
+  function headFor(person) {
+    const [x, y] = person.route[0];
+    if (!crossesWater(person.x, person.y, x, y)) {
+      waysRound.delete(person);
+      return [x, y];
+    }
+    let way = waysRound.get(person);
+    while (way?.turns.length && isAt(person, way.turns[0])) way.turns.shift();
+    if (!way?.turns.length || Math.hypot(way.x - x, way.y - y) > STOP_MOVED) {
+      const found = route(person.x, person.y, x, y);
+      if (!found) return null;
+      way = { turns: found.pts.filter((turn) => !isAt(person, turn)), x, y };
+      way.turns.pop();
+      waysRound.set(person, way);
+    }
+    return way.turns[0] ?? [x, y];
+  }
+  var isAt = (person, [x, y]) => Math.hypot(x - person.x, y - person.y) < 1;
+  var CURB = 12;
+  var isClearOfRoad = (x, y) => [-CURB, 0, CURB].every((dx) => [-CURB, 0, CURB].every((dy) => !inRoad(x + dx, y + dy)));
+  var CAR = { px: 22, ahead: 40, beside: 24 };
+  function wouldMeetCar({ x, y }, [toX, toY]) {
+    const away = Math.hypot(toX - x, toY - y), pace = WALKS.times * WALKS.px;
+    let entered = false;
+    for (let gone = 0, steps = 0; gone < away; gone += pace, steps++) {
+      const myX = x + (toX - x) * gone / away, myY = y + (toY - y) * gone / away;
+      if (!isClearOfRoad(myX, myY)) entered = true;
+      else if (entered) return false;
+      for (const car of S.cars) {
+        const fromCarX = myX - (car.x + car.hx * CAR.px * steps), fromCarY = myY - (car.y + car.hy * CAR.px * steps);
+        if (Math.abs(fromCarX * car.hx + fromCarY * car.hy) < CAR.ahead && Math.abs(fromCarY * car.hx - fromCarX * car.hy) < CAR.beside)
+          return true;
       }
+    }
+    return false;
+  }
+  function walk(person) {
+    let aside = null;
+    for (let i = 0; i < WALKS.times; i++) {
+      const [stopX, stopY] = person.route[0];
+      if (Math.hypot(stopX - person.x, stopY - person.y) < ARRIVED) return;
+      const ahead = headFor(person);
+      if (!ahead) return;
+      if (!aside && !isClearOfRoad(person.x, person.y) && wouldMeetCar(person, ahead)) {
+        const curb = placeToStand(person);
+        if (!wouldMeetCar(person, curb)) aside = curb;
+      }
+      const place2 = aside ?? ahead, [x, y] = place2, away = Math.hypot(x - person.x, y - person.y);
+      if (away < 1) return;
+      const part = Math.min(1, WALKS.px / away), nextX = person.x + (x - person.x) * part, nextY = person.y + (y - person.y) * part;
+      person.h = Math.atan2(y - person.y, x - person.x);
+      if (!isClearOfRoad(nextX, nextY) && isClearOfRoad(person.x, person.y) && wouldMeetCar(person, place2))
+        return;
+      person.x = nextX;
+      person.y = nextY;
+    }
+  }
+  function walkEveryone(runSimulator) {
+    const walkers = (
+      /** @type {Caretaker[]} */
+      S.hum.filter((person) => person.kind === "care" && person.wait <= 0 && headFor(person)).map((person) => ({ person, x: person.x, y: person.y, stop: person.route[0] }))
+    );
+    runSimulator();
+    for (const { person, x, y, stop } of walkers) {
+      if (person.wait > 0 || person.route[0] !== stop) continue;
+      Object.assign(person, { x, y, best: null });
+      walk(person);
     }
   }
   var isFree = (person) => person.wait <= 0 && person.route.length <= 1;
@@ -11673,10 +11732,13 @@ dialog .log {
   var mapHeight = () => H;
   var tellDrawingSpeed = (speed2) => setSpdIx(speed2 >= 8 ? 2 : speed2 >= 3 ? 1 : 0);
   var placeBefore = /* @__PURE__ */ new Map();
-  var movers = () => [...S.cats, ...S.hum, ...S.wild];
+  var movers = () => [...S.cats, ...S.hum, ...S.wild, ...S.prey, ...S.coys, ...S.walk, ...S.cars];
+  var headingBefore = /* @__PURE__ */ new Map();
   function rememberPlaces() {
     placeBefore.clear();
+    headingBefore.clear();
     for (const mover of movers()) placeBefore.set(mover, [mover.x, mover.y]);
+    for (const car of S.cars) headingBefore.set(car, [car.hx, car.hy]);
   }
   var JUMP = 60;
   function drawBetween(share2, drawAll) {
@@ -11684,12 +11746,19 @@ dialog .log {
     for (const mover of movers()) {
       const before = placeBefore.get(mover);
       if (!before || Math.hypot(mover.x - before[0], mover.y - before[1]) > JUMP) continue;
-      real.push([mover, mover.x, mover.y]);
+      real.push([mover, { x: mover.x, y: mover.y }]);
       mover.x = before[0] + (mover.x - before[0]) * share2;
       mover.y = before[1] + (mover.y - before[1]) * share2;
     }
+    for (const car of S.cars) {
+      const before = headingBefore.get(car);
+      if (!before) continue;
+      real.push([car, { hx: car.hx, hy: car.hy }]);
+      car.hx = before[0] + (car.hx - before[0]) * share2;
+      car.hy = before[1] + (car.hy - before[1]) * share2;
+    }
     drawAll();
-    for (const [mover, x, y] of real) Object.assign(mover, { x, y });
+    for (const [mover, values] of real) Object.assign(mover, values);
   }
   var outlineOnMap = (cat) => setSEL(cat);
   function layersOverMap() {
@@ -11788,6 +11857,16 @@ dialog .log {
   var isNeutered = (cat) => cat.neut;
   var EDGE = 10;
   var canStandAt = ([x, y]) => x > EDGE && y > EDGE && x < W - EDGE && y < H - EDGE && !water(x, y) && !inRoad(x, y);
+  function placeToStand({ x, y }) {
+    if (canStandAt([x, y]) && isClearOfRoad(x, y)) return [x, y];
+    for (let far = 6; far < 120; far += 6)
+      for (let i = 0; i < 16; i++) {
+        const angle = i / 16 * 2 * Math.PI;
+        const spot = [x + Math.cos(angle) * far, y + Math.sin(angle) * far];
+        if (canStandAt(spot) && isClearOfRoad(...spot) && !crossesWater(x, y, ...spot)) return spot;
+      }
+    return nearestDry(x, y);
+  }
   function placeNear([x, y], far) {
     for (let i = 0; i < 12; i++) {
       const angle = i / 12 * 2 * Math.PI;
@@ -11798,6 +11877,8 @@ dialog .log {
   }
   var FINDS_BOWL = 400;
   var bowlsOut = () => bowlsNow();
+  var LOOKS_FULL = 500;
+  var howFull = (bowl) => Math.min(1, Math.max(0, bowl.stock) / LOOKS_FULL);
   var lastFilled = (bowl) => filledAt.get(bowl) ?? 0;
   var stepNow = () => S.tick;
   function moveBowl(bowl, [x, y]) {
@@ -13556,9 +13637,10 @@ dialog .log {
           lastChecked.set(doing.cat.id, steps);
           worker.doing = null;
         } else if (isOnTheWay(person)) {
+          if (doing.near) return;
           const at = positionOf(doing.cat), me = positionOf(person);
-          const close = Math.hypot(at.x - me.x, at.y - me.y) < 40;
-          const [x, y] = close ? [me.x, me.y] : [at.x, at.y];
+          doing.near = Math.hypot(at.x - me.x, at.y - me.y) < 40;
+          const [x, y] = doing.near ? placeToStand(me) : [at.x, at.y];
           [person.route[0][0], person.route[0][1]] = [x, y];
           return;
         } else if (isFree(person)) {
@@ -13577,11 +13659,15 @@ dialog .log {
       if (doing?.job === "guard" && worker.today) worker.today.guard += RULES.watchHours;
       worker.doing = null;
       const next = chooseJob(worker);
-      if (!next) return standStill(person, watchSteps / 2);
+      if (!next) {
+        const here = placeToStand(positionOf(person));
+        return sendTo(person, here, watchSteps / 2);
+      }
       const { job, cat, bowl, opens, why } = next, fills = job === "feed", hours = fills ? RULES.fillHours : opens ? TRAPS.setHours : RULES.watchHours;
       worker.doing = {
         job,
         cat,
+        near: false,
         why,
         opens,
         guards: fills ? null : bowl,
@@ -14177,6 +14263,16 @@ dialog .log {
     const ink = "#2b1d2e", stripes = coat.stripe ? `<path d="M50 24v15M39 27l3 12M61 27l-3 12M17 58l12 2M83 58l-12 2M19 69l11-1M81 69l-11-1" stroke="${coat.stripe}" stroke-width="4" stroke-linecap="round" fill="none"/>` : "", patch = coat.patch ? `<path d="M50 21C70 20 86 34 85 55c-8 6-20 2-24-8-3-8-10-13-11-26z" fill="${coat.patch}"/>` : "", white = coat.white ? `<path d="${coat.white === 2 ? "M50 24c5 14 13 22 26 30 6 22-10 35-26 35S18 76 24 54c13-8 21-16 26-30z" : "M50 46c4 8 11 10 17 16 2 17-7 27-17 27s-19-10-17-27c6-6 13-8 17-16z"}" fill="#f7f2ea"/>` : "";
     return `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M17 45 15 10l24 14zM83 45l2-35-24 14z" fill="${coat.base}"/><path d="M22 32l-1-13 11 8zM78 32l1-13-11 8z" fill="#e8a7a0"/><ellipse cx="50" cy="56" rx="36" ry="33" fill="${coat.base}"/>${patch}${stripes}${white}<ellipse cx="35" cy="54" rx="6.5" ry="7.5" fill="#d9c65a"/><ellipse cx="65" cy="54" rx="6.5" ry="7.5" fill="#d9c65a"/><ellipse cx="35" cy="54" rx="2.4" ry="6" fill="${ink}"/><ellipse cx="65" cy="54" rx="2.4" ry="6" fill="${ink}"/><path d="M46 66h8l-4 5z" fill="#d9807a"/><path d="M50 71c-1 5-7 5-9 2M50 71c1 5 7 5 9 2" stroke="${ink}" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
   }
+
+  // src/bowl-sign.js
+  var TALL = 42;
+  var RIM = 11;
+  var FOOD_STEPS = 4;
+  function bowlSign({ x, y }, food, size) {
+    const step2 = Math.ceil(food * FOOD_STEPS), heap = step2 && 2 + step2 * 2;
+    return `<g class="bowlSign" data-food="${step2}" transform="translate(${x} ${y - RIM}) scale(${size.toFixed(3)})"><path d="M0 0l-6-8h-7a6 6 0 0 1-6-6v-22a6 6 0 0 1 6-6h26a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6h-7z" fill="#fff" stroke="var(--plum)" stroke-width="2"/><ellipse cx="0" cy="-24" rx="12" ry="3.5" fill="#204a7c"/>${heap ? `<path d="M-10-23.5C-7 ${-24 - heap * 1.3} 7 ${-24 - heap * 1.3} 10-23.5C6-21 -6-21 -10-23.5z" fill="#b9824a" stroke="#6b431c" stroke-width="1"/>` : ""}<path d="M-12-24c3 4.5 21 4.5 24 0l3 11h-30z" fill="#3d7cc9"/></g>`;
+  }
+  var isOnSign = (bowl, x, y, size) => Math.abs(x - bowl.x) < 19 * size && y < bowl.y && y > bowl.y - RIM - TALL * size;
 
   // src/map-view.js
   var CLOSEST = 3;
@@ -16657,7 +16753,7 @@ dialog .log {
   // src/main.js
   var SEED = 1002;
   var newPeople = () => crypto.getRandomValues(new Uint16Array(1))[0];
-  var FRAME_MS = 1e3 / 30;
+  var FRAME_MS = 1e3 / 60;
   var STEP_BUDGET_MS = 26;
   var CLICK_RANGE = 26;
   var SMALL_RANGE = 14;
@@ -16691,20 +16787,29 @@ dialog .log {
   };
   function setRunning(value) {
     running = value && !over;
-    stepsOwed = 0;
     showControls();
   }
   function showControls() {
     $2("pause").setAttribute("aria-pressed", String(!running));
     $2("pause").disabled = over;
     $2("paused").hidden = running;
-    for (const button of document.querySelectorAll("[data-speed]"))
-      button.setAttribute("aria-pressed", String(running && Number(button.dataset.speed) === speed));
+    for (const button of document.querySelectorAll("[data-speed]")) {
+      const chosen2 = Number(button.dataset.speed) === speed;
+      button.setAttribute("aria-pressed", String(running && chosen2));
+      button.classList.toggle("next", !running && chosen2);
+    }
   }
   function setSpeed(value) {
     speed = value;
     tellDrawingSpeed(value);
     showControls();
+  }
+  function changeSpeed(direction) {
+    const buttons = [...document.querySelectorAll("[data-speed]")];
+    const next = buttons[buttons.findIndex((b) => Number(b.dataset.speed) === speed) + direction];
+    if (!next) return;
+    if (buttons.includes(document.activeElement)) next.focus();
+    setSpeed(Number(next.dataset.speed));
   }
   function advance(elapsed) {
     stepsOwed += elapsed / 1e3 * STEPS_PER_SECOND * speed * HURRY;
@@ -16780,13 +16885,13 @@ dialog .log {
     const elapsed = Math.min(250, now - lastFrame);
     lastFrame = now;
     if (running) advance(elapsed);
-    drawBetween(running ? Math.min(1, stepsOwed) : 1, () => {
+    drawBetween(Math.min(1, stepsOwed), () => {
       draw();
       drawStaff();
+      placeTags();
+      showMarks();
     });
-    placeTags();
-    showMarks();
-    if (++frames % 8 === 0) {
+    if (++frames % 16 === 0) {
       seasonRepaint();
       showPanels();
     }
@@ -16824,9 +16929,11 @@ dialog .log {
     });
   }
   var shownMarks = "";
+  var mapPxPerPx = () => mapWidth() / map2.clientWidth;
   function showMarks() {
-    const width = mapWidth(), size = 15 * width / map2.clientWidth, label = (x, y, text) => `<text x="${x}" y="${y}" font-size="${size.toFixed(1)}">${escapeHtml(text)}</text>`, circle = (x, y, r, look2) => `<circle cx="${x}" cy="${y}" r="${r}" ${look2}/>`, line = 'stroke="#fff" stroke-width="3" stroke-dasharray="9 7"', { residents, isAnnoyed } = program.neighbors, { bowlMove } = program;
+    const width = mapWidth(), size = 15 * mapPxPerPx(), label = (x, y, text) => `<text x="${x}" y="${y}" font-size="${size.toFixed(1)}">${escapeHtml(text)}</text>`, circle = (x, y, r, look2) => `<circle cx="${x}" cy="${y}" r="${r}" ${look2}/>`, line = 'stroke="#fff" stroke-width="3" stroke-dasharray="9 7"', { residents, isAnnoyed } = program.neighbors, { bowlMove } = program;
     let html = "";
+    for (const bowl of bowlsOut()) html += bowlSign(bowl, howFull(bowl), mapPxPerPx());
     if (placing?.bowl) {
       for (const { neighbor } of residents)
         html += circle(neighbor.x, neighbor.y, NEIGHBORS.hears, 'fill="#b3202c" fill-opacity="0.22"');
@@ -16863,12 +16970,13 @@ dialog .log {
       $2("placing").textContent = `${note || (what.trap ? STREET.placeTrap : what.bowl ? STREET.placeBowl : STREET.pickBowl)} ${STREET.stop}.`;
     showMarks();
   }
+  var bowlAt = (x, y, range) => bowlsOut().find((bowl) => Math.hypot(bowl.x - x, bowl.y - y) < range || isOnSign(bowl, x, y, mapPxPerPx()));
   function putDown(x, y) {
     if (placing.trap) {
       if (!canStandAt([x, y])) return place(placing, STREET.ground);
       program.traps.put(placing.trap, [x, y]);
     } else if (!placing.bowl) {
-      const bowl = bowlsOut().find((bowl2) => Math.hypot(bowl2.x - x, bowl2.y - y) < 40);
+      const bowl = bowlAt(x, y, 40);
       return bowl ? place({ bowl }) : place(placing, STREET.noBowl);
     } else {
       const refused = program.bowlRefusal(placing.bowl, [x, y]);
@@ -16897,13 +17005,13 @@ dialog .log {
     if (Math.abs(x - office.x) < 72 && Math.abs(y - office.y) < 46) return openWindow("staff");
     if (nearest?.body) return viewAnimal(nearest);
     if (nearest) return viewCat(stories.lifeOf(nearest.id));
-    distance = SMALL_RANGE;
-    for (const animal of othersAbout()) consider(animal, spotOf(animal.body));
-    if (nearest) return viewAnimal(nearest);
     const near2 = ([atX, atY]) => Math.hypot(atX - x, atY - y) < CLICK_RANGE;
     if (program.traps.places.some(({ spot }) => spot && near2(spot)))
       return openWindow("traps", "Traps");
-    if (bowlsOut().some((bowl) => near2([bowl.x, bowl.y]))) return openWindow("traps", "Bowls");
+    if (bowlAt(x, y, CLICK_RANGE)) return openWindow("traps", "Bowls");
+    distance = SMALL_RANGE;
+    for (const animal of othersAbout()) consider(animal, spotOf(animal.body));
+    if (nearest) return viewAnimal(nearest);
     const resident = program.neighbors.residents.find(
       ({ neighbor }) => Math.abs(neighbor.x - x) < 45 && y > neighbor.y - 75 && y < neighbor.y + 15
     );
@@ -17460,6 +17568,8 @@ dialog .log {
     if (event.code === "Escape") placing ? place(null) : openWindow(null);
     if (event.key === "+" || event.key === "=") view2.zoomBy(1.2);
     if (event.key === "-") view2.zoomBy(1 / 1.2);
+    if (event.key === ">" && !event.repeat) changeSpeed(1);
+    if (event.key === "<" && !event.repeat) changeSpeed(-1);
     if (PAN[event.code]) view2.move(...PAN[event.code]);
     if (event.code !== "Space" || card.open) return;
     event.preventDefault();

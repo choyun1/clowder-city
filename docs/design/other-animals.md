@@ -21,12 +21,12 @@ Now every animal has a card. Dogs, raccoons, opossums, skunks, foxes, and coyote
 
 | Animal | Visits in a year, by street |
 |---|---|
-| Dog | 13, 19, 26, 20 |
-| Raccoon | 52, 72, 50, 64 |
-| Opossum | 35, 36, 44, 58 |
-| Skunk | 24, 19, 34, 40 |
-| Fox | 65, 58, 57, 62 |
-| Coyote | 74, 103, 90, 88 |
+| Dog | 19, 18, 14, 13 |
+| Raccoon | 21, 35, 69, 74 |
+| Opossum | 22, 29, 17, 37 |
+| Skunk | 5, 13, 42, 27 |
+| Fox | 63, 63, 58, 62 |
+| Coyote | 35, 81, 84, 94 |
 
 Dogs arrive by day and stay for about a day, the night included. The others come at night. Mice, rats, rabbits, and birds are on the map all the time, and hawks and owls are seen only while they swoop.
 
@@ -43,23 +43,23 @@ The smaller animals get a card without a history. They are many, and most live f
 ## 3. How a visit gets its regular
 
 - When an animal arrives, the game picks at random among the regulars of its kind that are not on the map. If all of them are there, it makes a new one. So there are as many raccoons as have ever been out at the same time.
-- There are 4 dogs from the start. This is a guess: with about 20 visits a year, each comes about 5 times.
+- There are 4 dogs from the start. This is a guess: with about 16 visits a year, each comes about 4 times.
 - Each dog belongs to a different neighbor. Nothing follows from that yet.
 - The choice uses the game's own random numbers, so the same street gives the same animals.
 
-**One thing changes on the street.** A dog keeps the drive it had on its first visit, so one that likes to chase cats does so every time. The average drive should stay the same, but a street can now have four keen dogs or four calm ones. On the 4 streets above, dogs began 28, 28, 44, and 38 chases without this and 18, 50, 26, and 35 with it, which is 35 and 32 a year on average. Four streets are too few to rule out a difference.
+**One thing changes on the street.** A dog keeps the drive it had on its first visit, so one that likes to chase cats does so every time. The average drive should stay the same, but a street can now have four keen dogs or four calm ones. On the 4 streets above, dogs began 41, 28, 34, and 20 chases without this and 68, 33, 20, and 21 with it, which is 31 and 36 a year on average. Four streets are too few to rule out a difference.
 
 ## 4. What gets into a history
 
 - **First time seen,** and "Came by" for a visit on which nothing else was seen.
 - **Food:** it ate from a bowl, or left because someone came close.
-- **Cats:** it chased, bit, fought, sprayed, or killed one, or was driven off by one. The simulator does not say which animal it was. The game takes the nearest one of that kind within 80 px (a guess), or the dog that was chasing that cat. This can be wrong: in 28 days on each of 3 streets, 4 of 29 raccoon fights had two raccoons that close.
+- **Cats:** it chased, bit, fought, sprayed, or killed one, or was driven off by one. The simulator does not say which animal it was. The game takes the nearest one of that kind within 80 px (a guess), or the dog that was chasing that cat. This can be wrong: in 28 days on each of 3 streets, 4 of 29 raccoon fights had two raccoons that close (counted before staff walked round the water, see Review).
 
 An animal is seen when someone who works for you, or you yourself, is within 160 px. That is the distance used for cats, but there people also overlook things, and here they do not. It is also seen while you have its card open, as when you follow a cat. A click on an animal counts as seeing it.
 
 What it did to a cat is seen if it got into the cat's own story as seen, so that the two agree. That includes everything that happens to a cat you follow. If you had the animal's card open, only the animal's history may have it.
 
-**A limit of this:** staff work by day unless you change their hours, so they see few night visitors. In the 4 test years, with nobody clicking, 1 raccoon, 1 opossum, and 1 coyote were seen at all. You get to know the night visitors by clicking on them, or by having someone guard the bowls at night.
+**A limit of this:** staff work by day unless you change their hours, so they see few night visitors. In the 4 test years, with nobody clicking, 1 raccoon, 2 opossums, and 1 fox were seen at all. You get to know the night visitors by clicking on them, or by having someone guard the bowls at night.
 
 ## 5. The page
 
@@ -84,3 +84,5 @@ A fresh Claude agent tried to break this note and the code. It is still Claude c
 - A dog's history could say that it bit a cat while the cat's story said that nobody saw it.
 - A raider that had eaten its fill was said to be looking for food.
 - Two animals can be close enough for the wrong one to be named. The dog that was chasing the cat is now preferred, and the note says how often it is unclear.
+
+After the review, `main` was merged in, where staff now walk round the water and keep out of the road. That changes what happens on every street, so the counts in sections 1, 3, and 4 were made again with the same script. Only the count of raccoon fights in section 4 is from before.

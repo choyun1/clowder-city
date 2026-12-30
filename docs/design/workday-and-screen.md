@@ -48,6 +48,11 @@ With these, the same person on the same 4 streets walks 3.2 hours a shift, fills
 The numbers are guesses. The extra walking is done in `src/colony.js`, with the simulator's own rule for going around things, so the simulator's copy is unchanged.
 People still do one job at a time, in the order you set.
 
+**What changed since (2026-12-30).** Cho saw their figure get stuck across the water, and stand in the road at night while a car drove through it. The simulator's rule
+follows the bank, which can lead into a bend with no way out. `src/colony.js` now plans a way round the water with the simulator's route finder, which its cats
+already use. People also never wait in the road: they go to the side of it, wait at the curb while a car is coming, and step aside if one comes while they are crossing.
+Cars still take no notice of people.
+
 ## 3. What time is it?
 
 In the simulator it gets light at the same time all year, and the evening comes earlier in winter. With a clock that starts every day at 6, the
@@ -68,6 +73,7 @@ Work hours follow the clock. The date at the top right follows the simulator's o
 
 Cho asked for pause and four speeds, with the symbols of a video recorder: 0.66x, 1x, 3x, and 8x. They have one to four triangles, from slow to fast.
 The game starts at 0.66x, where a day lasts 91 seconds and a year 85 minutes. The space bar still pauses and plays.
+Shift + > is one speed faster and Shift + < is one speed slower, as on YouTube. A paused game stays paused, and an outline marks the speed it will play at.
 
 Cho's message drew three play symbols for four speeds. The fourth, for the fastest, is an addition.
 
@@ -81,6 +87,7 @@ Cho's message drew three play symbols for four speeds. The fourth, for the faste
 - **The longest windows have tabs,** so that there is less to scroll. A person on your staff has Priorities, Hours, Work, and About. Traps & bowls has one tab for each. Money has Yesterday, Loans, and The city.
 - **A click on the map** opens the window of the person, cat, trap, bowl, or house that was clicked.
   _Changed 2026-12-30:_ other animals have a card too (`other-animals.md`).
+- **A sign over each food bowl** shows how full it is (added 2026-12-30, after Cho found the bowls hard to see). A click on the sign opens the Bowls tab.
 - **The bottom left** shows the last four things that happened. A click on one opens the window it is about.
 
 The sketch had "You are free" at the bottom right. It is now in your own row, above the staff.

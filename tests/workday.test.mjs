@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as colony from '../src/colony.js';
 import * as say from '../src/messages.js';
 import { createProgram } from '../src/program.js';
+import { S } from '../vendor/cat-colony-sim/src/sim/shared-state.js';
 
 const SEED = 1002;
 
@@ -95,6 +96,35 @@ test('drawing between two steps leaves everyone where they were', () => {
   colony.drawBetween(0.5, () => (halfway = places()));
   assert.deepEqual(places(), real);
   assert.notDeepEqual(halfway, real);
+});
+
+test('cars and prey are drawn between two steps too', () => {
+  colony.startColony(SEED);
+  const moved = { cars: 0, prey: 0 },
+    kinds = Object.keys(moved),
+    placesOf = kind => S[kind].map(({ x, y, hx, hy }) => [x, y, hx, hy]);
+  // from midnight to noon, when there is traffic
+  for (let i = 0; i < colony.STEPS_PER_DAY / 2; i++) {
+    const before = new Map(kinds.flatMap(kind => S[kind].map(each => [each, [each.x, each.y]])));
+    colony.rememberPlaces();
+    colony.runStep();
+    const real = kinds.map(placesOf);
+    colony.drawBetween(0.5, () => {
+      kinds.forEach((kind, k) =>
+        S[kind].forEach((each, n) => {
+          const [x, y] = real[k][n],
+            [oldX, oldY] = before.get(each) ?? [x, y],
+            far = Math.hypot(x - oldX, y - oldY);
+          if (!far || far > 50) return;
+          assert.ok(Math.abs(each.x - (x + oldX) / 2) < 1e-6, `${kind} halfway`);
+          assert.ok(Math.abs(each.y - (y + oldY) / 2) < 1e-6, `${kind} halfway`);
+          moved[kind]++;
+        }),
+      );
+    });
+    assert.deepEqual(kinds.map(placesOf), real);
+  }
+  for (const kind of kinds) assert.ok(moved[kind] > 0, `${kind} moved`);
 });
 
 test('the time is told to ten minutes', () => {
