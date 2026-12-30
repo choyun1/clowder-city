@@ -55,7 +55,7 @@ export const SIMULATOR_NAME = new RegExp(`\\b(?:${TY.map(type => type.k).join('|
 export const isFemale = cat => cat.fem;
 export const isKitten = cat => cat.age < ADULT;
 export const isThin = cat => cat.bc < THIN;
-export const isStarving = cat => !!cat.starving;
+export const isOutOfEnergy = cat => !!cat.starving; // living off its body reserves, though not yet thin
 export const howGone = cat => cat.dead; // null while the cat is here
 export const coatOf = cat => cat.coat;
 export const motherOf = cat => cat.mom;

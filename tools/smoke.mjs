@@ -1,5 +1,5 @@
-// Opens the built page in Chromium and plays a little: choose a cat, run,
-// pause, look at another cat, and run at top speed. Fails on any page error.
+// Opens the built page in Chromium and plays a little: run at top speed,
+// pause, and follow two cats. Fails on any page error.
 // Needs Playwright (npm install --no-save playwright).
 //
 //   npm run smoke [-- <folder for screenshots>]
@@ -21,19 +21,28 @@ try {
   const text = id => page.locator(id).innerText();
 
   await page.goto(pathToFileURL(page$).href);
-  assert.equal(await page.locator('.choices button').count(), 5, 'five cats are introduced');
   await shoot('1-opening');
-  await page.locator('.choices button').first().click();
+  await page.locator('#card button').click();
+  assert.equal(await page.locator('.cats button').count(), 36, 'every cat is listed');
+  assert.equal(await page.locator('#tags span').count(), 0, 'no cat is followed to begin with');
   const before = await text('#date');
   await page.waitForTimeout(400);
   assert.match(before, /day 1 of 40/);
   assert.ok(await page.locator('#paused').isVisible(), 'the game starts paused');
 
   await page.locator('#speed8').click();
-  await page.waitForFunction(() => /day 4/.test(document.getElementById('date').textContent) || document.getElementById('card').open, null, { timeout: 60000 });
+  await page.waitForFunction(() => /day 4/.test(document.getElementById('date').textContent), null, { timeout: 60000 });
   await shoot('2-running');
-  if (!(await page.locator('#card').isVisible())) await page.locator('#pause').click();
-  else await page.locator('#card button').click();
+  await page.locator('#pause').click();
+  // following is optional, and for as many cats as you like
+  for (const row of [0, 2]) {
+    await page.locator('.cats button').nth(row).click();
+    await page.locator('#follow').click();
+    if (row) await shoot('3-cat');
+    await page.locator('#back').click();
+  }
+  await page.waitForFunction(() => document.querySelectorAll('#tags span').length === 2);
+  await shoot('4-following');
   assert.ok((await page.locator('#news li').count()) > 0, 'there is news');
   assert.deepEqual(errors, []);
   console.log('smoke test passed:', await text('#date'), '|', await text('#count'));

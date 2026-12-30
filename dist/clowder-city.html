@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Clowder City</title>
-<meta name="claude:search" content="A cat colony game in the browser, in an early version. You watch a suburban street of stray cats after their feeder leaves, change the speed or pause, and follow one cat's life story. A top-down map with a side panel of news; a management or colony simulation game, like a small Cities: Skylines for cats.">
+<meta name="claude:search" content="A cat colony game in the browser, in an early version. You watch a suburban street of stray cats after their feeder leaves, change the speed or pause, and read each cat's life story. A top-down map with a side panel of news; a management or colony simulation game, like a small Cities: Skylines for cats.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap">
 <style>
@@ -29,7 +29,7 @@ button {
   min-height: 44px; border: 0; border-radius: 12px; padding: 0 16px; background: var(--blush);
 }
 button:hover { background: #f7d3bf; }
-button:focus-visible, .choices button:focus-visible { outline: 3px solid var(--marmalade); outline-offset: 2px; }
+button:focus-visible { outline: 3px solid var(--marmalade); outline-offset: 2px; }
 
 header {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px;
@@ -47,7 +47,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .street { background: #35592f; display: grid; place-items: center; overflow: hidden; container-type: size; }
 .map { position: relative; width: min(100cqw, 100cqh / 0.65); }
 canvas { display: block; width: 100%; aspect-ratio: 1 / 0.65; cursor: pointer; }
-#tag {
+#tags span {
   position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap;
   padding: 1px 9px; border-radius: 9px; background: var(--marmalade); font-weight: 900; font-size: 14px;
 }
@@ -66,6 +66,14 @@ h2 { font-size: 18px; font-weight: 900; margin-bottom: 6px; }
 .impressions { margin: 10px 0 0; color: var(--plum-soft); }
 .ties { margin-top: 6px; }
 .ties button { min-height: 0; padding: 1px 8px; border-radius: 8px; }
+.cats { list-style: none; margin: 0 -8px 16px; padding: 0; }
+.cats button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 2px 8px; background: none; text-align: left; font-weight: 500; }
+.cats button:hover { background: var(--blush); }
+.cats svg { flex: none; width: 34px; }
+.cats i { font-style: normal; font-size: 14px; padding: 0 8px; border-radius: 8px; background: var(--marmalade); }
+.cats small { margin-left: auto; font-size: 14px; color: var(--plum-soft); }
+.mine { font-weight: 900; }
+#back { margin-bottom: 14px; }
 h3 { font-size: 16px; font-weight: 900; margin: 16px 0 4px; }
 .log li { display: grid; grid-template-columns: 56px 1fr; padding: 4px 0; }
 .log span { color: var(--plum-soft); font-size: 14px; line-height: 23px; }
@@ -79,11 +87,6 @@ dialog::backdrop { background: rgb(43 29 46 / 0.55); }
 dialog h2 { font-size: 38px; line-height: 1.05; margin-bottom: 12px; }
 dialog p { margin-bottom: 10px; }
 dialog .log { margin: 12px 0 18px; }
-.choices { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
-.choices button { padding: 12px 6px; line-height: 1.25; }
-.choices svg { width: 74px; }
-.choices b { display: block; font-size: 18px; font-weight: 900; }
-.choices small { display: block; font-size: 13px; font-weight: 500; }
 .main { background: var(--marmalade); }
 
 @media (max-width: 820px) {
@@ -92,7 +95,6 @@ dialog .log { margin: 12px 0 18px; }
   .street { container-type: inline-size; }
   .map { width: 100%; }
   .speeds { margin-left: 0; }
-  .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 </style>
 </head>
@@ -112,12 +114,12 @@ dialog .log { margin: 12px 0 18px; }
   <section class="street" aria-label="Map">
     <div class="map">
       <canvas id="map"></canvas>
-      <span id="tag" hidden></span>
+      <div id="tags"></div>
       <p id="paused" hidden>Paused</p>
     </div>
   </section>
   <aside>
-    <section id="cat" aria-label="The cat you are looking at"></section>
+    <section id="cat" aria-label="The cats"></section>
     <section class="news" aria-label="News">
       <h2>On the street</h2>
       <ol id="news"></ol>
@@ -10576,7 +10578,7 @@ dialog .log { margin: 12px 0 18px; }
   var isFemale = (cat) => cat.fem;
   var isKitten = (cat) => cat.age < ADULT;
   var isThin = (cat) => cat.bc < THIN;
-  var isStarving = (cat) => !!cat.starving;
+  var isOutOfEnergy = (cat) => !!cat.starving;
   var howGone = (cat) => cat.dead;
   var coatOf2 = (cat) => cat.coat;
   var motherOf = (cat) => cat.mom;
@@ -10620,7 +10622,7 @@ dialog .log { margin: 12px 0 18px; }
       "For years, someone on this street put food out for the neighborhood cats. Yesterday they moved away.",
       "The bowls are empty. 36 cats are still coming to them."
     ],
-    choose: "Choose a cat to keep an eye on. You can follow others later."
+    begin: "Look around"
   };
   var SEASONS = ["Spring", "Summer", "Fall", "Winter"];
   var ACTIVITY = {
@@ -10733,7 +10735,6 @@ dialog .log { margin: 12px 0 18px; }
       text: count === 1 ? "One cat is still here." : `${count} cats are still here.`
     })
   };
-  var lifeSpan = (from, to) => from === to ? `Day ${from}` : `Day ${from} to day ${to}`;
   var cap = (text) => text[0].toUpperCase() + text.slice(1);
   function list(names) {
     if (names.length === 1) return names[0];
@@ -10755,7 +10756,7 @@ dialog .log { margin: 12px 0 18px; }
       const j = Math.floor(random() * (i + 1));
       [names[i], names[j]] = [names[j], names[i]];
     }
-    const lives = /* @__PURE__ */ new Map(), news = [];
+    const lives = /* @__PURE__ */ new Map(), followed = /* @__PURE__ */ new Set(), news = [];
     let named = 0, begun = false;
     function nextName() {
       const round = Math.floor(named / names.length), name = names[named++ % names.length];
@@ -10767,10 +10768,11 @@ dialog .log { margin: 12px 0 18px; }
       const day = today(), latest = news[0];
       if (kind === "left" && latest && latest.kind === "left" && latest.day === day) {
         latest.names.push(life.name);
+        latest.ids.push(life.id);
         latest.text = manyLeft(latest.names);
         return;
       }
-      news.unshift({ day, text, kind, catId: life.id, names: [life.name] });
+      news.unshift({ day, text, kind, ids: [life.id], names: [life.name] });
       if (news.length > 80) news.pop();
     }
     const remember = (life, text) => life.story.push({ day: today(), text });
@@ -10825,6 +10827,7 @@ dialog .log { margin: 12px 0 18px; }
       if (life.story.some((entry) => entry.day === day && entry.text === text)) return;
       remember(life, text);
       if (rule.news) tell(life, `${life.name} ${text[0].toLowerCase()}${text.slice(1)}`);
+      else if (followed.has(life)) tell(life, `${life.name}: ${text[0].toLowerCase()}${text.slice(1)}`);
     }
     function end(life, cause) {
       const left = cause === "Dispersed";
@@ -10860,6 +10863,7 @@ dialog .log { margin: 12px 0 18px; }
     begun = true;
     return {
       news,
+      followed,
       look: look2,
       nameOf,
       lifeOf: (id) => lives.get(id),
@@ -13265,7 +13269,6 @@ dialog .log { margin: 12px 0 18px; }
   var map2 = $2("map");
   var card = $2("card");
   var stories;
-  var followed;
   var viewed;
   var running = false;
   var speed = 1;
@@ -13274,7 +13277,7 @@ dialog .log { margin: 12px 0 18px; }
   var lastFrame = 0;
   var frames = 0;
   var escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  var logHtml = (entries) => `<ol class="log">${entries.map(({ day, text }) => `<li><span>Day ${day}</span>${escapeHtml(text)}</li>`).join("")}</ol>`;
+  var logHtml = (entries) => `<ol class="log">${entries.map(({ day, text, ids }) => `<li${ids && ids.some((id) => stories.followed.has(stories.lifeOf(id))) ? ' class="mine"' : ""}><span>Day ${day}</span>${escapeHtml(text)}</li>`).join("")}</ol>`;
   var looksOf = (life) => {
     const kind = isKitten(life.cat) ? "kitten" : isFemale(life.cat) ? "female" : "male";
     return `${cap(coatOf2(life.cat).name)}, ${kind}`;
@@ -13303,7 +13306,6 @@ dialog .log { margin: 12px 0 18px; }
       runStep();
       stories.look();
       stepsOwed--;
-      if (followed && followed.to) return showLifeStory(followed);
       if (!livingCats().length) return finish(CLOSING.empty);
       if (today() > YEAR_DAYS) return finish(CLOSING.year(livingCats().length));
       if (performance.now() - started > STEP_BUDGET_MS) break;
@@ -13317,19 +13319,22 @@ dialog .log { margin: 12px 0 18px; }
     lastFrame = now;
     if (running) advance(elapsed);
     draw();
-    placeTag();
+    placeTags();
     if (++frames % 8 === 0) {
       seasonRepaint();
       showPanels();
     }
   }
-  function placeTag() {
-    const tag = $2("tag"), visible = followed && !followed.to && !followed.cat.held;
-    tag.hidden = !visible;
-    if (!visible) return;
-    const { x, y } = positionOf(followed.cat), scale2 = map2.clientWidth / mapWidth();
-    tag.textContent = followed.name;
-    tag.style.transform = `translate(${x * scale2}px, ${y * scale2 - 16}px) translate(-50%, -100%)`;
+  function placeTags() {
+    const scale2 = map2.clientWidth / mapWidth(), shown = [...stories.followed].filter((life) => !life.to && !life.cat.held), tags = $2("tags");
+    while (tags.children.length > shown.length) tags.lastChild.remove();
+    while (tags.children.length < shown.length) tags.append(document.createElement("span"));
+    shown.forEach((life, i) => {
+      const { x, y } = positionOf(life.cat), tag = tags.children[i];
+      if (tag.textContent !== life.name) tag.textContent = life.name;
+      const half = tag.offsetWidth / 2, left = Math.max(half, Math.min(map2.clientWidth - half, x * scale2));
+      tag.style.transform = `translate(${left}px, ${y * scale2 - 16}px) translate(-50%, -100%)`;
+    });
   }
   map2.addEventListener("click", (event) => {
     const scale2 = mapWidth() / map2.clientWidth, box = map2.getBoundingClientRect(), x = (event.clientX - box.left) * scale2, y = (event.clientY - box.top) * scale2;
@@ -13345,24 +13350,31 @@ dialog .log { margin: 12px 0 18px; }
     outlineOnMap(life && !life.to ? life.cat : null);
     showPanels();
   }
-  function follow(life) {
-    followed = life;
-    view2(life);
-  }
   var shownCat = "";
   var shownNews = "";
+  var shownLife = null;
   function put(element, html, before) {
     if (html !== before) element.innerHTML = html;
     return html;
   }
   var tie = (label, life) => life ? `<p class="ties">${label} <button type="button" data-cat="${Number(life.id)}">${escapeHtml(life.name)}</button></p>` : "";
+  var conditionOf = (cat) => isThin(cat) ? "thin" : isOutOfEnergy(cat) ? "hungry" : "";
+  function listHtml() {
+    const lives = stories.allLives().sort(
+      (a, b) => stories.followed.has(b) - stories.followed.has(a) || a.name.localeCompare(b.name)
+    ), row = (life) => {
+      const note = life.to ? `until day ${life.to}` : conditionOf(life.cat);
+      return `<li><button type="button" data-cat="${Number(life.id)}">${portrait(coatOf2(life.cat))}<b>${escapeHtml(life.name)}</b>${stories.followed.has(life) ? "<i>following</i>" : ""}<small>${note}</small></button></li>`;
+    }, here = lives.filter((life) => !life.to), gone = lives.filter((life) => life.to);
+    return `<h2>The cats</h2><ul class="cats">${here.map(row).join("")}</ul>${gone.length ? `<h2>No longer here</h2><ul class="cats">${gone.map(row).join("")}</ul>` : ""}`;
+  }
   function catHtml(life) {
-    if (!life) return "<p>Click a cat on the map to see who it is.</p>";
+    if (!life) return listHtml();
     const { cat } = life, gone = life.to !== null;
-    let html = `<div class="who">${portrait(coatOf2(cat))}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div>`;
+    let html = `<button id="back" type="button">All cats</button><div class="who">${portrait(coatOf2(cat))}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div>`;
     if (gone) html += `<p class="state">${escapeHtml(life.ending)}</p>`;
     else {
-      const condition = isStarving(cat) ? "starving" : isThin(cat) ? "thin" : "";
+      const condition = conditionOf(cat);
       html += `<p class="state">${ACTIVITY[activityOf(cat)]}${condition ? `. Looks ${condition}` : ""}</p>`;
     }
     const impressions = stories.impressions(life);
@@ -13370,7 +13382,7 @@ dialog .log { margin: 12px 0 18px; }
     if (!gone) {
       const rival = rivalOf(cat), friend2 = friendIds(cat).map(stories.lifeOf).find((other) => other && !other.to);
       html += tie("Often with", friend2) + tie("Has been losing to", rival && stories.lifeOf(rival.id));
-      html += life === followed ? "" : `<button id="follow" type="button">Follow ${escapeHtml(life.name)}</button>`;
+      html += `<button id="follow" type="button" aria-pressed="${stories.followed.has(life)}">${stories.followed.has(life) ? "Stop following" : "Follow"} ${escapeHtml(life.name)}</button>`;
     }
     return html + `<h3>${escapeHtml(life.name)}'s story</h3>` + logHtml([...life.story].reverse());
   }
@@ -13379,6 +13391,8 @@ dialog .log { margin: 12px 0 18px; }
     const day = Math.min(today(), YEAR_DAYS), cats = livingCats(), thin = cats.filter(isThin).length;
     $2("date").textContent = `${SEASONS[Math.min(3, Math.floor((day - 1) / 10))]}, day ${day} of ${YEAR_DAYS}`;
     $2("count").textContent = `${cats.length} ${cats.length === 1 ? "cat" : "cats"}${thin ? `, ${thin} thin` : ""}`;
+    if (viewed !== shownLife) $2("cat").scrollTop = 0;
+    shownLife = viewed;
     shownCat = put($2("cat"), catHtml(viewed), shownCat);
     shownNews = put(
       $2("news"),
@@ -13389,8 +13403,11 @@ dialog .log { margin: 12px 0 18px; }
   $2("cat").addEventListener("click", (event) => {
     const button = event.target.closest("button");
     if (!button) return;
-    if (button.id === "follow") follow(viewed);
-    else view2(stories.lifeOf(Number(button.dataset.cat)));
+    if (button.id === "back") view2(null);
+    else if (button.id === "follow") {
+      if (!stories.followed.delete(viewed)) stories.followed.add(viewed);
+      showPanels();
+    } else view2(stories.lifeOf(Number(button.dataset.cat)));
   });
   function openCard(html, onClose) {
     setRunning(false);
@@ -13404,16 +13421,6 @@ dialog .log { margin: 12px 0 18px; }
     card.showModal();
   }
   card.addEventListener("cancel", (event) => event.preventDefault());
-  function showLifeStory(life) {
-    openCard(
-      `<div class="who">${portrait(coatOf2(life.cat))}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}. ${lifeSpan(life.from, life.to)}</p></div></div>${logHtml(life.story)}<button class="main" type="button" autofocus>Continue</button>`,
-      () => {
-        followed = null;
-        view2(null);
-        if (!livingCats().length) finish(CLOSING.empty);
-      }
-    );
-  }
   function finish({ title, text }) {
     over = true;
     showPanels();
@@ -13422,28 +13429,18 @@ dialog .log { margin: 12px 0 18px; }
       start
     );
   }
-  function introductions() {
-    const chosen = [], coats = /* @__PURE__ */ new Set();
-    for (const life of stories.allLives()) {
-      const color = coatOf2(life.cat).name.split(/,| and /)[0];
-      if (coats.has(color) || chosen.length === 5) continue;
-      coats.add(color);
-      chosen.push(life);
-    }
-    for (const life of stories.allLives()) if (chosen.length < 5 && !chosen.includes(life)) chosen.push(life);
-    return chosen;
-  }
   function start() {
     over = false;
-    followed = viewed = null;
+    viewed = null;
     startColony(SEED);
     stories = createStories(SEED);
     resize();
     setSpeed(1);
     showPanels();
     openCard(
-      `<h2>${OPENING.title}</h2>${OPENING.paragraphs.map((text) => `<p>${text}</p>`).join("")}<p><b>${OPENING.choose}</b></p><div class="choices">${introductions().map((life) => `<button type="button" data-cat="${Number(life.id)}">${portrait(coatOf2(life.cat))}<b>${escapeHtml(life.name)}</b><small>${escapeHtml(looksOf(life))}</small></button>`).join("")}</div>`,
-      (button) => follow(stories.lifeOf(Number(button.dataset.cat)))
+      `<h2>${OPENING.title}</h2>${OPENING.paragraphs.map((text) => `<p>${text}</p>`).join("")}<button class="main" type="button" autofocus>${OPENING.begin}</button>`,
+      () => {
+      }
       // still paused: the player presses Play
     );
   }

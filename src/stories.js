@@ -23,7 +23,8 @@ export function createStories(seed) {
     [names[i], names[j]] = [names[j], names[i]];
   }
   const lives = new Map(), // cat id -> life
-    news = []; // newest first
+    followed = new Set(), // lives whose every big moment is also told as news
+    news = []; // newest first; ids are the cats an entry is about
   let named = 0,
     begun = false; // false while the cats already here are being entered
 
@@ -42,10 +43,11 @@ export function createStories(seed) {
     // cats that leave hungry on the same day share one line
     if (kind === 'left' && latest && latest.kind === 'left' && latest.day === day) {
       latest.names.push(life.name);
+      latest.ids.push(life.id);
       latest.text = say.manyLeft(latest.names);
       return;
     }
-    news.unshift({ day, text, kind, catId: life.id, names: [life.name] });
+    news.unshift({ day, text, kind, ids: [life.id], names: [life.name] });
     if (news.length > 80) news.pop();
   }
   const remember = (life, text) => life.story.push({ day: colony.today(), text });
@@ -100,6 +102,7 @@ export function createStories(seed) {
     if (life.story.some(entry => entry.day === day && entry.text === text)) return; // once a day is enough
     remember(life, text);
     if (rule.news) tell(life, `${life.name} ${text[0].toLowerCase()}${text.slice(1)}`);
+    else if (followed.has(life)) tell(life, `${life.name}: ${text[0].toLowerCase()}${text.slice(1)}`);
   }
 
   function end(life, cause) {
@@ -141,7 +144,7 @@ export function createStories(seed) {
   begun = true;
 
   return {
-    news, look, nameOf,
+    news, followed, look, nameOf,
     lifeOf: id => lives.get(id),
     allLives: () => [...lives.values()],
     // what you have come to think of the cat, from what it has done

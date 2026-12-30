@@ -14,14 +14,14 @@ const FRAME_MS = 1000 / 30,
 
 const $ = id => document.getElementById(id);
 const map = $('map'), card = $('card');
-let stories, followed, viewed, // followed and viewed are lives (stories.js)
+let stories, viewed, // the life (stories.js) shown in the side panel, or null for the list of cats
   running = false, speed = 1, over = false,
   stepsOwed = 0, lastFrame = 0, frames = 0;
 
 // ---------- text helpers ----------
 const escapeHtml = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const logHtml = entries =>
-  `<ol class="log">${entries.map(({ day, text }) => `<li><span>Day ${day}</span>${escapeHtml(text)}</li>`).join('')}</ol>`;
+  `<ol class="log">${entries.map(({ day, text, ids }) => `<li${ids && ids.some(id => stories.followed.has(stories.lifeOf(id))) ? ' class="mine"' : ''}><span>Day ${day}</span>${escapeHtml(text)}</li>`).join('')}</ol>`;
 const looksOf = life => {
   const kind = colony.isKitten(life.cat) ? 'kitten' : colony.isFemale(life.cat) ? 'female' : 'male';
   return `${say.cap(colony.coatOf(life.cat).name)}, ${kind}`;
@@ -53,7 +53,6 @@ function advance(elapsed) {
     colony.runStep();
     stories.look();
     stepsOwed--;
-    if (followed && followed.to) return showLifeStory(followed);
     if (!colony.livingCats().length) return finish(say.CLOSING.empty);
     if (colony.today() > colony.YEAR_DAYS) return finish(say.CLOSING.year(colony.livingCats().length));
     if (performance.now() - started > STEP_BUDGET_MS) break;
@@ -69,7 +68,7 @@ function frame(now) {
   lastFrame = now;
   if (running) advance(elapsed);
   draw();
-  placeTag();
+  placeTags();
   if (++frames % 8 === 0) {
     seasonRepaint();
     showPanels();
@@ -77,16 +76,20 @@ function frame(now) {
 }
 
 // ---------- the map ----------
-// the name of the followed cat, just above it
-function placeTag() {
-  const tag = $('tag'),
-    visible = followed && !followed.to && !followed.cat.held;
-  tag.hidden = !visible;
-  if (!visible) return;
-  const { x, y } = colony.positionOf(followed.cat),
-    scale = map.clientWidth / colony.mapWidth();
-  tag.textContent = followed.name;
-  tag.style.transform = `translate(${x * scale}px, ${y * scale - 16}px) translate(-50%, -100%)`;
+// the names of the cats the player follows, each just above its cat
+function placeTags() {
+  const scale = map.clientWidth / colony.mapWidth(),
+    shown = [...stories.followed].filter(life => !life.to && !life.cat.held),
+    tags = $('tags');
+  while (tags.children.length > shown.length) tags.lastChild.remove();
+  while (tags.children.length < shown.length) tags.append(document.createElement('span'));
+  shown.forEach((life, i) => {
+    const { x, y } = colony.positionOf(life.cat), tag = tags.children[i];
+    if (tag.textContent !== life.name) tag.textContent = life.name;
+    const half = tag.offsetWidth / 2, // kept inside the map at its edges
+      left = Math.max(half, Math.min(map.clientWidth - half, x * scale));
+    tag.style.transform = `translate(${left}px, ${y * scale - 16}px) translate(-50%, -100%)`;
+  });
 }
 map.addEventListener('click', event => {
   const scale = colony.mapWidth() / map.clientWidth,
@@ -106,12 +109,8 @@ function view(life) {
   colony.outlineOnMap(life && !life.to ? life.cat : null);
   showPanels();
 }
-function follow(life) {
-  followed = life;
-  view(life);
-}
 
-let shownCat = '', shownNews = '';
+let shownCat = '', shownNews = '', shownLife = null;
 // replaces a part of the page only when its text has changed, so that
 // scrolling and clicking are not disturbed several times a second
 function put(element, html, before) {
@@ -121,13 +120,29 @@ function put(element, html, before) {
 const tie = (label, life) =>
   life ? `<p class="ties">${label} <button type="button" data-cat="${Number(life.id)}">${escapeHtml(life.name)}</button></p>` : '';
 
+const conditionOf = cat => (colony.isThin(cat) ? 'thin' : colony.isOutOfEnergy(cat) ? 'hungry' : '');
+
+// every cat, those the player follows first, then by name; the ones that are gone below
+function listHtml() {
+  const lives = stories.allLives().sort(
+      (a, b) => stories.followed.has(b) - stories.followed.has(a) || a.name.localeCompare(b.name),
+    ),
+    row = life => {
+      const note = life.to ? `until day ${life.to}` : conditionOf(life.cat);
+      return `<li><button type="button" data-cat="${Number(life.id)}">${portrait(colony.coatOf(life.cat))}<b>${escapeHtml(life.name)}</b>${stories.followed.has(life) ? '<i>following</i>' : ''}<small>${note}</small></button></li>`;
+    },
+    here = lives.filter(life => !life.to), gone = lives.filter(life => life.to);
+  return `<h2>The cats</h2><ul class="cats">${here.map(row).join('')}</ul>${
+    gone.length ? `<h2>No longer here</h2><ul class="cats">${gone.map(row).join('')}</ul>` : ''}`;
+}
+
 function catHtml(life) {
-  if (!life) return '<p>Click a cat on the map to see who it is.</p>';
+  if (!life) return listHtml();
   const { cat } = life, gone = life.to !== null;
-  let html = `<div class="who">${portrait(colony.coatOf(cat))}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div>`;
+  let html = `<button id="back" type="button">All cats</button><div class="who">${portrait(colony.coatOf(cat))}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div>`;
   if (gone) html += `<p class="state">${escapeHtml(life.ending)}</p>`;
   else {
-    const condition = colony.isStarving(cat) ? 'starving' : colony.isThin(cat) ? 'thin' : '';
+    const condition = conditionOf(cat);
     html += `<p class="state">${say.ACTIVITY[colony.activityOf(cat)]}${condition ? `. Looks ${condition}` : ''}</p>`;
   }
   const impressions = stories.impressions(life);
@@ -136,9 +151,7 @@ function catHtml(life) {
     const rival = colony.rivalOf(cat),
       friend = colony.friendIds(cat).map(stories.lifeOf).find(other => other && !other.to);
     html += tie('Often with', friend) + tie('Has been losing to', rival && stories.lifeOf(rival.id));
-    html += life === followed
-      ? ''
-      : `<button id="follow" type="button">Follow ${escapeHtml(life.name)}</button>`;
+    html += `<button id="follow" type="button" aria-pressed="${stories.followed.has(life)}">${stories.followed.has(life) ? 'Stop following' : 'Follow'} ${escapeHtml(life.name)}</button>`;
   }
   return html + `<h3>${escapeHtml(life.name)}'s story</h3>` + logHtml([...life.story].reverse());
 }
@@ -149,6 +162,8 @@ function showPanels() {
     cats = colony.livingCats(), thin = cats.filter(colony.isThin).length;
   $('date').textContent = `${say.SEASONS[Math.min(3, Math.floor((day - 1) / 10))]}, day ${day} of ${colony.YEAR_DAYS}`;
   $('count').textContent = `${cats.length} ${cats.length === 1 ? 'cat' : 'cats'}${thin ? `, ${thin} thin` : ''}`;
+  if (viewed !== shownLife) $('cat').scrollTop = 0;
+  shownLife = viewed;
   shownCat = put($('cat'), catHtml(viewed), shownCat);
   shownNews = put(
     $('news'),
@@ -159,8 +174,11 @@ function showPanels() {
 $('cat').addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
-  if (button.id === 'follow') follow(viewed);
-  else view(stories.lifeOf(Number(button.dataset.cat)));
+  if (button.id === 'back') view(null);
+  else if (button.id === 'follow') {
+    if (!stories.followed.delete(viewed)) stories.followed.add(viewed);
+    showPanels();
+  } else view(stories.lifeOf(Number(button.dataset.cat)));
 });
 
 // ---------- cards over the map ----------
@@ -177,17 +195,6 @@ function openCard(html, onClose) {
 }
 card.addEventListener('cancel', event => event.preventDefault()); // a choice is needed
 
-function showLifeStory(life) {
-  openCard(
-    `<div class="who">${portrait(colony.coatOf(life.cat))}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}. ${say.lifeSpan(life.from, life.to)}</p></div></div>${logHtml(life.story)}<button class="main" type="button" autofocus>Continue</button>`,
-    () => {
-      followed = null;
-      view(null);
-      if (!colony.livingCats().length) finish(say.CLOSING.empty);
-      // still paused, so there is time to pick another cat
-    },
-  );
-}
 function finish({ title, text }) {
   over = true;
   showPanels();
@@ -197,33 +204,17 @@ function finish({ title, text }) {
   );
 }
 
-// Five cats to choose from: as different in coat as the street allows, so
-// that they are easy to tell apart on the map.
-function introductions() {
-  const chosen = [], coats = new Set();
-  for (const life of stories.allLives()) {
-    const color = colony.coatOf(life.cat).name.split(/,| and /)[0];
-    if (coats.has(color) || chosen.length === 5) continue;
-    coats.add(color);
-    chosen.push(life);
-  }
-  for (const life of stories.allLives()) if (chosen.length < 5 && !chosen.includes(life)) chosen.push(life);
-  return chosen;
-}
-
 function start() {
   over = false;
-  followed = viewed = null;
+  viewed = null;
   colony.startColony(SEED);
   stories = createStories(SEED);
   resize();
   setSpeed(1);
   showPanels();
   openCard(
-    `<h2>${say.OPENING.title}</h2>${say.OPENING.paragraphs.map(text => `<p>${text}</p>`).join('')}<p><b>${say.OPENING.choose}</b></p><div class="choices">${introductions()
-      .map(life => `<button type="button" data-cat="${Number(life.id)}">${portrait(colony.coatOf(life.cat))}<b>${escapeHtml(life.name)}</b><small>${escapeHtml(looksOf(life))}</small></button>`)
-      .join('')}</div>`,
-    button => follow(stories.lifeOf(Number(button.dataset.cat))), // still paused: the player presses Play
+    `<h2>${say.OPENING.title}</h2>${say.OPENING.paragraphs.map(text => `<p>${text}</p>`).join('')}<button class="main" type="button" autofocus>${say.OPENING.begin}</button>`,
+    () => {}, // still paused: the player presses Play
   );
 }
 

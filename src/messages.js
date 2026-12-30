@@ -16,7 +16,7 @@ export const OPENING = {
     'For years, someone on this street put food out for the neighborhood cats. Yesterday they moved away.',
     'The bowls are empty. 36 cats are still coming to them.',
   ],
-  choose: 'Choose a cat to keep an eye on. You can follow others later.',
+  begin: 'Look around',
 };
 
 export const SEASONS = ['Spring', 'Summer', 'Fall', 'Winter'];
@@ -124,9 +124,6 @@ export const CLOSING = {
     text: count === 1 ? 'One cat is still here.' : `${count} cats are still here.`,
   }),
 };
-export const companionGone = who => `The end of ${who.name}'s story here`;
-export const lifeSpan = (from, to) => (from === to ? `Day ${from}` : `Day ${from} to day ${to}`);
-
 export const cap = text => text[0].toUpperCase() + text.slice(1);
 export function list(names) {
   if (names.length === 1) return names[0];

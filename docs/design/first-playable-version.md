@@ -106,15 +106,15 @@ without traps. With every neighbor putting up with half as much, there were 8, 1
 ## 3. How a game goes
 
 1. **Opening, paused.** Three sentences set the scene. Three people are willing to take over.
-   Five named cats are introduced, and you pick one to follow.
+   All 36 cats are listed by name. You are looking after the whole colony; following a cat is optional.
 2. **First days.** Hire fast or hire well? You can fill the bowls yourself meanwhile, but that takes
    your whole day.
 3. **Spring.** Trap before the kittens come, while money and time are both short. Kittens arrive from
    about day 8.
 4. **Summer.** The colony peaks and neighbors start to notice.
 5. **Fall and winter.** Food costs climb. Your caretaker gets sick. Early choices pay off or bite.
-6. **Year's end.** The city reviews you: your confidence, what moved it, what became of the cat you
-   followed, and "Try again" with the same map or a new one.
+6. **Year's end.** The city reviews you: your confidence, what moved it, what became of the
+   cats, and "Try again" with the same map or a new one.
 
 **Always on screen:** confidence, largest of all. Then money, what you are doing and when it ends, how
 the cats are, the angriest neighbor, and the date.
@@ -137,7 +137,7 @@ Every number here is invented, to be tuned by playing.
 | Talk to a neighbor | 1 day | | Finding the real cause. It buys time but fixes nothing |
 | Clean up | 1 day | | Getting to a body before the neighbors do |
 | Run a fundraiser | 3 days | Brings in about $80, half that within 10 days of the last | Doing it when nothing is on fire |
-| Run an adoption drive | 3 days | | Friendly cats go first, maybe the one you follow |
+| Run an adoption drive | 3 days | | Friendly cats go first, maybe one you follow |
 
 **Paying to save time:** a trapper sets your traps for $5 a day on top; a cleanup crew costs $15 a visit; a
 stand-in feeder costs $10 a day. You still choose where the traps go.
@@ -208,7 +208,9 @@ game's job is to keep them and tell them well.
   the food" appear once you have seen the cat do it several times. There are no numbers and no labels like "Bully".
 - **Events remember the past:** "Lost a fight to Gus. That makes 3 losses to Gus."
 - **Your part is in it** (from step 3): "You set the trap that caught her."
-- **When a cat you follow leaves or dies,** the game pauses and shows its whole life on one page.
+- **No cat is chosen for you** (Cho, 2026-12-29). The colony comes first. You can follow any number of cats, or none; their
+  names show on the map and their big moments join the news.
+- **When a cat leaves or dies,** its whole life stays readable in the list of cats no longer here. The game does not pause.
 - **Report what a cat did, not what it felt.** Players supply the feeling.
 
 ## 6. Money
@@ -313,7 +315,7 @@ cats, adoptions, talks and the ultimatum.
 
 | Step | You can | Size |
 |---|---|---|
-| 1. Colony on a page (**built**) | Watch the empty-bowl opening, pause it, change speed, follow a cat and read its story | Small |
+| 1. Colony on a page (**built**) | Watch the empty-bowl opening, pause it, change speed, and read any cat's story | Small |
 | 2. Time, hiring and food | Interview, hire, feed and pay, one task at a time | Medium |
 | 3. Traps, bowls and neighbors | Use placement and timing; see confidence move | Medium |
 | 4. Everything else | Vet, cleanup, fundraisers, adoption, firing, events, the ultimatum, the year-end review | Large |

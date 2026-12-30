@@ -4,7 +4,7 @@ A game about running a neighborhood's cat program. It is built on
 [cat-colony-sim](https://github.com/choyun1/cat-colony-sim), a simulator of a feral cat colony.
 
 **To play:** open `dist/clowder-city.html` in a desktop browser. This is step 1 of 5: you can watch the
-colony after its feeder leaves, change the speed, and follow a cat. You cannot help the cats yet.
+colony after its feeder leaves, change the speed, and read any cat's story. You cannot help the cats yet.
 
 | Folder | What it holds |
 |---|---|
