@@ -43,6 +43,21 @@ Script: `tools/step3-check.mjs`. Results: `results/step3-check-2026-12-30.jsonl`
 So trapping **before the bowls are filled** catches about twice as many cats as trapping in the afternoon, and trapping **by a bowl** about twice as
 many as a random spot. Guessing which bowl is best by where cats live did not help.
 
+**Correction (2026-12-30).** The table above does not come out again with the script that was saved beside it. All 24 runs repeated at commit `7ba0e2f`
+(`results/trap-timing-rerun-2026-12-30.jsonl`) gave:
+
+| Traps                                                           | Cats caught, by street | Share, repeated | Share, above |
+| --------------------------------------------------------------- | ---------------------- | --------------- | ------------ |
+| By a random bowl, 6 am to 6 pm                                  | 8, 9, 8, 12            | 26%             | 33%          |
+| By a random bowl, 6 am to noon                                  | 3, 8, 5, 10            | 18%             | 23%          |
+| By the bowl with most unneutered cats living near, 6 am to noon | 6, 1, 9, 11            | 19%             | 22%          |
+| By a random bowl, 7 pm to 1 am                                  | 6, 5, 4, 9             | 17%             | 18%          |
+| By a random bowl, 1 pm to 7 pm, after feeding                   | 3, 2, 3, 5             | 9%              | 12%          |
+| Anywhere on the street, 6 am to noon                            | 8, 5, 2, 3             | 12%             | 12%          |
+
+Trapping before the bowls are filled still catches about twice as many as in the afternoon (26 cats against 13). A bowl beats a random spot by about 1.5 times (26 against 18), not 2, and on
+4 streets that difference could be chance. The table of what each tool does in a year was checked in 4 of its 20 games, which came out the same.
+
 **What does each tool do in a year?** Difference from doing nothing about traps or neighbors, same streets.
 
 |                                   | Complaints        | Cats taken by animal control | Births          | Cats at year's end |
@@ -173,10 +188,13 @@ storeroom is kept filled, and a fundraiser runs when money is under $600.
 **What differs from the plan**
 
 - **Traps needed a stronger lure.** With real people walking to them, 3-hour traps caught a cat 7% of the time. So the game adds its own chance that a hungry cat
-  within 200 px goes to look. Traps then caught a cat about 3 times in 10. That is far better than life, so that trapping is worth a day's wages. The rate is a guess.
+  within 200 px goes to look. Traps then caught a cat about 3 times in 10
+  (counted again on 2026-12-30: 27 of 86 openings on 4 streets, days 2 to 20). That is far better than life, so that trapping is worth a day's wages. The rate is a guess.
 - **A bowl is not filled while a trap is open beside it.** Otherwise the second person feeds the cats while the first waits for them.
 - **Cats that live or are within 400 px of a bowl's new spot know it at once.** An earlier version, in which every cat had to find it again and leftovers were taken in before trapping, starved 23 cats over the 4 streets instead of 3.
 - **"Trap cats" goes to the top of someone's list** when you add it, since anything below checking on cats would never be reached.
 - **No trap opens without $75 in hand** for each cat it could catch.
+
+The 7% and the 23 cats come from versions that were not saved, so they cannot be checked now (added 2026-12-30).
 
 **Not tested:** a full year played on the page, other hours for trapping, and other browsers than Chromium.

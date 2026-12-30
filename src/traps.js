@@ -1,7 +1,8 @@
 // @ts-check
 // The player's traps: where they are, which are open, and what they caught.
 // Staff open them once a day and wait nearby (program.js).
-// The rules are from docs/design/traps-and-neighbors.md.
+// The rules are from docs/design/traps-and-neighbors.md. Every number is a guess,
+// except the price of surgery.
 import * as colony from './colony.js';
 
 export const TRAPS = {

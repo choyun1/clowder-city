@@ -220,12 +220,15 @@ The script hires the first two applicants on day 1 without an interview, keeps t
 | Food put out | 203 lb | 192 lb | 218 lb | 204 lb | 204 lb |
 | Of that, stolen | 32 lb | 12 lb | 27 lb | 29 lb | 25 lb |
 
-- **Two people leave you about $1,065 short**, or about 2 fundraisers. The more reliable they are, the more they cost.
+- **Two people leave you about $1,065 short**, or about 2 fundraisers. With traps, bowl moves and talks (step 3) it is about $1,200, from
+  `results/step3-play-2026-12-30.jsonl`. The more reliable they are, the more they cost.
 - **Raiders take about 12% of the food,** up from 7%.
 - **An evening guard pays off a little.** With the second person working 2 pm to 10 pm and guarding first, raiders took 14 lb instead of 25, at no extra wage. That is about $55
   of food a year. Money at the end was about the same (−$967 ± 875). Guarding after 10 pm costs 20% more, and more than it saves.
 - **Wages are still the big cost,** about $10,300 against $1,075 for food.
 - **Doing nothing** gets you dismissed on day 14 (2 streets).
+  Since step 3 (2026-12-30) it takes until day 17, 21, 19 and 19 on the 4 streets, probably because a season with no complaints now adds 4 confidence on day 14
+  (`results/loans-with-neighbors-2026-12-30.jsonl`).
 - **Someone jumps their order** for a closer or nicer job in about 2% of the jobs they take, because most jobs are far away.
 
 Every number is a guess until played, apart from those with a source.
