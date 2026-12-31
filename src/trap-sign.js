@@ -32,8 +32,9 @@ function cage(id, kind) {
     Array.from({ length: 5 }, (_, i) => `M${((i + 1) / 3 - 1) * half} -${tall}v${2 * tall}`).join(
       '',
     );
+  // a little larger and with fewer bars, so that the cat can be seen
   if (kind === 'caught')
-    return `<g data-rattle="${id}"><rect x="-24" y="-13" width="48" height="26" rx="3" fill="#28303433" stroke="#fff" stroke-width="3"/><path d="${bars(24, 13)}" stroke="#fff" stroke-width="1.6"/></g>`;
+    return `<g data-rattle="${id}"><rect x="-18" y="-11" width="36" height="22" rx="3" fill="none" stroke="#fff" stroke-width="3"/><path d="M-9-11v22M0-11v22M9-11v22" stroke="#fff" stroke-width="1.2"/></g>`;
   if (kind === 'open')
     return '<path d="M-14-9H14V9H-14M-14-9l-9-11" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
   return `<rect x="-14" y="-9" width="28" height="18" rx="3" fill="#283034aa" stroke="#d5dde2" stroke-width="3"/><path d="${bars(14, 9)}" stroke="#d5dde2" stroke-width="1.4"/>`;

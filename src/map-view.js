@@ -9,7 +9,7 @@ const CLOSEST = 3, // times the size at which the map just fills the window
   SETTLED_MS = 180,
   ABOVE_BUTTONS = 60, // px between the bottom of the map and of the window at the start
   BELOW_PANELS = 130, // px between the top of the window and what must be seen at the start
-  DRAG = 5, // px; a shorter move is a click
+  DRAG = 8, // px; a shorter move is a click, since a hand moves a little while it clicks
   SHAPE = 0.65, // height of the map for a width of 1
   // how far the map can be dragged past each edge, so that nothing stays under the panels
   SLACK = { left: 290, top: 110, right: 400, bottom: 100 };

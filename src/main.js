@@ -13,7 +13,7 @@ import { rattle } from './rattle.js';
 import { trapSign, alertHtml, ALERT, hasHint, hintClear } from './trap-sign.js';
 import { HOMES } from './homes.js';
 import { wearOf } from './scars.js';
-import { faceOf, drawFromAbove, throughLayers } from './people-looks.js';
+import { faceOf, drawFromAbove, throughLayers, PLAYER_LOOK } from './people-looks.js';
 import { bowlSign, isOnSign } from './bowl-sign.js';
 import { createMapView } from './map-view.js';
 import { draw } from '../vendor/cat-colony-sim/src/ui/draw.js';
@@ -38,7 +38,8 @@ const seedIn = text => {
 const FRAME_MS = 1000 / 60, // the most pictures a second; a car at 1x still moves 7 px in each
   STEP_BUDGET_MS = 26, // time a frame may spend running the colony before it draws
   CLICK_RANGE = 26, // px on the map
-  SMALL_RANGE = 14, // the same for mice and other small animals, so that they do not get in the way
+  SAME_SPOT = 10, // px on the screen; clicks closer together than this go through a pile
+  SMALL_RANGE = 14, // the same for rats, birds, and other small animals, so that they do not get in the way
   NEWS_SHOWN = 4, // lines in the corner; the window has all of them
   NEW_MS = 8000, // how long a line of news stands out
   ARRIVED_MS = 3000,
@@ -165,11 +166,15 @@ function tellNews() {
     setTimeout(() => note.remove(), ARRIVED_MS);
   }
 }
-let newsLines = []; // those in the corner now
+let newsLines = [], // those in the corner now
+  lastDismissed = null; // the newest line when the player last cleared the corner
 const newsSeen = new Map(); // when each line first appeared
 function showNews() {
   const now = performance.now(),
-    lines = stories.news.slice(0, NEWS_SHOWN).reverse();
+    // the list keeps only its newest lines, so all of them can be newer than the one dismissed
+    cleared = stories.news.indexOf(lastDismissed),
+    fresh = cleared < 0 ? stories.news : stories.news.slice(0, cleared),
+    lines = fresh.slice(0, NEWS_SHOWN);
   newsLines = lines;
   for (const line of lines) if (!newsSeen.has(line)) newsSeen.set(line, now);
   shownNews = put(
@@ -180,11 +185,17 @@ function showNews() {
         return `<li${now - newsSeen.get(line) < NEW_MS ? ' class="new"' : ''}><button type="button" data-line="${i}"><span>Day ${day}</span>${escapeHtml(text)}</button></li>`;
       })
       .join('') +
-      (stories.news.length > NEWS_SHOWN
-        ? '<li><button type="button" data-window="news"><span></span>All news</button></li>'
+      (stories.news.length
+        ? `<li class="about"><button type="button" data-window="news">All news</button>${lines.length ? '<button type="button" data-dismiss="all">Dismiss all</button>' : ''}</li>`
         : ''),
     shownNews,
   );
+}
+// Clears the corner. Everything stays under "All news".
+function dismissNews() {
+  lastDismissed = stories.news[0] ?? null;
+  $('notes').replaceChildren();
+  showNews();
 }
 
 function openNews({ place, about, ids }) {
@@ -218,8 +229,9 @@ function frame(now) {
   colony.drawBetween(
     Math.min(1, stepsOwed),
     () => {
-      draw();
-      drawStaff();
+      colony.withoutPeople(draw);
+      drawPeople();
+      showPointed();
       placeTags(); // the name moves with its cat
       showMarks(); // and the ring with its animal
     },
@@ -247,23 +259,29 @@ Object.assign(catView, {
     const life = stories.lifeOf(cat.id);
     return life ? stateOf(life).wear : null;
   },
+  // Against people, whose size is in people-looks.js. Guesses until played.
+  animalSize: 0.5,
+  bowlSize: 0.4,
+  mouseSize: 0.35, // many and small, so they read as a crowd
   collars: false, // they would give away what the player has to find out by watching
   wounds: false, // only a check on the cat finds those
   // Until they are grown: a change at weaning would tell the player that the mother
   // can be trapped again.
   blueEyesUntil: () => colony.GROWN_AGE,
 });
-// Staff look like their portraits too. The game draws them over the simulator's
-// own figures, which are the same for everybody, on the canvas as the simulator
-// leaves it: in map px.
-function drawStaff() {
+// Staff look like their portraits too, so the game draws people itself, on the
+// canvas as the simulator leaves it: in map px.
+function drawPeople() {
   const layers = colony.layersOverMap(),
-    pen = map.getContext('2d');
+    pen = map.getContext('2d'),
+    placeOf = person => ({ ...colony.positionOf(person), facing: colony.facingOf(person) }),
+    player = colony.playerOut();
+  if (player) drawFromAbove(pen, { ...placeOf(player), name: 'You' }, PLAYER_LOOK, layers, false);
   for (const employee of program.staff)
     if (colony.isOut(employee.person))
       drawFromAbove(
         pen,
-        { ...colony.positionOf(employee.person), facing: colony.facingOf(employee.person) },
+        { ...placeOf(employee.person), name: employee.name },
         employee.look,
         layers,
         employee === chosen && open.name === 'staff',
@@ -276,18 +294,18 @@ function drawToy(pen, person, cat, layers) {
   const from = colony.positionOf(person),
     to = colony.positionOf(cat),
     swing = frames * 0.25,
-    x = to.x + Math.cos(swing) * 9,
-    y = to.y - 6 + Math.sin(swing * 1.7) * 5;
+    x = to.x + Math.cos(swing) * 6,
+    y = to.y - 4 + Math.sin(swing * 1.7) * 3;
   pen.save();
   pen.strokeStyle = throughLayers('#f4ead2', layers);
-  pen.lineWidth = 1.5;
+  pen.lineWidth = 1;
   pen.beginPath();
   pen.moveTo(from.x, from.y);
-  pen.quadraticCurveTo((from.x + x) / 2, Math.min(from.y, y) - 14, x, y);
+  pen.quadraticCurveTo((from.x + x) / 2, Math.min(from.y, y) - 9, x, y);
   pen.stroke();
   pen.fillStyle = throughLayers('#e8503f', layers);
   pen.beginPath();
-  pen.ellipse(x, y, 5, 2.4, swing, 0, 7);
+  pen.ellipse(x, y, 3, 1.5, swing, 0, 7);
   pen.fill();
   pen.restore();
 }
@@ -393,7 +411,7 @@ function showMarks() {
         );
   if (bowlMove) {
     const { bowl, spot } = bowlMove;
-    html += `<line x1="${bowl.x}" y1="${bowl.y}" x2="${spot[0]}" y2="${spot[1]}" ${line}/>${circle(...spot, 16, `fill="#3d7cc9" fill-opacity="0.6" ${line}`)}`;
+    html += `<line x1="${bowl.x}" y1="${bowl.y}" x2="${spot[0]}" y2="${spot[1]}" ${line}/>${circle(...spot, 9, `fill="#3d7cc9" fill-opacity="0.6" ${line}`)}`;
   }
   const taken = []; // where there are words already
   for (const trap of program.traps.places) html += trapHtml(trap, taken);
@@ -403,7 +421,16 @@ function showMarks() {
   const body = open.name === 'animal' && !placing && bodyShown();
   if (body) {
     const { x, y } = colony.spotOf(body);
-    html += circle(x.toFixed(1), y.toFixed(1), 24, 'fill="none" stroke="#fff" stroke-width="3"');
+    html += circle(x.toFixed(1), y.toFixed(1), 17, 'fill="none" stroke="#fff" stroke-width="3"');
+  }
+  if (pointedAt) {
+    const { x, y } = colony.positionOf(pointedAt);
+    html += circle(
+      x.toFixed(1),
+      y.toFixed(1),
+      15,
+      'fill="none" stroke="#f0843a" stroke-width="2.5"',
+    );
   }
   if (html !== shownMarks) {
     $('marks').setAttribute('viewBox', `0 0 ${width} ${colony.mapHeight()}`);
@@ -443,6 +470,63 @@ function putDown(x, y) {
   place(null);
   showPanels();
 }
+// Cats pile up at the bowls. A ring and a name show whom a click will pick, and
+// clicking again on the same spot goes through everyone within reach.
+const pickedHere = new Set(); // since the pointer came to this spot
+let spotPicked = null, // where that is, in px of the window
+  pointer = null; // where the mouse is over the map, or null
+const isOffice = (x, y) => {
+  const office = colony.officeAt();
+  return Math.abs(x - office.x) < 72 && Math.abs(y - office.y) < 46;
+};
+/** @returns {{ picked: object | null, count: number }} whom a click here picks, out of how many */
+function whoIsAt({ clientX, clientY }) {
+  if (!spotPicked || Math.hypot(clientX - spotPicked[0], clientY - spotPicked[1]) > SAME_SPOT) {
+    spotPicked = [clientX, clientY];
+    pickedHere.clear();
+  }
+  const [x, y] = spotUnder({ clientX, clientY }),
+    near = [],
+    consider = (body, name, open, employee = false) => {
+      const at = colony.positionOf(body),
+        away = Math.hypot(at.x - x, at.y - y);
+      if (away < CLICK_RANGE) near.push({ body, name, open, employee, away });
+    };
+  for (const employee of program.staff)
+    if (colony.isOut(employee.person))
+      consider(employee.person, employee.name, () => showEmployee(employee), true);
+  // at the office only people can be picked, since they come and go at its door
+  if (!isOffice(x, y)) {
+    for (const cat of colony.livingCats())
+      if (!cat.held) consider(cat, stories.nameOf(cat.id), () => viewCat(stories.lifeOf(cat.id)));
+    for (const animal of colony.regularsAbout())
+      consider(
+        animal.body,
+        animals.regularOf(animal.body)?.name ?? say.ANIMALS[animal.kind].name,
+        () => viewAnimal(animal),
+      );
+  }
+  near.sort((a, b) => a.away - b.away);
+  if (near.every(({ body }) => pickedHere.has(body))) pickedHere.clear();
+  return { picked: near.find(({ body }) => !pickedHere.has(body)) ?? null, count: near.length };
+}
+let pointedAt = null; // whom a click would pick now
+function showPointed() {
+  const { picked, count } =
+      pointer && !placing && !view.wasDragged() ? whoIsAt(pointer) : { picked: null, count: 0 },
+    tag = $('pointed');
+  pointedAt = picked?.body ?? null;
+  tag.hidden = !picked;
+  if (!picked) return;
+  setText(tag, count > 1 ? `${picked.name} +${count - 1}` : picked.name);
+  const { x, y } = colony.positionOf(picked.body),
+    scale = map.clientWidth / colony.mapWidth();
+  tag.style.transform = `translate(${x * scale}px, ${(y + 24) * scale}px) translate(-50%, 0)`;
+}
+map.addEventListener('pointermove', event => {
+  pointer = event.pointerType === 'mouse' ? event : null;
+});
+map.addEventListener('pointerleave', () => (pointer = null));
 // where on the map the pointer is, in map px
 function spotUnder(event) {
   const box = map.getBoundingClientRect(),
@@ -459,31 +543,24 @@ map.addEventListener('click', event => {
   const [x, y] = spotUnder(event);
   if (view.wasDragged()) return;
   if (placing) return over || putDown(x, y);
-  let nearest = null,
-    distance = CLICK_RANGE;
-  const consider = (thing, body) => {
-    const at = colony.positionOf(body),
-      away = Math.hypot(at.x - x, at.y - y);
-    if (away < distance) [nearest, distance] = [thing, away];
-  };
-  // people first, since they come and go at the office door
-  for (const employee of program.staff)
-    if (colony.isOut(employee.person)) consider(employee, employee.person);
-  const employee = nearest;
-  for (const cat of colony.livingCats()) if (!cat.held) consider(cat, cat);
-  for (const animal of colony.regularsAbout()) consider(animal, animal.body);
-  if (employee && nearest === employee) return showEmployee(employee);
-  const office = colony.officeAt();
-  if (Math.abs(x - office.x) < 72 && Math.abs(y - office.y) < 46) return openWindow('staff');
-  if (nearest?.body) return viewAnimal(nearest);
-  if (nearest) return viewCat(stories.lifeOf(nearest.id));
+  const { picked } = whoIsAt(event);
+  if (picked) {
+    pickedHere.add(picked.body);
+    return picked.open();
+  }
+  if (isOffice(x, y)) return openWindow('staff');
   const near = ([atX, atY]) => Math.hypot(atX - x, atY - y) < CLICK_RANGE;
   if (program.traps.places.some(({ spot }) => spot && near(spot)))
     return openWindow('traps', 'Traps');
   if (bowlAt(x, y, CLICK_RANGE)) return openWindow('traps', 'Bowls');
-  distance = SMALL_RANGE;
-  for (const animal of colony.othersAbout()) consider(animal, colony.spotOf(animal.body));
-  if (nearest) return viewAnimal(nearest);
+  let small = null,
+    distance = SMALL_RANGE;
+  for (const animal of colony.othersAbout()) {
+    const at = colony.spotOf(animal.body),
+      away = Math.hypot(at.x - x, at.y - y);
+    if (away < distance) [small, distance] = [animal, away];
+  }
+  if (small) return viewAnimal(small);
   // a neighbor stands at the front door, with the house behind them
   const resident = program.neighbors.residents.find(
     ({ neighbor }) => Math.abs(neighbor.x - x) < 45 && y > neighbor.y - 75 && y < neighbor.y + 15,
@@ -579,13 +656,22 @@ function animalsHtml() {
   return `<h2>Other animals</h2><ul class="cats">${rows.join('')}</ul>`;
 }
 
+let pressed = null; // what the mouse button went down on, until its click arrives
+addEventListener('pointerdown', ({ target }) => (pressed = target), true);
+addEventListener('click', () => (pressed = null), true);
+for (const end of ['pointerup', 'pointercancel'])
+  // when no click follows
+  addEventListener(end, () => setTimeout(() => (pressed = null)), true);
 let shownContent = '',
   shownNews = '',
   shownStaff = '';
 // Changes the page only when there is something new, so that reading,
 // scrolling, and clicking are not disturbed several times a second
 function put(element, html, before) {
-  if (html === before) return html;
+  // every portrait of a cat gets a new number each time it is made, which is no change
+  const now = html.replace(/cat-head-\d+/g, 'cat-head');
+  // a button replaced between press and release would never get its click
+  if (now === before || pressed?.closest(`#${element.id}`)) return before;
   // the button in use keeps the keyboard's focus
   const used = element.contains(document.activeElement) ? document.activeElement : null,
     same =
@@ -595,7 +681,7 @@ function put(element, html, before) {
         .join('');
   element.innerHTML = html;
   if (same) element.querySelector(same)?.focus({ preventScroll: true });
-  return html;
+  return now;
 }
 const tie = (label, life) =>
   life
@@ -615,12 +701,14 @@ function listHtml() {
       ),
     row = life => {
       const note = life.to ? `until day ${life.to}` : conditionOf(life.cat);
-      return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<b>${escapeHtml(life.name)}</b>${stories.followed === life ? '<i>following</i>' : ''}${!life.to && program.homes.isListed(life.cat) ? '<i>for adoption</i>' : ''}<small>${note}</small></button></li>`;
+      return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b>${stories.followed === life ? '<i>following</i>' : ''}${!life.to && program.homes.isListed(life.cat) ? '<i>for adoption</i>' : ''}<small>${say.sexAndAge(colony.isFemale(life.cat), colony.isKitten(life.cat), colony.yearsOf(life.cat))}${note ? `, <em>${note}</em>` : ''}</small></span></button></li>`;
     },
     here = lives.filter(life => !life.to),
     gone = lives.filter(life => life.to);
   return `<h2>The cats</h2><ul class="cats many">${here.map(row).join('')}</ul>${
-    gone.length ? `<h2>No longer here</h2><ul class="cats">${gone.map(row).join('')}</ul>` : ''
+    gone.length
+      ? `<h2>No longer here</h2><ul class="cats many gone">${gone.map(row).join('')}</ul>`
+      : ''
   }`;
 }
 
@@ -752,6 +840,7 @@ function dropCard(keep) {
       [...$('jobs').children].map(card => card.dataset.card),
     );
   shownContent = ''; // the page may not match what was last written to it
+  pressed = null; // the press ends here, so the list can be rebuilt at once
   showPanels();
 }
 $('content').addEventListener('pointerdown', event => {
@@ -1091,7 +1180,8 @@ $('close').onclick = () => openWindow(null);
 document.addEventListener('click', event => {
   const button = event.target.closest('footer button, header button');
   if (!button || placing) return;
-  const { window: name, line } = button.dataset;
+  const { window: name, line, dismiss } = button.dataset;
+  if (dismiss) return dismissNews();
   if (line) return openNews(newsLines[Number(line)]);
   if (!name) return;
   if (button.parentElement === $('dock')) {
@@ -1273,6 +1363,11 @@ addEventListener('keydown', event => {
   if (card.open) return;
   if (event.code === 'Escape' && held) return dropCard(false);
   if (event.code === 'Escape') placing ? place(null) : openWindow(null);
+  if (event.code === 'KeyC' && !(event.ctrlKey || event.metaKey || event.altKey) && !placing) {
+    const listed = open.name === 'cats' && !viewed; // the list is open: close it
+    viewed = null;
+    openWindow(listed ? null : 'cats', 'Cats');
+  }
   if (event.key === '+' || event.key === '=') view.zoomBy(1.2);
   if (event.key === '-') view.zoomBy(1 / 1.2);
   // Shift + . and Shift + , on most keyboards, as on YouTube
