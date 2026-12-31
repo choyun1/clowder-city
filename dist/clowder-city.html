@@ -13679,15 +13679,18 @@ dialog .log {
   var HOMES = {
     most: 6,
     // cats that can be up for adoption at once
-    visitors: 6,
-    // people who come to an adoption day, each to look at one cat
+    // People who come to an adoption day, each to look at one cat. With 4, a cat that likes
+    // people waits about 47 days on a full list. In 31 American shelters such cats waited
+    // 37 days on average, and those that hide 119 (avsab.org, "Does Behavior Affect How
+    // Long Cats Stay in Shelters?"). It is a guess that fewer people come to see street cats.
+    visitors: 4,
     rest: 14,
     // days from one adoption day to the next, at least
     takes: 0.59,
     // chance that a visitor takes a fully tame cat; the simulator's (ADOPTER_TAKES)
     kitten: 2,
     // how much likelier a visitor is to look at a kitten than at a grown cat
-    confidence: 2,
+    confidence: 1,
     // for each cat that finds a home
     letter: [3, 10]
     // days until its new family writes, at random

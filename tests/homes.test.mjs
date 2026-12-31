@@ -58,8 +58,8 @@ test('tame cats find homes more often than shy ones', () => {
   };
   const friendly = taken(0.75),
     shy = taken(0.2);
-  assert.ok(Math.abs(friendly - 6 * 0.59 * 0.75) < 0.3, `about 2.7, not ${friendly}`);
-  assert.ok(Math.abs(shy - 6 * 0.59 * 0.2) < 0.3, `about 0.7, not ${shy}`);
+  assert.ok(Math.abs(friendly - HOMES.visitors * 0.59 * 0.75) < 0.3, `about 1.8, not ${friendly}`);
+  assert.ok(Math.abs(shy - HOMES.visitors * 0.59 * 0.2) < 0.3, `about 0.5, not ${shy}`);
 });
 
 test('an adoption day takes 2 days, gives confidence, and cannot be held again for 14', () => {

@@ -230,6 +230,27 @@ Built as recommended in sections 4 to 6, with the numbers given there. The scrip
 - **The clinic says when a kitten caught in a trap is friendly,** and you then know how it is with people.
 - **Not tested:** how it feels to play, and whether the letters are good to read.
 
+## Later change (2026-12-31): homes are harder to find
+
+After reading the results above, Cho asked for homes that are harder to find and give less confidence, and how long cats stay in shelters. An adoption day now has **4 visitors instead of 6**, and each home gives **+1 confidence instead of +2**. This replaces those numbers in section 5.
+
+**How long do cats stay in shelters?** Usually about a month, and shy cats much longer. In [a study of 645 grown cats in 31 American shelters](https://avsab.org/does-behavior-affect-how-long-cats-stay-in-shelters/), half were adopted within 25 days. Cats that came up to people waited 37 days on average, and those that hid or kept away 119. (I read a summary of the study, not the paper.) At [a shelter in Sydney](https://pmc.ncbi.nlm.nih.gov/articles/PMC6912321/), half of the cats were gone within 18 to 40 days, depending on their age.
+
+With 4 visitors and a full list, a cat that likes people (tameness 0.75) finds a home on about 30% of adoption days, so it waits about 47 game days on average. With 6 it was about 32. For a cat that keeps away from people (0.2), it is about 180. That a street cat waits longer than one in a shelter is a guess.
+
+The script played the 8 streets again (`results/homes-harder-2026-12-31.jsonl`):
+
+| Which cats the script lists                             | Homes a year | Confidence at the end | Ended at 100, of 8 | Dismissed, of 8 |
+| ------------------------------------------------------- | ------------ | --------------------- | ------------------ | --------------- |
+| No adoption days, and staff still give cats away        | 4.5 ± 0.4    | 81 ± 7                | 1                  | 0               |
+| Friendly ones first, then unknown ones: before          | 6.6 ± 1.0    | 84 ± 12               | 5                  | 1               |
+| The same: now                                           | 5.5 ± 1.2    | 89 ± 5                | 4                  | 0               |
+| The tamest cats, which no player could do: before       | 12.2 ± 0.6   | 100 ± 0               | 8                  | 0               |
+| The same: now                                           | 8.1 ± 0.6    | 92 ± 4                | 4                  | 0               |
+
+- **Perfect knowledge no longer always ends at 100.** It gives +11 ± 6 over no adoption days, where it gave +19 ± 7.
+- **For the plan closer to a player, no clear change shows.** Whether street 1005 is lost moves its average more than the new numbers do.
+
 ## Review (2026-12-31)
 
 A second Claude, which had not seen how this note was written, tried to break it. This is still Claude checking Claude, so it can share blind spots with the author, and it does not replace a review by Cho.
