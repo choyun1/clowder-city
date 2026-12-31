@@ -1356,6 +1356,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       const now = loans.borrow(lender, amount, colony.today());
       money += now;
       ledger.loans += now;
+      if (now) income.push(now);
     },
     /** @param {Loan} loan */
     repay(loan) {

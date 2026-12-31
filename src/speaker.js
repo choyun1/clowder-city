@@ -32,8 +32,11 @@ function remembered() {
   }
 }
 
-/** @param {number} seed for the chance in the background */
-export function createSpeaker(seed) {
+/**
+ * @param {number} seed for the chance in the background
+ * @param {() => void} changed called when the sound starts or stops
+ */
+export function createSpeaker(seed, changed) {
   const settings = remembered();
   let ctx = null, // made at the first click, because a browser allows no sound before that
     main,
@@ -55,9 +58,9 @@ export function createSpeaker(seed) {
   // Muted or in a hidden tab, nothing runs at all.
   function wakeOrSleep() {
     if (!ctx) return;
-    const awake = !settings.muted && !document.hidden;
-    if (awake && ctx.state !== 'running') ctx.resume().catch(() => {});
-    if (!awake && ctx.state === 'running') ctx.suspend().catch(() => {});
+    // asked every time, because an earlier change may still be under way
+    if (settings.muted || document.hidden) ctx.suspend().catch(() => {});
+    else ctx.resume().catch(() => {});
   }
   async function load(name, text) {
     const bytes = Uint8Array.from(atob(text), letter => letter.charCodeAt(0));
@@ -75,6 +78,7 @@ export function createSpeaker(seed) {
       if (ctx) return wakeOrSleep();
       if (!window.AudioContext) return;
       ctx = new AudioContext();
+      ctx.onstatechange = changed;
       [main, effects, back] = [ctx.createGain(), ctx.createGain(), ctx.createGain()];
       main.gain.value = effects.gain.value = back.gain.value = 0;
       effects.connect(main);

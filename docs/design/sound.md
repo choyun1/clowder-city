@@ -1,6 +1,6 @@
 # Sound
 
-Status: written 2026-12-31 with AI help, for [#47](https://github.com/choyun1/clowder-city/issues/47). Cho chose the recommended answer to every question in section 4 the same day, which is a go for building it. Cho listened to three rounds of
+Status: written 2026-12-31 with AI help, for [#47](https://github.com/choyun1/clowder-city/issues/47). Cho chose the recommended answer to every question in section 4 the same day, which is a go for building it. It is built, on top of the new bottom bar (section 7). Cho listened to three rounds of
 [samples](https://claude.ai/artifact/VfUrRP6DVjoYwRgLWc2a5P) that day and decided what section 1 lists. The fourth round, with the wind and the storms, is on the same page.
 
 ## In short
@@ -42,7 +42,7 @@ closes, and coins. News stays silent. A mute button and two volumes control it. 
 | Coins | A grant, a fundraiser, a loan, or the council's emergency money arrives. Not the daily donations | Yes |
 | Meow | You start to follow a cat. Young cats have another voice | Yes |
 | Asking meow | The followed cat goes hungry | No |
-| Purr | Someone on your staff starts to play with the followed cat | No |
+| Purr | You or someone on your staff starts to play with the followed cat | No |
 | Hiss | The followed cat gets into a fight | No |
 | Background | All the time | Yes |
 
@@ -110,10 +110,11 @@ Cho chose the recommended answer to each on 2026-12-31.
 - **`src/colony.js`** gets one new function that reports the sky as the map draws it: rain, snow, or storm.
 - **`src/stories.js`, `src/traps.js`, and `src/program.js`** report the moments in section 2 as they happen. What they report today is not enough: a catch is known only when the trap is checked, up to 3 hours later;
   playing with a cat is reported when it ends; and the news leaves out a second fight on the same day.
-- **`src/main.js`** connects the clicks and the controls, and stops the sound when the tab is hidden.
+- **`src/speaker.js`** plays the sounds in the browser. It keeps the volumes and stops the sound when the tab is hidden.
+- **`src/main.js`** connects the clicks and the controls.
 - **Recordings** go in `src/recordings/`, with a list of the source, author, and license of each. All are CC0 or public domain. The build puts them into the page, which stays one file.
 - **Size.** With the five cat recordings and the rain, the recordings are 259 KB, or 345 KB once they are inside the page. The page grows from 776 KB to about 1.1 MB. Everything else is made in code.
-- **Order.** The controls belong in the new bottom bar, which is being built now. The sound is added after that is merged.
+- **Order.** The controls belong in the new bottom bar (pull request 49), so that has to be merged first.
 
 **Checks.** A test plays the same seed and choices with the sound on and off and compares the two games. Others check that a muted game starts no sounds, that the followed cat keeps to its 30 seconds,
 that a trap is heard in the step the cat walks in, and that every recording is in the list of licenses. `npm run smoke` checks in Chromium that the background starts, the mute button works, and a hidden tab is silent. No test can tell whether it sounds good: that is for Cho, in the game.
@@ -121,6 +122,14 @@ that a trap is heard in the step the cat walks in, and that every recording is i
 ## 6. Left out for now
 
 Sounds for news and for a cat that passes away, footsteps, cars, dogs and other animals, and lightning on the map.
+
+## 7. What came of it (2026-12-31)
+
+- Everything in section 2 is in the game. The two volumes appear above the mute button while the mouse or the keyboard is on it, and a click on the button mutes.
+- The page grew from about 776 KB to about 1.1 MB, as expected.
+- While the sound is muted or the tab is hidden, the browser's sound engine is stopped altogether, so it costs nothing.
+- The first click, on the opening card, starts the sound but is not heard itself.
+- The volumes at the start (60 for the background and 70 for everything else, of 100) are guesses. Cho has heard the sounds only on the samples page, and not yet in the game.
 
 ## Review (2026-12-31)
 
