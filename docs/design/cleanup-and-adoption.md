@@ -15,7 +15,8 @@ without asking. And as the simulator has it, cleaning up could not help: a dead 
   told you about the mess.
 - **Finding homes** becomes yours. You choose which cats are up for adoption, and spend two days on an adoption day. Friendly cats find homes, so what you have learned about each cat finally has a use.
 
-In trials, cleaning up early in the morning raised confidence at the end of the year by about 17 ± 7 points. Finding homes did little for confidence on its own, so its reward has to come from points, and
+In trials, cleaning up from 6 in the morning raised confidence at the end of the year by about 17 ± 7 points. Expect less in play: nobody in that plan talked to neighbors or moved bowls, and the cleaner was an extra
+person who cost nothing, never missed a day, and did not have to walk. Finding homes did little for confidence on its own, so its reward has to come from points, and
 from the cats' stories.
 
 ## Terms
@@ -32,13 +33,13 @@ from the cats' stories.
 `tools/play-check.mjs` played the main plan (`2+tma`): two people work 9 to 5, one traps on days 2 to 20, and the script raises money, moves bowls, and talks to neighbors. The new counts are in
 `tools/bodies-and-homes.mjs`, and the results are in `results/cleanup-adoption-2026-12-31.jsonl`.
 
-| In a year, average of 8 streets                                   |                                                             |
-| ----------------------------------------------------------------- | ----------------------------------------------------------- |
-| Cats that died and left a body                                    | 41                                                          |
-| Of those, in the open                                             | 27 (20 to 32), of which 86% kittens                         |
-| How long one in the open lies there                               | half are gone within 7 hours, a third stay 12 hours or more |
-| Homes staff find by themselves                                    | 4.6 ± 0.2                                                   |
-| Tame grown cats (0.6 or more) at the end of spring, and of winter | 11.0 ± 0.9, and 19.0 ± 2.0                                  |
+| In a year, average of 8 streets                                   |                                                                          |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Cats that died and left a body                                    | 41                                                                       |
+| Of those, in the open                                             | 27 (20 to 32), of which 86% kittens                                      |
+| How long one in the open lies there                               | half are gone within 7 hours, a third stay 12 hours or more              |
+| Homes found without you                                           | 4.6 ± 0.2: staff find 4.4, and the rest are tame kittens caught in traps |
+| Tame grown cats (0.6 or more) at the end of spring, and of winter | 11.0 ± 0.9, and 19.0 ± 2.0                                               |
 
 - **Of all bodies,** foxes, raccoons, and other animals eat about half, staff bury 28%, the city collects 19%, and the rest decay.
 - **Do staff have time?** Only 0.3% of a shift is spent with nothing to do, because there is nearly always another cat to check on. Checks take about half of the shift, walking included. So there is time for
@@ -60,7 +61,8 @@ from the cats' stories.
 
 - **"Never annoy anyone" shows the most that cleaning up bodies could ever do.** Nobody can be that quick.
 - **The two rules** are explained in section 2. In the trials, someone reaches each body within an hour while they are at work.
-- **None of the trials charged for the work.** Nobody walked to the bodies or the yards, and no checks were given up for it.
+- **None of the trials charged for the work.** Nobody walked to the bodies or the yards, no checks were given up for it, and the cleaner never missed a day. Hired staff missed about 1 day in 6.
+- **Cleaning up was not tried in the main plan.** With 1.1 ± 0.4 complaints a year there, it has less to gain.
 - Games that end early have fewer days for complaints. Two of the 8 streets (1001 and 1005) are much harder than the rest and make most of the ±.
 - Eight streets are few, and I compared several trials. Read a difference of less than about 2 standard errors as not shown.
 
@@ -93,7 +95,7 @@ from the cats' stories.
 > A kitten dies at 2 am in a yard. It gets light at about 6. Someone who starts at 9 and goes there first arrives at about 9:30, and the neighbor has had a bit over half of what a death costs today. Someone who
 > starts at 6 prevents nearly all of it. If nobody comes and it lies there until dark, it is about twice as much as today.
 
-So hours and the order of jobs matter, as they do for trapping. I chose the second rule because the first one did not reward cleaning up, so its numbers are a little flattered. The 6 hours are a guess.
+So hours and the order of jobs matter, as they do for trapping. Neighbors decide once a day, at about 1 pm, whether to complain, so what is cleaned up before then may count for more. That was not tested on its own. I chose the second rule because the first one did not reward cleaning up, so its numbers are a little flattered. The 6 hours are a guess.
 
 **C. As in the first design, −3 confidence for each body people see.** With 27 a year in the open that would be about −80, far too much. A smaller number would work, but it would punish the player for the
 same body twice, once through the neighbor and once directly.
@@ -101,7 +103,9 @@ same body twice, once through the neighbor and once directly.
 ## 3. Who cleans up, and what?
 
 **Who: staff, as a fifth job, "Clean up" (recommended).** It works like trapping: off at first, and it goes to the top of the list when you add it, because below "Check on cats" it would not be reached.
-It takes 15 minutes at the spot. _Another option:_ a cleanup crew you pay per visit, as in the first design. It is simpler,
+It takes 15 minutes at the spot. Someone minding an open trap stays with it, for up to 3 hours, and only then goes to clean up. So one person can do both jobs, but two are better.
+
+_Another option:_ a cleanup crew you pay per visit, as in the first design. It is simpler,
 but with staff around it is one more price to compare for the same thing.
 
 **What counts as cleaning up?**
@@ -117,7 +121,8 @@ The San Francisco SPCA suggests the same to people who care for cats: [offer to 
 
 - **It only treats the symptom.** Neutering is still what stops the spraying.
 - **It costs wages, not money up front.** 14 visits of 30 minutes are 7 hours, or $105, plus the walks.
-- **The risk is an easier game** ([#6](https://github.com/choyun1/clowder-city/issues/6)). B gave −1.6 ± 1.2 complaints and +19 ± 8 confidence in the trials, at no cost. C is weaker than B and has not been tried.
+- **The risk is an easier game** ([#6](https://github.com/choyun1/clowder-city/issues/6)). B gave −1.6 ± 1.2 complaints and +19 ± 8 confidence in the trials, at no cost. C has not been tried. To keep it from growing larger than B, staff stop going once
+  that neighbor is under 50% annoyed.
 
 **What you read.** "Amir buried Biscuit by the hedge." The tone stays neutral and gentle, and the cat's story ends with it.
 
@@ -125,7 +130,8 @@ The San Francisco SPCA suggests the same to people who care for cats: [offer to 
 
 - **A. Yes, as now.** Nothing to build, and it costs nothing. But a cat you follow can be gone one morning without anyone asking you.
 - **B. They ask you first.** "Amir knows someone who would take Biscuit." You say yes or no. A small story each time, about 5 times a year, but a question that interrupts.
-- **C. No. Only cats you have listed find homes (recommended).** One way to find homes, and the choice is yours.
+- **C. No. Only cats you have listed find homes (recommended).** One way to find homes, and the choice is yours. This includes tame kittens caught in your traps, which now go to a home at once. They would be neutered and come back like
+  other cats, and the news would say that this one is friendly.
 
 B is the best alternative, and could be added to C later: staff could _suggest_ a cat for the list. C leaves about 5 more cats on the street each year than now if you never hold an adoption day.
 
@@ -139,14 +145,15 @@ B is the best alternative, and could be added to C later: staff could _suggest_ 
 2. **Hold an adoption day.** It takes 2 days of your time. 6 visitors come.
 3. **Each visitor looks at one listed cat,** a kitten twice as often as a grown cat. They take it with a chance of 59% × its tameness. The 59% is the simulator's, from a study of dogs at a shelter.
 4. **A cat that is not neutered** goes to the clinic first, for $75.
-5. **Each home gives +2 confidence.** Within 14 days of the last adoption day, only 3 visitors come.
+5. **Each home gives +2 confidence.** The next adoption day can be held 14 days after the last one at the earliest.
 
 > You list 6 cats that like people, with a tameness of about 0.75. Each visitor takes one with a chance of 44%, so 6 visitors find about 2.7 homes: about +5 confidence for 2 days. A fundraiser would have brought
 > $400 in those 2 days. With 6 cats that keep away from people (about 0.2), it would be 0.7 homes and +1.
 
 - **What you know about a cat matters.** "Likes people" is one of the six things you can learn by watching. List cats you know nothing about, and you may waste two days.
 - **It costs you the cats you know best.** Tame cats are the ones that play with your staff. That is the choice this is meant to give.
-- **The number stays small.** At most about one adoption day every two weeks is worth it, so roughly 4 a year and 8 to 11 homes. That is about half of what the trial above did.
+- **The number stays small.** With 14 days between them, there are at most 4 adoption days a year, so about 11 homes. The reviewer tried it on 3 streets and got 12 on each. The wait has to be fixed: when adoption days could be
+  held every 2 days, 38 to 46 cats found homes, and one street was left with 7.
 - **It gives no money.** A fee would make it a second fundraiser.
 
 **C. Listed cats find homes over time,** with no day and no cost in time. Simplest, but then you would list every tame cat on day 1 and never think about it again.
@@ -174,7 +181,8 @@ year, too rare to plan around, so not in the first version.
 Two pull requests, each of which you can play: first cleaning up, then finding homes. After each, the script plays 8 streets again, and the points are changed if the game became much easier.
 
 - **The simulator's copy stays as it is.** `src/colony.js` can take back the annoyance of a death, give it out over time, and keep staff from burying cats in passing, as the trials did. It can also keep staff from finding homes, by a date the simulator
-  already keeps for each of them. That was read in the code and not tried.
+  already keeps for each of them. That was read in the code and not tried. A setting does the same for trapped kittens.
+- **The list of job scores** in `src/program.js` has four entries and needs a fifth.
 - **Not in this note:** paid trips to the vet, announced events, the ultimatum, and the review at the end of the year. They are the rest of #5 and need a note of their own.
 - **For that note:** staff already take sick cats to the vet by themselves, 9.1 ± 2.1 times a year in the main plan, and it costs nothing.
 
@@ -183,3 +191,17 @@ Two pull requests, each of which you can play: first cleaning up, then finding h
 - **Guesses:** the 6 hours, all times and points, the number of visitors, and the 14 days.
 - **Not tested:** cleaning up as a real job that takes time from others and needs walking, cleaning only the yards from section 3 C, adoption days with visitors and points, and how any of it feels to play.
 - The 59% is from a study of dogs, and was read in the simulator's notes, not in the paper.
+
+## Review (2026-12-31)
+
+A second Claude, which had not seen how this note was written, tried to break it. This is still Claude checking Claude, so it can share blind spots with the author, and it does not replace a review by Cho.
+It found the following, and all of it is corrected above:
+
+1. **Adoption days had no real limit.** The first version only halved the visitors within 14 days. The reviewer held one every 2 days and found homes for 38 to 46 cats a year. There is now a fixed wait. (Its games are not saved.)
+2. **Tame kittens caught in traps also find homes by themselves,** which the note had missed.
+3. **Someone minding a trap would not leave to clean up,** and a fifth job needs a fifth score.
+4. **The opening gave the 17 points without the conditions** they were measured under.
+5. **"Cleaning only some yards is weaker" was not shown.** The claim is gone, and visits now stop when the neighbor has calmed down.
+6. **Neighbors decide at about 1 pm,** which may favor an early shift.
+
+No point is disputed. **Held up:** the averages, errors, and differences in the tables, the example for adoption days, and the three web sources. **Not checked:** the study behind the 59%, and any of the new rules in real play.

@@ -1,7 +1,7 @@
 # First playable version: "The feeder quit"
 
 Status: steps 1 and 2 are built (section 8). After playing step 2, Cho asked for changes to people, interviews, and
-season length: `staff.md` has them, is built, and replaces parts of sections 4 to 6. Step 3 is built; see `traps-and-neighbors.md`, which replaces the parts about traps and neighbors. `workday-and-screen.md` replaces the length of a day and the layout of the page. Steps 4 and 5 are not started.
+season length: `staff.md` has them, is built, and replaces parts of sections 4 to 6. Step 3 is built; see `traps-and-neighbors.md`, which replaces the parts about traps and neighbors. `workday-and-screen.md` replaces the length of a day and the layout of the page. Step 4 is not built; `cleanup-and-adoption.md` proposes its first part. Step 5 is not started.
 Written 2026-12-29 with AI help and revised that evening after discussion with Cho, who has not
 reviewed this version.
 
