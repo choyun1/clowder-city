@@ -16,6 +16,8 @@ import { wearOf } from './scars.js';
 import { faceOf, drawFromAbove, throughLayers, PLAYER_LOOK } from './people-looks.js';
 import { walkOf } from './people-walk.js';
 import { icon } from './icons.js';
+import { createSpeaker } from './speaker.js';
+import { createSoundscape } from './soundscape.js';
 import { bowlSign, isOnSign } from './bowl-sign.js';
 import { createMapView } from './map-view.js';
 import { draw } from '../vendor/cat-colony-sim/src/ui/draw.js';
@@ -56,6 +58,7 @@ let stories,
   animals,
   inspected = null, // what the Animal window shows: { kind, body } or { kind, regular }
   program,
+  soundscape,
   viewed, // the life (stories.js) shown in the Cats window, or null for the list of cats
   chosen = null, // the staff member whose card was opened from the map; ringed there
   placing = null, // { trap }, { bowl: null } or { bowl }: what a click on the map puts down
@@ -126,6 +129,7 @@ function advance(elapsed) {
     const onlookers = program.onlookers();
     stories.look(onlookers);
     animals.look(onlookers, stories.encounters, stories.nameOf);
+    soundscape.listen({ stories, program }, performance.now() / 1000, speed);
     for (const { cat, eye } of program.collectChecked()) stories.checkedOn(cat, eye);
     for (const { cat, eye, name } of program.collectPlayed()) stories.playedWith(cat, eye, name);
     for (const { id, name } of program.collectBuried()) stories.buriedBy(id, name);
@@ -306,6 +310,7 @@ function frame(now) {
     const { x, tilt } = shake(Number(cage.dataset.rattle));
     cage.setAttribute('transform', `translate(${x.toFixed(2)} 0) rotate(${tilt.toFixed(2)})`);
   }
+  if (frames % 6 === 0) speaker.keepUp(soundscape.background(now / 1000, speed, running));
   if (++frames % 16 === 0) {
     seasonRepaint();
     showPanels();
@@ -1239,6 +1244,7 @@ function press(event) {
   }
   if (button.id === 'follow') {
     stories.follow(stories.followed === viewed ? null : viewed);
+    if (stories.followed) soundscape.follow(viewed, performance.now() / 1000);
     return showPanels();
   }
   if (over || !dataset.do) return;
@@ -1426,6 +1432,7 @@ function setUp() {
   colony.startColony(seed);
   stories = createStories(seed);
   program = createProgram(seed, { balanced });
+  soundscape = createSoundscape(seed, speaker.play);
   animals = createAnimals(
     seed,
     program.neighbors.residents.map(({ name }) => name),
@@ -1481,6 +1488,41 @@ document.querySelectorAll('[data-speed]').forEach((button, i) => {
     setRunning(true);
   };
 });
+// ---------- sound ----------
+const speaker = createSpeaker(seed, showSound);
+function showSound() {
+  const { muted, background, effects } = speaker.settings;
+  $('sound').dataset.state = speaker.state;
+  $('mute').innerHTML = icon(muted ? 'muted' : 'sound');
+  $('mute').setAttribute('aria-pressed', String(muted));
+  $('backgroundVolume').value = background;
+  $('effectsVolume').value = effects;
+}
+function toggleMute() {
+  speaker.change({ muted: !speaker.settings.muted });
+  showSound();
+}
+$('mute').onclick = toggleMute;
+$('backgroundVolume').oninput = ({ target }) =>
+  speaker.change({ background: Number(target.value) });
+$('effectsVolume').oninput = ({ target }) => speaker.change({ effects: Number(target.value) });
+$('effectsVolume').onchange = () => speaker.play('click'); // so that the new volume is heard
+// the arrow keys move the slider in use, and not the map as well
+$('sound').addEventListener('keydown', event => {
+  if (event.code.startsWith('Arrow')) event.stopPropagation();
+});
+// the browser allows sound from the first click or key on
+addEventListener('keydown', () => speaker.start(), true);
+addEventListener(
+  'click',
+  ({ target }) => {
+    speaker.start();
+    if (target.closest?.('button')) speaker.play('click');
+  },
+  true,
+);
+showSound();
+
 $('closer').onclick = () => view.zoomBy(1.4);
 $('farther').onclick = () => view.zoomBy(1 / 1.4);
 const PAN = { ArrowLeft: [-60, 0], ArrowRight: [60, 0], ArrowUp: [0, -60], ArrowDown: [0, 60] };
@@ -1496,6 +1538,7 @@ addEventListener('keydown', event => {
     if (event.code === 'KeyX') dismissNews();
     if (event.code === 'KeyC') openCommand('cats');
     if (event.code === 'KeyH') openCommand('news');
+    if (event.code === 'KeyM' && !event.repeat) toggleMute();
   }
   if (event.key === '+' || event.key === '=') view.zoomBy(1.2);
   if (event.key === '-') view.zoomBy(1 / 1.2);
