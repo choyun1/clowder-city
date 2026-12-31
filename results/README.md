@@ -4,6 +4,10 @@ Each line of a file is one game or simulator run. The game changes, so a script 
 table names the commit to use. To repeat a run, check out that commit in a folder of its own (`git worktree add`), and run the script with
 the options in the saved line.
 
+A new file gets a note of its own beside it, with the same name and the ending `.md`. For `example-2027-01-01.jsonl` that is
+`example-2027-01-01.md`. The note names the script, the commit, and whether any runs were repeated, as the table below does.
+Do not add rows to the table: two pull requests that each add one conflict with each other.
+
 "Same" means that the runs named were repeated on 2026-12-30 and gave exactly the saved line, unless it says otherwise. The other
 lines of the file were not repeated.
 
@@ -34,11 +38,11 @@ lines of the file were not repeated.
 | `seeds-play-2026-12-31.jsonl` | `tools/play-check.mjs` | `2d7de0c` | Not repeated |
 | `simulator-update-2026-12-31.jsonl` | `tools/play-check.mjs` | `"simulator":"6741610"`: `7bee87c`. `"bcfc1ec"`: `74ef808` | Not repeated |
 | `cats-at-bowls-2026-12-31.jsonl` | `tools/play-check.mjs` | `"version":"before"`: `7405773`. `"bowls only"`: the commit that added this file. For streets 1001 to 1016, the games before the change are the `"bcfc1ec"` lines of `simulator-update-2026-12-31.jsonl` | Not repeated |
+| `weather-check-2026-12-31.jsonl` | `tools/weather-check.mjs` | any with simulator `a99eacc`; it runs the simulator, not the game | Same: 2 of 16, on 2026-12-31 |
 | `roads-and-buildings-2026-12-31.jsonl` | `tools/play-check.mjs` | `"version":"people"`: the commit that added this file. `"people and cats"`: that commit, with the cats' part put into `vendor/` from the cat-colony-sim branch `claude/project-thread-zeggkg`. The games before the change are the `"bowls only"` lines of `cats-at-bowls-2026-12-31.jsonl`, streets 1001 to 1024, plan `2` | Not repeated |
 | `trap-spot-check-2026-12-31.jsonl` | `tools/trap-spot-check.mjs` | `915caef`, with the script from the next commit | Same: 1 of 112 |
 | `plans-trials-2026-12-31.jsonl` | `tools/play-check.mjs`, plan `2+tmac` | `915caef` with `plans-trials-2026-12-31.patch` applied. Set `TRIAL` to the line's `trial`, `FROM` to its `from` (10 if missing), and `YEARS` to its `years` (1 if missing) | Same: 3 of 102, on 2026-12-31, and 1 more with the final patch |
 | `plans-first-steps-2026-12-31.jsonl` | `tools/play-check.mjs`, plans `2+tmac` and `2+tmacv` | `a937116` | Not repeated |
 | `plans-paid-houses-2026-12-31.jsonl` | `tools/play-check.mjs`, plan `2+tmacv` | The commit that added this file | Not repeated |
-| `plans-researchers-2026-12-31.jsonl` | `tools/play-check.mjs`, plans `2+tmac`, `2+tmacv`, `2+tmacp`, and `2+tmacvp` | `db13909` | Not repeated |
 
 The 14-day runs were probably made with an earlier, unsaved version of the script. That is a guess. Use the repeat instead.

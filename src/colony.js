@@ -346,6 +346,7 @@ const clockShift = () => MIDDAY - (DAY_BEGINS + ((nightStart() - 0.03) / 2) * 24
 export const clockNow = () => DAY_BEGINS + (S.tick / DAY) * 24 + clockShift();
 export const hourNow = () => clockNow() % 24;
 // first and last light today, in hours on the clock
+/** @returns {[number, number]} */
 export function daylight() {
   const half = ((nightStart() + 0.03) / 2) * 24;
   return [MIDDAY - half, MIDDAY + half];
@@ -842,6 +843,13 @@ export function layersOverMap() {
 }
 // whether it is raining or snowing enough to notice
 export const isWet = () => wetNow() > 0.05;
+const STORM = 4; // in the simulator's list of skies
+// The weather as the map draws it, which is snow for all wet weather in winter.
+/** @returns {Sky} */
+export function skyNow() {
+  if (!isWet()) return 'clear';
+  return S.wxs === STORM ? 'storm' : seas() === 3 ? 'snow' : 'rain';
+}
 /** @param {Caretaker} person */
 export const facingOf = person => person.h || 0;
 

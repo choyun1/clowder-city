@@ -15,6 +15,20 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 760 } }),
     errors = [];
+  // counts every sound that starts
+  await page.addInitScript(() => {
+    window.started = 0;
+    const { start } = AudioScheduledSourceNode.prototype,
+      ofBuffer = AudioBufferSourceNode.prototype.start;
+    AudioScheduledSourceNode.prototype.start = function (...when) {
+      window.started++;
+      return start.apply(this, when);
+    };
+    AudioBufferSourceNode.prototype.start = function (...when) {
+      window.started++;
+      return ofBuffer.apply(this, when);
+    };
+  });
   page.on('pageerror', error => errors.push(String(error)));
   await page.route(/fonts\.g/, route => route.abort()); // the page must work offline
   const shoot = async name => shots && page.screenshot({ path: join(shots, `${name}.png`) });
@@ -39,6 +53,39 @@ try {
   await shoot('2-first-choice');
   assert.equal(await text('#confidence'), '50');
   assert.ok(await page.locator('#window').isHidden(), 'nothing covers the map to begin with');
+
+  // the click on the card starts the sound; M, the button, and another tab stop it
+  const sound = state => page.waitForSelector(`#sound[data-state=${state}]`),
+    startedIn = async ms => {
+      const before = await page.evaluate(() => window.started);
+      await page.waitForTimeout(ms);
+      return (await page.evaluate(() => window.started)) - before;
+    },
+    hide = hidden =>
+      page.evaluate(value => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, hidden);
+  await sound('running');
+  assert.ok((await startedIn(3000)) > 0, 'the background plays');
+  await page.keyboard.press('m');
+  await sound('suspended');
+  await page.locator('#showCity').click({ clickCount: 2 }); // opens and closes a window
+  assert.equal(await startedIn(1500), 0, 'nothing plays while muted');
+  await page.locator('#mute').click();
+  await sound('running');
+  await hide(true);
+  await sound('suspended');
+  assert.equal(await startedIn(1000), 0, 'nothing plays in a hidden tab');
+  await hide(false);
+  await sound('running');
+  await page.locator('#backgroundVolume').fill('20');
+  await shoot('2-volumes');
+  const volumes = await page.evaluate(() => JSON.parse(localStorage.getItem('clowder-city-sound')));
+  assert.deepEqual(volumes, { muted: false, background: 20, effects: 70 });
+  await page.mouse.move(640, 300);
+  await page.evaluate(() => document.activeElement.blur());
+
   const inWindow = page.locator('#content'),
     openWindow = async (name, tab) => {
       const button = page.locator(`#dock [data-window=${name}]`);
@@ -194,6 +241,7 @@ try {
   assert.match(await text('.plansSide'), /Speed 100%/);
   await page.locator('[data-do=planner]').first().click();
   assert.match(await text('.plansSide'), /Speed 130%/);
+  await page.locator('[data-do=planner]').first().click(); // back to the cats for now
   assert.equal(await page.locator('#plansButton.helped').count(), 1);
   await shoot('4-plan-under-way');
   await page.locator('#you').click();
@@ -212,8 +260,12 @@ try {
 
   // staff have faces, and a click on them on the map opens their card
   await page.locator('#fastest').click();
-  await page.locator('#staff .chip:not(.off)').waitFor(); // their face lights up at work
-  await page.locator('#pause').click();
+  // their face lights up at work; a workday is short at this speed, so the page itself pauses then
+  await page.waitForFunction(() => {
+    const atWork = document.querySelector('#staff .chip:not(.off)');
+    if (atWork) document.getElementById('pause').click();
+    return Boolean(atWork);
+  });
   // the list says what they are doing
   await page
     .locator('#staff small', { hasNotText: 'Starts at' })
@@ -394,7 +446,10 @@ try {
   assert.notEqual(picks[0], picks[1], 'a second click picks the next one');
   // the news of a finished plan leads to what it made available, here cat houses
   const note = page.locator('.notice', { hasText: 'You can buy cat houses' });
-  if (!(await note.count())) await page.locator('#fastest').click();
+  await openWindow('plans');
+  await page.locator('[data-do=planner]').first().click();
+  await page.keyboard.press('Escape');
+  await page.locator('#fastest').click();
   await note.waitFor({ timeout: 60000 });
   await page.locator('#pause').click();
   await page.waitForTimeout(800); // it has stopped bouncing

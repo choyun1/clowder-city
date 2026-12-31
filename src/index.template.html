@@ -65,6 +65,14 @@
     </div>
   </div>
   <div class="more">
+    <div class="sound" id="sound">
+      <button id="mute" type="button" aria-label="Mute"></button>
+      <div class="volumes">
+        <label>Background<input id="backgroundVolume" type="range" min="0" max="100" step="5"></label>
+        <label>Everything else<input id="effectsVolume" type="range" min="0" max="100" step="5"></label>
+        <p><kbd>M</kbd> mutes</p>
+      </div>
+    </div>
     <button id="closer" type="button" aria-label="Closer" data-tip="Closer (+)">+</button>
     <button id="farther" type="button" aria-label="Farther" data-tip="Farther (−)">−</button>
     <button id="history" type="button" data-window="news" aria-label="Everything that happened" data-tip="Everything that happened (H)"><i data-icon="history"></i></button>

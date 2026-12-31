@@ -223,23 +223,24 @@ The same 8 streets again, with two houses bought (`results/plans-paid-houses-202
 
 **2026-12-31, people work on plans.** Cho asked for researchers: "you could do it, or a staff member, or both, as many as you want but with diminishing returns (see frostpunk for this model of workshops)", and "so plans don't advance on their own". This replaces option A of section 2. Cho also expected that the plans should then take a bit less time.
 
-- **A plan moves only while someone works on it.** "Work on plans" is a job like the others, done at the office. The Plans tray shows you and each of your staff, and a click puts somebody on the plan or takes them off. A click puts the job first on their list.
+- **A plan moves only while someone works on it.** "Work on plans" is a job like the others, done at the office. The Plans tray shows you and each of your staff, and a click puts somebody on the plan or takes them off. A click puts the job on their list after filling the bowls, and before the jobs that never end.
 - **Each person adds less.** One is 100%, two are 130%, three are 150%, and each one after that adds 10%. These are the shares of the first, second, third, and later workshops in Frostpunk, according to a summary of [its wiki](https://frostpunk.fandom.com/wiki/Workshop).
 - **Your own day** counts as one work day of 8 hours, spread over the whole day, and you count as the first person.
-- **Plans are shorter:** 5 work days for a first step and 8 for a second, instead of 8 and 14 days. With 6 work days, one staff member finished a plan about every 9 days.
+- **Plans are shorter:** 5 work days for a first step and 8 for a second, instead of 8 and 14 days. That is a guess, set after trying 6 work days.
 - **Cards say more.** The plan cards, the cat houses tray, and the vet buttons say in a few words what you get. A mark shows cats known to have a wound or cat flu, and news tells you when a cat is back from the vet.
 - Unlocks that make plans faster are for later: [#55](https://github.com/choyun1/clowder-city/issues/55).
 
 The 8 streets once more (`results/plans-researchers-2026-12-31.jsonl`). The differences are from games without plans. The staff member is the last one hired, who also cleans up and feeds.
 
-| Who works on plans       | Days for each plan | Confidence (88 without plans) | Money      | Days with empty bowls (1 without plans) |
-| ------------------------ | ------------------ | ----------------------------- | ---------- | --------------------------------------- |
-| You, on free days        | 12                 | +5 ± 2                        | −$379 ± 183 | 2                                       |
-| One of two staff         | 7                  | −9 ± 6                        | −$447 ± 116 | 6                                       |
-| Both                     | 5                  | −17 ± 6                       | −$500 ± 169 | 6                                       |
+| Who works on plans | Days for each plan | Confidence (88 without plans) | Money       | Days with empty bowls (1 without plans) |
+| ------------------ | ------------------ | ----------------------------- | ----------- | --------------------------------------- |
+| You, on free days  | 12                 | +5 ± 2                        | −$379 ± 183 | 2                                       |
+| One of two staff   | 11                 | +1 ± 5                        | −$604 ± 198 | 3                                       |
+| Both               | 6                  | +7 ± 5                        | −$345 ± 187 | 3                                       |
 
-- **There is now a choice to make.** Faster plans take somebody away from the bowls. With you alone, the four plans were done between days 32 and 51 on 7 streets, and only two of them on the other.
-- **The script is worse at this than a person.** It never hires a third person or takes the researcher off when bowls are empty.
+- **Staff fill the bowls before they work on a plan.** At first a click put plans at the top of their list. Then one of two staff finished a plan every 7 days, but there were 6 days with empty bowls, and confidence ended 9 ± 6 lower than without plans (`results/plans-researchers-first-2026-12-31.jsonl`). You can still drag plans to the top yourself.
+- **The tree now lasts most of the year.** With both on it, all four plans were done between days 21 and 36. With you alone, or one of the staff alone, that took until day 32 to 51, and on two streets they did not all get done.
+- **The script is not a person.** It never hires a third person for the plans.
 - The games without plans end higher here than above (88 against 76), because the game itself has changed since.
 
 ## What this rests on

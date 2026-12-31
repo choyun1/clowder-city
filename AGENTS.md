@@ -45,7 +45,11 @@ publishing are about the simulator and do not apply here.
   `Math.random` in game code.
 - **Cats' traits stay hidden.** The player learns them by watching.
 - **Prices, lengths of time, and scores are guesses until played.** Mark them so.
-- **Edit `src/`, never `dist/`.** Commit the rebuilt page with the change.
+- **Edit `src/`, never `dist/`.** `npm run build` writes `dist/`, and git ignores it. GitHub
+  builds the page itself to check and publish it. If merging `main` reports a conflict in `dist/clowder-city.html`,
+  settle it with `git rm --cached dist/clowder-city.html`.
+- **A new file in `results/` gets its own note** beside it, with the same name and `.md`. Do not add rows to the table in
+  `results/README.md`: pull requests that each add a row conflict.
 
 ## 3. Checks
 
