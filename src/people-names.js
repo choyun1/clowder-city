@@ -3,8 +3,8 @@
 // gender, age, and background (docs/design/names-and-portraits.md). A background
 // is used only to pick a name and a range of looks. The page never says it.
 //
-// Most came from the simulator's list. The rest are from the lists of common names
-// that the design note cites. To add a name, put it in a list below. Each list says from which age to which
+// 341 came from the simulator's list. Many of the rest
+// are from the lists of common names that the design note cites. To add a name, put it in a list below. Each list says from which age to which
 // age it is used. Sorting is a judgment, not data. A name may be in several
 // backgrounds, but it must not be the name of a cat or another animal.
 
