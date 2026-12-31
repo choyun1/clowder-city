@@ -474,7 +474,7 @@ button:focus-visible {
 }
 #content {
   display: flex;
-  max-height: min(276px, 44vh);
+  max-height: min(282px, 44vh);
   overflow: auto;
   padding: 12px 46px 12px 0;
   font-size: 14px;
@@ -1108,11 +1108,6 @@ canvas {
   display: none;
 }
 
-summary {
-  margin: 8px 0;
-  cursor: pointer;
-  font-weight: 700;
-}
 .ledger,
 .changes {
   list-style: none;
@@ -1442,6 +1437,208 @@ dialog .log {
   }
 }
 
+/* ---------- the guide, and the ? that opens it ---------- */
+.help {
+  width: 19px;
+  min-height: 19px;
+  margin-left: 2px;
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  color: var(--plum-soft);
+  font-size: 11.5px;
+  font-weight: 900;
+  line-height: 1;
+  vertical-align: 2px;
+}
+#guide {
+  width: min(760px, calc(100vw - 32px));
+  height: min(560px, calc(100vh - 32px));
+  padding: 0;
+  overflow: hidden;
+}
+#guide[open] {
+  display: grid;
+  grid-template-columns: 208px 1fr;
+}
+#guide nav {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 16px;
+  overflow-y: auto;
+  border-right: 1.5px solid var(--line);
+}
+#guide nav button {
+  min-height: 29px;
+  padding: 0 12px;
+  border: 1.5px solid var(--line);
+  background: none;
+  font-size: 14px;
+  text-align: left;
+}
+#guide nav button:hover {
+  background: var(--blush);
+}
+#guide nav [aria-pressed='true'] {
+  background: var(--marmalade);
+}
+#guide article {
+  padding: 24px;
+  overflow-y: auto;
+}
+#guide h2 {
+  font-size: 28px;
+}
+#guide .main {
+  margin-top: 8px;
+}
+
+/* what an interview showed: the truth is in the colored part of the line */
+.ranges {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  margin-top: 4px;
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+.trait {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 0;
+}
+.trait span:first-child {
+  text-align: right;
+}
+.range {
+  position: relative;
+  min-width: 70px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--blush);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+/* the amount of food you ask for */
+.range.middle::before {
+  content: '';
+  position: absolute;
+  inset: -2px auto -2px calc(50% - 1px);
+  width: 2px;
+  background: var(--plum-soft);
+}
+/* the part the truth is in, and the ? that wanders through it */
+.range u {
+  position: absolute;
+  inset-block: 0;
+  min-width: 14px;
+  border-radius: 7px;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--marmalade) 0 3px,
+    color-mix(in srgb, var(--marmalade) 45%, #fff) 3px 7px
+  );
+  box-shadow: inset 0 0 0 1.5px var(--marmalade);
+}
+.range b {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 7px);
+  width: 14px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--plum);
+  color: #fff;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 900;
+  line-height: 14px;
+  text-align: center;
+}
+.range u b {
+  animation: wander 3s ease-in-out infinite alternate;
+}
+@keyframes wander {
+  from {
+    left: 0;
+  }
+  to {
+    left: calc(100% - 14px);
+  }
+}
+.range u.sure {
+  background: var(--marmalade);
+}
+.range.unknown {
+  background: none;
+  box-shadow: none;
+  outline: 1px dashed var(--plum-soft);
+  outline-offset: -1px;
+}
+.range.unknown b {
+  background: var(--paper);
+  color: var(--plum-soft);
+}
+/* what the stripes mean, or the trait under the mouse; two lines, so that nothing jumps */
+.means {
+  min-height: 2.5em;
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.25;
+}
+/* what is known about a cat, with a ? for each thing still to find out */
+.traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.traits li {
+  padding: 1px 9px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--blush);
+  font-size: 13px;
+  font-weight: 700;
+}
+.traits .unknown {
+  min-width: 32px;
+  border-style: dashed;
+  background: none;
+  color: var(--plum-soft);
+  text-align: center;
+}
+.alarm {
+  color: var(--bad);
+}
+/* what you find on the first day */
+.brief {
+  display: flex;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.brief li {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--blush);
+  text-align: center;
+}
+.brief .icon {
+  width: 40px;
+  height: 40px;
+}
+
 /* for people who have asked their computer for less movement */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -1450,5 +1647,8 @@ dialog .log {
     animation-duration: 1ms !important;
     animation-delay: 0s !important;
     transition: none !important;
+  }
+  .range u b {
+    animation: none;
   }
 }
