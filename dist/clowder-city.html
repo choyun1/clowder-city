@@ -972,6 +972,276 @@ dialog .log {
     display: none;
   }
 }
+
+/* ---------- plans ---------- */
+#plansButton {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-left: 6px;
+}
+/* fills like a clock around the symbol */
+.ring {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: conic-gradient(var(--marmalade) var(--share, 0%), var(--blush) 0);
+}
+#plansButton[aria-pressed='true'] .ring {
+  background: conic-gradient(var(--plum) var(--share, 0%), var(--blush) 0);
+}
+.ring i {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: var(--paper);
+  font-size: 14px;
+  font-style: normal;
+  line-height: 1;
+}
+#plansButton.free .ring {
+  background: var(--marmalade);
+  animation: wiggle 5s infinite;
+}
+#plansButton.helped .ring {
+  animation: pulse 1.2s infinite;
+}
+@keyframes wiggle {
+  0%,
+  86%,
+  100% {
+    transform: none;
+  }
+  88%,
+  94% {
+    transform: rotate(-16deg) scale(1.12);
+  }
+  91%,
+  97% {
+    transform: rotate(16deg) scale(1.12);
+  }
+}
+@keyframes pulse {
+  50% {
+    transform: scale(1.12);
+  }
+}
+@keyframes bounceIn {
+  0% {
+    transform: translateY(40px) scale(0.6);
+    opacity: 0;
+  }
+  45% {
+    transform: translateY(-12px) scale(1.08);
+    opacity: 1;
+  }
+  65% {
+    transform: translateY(5px) scale(0.98);
+  }
+  82% {
+    transform: translateY(-3px);
+  }
+}
+.planNote {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 14px;
+  background: var(--marmalade);
+  box-shadow: 0 2px 10px rgb(43 29 46 / 0.3);
+  pointer-events: auto;
+  animation: bounceIn 0.7s ease-out;
+}
+.planNote i {
+  font-size: 24px;
+  font-style: normal;
+  line-height: 1;
+}
+#notes .planNote button {
+  min-height: 34px;
+  padding: 0 12px;
+}
+#window.wide {
+  left: 50%;
+  right: auto;
+  top: auto;
+  bottom: 74px;
+  width: min(800px, calc(100vw - 24px));
+  transform: translateX(-50%);
+}
+.plansTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 40px;
+  margin-bottom: 8px;
+  padding-right: 42px;
+}
+.plansTop h2 {
+  margin: 0;
+}
+#content .go {
+  width: auto;
+  margin: 0;
+  padding: 6px 14px;
+  background: var(--marmalade);
+}
+#content .go:disabled {
+  opacity: 0.5;
+}
+.branch {
+  display: grid;
+  grid-template-columns: 92px 1fr 16px 1fr 16px 58px;
+  align-items: center;
+  margin-top: 8px;
+}
+.branch h3 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--branch);
+}
+[data-branch='care'] {
+  --branch: #3a8570;
+}
+[data-branch='street'] {
+  --branch: #4a6fb5;
+}
+[data-branch='city'] {
+  --branch: #97497c;
+}
+[data-branch='supporters'] {
+  --branch: #b65a17;
+}
+.branch hr {
+  width: 100%;
+  height: 4px;
+  margin: 0;
+  border: 0;
+  background: #e4d9e2;
+}
+.branch hr.on {
+  background: var(--branch);
+}
+.plan {
+  position: relative;
+  height: 74px;
+  border: 3px solid #e4d9e2;
+  border-radius: 14px;
+  background: var(--paper);
+  overflow: hidden;
+}
+.plan > button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 0 10px;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+}
+.plan > button > i,
+.later i {
+  font-size: 26px;
+  font-style: normal;
+  line-height: 1;
+}
+.plan > button > span {
+  flex: 1;
+}
+.plan b {
+  display: block;
+  font-size: 15px;
+  font-weight: 900;
+}
+.plan small {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+}
+.plan small.short {
+  color: #b3202c;
+}
+.plan em {
+  align-self: flex-start;
+  margin-top: 8px;
+  font-style: normal;
+  font-weight: 900;
+}
+.plan .bar {
+  height: 6px;
+  background: #fff;
+}
+.plan.open {
+  border-color: var(--branch);
+}
+.plan.open:hover {
+  background: var(--blush);
+}
+.plan.picked {
+  box-shadow: 0 0 0 3px rgb(240 132 58 / 0.4);
+}
+.plan.picked small {
+  visibility: hidden;
+}
+#content .plan .go {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  min-height: 28px;
+  padding: 0 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.plan.current {
+  border-color: var(--marmalade);
+  background: var(--blush);
+}
+.plan.done {
+  border-color: var(--branch);
+  background: var(--branch);
+  color: #fff;
+}
+.plan.soon,
+.plan.later {
+  color: var(--plum-soft);
+}
+.plan.soon i,
+.plan.later i {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.plan.later {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 3px;
+  border-style: dashed;
+}
+.cats i.plain {
+  background: none;
+  padding: 0;
+}
+.cats i.dots {
+  letter-spacing: 1px;
+  color: var(--plum-soft);
+}
+@media (prefers-reduced-motion: reduce) {
+  #plansButton .ring,
+  .planNote {
+    animation: none !important;
+  }
+}
 </style>
 </head>
 <body>
@@ -1023,6 +1293,7 @@ dialog .log {
     <section class="panel news" aria-label="News"><ol id="news"></ol></section>
   </div>
   <nav class="panel dock" id="dock" aria-label="Windows">
+    <button type="button" data-window="plans" id="plansButton"><span class="ring" aria-hidden="true"><i id="planSymbol"></i></span>Plans</button>
     <button type="button" data-window="you">Your time</button>
     <button type="button" data-window="staff">Staff</button>
     <button type="button" data-window="food">Food</button>
@@ -12461,6 +12732,61 @@ dialog .log {
     }
     cat.dead = "Adopted";
   }
+  var TRUSTS = 0.65;
+  var OLD_ENOUGH = 0.8;
+  var VET = {
+    treat: { days: 2, trust: 0.12 },
+    // away for days; it trusts whoever took it less by this much
+    neuter: { days: 0.6, trust: 0.15 }
+  };
+  var letsCarry = (cat, person) => (person.mem.get(cat.id)?.tr ?? 0) >= TRUSTS;
+  var isOldEnoughToNeuter = (cat) => cat.age >= ADULT * OLD_ENOUGH;
+  function takeToVet(cat, person, trip) {
+    const memory = person.mem.get(cat.id);
+    if (memory) {
+      memory.tr -= VET[trip].trust;
+      memory.vet = dayNumber();
+    }
+    cat.vacc = true;
+    if (trip === "treat") {
+      cat.uri = 0;
+      cat.wound = 0;
+      cat.abscess = false;
+    } else {
+      cat.neut = true;
+      cat.dom *= 0.5;
+      cat.estrus = 0;
+      cat.preg = 0;
+      cat.suitors = null;
+      S.neutered[cat.t]++;
+    }
+    S.held.push({
+      c: cat,
+      until: S.tick + Math.floor(VET[trip].days * DAY),
+      x: person.x,
+      y: person.y,
+      why: trip === "treat" ? "vet" : "hand"
+    });
+    cat.held = true;
+    stressEvent(cat, "vet");
+  }
+  var HOUSE = { w: 22, h: 16 };
+  var HOUSE_CLEAR = 8;
+  function canPutHouse([x, y]) {
+    const { w, h } = HOUSE, corners = [-1, 1].flatMap((i) => [-1, 1].map((j) => [x + i * w / 2, y + j * h / 2])), [officeX, officeY] = LY[0].house;
+    return canStandAt([x, y]) && corners.every(([cornerX, cornerY]) => canStandAt([cornerX, cornerY])) && (Math.abs(x - officeX) > 72 + w / 2 || Math.abs(y - officeY) > 46 + h / 2) && LY[0].sheds.every(
+      (shed) => Math.abs(shed.x + shed.w / 2 - x) > (shed.w + w) / 2 + HOUSE_CLEAR || Math.abs(shed.y + shed.h / 2 - y) > (shed.h + h) / 2 + HOUSE_CLEAR
+    ) && S.stn.every((bowl) => Math.hypot(bowl.x - x, bowl.y - y) > w / 2 + HOUSE_CLEAR);
+  }
+  function putHouse([x, y]) {
+    const house = { ...HOUSE, x: x - HOUSE.w / 2, y: y - HOUSE.h / 2, k: "cathouse" };
+    LY[0].sheds.push(house);
+    return house;
+  }
+  function removeHouse(house) {
+    LY[0].sheds = LY[0].sheds.filter((shed) => shed !== house);
+  }
+  var catsInHouse = ([x, y]) => S.cats.filter((cat) => Math.abs(cat.x - x) < HOUSE.w / 2 && Math.abs(cat.y - y) < HOUSE.h / 2).length;
   var hasUnweaned = (cat) => kittensInNest(cat) > 0;
   var latestEvents = (cat) => cat.lg || [];
   var friendIds = (cat) => [...cat.fr].filter(([, strength]) => strength > 0.15).sort((a, b) => b[1] - a[1]).map(([id]) => id);
@@ -12546,6 +12872,7 @@ dialog .log {
   };
   var ending = (cause, who) => (ENDINGS[cause] || (() => `${who.name} has passed away.`))(who);
   var buried = (by, whom) => `${by} buried ${whom}.`;
+  var toVet = (by, whom) => `${by} took ${whom} to the vet.`;
   var leftHungry = (who) => `${who.name} left to look for food somewhere else.`;
   var leftChased = (who) => `${who.name} left after being chased off too often.`;
   var leftHome = (who) => `${who.name} left to find a place of ${who.hers} own.`;
@@ -12844,6 +13171,11 @@ dialog .log {
     collectorsCome: (owed, until) => `You are bankrupt. Collectors want ${dollars(owed)} by the end of day ${until}, and take all the money you have.`,
     /** @param {number} amount */
     foodSold: (amount) => `The collectors sold food from the storeroom for ${dollars(amount)}.`,
+    /**
+     * @param {number} houses
+     * @param {number} amount
+     */
+    housesSold: (houses, amount) => `The collectors sold ${houses === 1 ? "a cat house" : `${houses} cat houses`} for ${dollars(amount)}.`,
     collectorsLeave: "The debt is paid and the collectors have left.",
     /** @param {number} amount */
     loanCame: (amount) => `The ${dollars(amount)} you borrowed has arrived.`,
@@ -12879,9 +13211,72 @@ dialog .log {
     inspectorHere: "The inspector is here today, waiting for you to show them round.",
     inspectorIgnored: "The inspector left. Nobody had time for them.",
     inspectorPleased: "The inspector was pleased with what they saw.",
-    inspectorDispleased: "The inspector was not happy with what they saw."
+    inspectorDispleased: "The inspector was not happy with what they saw.",
+    helped: "You finished a day of helping with the plan.",
+    /** @param {PlanId} id */
+    planDone: (id) => `Plan finished: ${PLANS_TEXT.plans[id].name.toLowerCase()}.`
+  };
+  var PLANS_TEXT = {
+    title: "Plans",
+    /** @type {Record<BranchId, string>} */
+    branches: { care: "Care", street: "Street", city: "City", supporters: "Supporters" },
+    /** @type {Record<PlanId, { symbol: string, name: string, does: string }>} */
+    plans: {
+      vet: { symbol: "🩺", name: "Vet partner", does: "Send cats to the vet" },
+      foster: { symbol: "🍼", name: "Foster homes", does: "Kittens grow up safe" },
+      houses: { symbol: "🏠", name: "Cat houses", does: "Place 2 dry beds" },
+      lights: { symbol: "💡", name: "Night lights", does: "Scare off night animals" },
+      permit: { symbol: "📜", name: "Feeding permit", does: "Complaints −3, empty days −4" },
+      returns: { symbol: "🤝", name: "Return deal", does: "Animal control returns cats" },
+      records: { symbol: "📒", name: "Cat records", does: "Learn cats 2× faster" },
+      sponsors: { symbol: "💌", name: "Sponsors", does: "Known cats earn money" }
+    },
+    /** @type {Record<BranchId, { symbol: string, name: string }>} what a second year would bring */
+    later: {
+      care: { symbol: "🙋", name: "Volunteers" },
+      street: { symbol: "🌳", name: "Cat garden" },
+      city: { symbol: "🚸", name: "Slow street" },
+      supporters: { symbol: "☕", name: "Cat cafe" }
+    },
+    year2: "Year 2",
+    soon: "Soon",
+    start: "Start",
+    goOn: "Go on",
+    help: "Help today · 2×",
+    helping: "Helping · 2×",
+    choose: "Pick a plan",
+    /** @param {number} days */
+    left: (days) => `${days} ${days === 1 ? "day" : "days"}`,
+    place: "Place",
+    see: "Show"
+  };
+  var VET2 = {
+    /** @type {Record<VetTrip, string>} */
+    send: { treat: "Treat at the vet", neuter: "Neuter at the vet" },
+    waiting: "Waiting for staff",
+    callOff: "Call off the vet",
+    /** @type {Record<string, string>} */
+    refused: {
+      plan: "needs a vet partner",
+      away: "not here now",
+      young: "too young",
+      neutered: "neutered already",
+      nursing: "has kittens to nurse",
+      trust: "does not trust your staff yet",
+      money: "not enough money"
+    },
+    trusts: "Trusts your staff"
+  };
+  var HOUSES = {
+    title: "Cat houses",
+    place: "Click where the cat house should go. Cats gather there.",
+    ground: "It does not fit there. Pick an open, dry spot.",
+    /** @param {number} cats */
+    inside: (cats) => `${cats === 0 ? "Empty now" : cats === 1 ? "1 cat inside" : `${cats} cats inside`}`,
+    stored: "In the storeroom"
   };
   var PANEL = {
+    helpKeeps: "keeps the work done",
     idle: "You are free",
     /** @type {Record<TaskKind, (name: string) => string>} */
     doing: {
@@ -12892,7 +13287,8 @@ dialog .log {
       inspector: () => "Showing the inspector round",
       trap: () => "Trapping cats",
       adoption: () => "Holding an adoption day",
-      talk: (name) => `Talking with ${name}`
+      talk: (name) => `Talking with ${name}`,
+      help: () => "Helping with the plan"
     },
     notMet: "You have not talked with them yet.",
     noStaff: "Nobody works for you yet.",
@@ -13074,7 +13470,7 @@ dialog .log {
   }
   var jobNow = (doing, catName2) => ({
     feed: "Filling a bowl",
-    watch: `${doing.play ? "Playing with" : "Checking on"} ${catName2}`,
+    watch: `${doing.vet ? "Fetching" : doing.play ? "Playing with" : "Checking on"} ${catName2}${doing.vet ? " for the vet" : ""}`,
     guard: "Guarding a bowl",
     trap: doing.opens ? "Going to open a trap" : "Waiting near the traps",
     clean: doing.yard ? `Cleaning ${doing.yard.name}’s yard` : "Going to bury a cat"
@@ -13579,6 +13975,19 @@ dialog .log {
         const character = characterOf(cat), fitting = LETTERS.filter(({ fits }) => !fits || fits(character)), text = fitting[Math.floor(random() * fitting.length)].text(life);
         remember(life, letterStory(text));
         tell(life, letterNews(life.name, text));
+      },
+      // Someone has left for the vet with a cat.
+      /**
+       * @param {Cat} cat
+       * @param {string} by who took it, or "you"
+       * @param {VetTrip} trip
+       */
+      takenToVet(cat, by, trip) {
+        const life = lives.get(cat.id);
+        if (!life) return;
+        if (trip === "treat") life.wound = null;
+        remember(life, toVet(cap(by), life.her));
+        tell(life, toVet(cap(by), life.name));
       },
       // Someone has buried a cat, which ends its story.
       /**
@@ -15054,6 +15463,94 @@ dialog .log {
     };
   }
 
+  // src/plans.js
+  var BUILT_STEPS = 1;
+  var PLANS = {
+    vet: { days: 8, price: 150 },
+    foster: { days: 14, price: 250 },
+    houses: { days: 8, price: 200 },
+    lights: { days: 14, price: 250 },
+    permit: { days: 8, price: 100 },
+    returns: { days: 14, price: 150 },
+    records: { days: 8, price: 100 },
+    sponsors: { days: 14, price: 100 }
+  };
+  var BRANCHES = [
+    { id: "care", steps: ["vet", "foster"] },
+    { id: "street", steps: ["houses", "lights"] },
+    { id: "city", steps: ["permit", "returns"] },
+    { id: "supporters", steps: ["records", "sponsors"] }
+  ];
+  var EFFECTS = {
+    complaint: -3,
+    // confidence for a complaint with the feeding permit, instead of -5
+    emptyDay: -4,
+    // and for a day of empty bowls, instead of -3
+    recordsLearning: 2,
+    // times as much learned from each check with cat records
+    treat: 60,
+    // dollars for a vet to treat a cat
+    surgery: 45,
+    // dollars for neutering with the vet partner, also after a trap
+    houses: 2
+  };
+  function createPlans() {
+    const worked = /* @__PURE__ */ new Map();
+    const done = /* @__PURE__ */ new Set();
+    let current = null;
+    const length = (id) => PLANS[id].days * STEPS_PER_DAY, stepsDone = (id) => worked.get(id) ?? 0;
+    return {
+      // the plan under way, or null
+      get current() {
+        return current;
+      },
+      has: (id) => done.has(id),
+      isPaid: (id) => worked.has(id),
+      // what is still to pay: nothing for a plan taken up again
+      price: (id) => worked.has(id) ? 0 : PLANS[id].price,
+      // share of it that is done, 0 to 1
+      progress: (id) => done.has(id) ? 1 : stepsDone(id) / length(id),
+      // days left if nobody helps, rounded up
+      daysLeft: (id) => done.has(id) ? 0 : Math.ceil((length(id) - stepsDone(id)) / STEPS_PER_DAY),
+      // whether there is a plan left to choose
+      anyLeft: () => BRANCHES.some(({ steps }) => steps.slice(0, BUILT_STEPS).some((id) => !done.has(id))),
+      // Why a plan cannot be started now, or null if it can.
+      /**
+       * @param {PlanId} id
+       * @param {number} money
+       * @returns {'done' | 'soon' | 'current' | 'money' | null}
+       */
+      refusal(id, money) {
+        if (done.has(id)) return "done";
+        if (id === current) return "current";
+        if (!BRANCHES.some(({ steps }) => steps.indexOf(id) >= 0 && steps.indexOf(id) < BUILT_STEPS))
+          return "soon";
+        return money < this.price(id) ? "money" : null;
+      },
+      // Starts a plan or takes one up again. The one under way waits, and keeps
+      // what was done on it.
+      /** @param {PlanId} id */
+      start(id) {
+        worked.set(id, stepsDone(id));
+        current = id;
+      },
+      // Moves the plan under way ahead. Returns it if that finished it.
+      /**
+       * @param {number} steps
+       * @returns {PlanId | null}
+       */
+      advance(steps) {
+        if (!current) return null;
+        const id = current;
+        worked.set(id, stepsDone(id) + steps);
+        if (stepsDone(id) < length(id)) return null;
+        done.add(id);
+        current = null;
+        return id;
+      }
+    };
+  }
+
   // src/traps.js
   var TRAPS = {
     owned: 3,
@@ -15246,7 +15743,8 @@ dialog .log {
     inspector: 1,
     trap: 1,
     talk: 1,
-    adoption: 2
+    adoption: 2,
+    help: 1
   };
   var JOBS = ["feed", "watch", "guard", "trap", "clean"];
   var LOOK_AT = Math.round(STEPS_PER_DAY * 0.3) + 2;
@@ -15288,6 +15786,10 @@ dialog .log {
     const lastChecked = /* @__PURE__ */ new Map();
     const loans = createLoans(), neighbors2 = createNeighbors(seed2), traps = createTraps(), homes = createHomes();
     const homeRandom = randomFrom(seed2 * 37 + people);
+    const plans = createPlans();
+    const houses = [];
+    let vetCalls = [];
+    const vetted = [];
     let letters = [];
     const lettersCame = [];
     const caught = [];
@@ -15383,6 +15885,25 @@ dialog .log {
       const here = positionOf(worker.person), others = you2 ? [...staff, you2] : staff, trapping = worker.jobs.includes("trap") ? trapJob(worker) : null;
       if (worker.minding && trapping) return { ...trapping, why: null };
       worker.minding = false;
+      const call = vetCall(worker);
+      if (call)
+        return {
+          job: (
+            /** @type {Job} */
+            "watch"
+          ),
+          place: (
+            /** @type {Point} */
+            [call.cat.x, call.cat.y]
+          ),
+          cat: call.cat,
+          vet: call,
+          bowl: null,
+          opens: null,
+          buries: null,
+          yard: null,
+          why: null
+        };
       const nearness = ([x, y]) => RULES.nearness * Math.max(0, 1 - Math.hypot(x - here.x, y - here.y) / RULES.nearRange), options = [];
       worker.jobs.forEach((job, rank) => {
         const liking = RULES.liking * worker.likes * { feed: -1, watch: 1, guard: 0, trap: 0, clean: 0 }[job], add = (place2, bowl, cat, { opens = null, buries = null, yard = null } = {}) => {
@@ -15436,10 +15957,10 @@ dialog .log {
       if (!first) why = "nothing";
       else if (best.job !== first.job)
         why = best.near - first.near >= best.liking - first.liking ? "near" : "likes";
-      return { ...best, why };
+      return { ...best, vet: null, why };
     }
     function trapJob(worker) {
-      const { x, y } = positionOf(worker.person), others = you2 ? [...staff, you2] : staff, open2 = traps.places.filter((place2) => place2.open), away = ({ spot: spot2 }) => spot2 ? Math.hypot(spot2[0] - x, spot2[1] - y) : Infinity, ready = money < TRAPS.surgery * (open2.length + 1) ? [] : traps.ready(today()).filter(
+      const { x, y } = positionOf(worker.person), others = you2 ? [...staff, you2] : staff, open2 = traps.places.filter((place2) => place2.open), away = ({ spot: spot2 }) => spot2 ? Math.hypot(spot2[0] - x, spot2[1] - y) : Infinity, ready = money < surgeryPrice() * (open2.length + 1) ? [] : traps.ready(today()).filter(
         (place2) => !others.some((other) => other !== worker && other.doing?.opens === place2)
       ).sort((a, b) => away(a) - away(b)), next = ready[0] ?? null, stay = open2.sort((a, b) => away(a) - away(b))[0], spot = next?.spot ?? stay?.spot;
       if (!spot) return null;
@@ -15453,8 +15974,38 @@ dialog .log {
         cat: null,
         opens: next,
         buries: null,
-        yard: null
+        yard: null,
+        vet: null
       };
+    }
+    const surgeryPrice = () => plans.has("vet") ? EFFECTS.surgery : TRAPS.surgery, tripPrice = (trip) => trip === "treat" ? EFFECTS.treat : surgeryPrice();
+    function vetCall(worker) {
+      if (!vetCalls.length) return null;
+      const here = positionOf(worker.person), away = ({ cat }) => Math.hypot(cat.x - here.x, cat.y - here.y), others = you2 ? [...staff, you2] : staff;
+      return vetCalls.filter(
+        (call) => isAbout(call.cat) && letsCarry(call.cat, worker.person) && !vetRefusal(call.cat, call.trip) && !others.some((other) => other !== worker && other.doing?.vet === call)
+      ).sort((a, b) => away(a) - away(b))[0] ?? null;
+    }
+    function vetRefusal(cat, trip) {
+      if (!plans.has("vet")) return "plan";
+      if (cat.dead || cat.held || cat.inTrap) return "away";
+      if (isUnweaned(cat)) return "young";
+      if (trip === "neuter") {
+        if (isNeutered(cat)) return "neutered";
+        if (!isOldEnoughToNeuter(cat)) return "young";
+        if (kittensInNest(cat)) return "nursing";
+      }
+      if (!staff.some(({ person }) => letsCarry(cat, person))) return "trust";
+      return money < tripPrice(trip) ? "money" : null;
+    }
+    function goToVet(worker, call) {
+      vetCalls = vetCalls.filter((other) => other !== call);
+      const { cat, trip } = call;
+      if (vetRefusal(cat, trip) || !letsCarry(cat, worker.person)) return;
+      if (trip === "neuter") payForNeutering();
+      else payClinic(EFFECTS.treat);
+      takeToVet(cat, worker.person, trip);
+      vetted.push({ cat, trip, name: nameOf(worker) });
     }
     const nameOf = (worker) => worker === you2 ? "you" : (
       /** @type {Employee} */
@@ -15498,7 +16049,7 @@ dialog .log {
       if (doing?.cat) {
         const { cat: cat2 } = doing;
         if (!isAbout(cat2) || steps > doing.until) {
-          if (!doing.play)
+          if (!doing.play && !doing.vet)
             lastChecked.set(cat2.id, steps - (RULES.checkAgain - 2) * STEPS_PER_HOUR);
           worker.doing = null;
         } else if (isOnTheWay(person)) {
@@ -15514,12 +16065,14 @@ dialog .log {
           worker.doing = null;
         } else {
           worker.doing = null;
-          if (doing.play) {
+          if (doing.vet) goToVet(worker, doing.vet);
+          else if (doing.play) {
             played.push({ cat: cat2, eye: worker.eye, name: nameOf(worker) });
             if (worker.today) worker.today.play++;
           } else {
             lastChecked.set(cat2.id, steps);
-            checked.push({ cat: cat2, eye: worker.eye });
+            const learning = plans.has("records") ? EFFECTS.recordsLearning : 1;
+            checked.push({ cat: cat2, eye: worker.eye * learning });
             if (worker.today) worker.today.watch++;
             if (wantToPlay(worker, cat2)) return play2(worker, cat2, true);
           }
@@ -15548,7 +16101,7 @@ dialog .log {
         const here = placeToStand(positionOf(person));
         return sendTo(person, here, STEPS_PER_HOUR / 4);
       }
-      const { job, cat, bowl, opens, buries, yard, why } = next, fills = job === "feed", hours = fills ? RULES.fillHours : opens ? TRAPS.setHours : cat ? RULES.checkHours : buries ? RULES.buryHours : yard ? RULES.yardHours : RULES.guardHours;
+      const { job, cat, bowl, opens, buries, yard, vet, why } = next, fills = job === "feed", hours = fills ? RULES.fillHours : opens ? TRAPS.setHours : cat ? RULES.checkHours : buries ? RULES.buryHours : yard ? RULES.yardHours : RULES.guardHours;
       worker.doing = {
         job,
         cat,
@@ -15557,6 +16110,7 @@ dialog .log {
         opens,
         buries,
         yard,
+        vet,
         guards: fills ? null : bowl,
         fills: fills ? bowl : null,
         began: stepNow(),
@@ -15688,7 +16242,10 @@ dialog .log {
       for (const { name } of seen.complaints) {
         complaints++;
         tell(PROGRAM.complained(name), "neighbors");
-        changeConfidence(RULES.complaint, REASONS.complaint(name));
+        changeConfidence(
+          plans.has("permit") ? EFFECTS.complaint : RULES.complaint,
+          REASONS.complaint(name)
+        );
       }
       if (seen.controlAt) {
         controlAt = seen.controlAt;
@@ -15713,7 +16270,7 @@ dialog .log {
       let found = 0;
       homes.holdDay(
         homeRandom,
-        (cat) => isNeutered(cat) || money >= TRAPS.surgery,
+        (cat) => isNeutered(cat) || money >= surgeryPrice(),
         (cat) => {
           if (!isNeutered(cat)) payForNeutering();
           findHome(cat);
@@ -15726,10 +16283,13 @@ dialog .log {
       tell(PROGRAM.adoptionDay(found), "cats");
       if (found) changeConfidence(found * HOMES.confidence, REASONS.homes(found));
     }
+    function payClinic(price) {
+      const paid = Math.min(money, price);
+      money -= paid;
+      ledger.clinic += paid;
+    }
     function payForNeutering() {
-      const price = Math.min(money, TRAPS.surgery);
-      money -= price;
-      ledger.clinic += price;
+      payClinic(surgeryPrice());
       if (++neutered % RULES.neuteredEach === 0)
         changeConfidence(RULES.neutered, REASONS.neutered(neutered));
     }
@@ -15778,12 +16338,28 @@ dialog .log {
       bags -= onTheWay;
       stock = Math.max(0, stock - bags * RULES.bag);
       if (sold) tell(PROGRAM.foodSold(sold), "money");
+      sellHouses();
       afterSeizure(day - 1);
+    }
+    function sellHouses() {
+      const price = PLANS.houses.price / EFFECTS.houses * COLLECTORS.resale;
+      let sold = 0;
+      while (loans.collectors && houses.length) {
+        const { standing: standing2 } = (
+          /** @type {CatHouse} */
+          houses.pop()
+        );
+        if (standing2) removeHouse(standing2);
+        money += price - loans.seize(price);
+        sold++;
+      }
+      if (sold) tell(PROGRAM.housesSold(sold, sold * price), "money");
     }
     function payCollectors(day) {
       const taken2 = loans.seize(money);
       money -= taken2;
       ledger.loans -= taken2;
+      sellHouses();
       afterSeizure(day);
     }
     function afterSeizure(day) {
@@ -15796,7 +16372,7 @@ dialog .log {
       receive(confidence * RULES.donations, "donations");
       if (!outToday && foodInBowls() < EMPTY) {
         emptyDays++;
-        changeConfidence(RULES.emptyDay, REASONS.empty);
+        changeConfidence(plans.has("permit") ? EFFECTS.emptyDay : RULES.emptyDay, REASONS.empty);
       }
       if (manyThin()) changeConfidence(RULES.thinDay, REASONS.thin);
       foodYesterday = { out: outToday, stolen: stolenFood(), cats: catsCounted() };
@@ -15854,6 +16430,14 @@ dialog .log {
       lastVisit = today();
       changeConfidence(amount, reason);
     }
+    function workOnPlan() {
+      const helping = task?.kind === "help", finished = plans.advance(helping ? 2 : 1);
+      if (!finished) return;
+      if (helping) task = null;
+      if (finished === "houses")
+        for (let id = 1; id <= EFFECTS.houses; id++) houses.push({ id, spot: null, standing: null });
+      news.push({ text: PROGRAM.planDone(finished), place: "plans", plan: finished });
+    }
     function finishTask(done) {
       if (done.kind === "interview" && done.applicant) {
         interview(done.applicant);
@@ -15872,6 +16456,7 @@ dialog .log {
           pleased ? REASONS.inspectorPleased : REASONS.inspectorDispleased
         );
       } else if (done.kind === "adoption") holdAdoptionDay();
+      else if (done.kind === "help") tell(PROGRAM.helped, "plans");
       else if (done.kind === "talk" && done.resident) {
         neighbors2.talk(done.resident, today());
         tell(PROGRAM.talked(done.resident), "neighbors");
@@ -15900,8 +16485,10 @@ dialog .log {
       }
       for (const employee of [...staff]) moveOn(employee);
       if (you2) work(you2);
+      vetCalls = vetCalls.filter(({ cat }) => !cat.dead);
       checkTraps2();
       checkBowlMove();
+      workOnPlan();
       countCatsTaken();
       if (steps % STEPS_PER_DAY === LOOK_AT) lookAtNeighbors();
       if (steps % STEPS_PER_DAY === 0) endDay(day);
@@ -15913,6 +16500,7 @@ dialog .log {
     function begin(kind, applicant, resident) {
       if (task || kind === "inspector" && visitDay !== today()) return;
       if (kind === "adoption" && (adoptionWait() || !homes.listed.length)) return;
+      if (kind === "help" && !plans.current) return;
       task = {
         kind,
         began: steps,
@@ -15991,6 +16579,8 @@ dialog .log {
       collectLetters: () => lettersCame.splice(0),
       // what the traps caught since the last call
       collectCaught: () => caught.splice(0),
+      // cats someone has taken to the vet since the last call
+      collectVetted: () => vetted.splice(0),
       // everyone who is out on the street and could see something happen
       /** @returns {Onlooker[]} */
       onlookers() {
@@ -16116,6 +16706,52 @@ dialog .log {
       neighbors: neighbors2,
       traps,
       homes,
+      plans,
+      houses,
+      // Pays for a plan and starts it, or takes up one that was paid for before.
+      /** @param {PlanId} id */
+      startPlan(id) {
+        if (plans.refusal(id, money)) return;
+        const price = plans.price(id);
+        money -= price;
+        ledger.other -= price;
+        plans.start(id);
+      },
+      // Puts a cat house here, or back in the storeroom. False if it cannot stand there.
+      /**
+       * @param {CatHouse} house
+       * @param {Point | null} spot
+       */
+      putHouse(house, spot) {
+        const { standing: standing2, spot: before } = house;
+        if (standing2) removeHouse(standing2);
+        const fits = !spot || canPutHouse(spot), now = fits ? spot : before;
+        house.spot = now;
+        house.standing = now && putHouse(now);
+        return fits;
+      },
+      vetRefusal,
+      tripPrice,
+      // whether anyone who works here could pick this cat up
+      /** @param {Cat} cat */
+      trustsStaff: (cat) => staff.some(({ person }) => letsCarry(cat, person)),
+      // how this cat is to go to the vet, or null if it is not
+      /** @param {Cat} cat */
+      vetTripOf: (cat) => vetCalls.find((call) => call.cat === cat)?.trip ?? null,
+      // The next of the staff it trusts who is free takes it. It is paid for then.
+      /**
+       * @param {Cat} cat
+       * @param {VetTrip | null} trip null to call it off
+       */
+      sendToVet(cat, trip) {
+        vetCalls = vetCalls.filter((call) => call.cat !== cat);
+        for (const worker of you2 ? [...staff, you2] : staff)
+          if (worker.doing?.vet?.cat === cat) {
+            worker.doing = null;
+            standStill(worker.person, 0);
+          }
+        if (trip && !vetRefusal(cat, trip)) vetCalls.push({ cat, trip });
+      },
       // days until another adoption day can begin
       adoptionWait,
       get neutered() {
@@ -19223,6 +19859,7 @@ dialog .log {
       for (const { cat, eye } of program.collectChecked()) stories.checkedOn(cat, eye);
       for (const { cat, eye, name } of program.collectPlayed()) stories.playedWith(cat, eye, name);
       for (const { id, name } of program.collectBuried()) stories.buriedBy(id, name);
+      for (const { cat, trip, name } of program.collectVetted()) stories.takenToVet(cat, name, trip);
       for (const cat of program.collectLetters()) stories.letterAbout(cat);
       tellNews();
       stepsOwed--;
@@ -19242,9 +19879,10 @@ dialog .log {
     if (stepsOwed > Math.max(2, speed * HURRY * 15)) stepsOwed = 0;
   }
   function tellNews() {
-    for (const { text, place: place2, arrived: arrived2, about } of program.collectNews()) {
+    for (const { text, place: place2, arrived: arrived2, about, plan } of program.collectNews()) {
       if (!arrived2) {
         stories.announce(text, place2, about);
+        if (plan) showPlanNote(plan);
         continue;
       }
       const note = document.createElement("button");
@@ -19257,6 +19895,35 @@ dialog .log {
       $2("notes").append(note);
       setTimeout(() => note.remove(), ARRIVED_MS);
     }
+  }
+  function showPlanNote(id) {
+    const { symbol, name } = PLANS_TEXT.plans[id], note = document.createElement("div"), button = (text, label, act) => {
+      const made = document.createElement("button");
+      made.type = "button";
+      made.textContent = text;
+      if (label) made.setAttribute("aria-label", label);
+      made.onclick = () => {
+        note.remove();
+        act();
+      };
+      return made;
+    };
+    note.className = "planNote";
+    note.dataset.plan = id;
+    note.innerHTML = `<i aria-hidden="true">${symbol}</i><b>${escapeHtml(name)}!</b>`;
+    note.append(
+      id === "houses" ? button(PLANS_TEXT.place, "", placeHouse) : button(PLANS_TEXT.see, "", () => {
+        viewed = null;
+        openWindow(id === "permit" ? "plans" : "cats", id === "permit" ? void 0 : "Cats");
+      }),
+      button("×", "Dismiss", () => {
+      })
+    );
+    $2("notes").append(note);
+  }
+  function placeHouse() {
+    const house = program.houses.find(({ spot }) => !spot);
+    if (house) place({ house });
   }
   var newsLines = [];
   var lastDismissed = null;
@@ -19381,9 +20048,15 @@ dialog .log {
     const width = mapWidth(), size = 15 * mapPxPerPx(), label = (x, y, text) => `<text x="${x}" y="${y}" font-size="${size.toFixed(1)}">${escapeHtml(text)}</text>`, circle = (x, y, r, look2) => `<circle cx="${x}" cy="${y}" r="${r}" ${look2}/>`, line = 'stroke="#fff" stroke-width="3" stroke-dasharray="9 7"', { residents, isAnnoyed } = program.neighbors, { bowlMove } = program;
     let html = "";
     for (const bowl of bowlsOut()) html += bowlSign(bowl, howFull(bowl), mapPxPerPx());
-    if (placing?.bowl) {
+    if (placing?.bowl || placing?.house)
       for (const { neighbor } of residents)
         html += circle(neighbor.x, neighbor.y, NEIGHBORS.hears, 'fill="#b3202c" fill-opacity="0.22"');
+    if (placing?.house) {
+      if (pointer) {
+        const [x, y] = onMap2(pointer), fits = canPutHouse([x, y]);
+        html += `<rect x="${(x - 11).toFixed(1)}" y="${(y - 8).toFixed(1)}" width="22" height="16" rx="2" fill="${fits ? "#3f8f78" : "#b3202c"}" fill-opacity="0.75" stroke="#fff" stroke-width="2"/>`;
+      }
+    } else if (placing?.bowl) {
       html += circle(placing.bowl.x, placing.bowl.y, RULES.bowlRange, `fill="none" ${line}`);
     } else if (placing && "bowl" in placing)
       for (const { x, y } of bowlsOut()) html += circle(x, y, 30, `fill="none" ${line}`);
@@ -19423,14 +20096,23 @@ dialog .log {
     for (const id of ["corner", "dock", "crew"]) $2(id).classList.toggle("away", Boolean(what));
     $2("window").hidden = Boolean(what) || !open.name;
     if (what)
-      $2("placing").textContent = `${note || (what.trap ? STREET.placeTrap : what.bowl ? STREET.placeBowl : STREET.pickBowl)} ${STREET.stop}.`;
+      $2("placing").textContent = `${note || (what.house ? HOUSES.place : what.trap ? STREET.placeTrap : what.bowl ? STREET.placeBowl : STREET.pickBowl)} ${STREET.stop}.`;
     showMarks();
   }
   var bowlAt = (x, y, range) => bowlsOut().find((bowl) => Math.hypot(bowl.x - x, bowl.y - y) < range || isOnSign(bowl, x, y, mapPxPerPx()));
+  function onMap2({ clientX, clientY }) {
+    const box = map2.getBoundingClientRect(), scale2 = mapWidth() / box.width;
+    return [(clientX - box.left) * scale2, (clientY - box.top) * scale2];
+  }
   function putDown(x, y) {
     if (placing.trap) {
       if (!canStandAt([x, y])) return place(placing, STREET.ground);
       program.traps.put(placing.trap, [x, y]);
+    } else if (placing.house) {
+      if (!program.putHouse(placing.house, [x, y])) return place(placing, HOUSES.ground);
+      place(null);
+      placeHouse();
+      return showPanels();
     } else if (!placing.bowl) {
       const bowl = bowlAt(x, y, 40);
       return bowl ? place({ bowl }) : place(placing, STREET.noBowl);
@@ -19477,12 +20159,12 @@ dialog .log {
   }
   var pointedAt = null;
   function showPointed() {
-    const { picked, count } = pointer && !placing && !view2.wasDragged() ? whoIsAt(pointer) : { picked: null, count: 0 }, tag = $2("pointed");
-    pointedAt = picked?.body ?? null;
-    tag.hidden = !picked;
-    if (!picked) return;
-    setText(tag, count > 1 ? `${picked.name} +${count - 1}` : picked.name);
-    const { x, y } = positionOf(picked.body), scale2 = map2.clientWidth / mapWidth();
+    const { picked: picked2, count } = pointer && !placing && !view2.wasDragged() ? whoIsAt(pointer) : { picked: null, count: 0 }, tag = $2("pointed");
+    pointedAt = picked2?.body ?? null;
+    tag.hidden = !picked2;
+    if (!picked2) return;
+    setText(tag, count > 1 ? `${picked2.name} +${count - 1}` : picked2.name);
+    const { x, y } = positionOf(picked2.body), scale2 = map2.clientWidth / mapWidth();
     tag.style.transform = `translate(${x * scale2}px, ${(y + 24) * scale2}px) translate(-50%, 0)`;
   }
   map2.addEventListener("pointermove", (event) => {
@@ -19493,15 +20175,17 @@ dialog .log {
     const box = map2.getBoundingClientRect(), scale2 = mapWidth() / box.width, x = (event.clientX - box.left) * scale2, y = (event.clientY - box.top) * scale2;
     if (view2.wasDragged()) return;
     if (placing) return over || putDown(x, y);
-    const { picked } = whoIsAt(event);
-    if (picked) {
-      pickedHere.add(picked.body);
-      return picked.open();
+    const { picked: picked2 } = whoIsAt(event);
+    if (picked2) {
+      pickedHere.add(picked2.body);
+      return picked2.open();
     }
     if (isOffice(x, y)) return openWindow("staff");
     const near2 = ([atX, atY]) => Math.hypot(atX - x, atY - y) < CLICK_RANGE;
     if (program.traps.places.some(({ spot }) => spot && near2(spot)))
       return openWindow("traps", "Traps");
+    if (program.houses.some(({ spot }) => spot && near2(spot)))
+      return openWindow("traps", HOUSES.title);
     if (bowlAt(x, y, CLICK_RANGE)) return openWindow("traps", "Bowls");
     let small = null, distance = SMALL_RANGE;
     for (const animal of othersAbout()) {
@@ -19520,11 +20204,14 @@ dialog .log {
   });
   var open = { name: null, tabs: {} };
   var visited = null;
+  var picked = null;
   var asked = 0;
   function openWindow(name, tab) {
     open.name = name;
     if (tab) open.tabs[name] = tab;
     $2("window").hidden = !name || Boolean(placing);
+    $2("window").classList.toggle("wide", name === "plans");
+    if (name !== "plans") picked = null;
     $2("content").scrollTop = 0;
     for (const button of $2("dock").children)
       button.setAttribute("aria-pressed", String(button.dataset.window === name));
@@ -19539,10 +20226,15 @@ dialog .log {
     ).join("")}</div>${parts2[now]()}`;
   }
   var windows = {
+    plans: () => plansHtml(),
     you: () => yourTimeHtml(),
     staff: () => staffHtml(),
     food: () => foodHtml(),
-    traps: () => tabbed("traps", { Traps: trapsHtml, Bowls: bowlsHtml }),
+    traps: () => tabbed("traps", {
+      Traps: trapsHtml,
+      Bowls: bowlsHtml,
+      ...program.houses.length ? { [HOUSES.title]: housesHtml } : {}
+    }),
     neighbors: () => neighborsHtml(),
     money: () => tabbed("money", { Yesterday: ledgerHtml, Loans: loansHtml, "The city": cityHtml }),
     cats: () => viewed ? catHtml(viewed) : tabbed("cats", { Cats: listHtml, Adoption: adoptionHtml, "Other animals": animalsHtml }),
@@ -19594,12 +20286,16 @@ dialog .log {
   }
   var tie = (label, life) => life ? `<p class="ties">${label} <button type="button" data-cat="${Number(life.id)}">${escapeHtml(life.name)}</button></p>` : "";
   var conditionOf = (cat) => isThin(cat) ? "thin" : isOutOfEnergy(cat) ? "hungry" : "";
+  var knownDots = (life) => {
+    const known = stories.knownFacts(life).length, all = life.facts.length;
+    return `<i class="plain dots" title="${howMuchKnown(known, all)}">${"●".repeat(known)}${"○".repeat(all - known)}</i>`;
+  };
   function listHtml() {
     const lives = stories.allLives().sort(
       (a, b) => (b === stories.followed) - (a === stories.followed) || a.name.localeCompare(b.name)
     ), row = (life) => {
       const note = life.to ? `until day ${life.to}` : conditionOf(life.cat);
-      return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b>${stories.followed === life ? "<i>following</i>" : ""}${!life.to && program.homes.isListed(life.cat) ? "<i>for adoption</i>" : ""}<small>${sexAndAge(isFemale(life.cat), isKitten(life.cat), yearsOf(life.cat))}${note ? `, <em>${note}</em>` : ""}</small></span></button></li>`;
+      return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b>${stories.followed === life ? "<i>following</i>" : ""}${!life.to && program.homes.isListed(life.cat) ? "<i>for adoption</i>" : ""}${!life.to && program.plans.has("vet") && program.trustsStaff(life.cat) ? `<i class="plain" title="${VET2.trusts}">${PLANS_TEXT.plans.vet.symbol}</i>` : ""}${!life.to && program.plans.has("records") ? knownDots(life) : ""}<small>${sexAndAge(isFemale(life.cat), isKitten(life.cat), yearsOf(life.cat))}${note ? `, <em>${note}</em>` : ""}</small></span></button></li>`;
     }, here = lives.filter((life) => !life.to), gone = lives.filter((life) => life.to);
     return `<h2>The cats</h2><ul class="cats many">${here.map(row).join("")}</ul>${gone.length ? `<h2>No longer here</h2><ul class="cats many gone">${gone.map(row).join("")}</ul>` : ""}`;
   }
@@ -19608,7 +20304,7 @@ dialog .log {
       const life = stories.lifeOf(cat.id), known = stories.knownFacts(life).includes("people");
       return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b><small>${known ? describeFact("people", characterOf(cat).people) : HOMES_TEXT.notKnown}</small></span></button></li>`;
     });
-    return `<section><h2>${HOMES_TEXT.title}</h2>${rows.length ? `<ul class="cats listed">${rows.join("")}</ul>` : `<p>${HOMES_TEXT.none}</p>`}${adoptionChoice()}<p class="known">${HOMES_TEXT.about(HOMES.visitors, TRAPS.surgery)}</p></section>`;
+    return `<section><h2>${HOMES_TEXT.title}</h2>${rows.length ? `<ul class="cats listed">${rows.join("")}</ul>` : `<p>${HOMES_TEXT.none}</p>`}${adoptionChoice()}<p class="known">${HOMES_TEXT.about(HOMES.visitors, program.tripPrice("neuter"))}</p></section>`;
   }
   function adoptionChoice() {
     const wait = program.adoptionWait(), count = program.homes.listed.length;
@@ -19639,8 +20335,58 @@ dialog .log {
         refused,
         `data-life="${Number(life.id)}"`
       );
+      if (program.plans.has("vet")) html += vetChoices(life);
     }
     return html + `<h3>${escapeHtml(life.name)}'s story</h3>` + logHtml([...life.story].reverse());
+  }
+  function vetChoices(life) {
+    const { cat } = life, who = `data-life="${Number(life.id)}"`, waiting = program.vetTripOf(cat);
+    if (waiting) {
+      const refused = program.vetRefusal(cat, waiting);
+      return choice(
+        "vet",
+        VET2.callOff,
+        refused ? VET2.refused[refused] : VET2.waiting,
+        false,
+        who
+      );
+    }
+    return (isNeutered(cat) ? ["treat"] : ["treat", "neuter"]).map((trip) => {
+      const refused = program.vetRefusal(cat, trip);
+      return choice(
+        "vet",
+        VET2.send[trip],
+        refused && refused !== "money" ? VET2.refused[refused] : dollars2(program.tripPrice(trip)),
+        refused,
+        `${who} data-trip="${trip}"`
+      );
+    }).join("");
+  }
+  function planCard(id) {
+    const { plans, money } = program, { symbol, name, does } = PLANS_TEXT.plans[id], refused = plans.refusal(id, money), paused = plans.isPaid(id) && !refused, price = plans.price(id), days = PLANS_TEXT.left(plans.isPaid(id) ? plans.daysLeft(id) : PLANS[id].days), look2 = refused === "done" || refused === "current" || refused === "soon" ? refused : "open", bar = refused === "current" || paused, cost = refused === "soon" ? PLANS_TEXT.soon : refused === "done" ? "" : price ? `${days} · ${dollars2(price)}` : days, card2 = `<i aria-hidden="true">${symbol}</i><span><b>${escapeHtml(name)}</b>${escapeHtml(does)}${bar ? `<span class="bar"><i style="width:${(plans.progress(id) * 100).toFixed(1)}%"></i></span>` : ""}<small class="${refused === "money" ? "short" : ""}">${cost}</small></span>${refused === "done" ? '<em aria-hidden="true">✓</em>' : ""}`;
+    return `<div class="plan ${look2}${picked === id ? " picked" : ""}"><button type="button" data-plan="${id}" ${refused ? "disabled" : ""} aria-pressed="${picked === id}">${card2}</button>${picked === id && !refused ? `<button class="go" type="button" data-do="startPlan" data-id="${id}">${price ? `${PLANS_TEXT.start} · ${dollars2(price)}` : PLANS_TEXT.goOn}</button>` : ""}</div>`;
+  }
+  function plansHtml() {
+    const { plans, task } = program, helping = task?.kind === "help", help = plans.current ? `<button class="go" type="button" data-do="help" ${task ? "disabled" : ""}>${helping ? PLANS_TEXT.helping : PLANS_TEXT.help}</button>` : plans.anyLeft() ? `<b class="ask">${PLANS_TEXT.choose}</b>` : "", rows = BRANCHES.map(({ id, steps }) => {
+      const later = PLANS_TEXT.later[id];
+      return `<div class="branch" data-branch="${id}"><h3>${PLANS_TEXT.branches[id]}</h3>${steps.map((step2) => `${planCard(step2)}<hr class="${plans.has(step2) ? "on" : ""}">`).join(
+        ""
+      )}<div class="plan later" title="${escapeHtml(later.name)}"><i aria-hidden="true">${later.symbol}</i><small>${PLANS_TEXT.year2}</small></div></div>`;
+    });
+    return `<div class="plansTop"><h2>${PLANS_TEXT.title}</h2>${help}</div>${rows.join("")}`;
+  }
+  function showPlanButton() {
+    const { plans } = program, { current } = plans, button = $2("plansButton");
+    button.classList.toggle("free", !current && plans.anyLeft());
+    button.classList.toggle("helped", program.task?.kind === "help");
+    button.style.setProperty(
+      "--share",
+      `${((current ? plans.progress(current) : plans.anyLeft() ? 0 : 1) * 100).toFixed(1)}%`
+    );
+    setText(
+      $2("planSymbol"),
+      current ? PLANS_TEXT.plans[current].symbol : plans.anyLeft() ? "+" : "✓"
+    );
   }
   var dollars2 = (amount) => `$${Math.floor(amount).toLocaleString("en-US")}`;
   var plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -19760,12 +20506,18 @@ dialog .log {
     const wait = program.bowlWait();
     return `<section><h2>Bowls</h2><p class="known">${program.bowlMove ? STREET.bowlWaiting : wait ? STREET.bowlWait(wait) : STREET.bowls}</p>${choice("bowl", program.bowlMove ? "Choose again" : "Move a bowl", "free", wait > 0)}</section>`;
   }
+  function housesHtml() {
+    const rows = program.houses.map(
+      ({ id, spot }, i) => `<p><b>Cat house ${id}.</b> ${spot ? HOUSES.inside(catsInHouse(spot)) : HOUSES.stored}.</p>${choice("house", spot ? "Move it" : "Place it on the map", "", false, `data-house="${i}"`)}`
+    );
+    return `<section><h2>${HOUSES.title}</h2>${rows.join("")}</section>`;
+  }
   function trapsHtml() {
     const rows = program.traps.places.map(({ id, spot, open: open2 }, i) => {
       const which = `data-trap="${i}"`;
       return `<p><b>Trap ${id}.</b> ${open2 ? "Open now." : spot ? "On the street." : "In the storeroom."}</p>${choice("place", spot ? "Move it" : "Place it on the map", "", open2, which)}${spot ? choice("store", "Take it in", "", open2, which) : ""}`;
     }).join("");
-    return `<section><h2>Traps</h2><p>${STREET.neutered(program.neutered, TRAPS.surgery)}</p>${rows}<p class="known">${STREET.traps}</p></section>`;
+    return `<section><h2>Traps</h2><p>${STREET.neutered(program.neutered, program.tripPrice("neuter"))}</p>${rows}<p class="known">${STREET.traps}</p></section>`;
   }
   var moodOf = (resident) => program.neighbors.isClose(resident) ? STREET.close : program.neighbors.isAnnoyed(resident) ? STREET.annoyed : STREET.isCalm;
   function neighborsHtml() {
@@ -19798,7 +20550,7 @@ dialog .log {
   }
   function yourTimeHtml() {
     const { task } = program, raised = program.fundraiserIsSoon ? RULES.fundraiser / 2 : RULES.fundraiser;
-    const now = task ? `<section class="task"><h2>${escapeHtml(PANEL.doing[task.kind](task.applicant?.name ?? task.resident?.name))}</h2><p>${plural(program.daysLeft(), "day")} left</p>${choice("stop", "Stop", "loses the time spent", false)}</section>` : "";
+    const now = task ? `<section class="task"><h2>${escapeHtml(PANEL.doing[task.kind](task.applicant?.name ?? task.resident?.name))}</h2><p>${plural(program.daysLeft(), "day")} left</p>${choice("stop", "Stop", task.kind === "help" ? PANEL.helpKeeps : "loses the time spent", false)}</section>` : "";
     const actions2 = [
       choice(
         "fundraiser",
@@ -19812,6 +20564,7 @@ dialog .log {
         `${plural(TASK_DAYS.feed, "day")}`,
         task || program.stock < 1
       ),
+      ...program.plans.current ? [choice("help", "Help with the plan", `${plural(TASK_DAYS.help, "day")}, 2× as fast`, task)] : [],
       choice("watch", "Check on cats yourself", plural(TASK_DAYS.watch, "day"), task),
       choice(
         "trap",
@@ -19838,11 +20591,11 @@ dialog .log {
   function ledgerHtml() {
     const { food, wages, clinic, donations, loans, other } = program.yesterday, money = [
       ["Donations", donations],
-      ["Grants, fundraisers, and hiring", other],
+      ["Grants, fundraisers, hiring, and plans", other],
       ["Loans", loans],
       ["Wages", -wages],
       ["Food", -food],
-      ["Neutering", -clinic]
+      ["The clinic", -clinic]
     ].filter(([, amount]) => Math.round(amount));
     return `<h2>Money yesterday</h2>${money.length ? `<ul class="ledger">${money.map(([label, amount]) => `<li><span>${label}</span><b>${amount < 0 ? "−" : "+"}${dollars2(Math.abs(amount) + 0.5)}</b></li>`).join("")}</ul>` : `<p>${PANEL.noMoneyYet}</p>`}`;
   }
@@ -19880,7 +20633,13 @@ dialog .log {
     borrow: ({ lender, amount }) => program.borrow(lender, amount),
     repay: ({ loan }) => program.repay(loan),
     council: () => program.askCouncil(),
-    stop: () => program.cancel()
+    stop: () => program.cancel(),
+    startPlan: ({ id }) => {
+      program.startPlan(id);
+      picked = null;
+    },
+    house: ({ house }) => place({ house }),
+    vet: ({ life, trip }) => program.sendToVet(life.cat, trip ?? null)
   };
   function press(event) {
     const button = event.target.closest("button");
@@ -19912,6 +20671,10 @@ dialog .log {
       stories.follow(stories.followed === viewed ? null : viewed);
       return showPanels();
     }
+    if (dataset.plan) {
+      picked = picked === dataset.plan ? null : dataset.plan;
+      return showPanels();
+    }
     if (over || !dataset.do) return;
     const {
       do: action,
@@ -19925,7 +20688,10 @@ dialog .log {
       amount,
       trap,
       resident,
-      life
+      life,
+      house,
+      trip,
+      id
     } = dataset;
     if (actions[action])
       actions[action]({
@@ -19937,6 +20703,9 @@ dialog .log {
         trap: program.traps.places[Number(trap)],
         resident: program.neighbors.residents[Number(resident)],
         life: stories.lifeOf(Number(life)),
+        house: program.houses[Number(house)],
+        trip,
+        id,
         lender,
         amount: Number(amount),
         job
@@ -20006,6 +20775,12 @@ dialog .log {
   var setText = (element, text) => {
     if (element.textContent !== text) element.textContent = text;
   };
+  var paintedHouses = "";
+  function paintHouses() {
+    const now = program.houses.map(({ spot }) => spot).join("|");
+    if (now !== paintedHouses) resize();
+    paintedHouses = now;
+  }
   function showPanels() {
     if (!stories) return;
     const confidence = Math.round(program.confidence), day = Math.min(today(), YEAR_DAYS), cats = livingCats(), thin = cats.filter(isThin).length;
@@ -20022,6 +20797,8 @@ dialog .log {
     $2("sun").firstElementChild.style.left = `${hourNow() / 24 * 100}%`;
     showCrew();
     showNews();
+    showPlanButton();
+    paintHouses();
     if (!open.name || held?.copy) return;
     if (open.name === "staff" && chosen && !program.staff.includes(chosen)) chosen = null;
     shownContent = put($2("content"), windows[open.name](), shownContent);
@@ -20061,6 +20838,7 @@ dialog .log {
       seed,
       program.neighbors.residents.map(({ name }) => name)
     );
+    paintedHouses = "";
     resize();
     view2.center(officeAt().y / mapHeight());
     showPanels();
@@ -20072,7 +20850,7 @@ dialog .log {
     open.name = null;
     $2("notes").replaceChildren();
     opened.clear();
-    chosen = visited = null;
+    chosen = visited = picked = null;
     asked = 0;
     open.tabs = {};
     setUp();

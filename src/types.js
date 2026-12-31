@@ -70,7 +70,19 @@
  * @typedef {{ x: number, y: number, eye: number }} Onlooker
  */
 
-/** @typedef {'interview' | 'feed' | 'watch' | 'fundraiser' | 'inspector' | 'trap' | 'talk' | 'adoption'} TaskKind */
+/** @typedef {'interview' | 'feed' | 'watch' | 'fundraiser' | 'inspector' | 'trap' | 'talk' | 'adoption' | 'help'} TaskKind */
+/** @typedef {'vet' | 'foster' | 'houses' | 'lights' | 'permit' | 'returns' | 'records' | 'sponsors'} PlanId */
+/** @typedef {'care' | 'street' | 'city' | 'supporters'} BranchId */
+/** @typedef {'treat' | 'neuter'} VetTrip */
+/**
+ * A cat the player wants taken to the vet.
+ * @typedef {{ cat: Cat, trip: VetTrip }} VetCall
+ */
+/**
+ * A cat house the player owns. spot is its middle, null while it is in the storeroom.
+ * standing is the house on the map.
+ * @typedef {{ id: number, spot: Point | null, standing: object | null }} CatHouse
+ */
 /** @typedef {'feed' | 'watch' | 'guard' | 'trap' | 'clean'} Job */
 /** @typedef {'missed' | 'rain' | 'food' | 'eye' | 'likes'} Trait */
 /** @typedef {[number, number]} Span */
@@ -184,6 +196,7 @@
  * @property {Bowl | null} fills the bowl they are filling
  * @property {Remains | null} [buries] the dead cat they are on their way to
  * @property {Resident | null} [yard] whose yard they are cleaning
+ * @property {VetCall | null} [vet] why they are fetching the cat, if it is to go to the vet
  * @property {number} began
  * @property {number} until the step at which they give up on getting there
  * @property {'near' | 'likes' | 'nothing' | null} why
@@ -235,8 +248,8 @@
 /**
  * News from the program. place is what a click on it should open.
  * arrived is set when it only says that this person came to work, which happens
- * too often to be kept in the list of news.
- * @typedef {{ text: string, place: 'you' | 'staff' | 'food' | 'traps' | 'neighbors' | 'money' | 'cats', arrived?: Employee, about?: Employee | Applicant }} Notice
+ * too often to be kept in the list of news. plan is set when this plan was finished.
+ * @typedef {{ text: string, place: 'you' | 'staff' | 'food' | 'traps' | 'neighbors' | 'money' | 'cats' | 'plans', arrived?: Employee, plan?: PlanId, about?: Employee | Applicant }} Notice
  */
 /** @typedef {'fund' | 'bank' | 'quick'} LenderId */
 /**

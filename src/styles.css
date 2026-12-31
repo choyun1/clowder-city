@@ -963,3 +963,273 @@ dialog .log {
     display: none;
   }
 }
+
+/* ---------- plans ---------- */
+#plansButton {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-left: 6px;
+}
+/* fills like a clock around the symbol */
+.ring {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: conic-gradient(var(--marmalade) var(--share, 0%), var(--blush) 0);
+}
+#plansButton[aria-pressed='true'] .ring {
+  background: conic-gradient(var(--plum) var(--share, 0%), var(--blush) 0);
+}
+.ring i {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: var(--paper);
+  font-size: 14px;
+  font-style: normal;
+  line-height: 1;
+}
+#plansButton.free .ring {
+  background: var(--marmalade);
+  animation: wiggle 5s infinite;
+}
+#plansButton.helped .ring {
+  animation: pulse 1.2s infinite;
+}
+@keyframes wiggle {
+  0%,
+  86%,
+  100% {
+    transform: none;
+  }
+  88%,
+  94% {
+    transform: rotate(-16deg) scale(1.12);
+  }
+  91%,
+  97% {
+    transform: rotate(16deg) scale(1.12);
+  }
+}
+@keyframes pulse {
+  50% {
+    transform: scale(1.12);
+  }
+}
+@keyframes bounceIn {
+  0% {
+    transform: translateY(40px) scale(0.6);
+    opacity: 0;
+  }
+  45% {
+    transform: translateY(-12px) scale(1.08);
+    opacity: 1;
+  }
+  65% {
+    transform: translateY(5px) scale(0.98);
+  }
+  82% {
+    transform: translateY(-3px);
+  }
+}
+.planNote {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 14px;
+  background: var(--marmalade);
+  box-shadow: 0 2px 10px rgb(43 29 46 / 0.3);
+  pointer-events: auto;
+  animation: bounceIn 0.7s ease-out;
+}
+.planNote i {
+  font-size: 24px;
+  font-style: normal;
+  line-height: 1;
+}
+#notes .planNote button {
+  min-height: 34px;
+  padding: 0 12px;
+}
+#window.wide {
+  left: 50%;
+  right: auto;
+  top: auto;
+  bottom: 74px;
+  width: min(800px, calc(100vw - 24px));
+  transform: translateX(-50%);
+}
+.plansTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 40px;
+  margin-bottom: 8px;
+  padding-right: 42px;
+}
+.plansTop h2 {
+  margin: 0;
+}
+#content .go {
+  width: auto;
+  margin: 0;
+  padding: 6px 14px;
+  background: var(--marmalade);
+}
+#content .go:disabled {
+  opacity: 0.5;
+}
+.branch {
+  display: grid;
+  grid-template-columns: 92px 1fr 16px 1fr 16px 58px;
+  align-items: center;
+  margin-top: 8px;
+}
+.branch h3 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--branch);
+}
+[data-branch='care'] {
+  --branch: #3a8570;
+}
+[data-branch='street'] {
+  --branch: #4a6fb5;
+}
+[data-branch='city'] {
+  --branch: #97497c;
+}
+[data-branch='supporters'] {
+  --branch: #b65a17;
+}
+.branch hr {
+  width: 100%;
+  height: 4px;
+  margin: 0;
+  border: 0;
+  background: #e4d9e2;
+}
+.branch hr.on {
+  background: var(--branch);
+}
+.plan {
+  position: relative;
+  height: 74px;
+  border: 3px solid #e4d9e2;
+  border-radius: 14px;
+  background: var(--paper);
+  overflow: hidden;
+}
+.plan > button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 0 10px;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+}
+.plan > button > i,
+.later i {
+  font-size: 26px;
+  font-style: normal;
+  line-height: 1;
+}
+.plan > button > span {
+  flex: 1;
+}
+.plan b {
+  display: block;
+  font-size: 15px;
+  font-weight: 900;
+}
+.plan small {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+}
+.plan small.short {
+  color: #b3202c;
+}
+.plan em {
+  align-self: flex-start;
+  margin-top: 8px;
+  font-style: normal;
+  font-weight: 900;
+}
+.plan .bar {
+  height: 6px;
+  background: #fff;
+}
+.plan.open {
+  border-color: var(--branch);
+}
+.plan.open:hover {
+  background: var(--blush);
+}
+.plan.picked {
+  box-shadow: 0 0 0 3px rgb(240 132 58 / 0.4);
+}
+.plan.picked small {
+  visibility: hidden;
+}
+#content .plan .go {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  min-height: 28px;
+  padding: 0 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.plan.current {
+  border-color: var(--marmalade);
+  background: var(--blush);
+}
+.plan.done {
+  border-color: var(--branch);
+  background: var(--branch);
+  color: #fff;
+}
+.plan.soon,
+.plan.later {
+  color: var(--plum-soft);
+}
+.plan.soon i,
+.plan.later i {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.plan.later {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 3px;
+  border-style: dashed;
+}
+.cats i.plain {
+  background: none;
+  padding: 0;
+}
+.cats i.dots {
+  letter-spacing: 1px;
+  color: var(--plum-soft);
+}
+@media (prefers-reduced-motion: reduce) {
+  #plansButton .ring,
+  .planNote {
+    animation: none !important;
+  }
+}

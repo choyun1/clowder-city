@@ -24,6 +24,9 @@
 // to like people, or to put up with them, and holds an adoption day when at least 3 are
 // listed; "u" is the same, but fills the list with cats nothing is known about; "d"
 // lists the tamest cats, known or not, which no player could do.
+// "v" works through the first four plans, cat houses first, and helps on free days when
+// no neighbor is annoyed; "p" does the same without helping. Both place the cat houses
+// near the bowls and away from homes, and send trusted cats to be neutered.
 // Adding "f" keeps the portion fixed; otherwise it goes up while more than 12% of the
 // cats are thin.
 // Prints one JSON line. Money is in dollars.
@@ -116,6 +119,7 @@ function decide() {
     angriest = residents.reduce((a, b) => (mood(b) > mood(a) ? b : a));
   if (planName.includes('m') && isAnnoyed(angriest) && !program.bowlMove && !program.bowlWait())
     moveBowlFrom(angriest.neighbor);
+  if (/[vp]/.test(planName)) followPlans();
   if (program.task) return;
   if (busy && program.visitDay === colony.today()) {
     visits++;
@@ -130,7 +134,47 @@ function decide() {
   else if (busy && program.money < 600) {
     fundraisers++;
     program.begin('fundraiser');
+  } else if (planName.includes('v') && program.plans.current && !isAnnoyed(angriest))
+    program.begin('help');
+}
+
+const finished = {}; // the day each plan was finished
+let vetTrips = 0,
+  inHouses = 0,
+  looks = 0;
+function followPlans() {
+  const { plans, houses } = program,
+    order = ['houses', 'vet', 'records', 'permit'];
+  for (const id of order) if (plans.has(id)) finished[id] ??= colony.today();
+  const next = order.find(id => !plans.has(id));
+  if (colony.today() >= 3 && !plans.current && next) program.startPlan(next);
+  houses.forEach((house, i) => {
+    if (!house.spot)
+      program.putHouse(house, quietSpot(colony.bowlsOut()[i % colony.bowlsOut().length]));
+    else inHouses += colony.catsInHouse(house.spot);
+  });
+  if (houses.length) looks++;
+  if (!plans.has('vet') || program.money < 500) return;
+  for (const cat of colony.livingCats())
+    if (!program.vetTripOf(cat) && !program.vetRefusal(cat, 'neuter'))
+      program.sendToVet(cat, 'neuter');
+}
+// the spot within 150 px of a bowl that is farthest from every home, or null
+function quietSpot(bowl) {
+  const clear = ([x, y]) =>
+    Math.min(
+      ...program.neighbors.residents.map(({ neighbor }) =>
+        Math.hypot(neighbor.x - x, neighbor.y - y),
+      ),
+    );
+  let best = null;
+  for (let i = 0; i < 300; i++) {
+    const angle = i * 2.4,
+      far = 40 + 110 * Math.sqrt(i / 300),
+      spot = [bowl.x + Math.cos(angle) * far, bowl.y + Math.sin(angle) * far];
+    if (colony.canPutHouse(spot) && (!best || clear(spot) > clear(best))) best = spot;
   }
+  return best;
 }
 
 // Fills the adoption list, the tamest first, and says if there are enough for a day.
@@ -193,6 +237,10 @@ for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruin
       stories.playedWith(cat, eye, name);
       plays++;
     }
+    for (const { cat, trip, name } of program.collectVetted()) {
+      stories.takenToVet(cat, name, trip);
+      vetTrips++;
+    }
     for (const cat of program.collectLetters()) stories.letterAbout(cat);
     for (const { id, name } of program.collectBuried()) stories.buriedBy(id, name);
     for (const { name, doing: now } of program.staff) {
@@ -235,7 +283,7 @@ console.log(
     fundraisers,
     talks,
     moves,
-    complaints: program.changes.filter(({ amount }) => amount === RULES.complaint).length,
+    complaints: program.changes.filter(({ reason }) => /complained about/.test(reason)).length,
     controlVisits,
     owed: Math.round(program.loans.owed()),
     late: program.changes.filter(({ reason }) => reason === say.REASONS.lateLoan).length,
@@ -245,7 +293,7 @@ console.log(
     thinDays,
     visits,
     brokeDays,
-    emptyDays: program.changes.filter(({ amount }) => amount === RULES.emptyDay).length,
+    emptyDays: program.changes.filter(({ reason }) => reason === say.REASONS.empty).length,
     staff: program.staff.map(({ came, missed, truth }) => ({
       came,
       missed,
@@ -263,6 +311,9 @@ console.log(
       ).toFixed(1),
     ),
     adoptionDays,
+    finished,
+    vetTrips,
+    catsInHouses: Number((inHouses / (looks || 1)).toFixed(1)),
     ...tally.result(),
     ...colony.tallies(),
     seasons: seasons.map(({ cats, money, confidence }) => [cats, money, confidence]),

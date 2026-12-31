@@ -10,6 +10,7 @@ import { makePersona } from './people-looks.js';
 import { createLoans, LATE, COLLECTORS } from './loans.js';
 import { createHomes, HOMES } from './homes.js';
 import { createNeighbors } from './neighbors.js';
+import { createPlans, PLANS, EFFECTS } from './plans.js';
 import { createTraps, TRAPS } from './traps.js';
 
 export const RULES = {
@@ -102,6 +103,7 @@ export const TASK_DAYS = {
   trap: 1,
   talk: 1,
   adoption: 2,
+  help: 1,
 };
 // every job there is; someone new does the first three, until the player changes it
 /** @type {Job[]} */
@@ -187,6 +189,13 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     homes = createHomes();
   // of its own, so that an adoption day changes nothing else that is left to chance
   const homeRandom = colony.randomFrom(seed * 37 + people);
+  const plans = createPlans();
+  /** @type {CatHouse[]} */
+  const houses = []; // once the plan for them is finished
+  /** @type {VetCall[]} */
+  let vetCalls = []; // cats that staff are to take to the vet
+  /** @type {{ cat: Cat, trip: VetTrip, name: string }[]} */
+  const vetted = []; // cats someone has just taken to the vet, not collected yet
   /** @type {{ cat: Cat, day: number }[]} */
   let letters = []; // from new families, and the day each comes
   /** @type {Cat[]} */
@@ -367,6 +376,19 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       trapping = worker.jobs.includes('trap') ? trapJob(worker) : null;
     if (worker.minding && trapping) return { ...trapping, why: null };
     worker.minding = false;
+    const call = vetCall(worker);
+    if (call)
+      return {
+        job: /** @type {Job} */ ('watch'),
+        place: /** @type {Point} */ ([call.cat.x, call.cat.y]),
+        cat: call.cat,
+        vet: call,
+        bowl: null,
+        opens: null,
+        buries: null,
+        yard: null,
+        why: null,
+      };
     const /** @type {(place: Point) => number} */
       nearness = ([x, y]) =>
         RULES.nearness * Math.max(0, 1 - Math.hypot(x - here.x, y - here.y) / RULES.nearRange),
@@ -449,7 +471,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     if (!first) why = 'nothing';
     else if (best.job !== first.job)
       why = best.near - first.near >= best.liking - first.liking ? 'near' : 'likes';
-    return { ...best, why };
+    return { ...best, vet: null, why };
   }
 
   // The next thing to do with the traps: open the nearest one nobody has opened
@@ -463,7 +485,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       away = (/** @type {TrapPlace} */ { spot }) =>
         spot ? Math.hypot(spot[0] - x, spot[1] - y) : Infinity,
       ready =
-        money < TRAPS.surgery * (open.length + 1)
+        money < surgeryPrice() * (open.length + 1)
           ? []
           : traps
               .ready(colony.today())
@@ -483,7 +505,64 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       opens: next,
       buries: null,
       yard: null,
+      vet: null,
     };
+  }
+
+  // ---------- the vet partner ----------
+  const surgeryPrice = () => (plans.has('vet') ? EFFECTS.surgery : TRAPS.surgery),
+    tripPrice = (/** @type {VetTrip} */ trip) =>
+      trip === 'treat' ? EFFECTS.treat : surgeryPrice();
+  // The nearest cat this person can take to the vet now, whatever their jobs are. The
+  // player asked for it by name, so it comes before the list.
+  /** @param {Helper} worker */
+  function vetCall(worker) {
+    if (!vetCalls.length) return null;
+    const here = colony.positionOf(worker.person),
+      away = (/** @type {VetCall} */ { cat }) => Math.hypot(cat.x - here.x, cat.y - here.y),
+      others = you ? [...staff, you] : staff;
+    return (
+      vetCalls
+        .filter(
+          call =>
+            colony.isAbout(call.cat) &&
+            colony.letsCarry(call.cat, worker.person) &&
+            !vetRefusal(call.cat, call.trip) &&
+            !others.some(other => other !== worker && other.doing?.vet === call),
+        )
+        .sort((a, b) => away(a) - away(b))[0] ?? null
+    );
+  }
+  // Why a cat cannot be sent to the vet, or null if it can.
+  /**
+   * @param {Cat} cat
+   * @param {VetTrip} trip
+   * @returns {'plan' | 'away' | 'young' | 'neutered' | 'nursing' | 'trust' | 'money' | null}
+   */
+  function vetRefusal(cat, trip) {
+    if (!plans.has('vet')) return 'plan';
+    if (cat.dead || cat.held || cat.inTrap) return 'away';
+    if (colony.isUnweaned(cat)) return 'young';
+    if (trip === 'neuter') {
+      if (colony.isNeutered(cat)) return 'neutered';
+      if (!colony.isOldEnoughToNeuter(cat)) return 'young';
+      if (colony.kittensInNest(cat)) return 'nursing';
+    }
+    if (!staff.some(({ person }) => colony.letsCarry(cat, person))) return 'trust';
+    return money < tripPrice(trip) ? 'money' : null;
+  }
+  /**
+   * @param {Helper} worker
+   * @param {VetCall} call
+   */
+  function goToVet(worker, call) {
+    vetCalls = vetCalls.filter(other => other !== call);
+    const { cat, trip } = call;
+    if (vetRefusal(cat, trip) || !colony.letsCarry(cat, worker.person)) return;
+    if (trip === 'neuter') payForNeutering();
+    else payClinic(EFFECTS.treat);
+    colony.takeToVet(cat, worker.person, trip);
+    vetted.push({ cat, trip, name: nameOf(worker) });
   }
 
   /** @param {Helper} worker */
@@ -561,7 +640,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       const { cat } = doing;
       if (!colony.isAbout(cat) || steps > doing.until) {
         // not again right away, but in 2 hours
-        if (!doing.play)
+        if (!doing.play && !doing.vet)
           lastChecked.set(cat.id, steps - (RULES.checkAgain - 2) * colony.STEPS_PER_HOUR);
         worker.doing = null;
       } else if (colony.isOnTheWay(person)) {
@@ -579,12 +658,15 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
         worker.doing = null;
       } else {
         worker.doing = null;
-        if (doing.play) {
+        if (doing.vet) goToVet(worker, doing.vet);
+        else if (doing.play) {
           played.push({ cat, eye: worker.eye, name: nameOf(worker) });
           if (worker.today) worker.today.play++;
         } else {
           lastChecked.set(cat.id, steps);
-          checked.push({ cat, eye: worker.eye });
+          // with records, each check teaches as much as a keener eye would
+          const learning = plans.has('records') ? EFFECTS.recordsLearning : 1;
+          checked.push({ cat, eye: worker.eye * learning });
           if (worker.today) worker.today.watch++;
           if (wantToPlay(worker, cat)) return play(worker, cat, true);
         }
@@ -613,7 +695,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       const here = colony.placeToStand(colony.positionOf(person));
       return colony.sendTo(person, here, colony.STEPS_PER_HOUR / 4);
     }
-    const { job, cat, bowl, opens, buries, yard, why } = next,
+    const { job, cat, bowl, opens, buries, yard, vet, why } = next,
       fills = job === 'feed',
       hours = fills
         ? RULES.fillHours
@@ -634,6 +716,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       opens,
       buries,
       yard,
+      vet,
       guards: fills ? null : bowl,
       fills: fills ? bowl : null,
       began: colony.stepNow(),
@@ -796,7 +879,10 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     for (const { name } of seen.complaints) {
       complaints++;
       tell(say.PROGRAM.complained(name), 'neighbors');
-      changeConfidence(RULES.complaint, say.REASONS.complaint(name));
+      changeConfidence(
+        plans.has('permit') ? EFFECTS.complaint : RULES.complaint,
+        say.REASONS.complaint(name),
+      );
     }
     if (seen.controlAt) {
       controlAt = seen.controlAt;
@@ -827,7 +913,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     let found = 0;
     homes.holdDay(
       homeRandom,
-      cat => colony.isNeutered(cat) || money >= TRAPS.surgery,
+      cat => colony.isNeutered(cat) || money >= surgeryPrice(),
       cat => {
         if (!colony.isNeutered(cat)) payForNeutering();
         colony.findHome(cat);
@@ -841,10 +927,14 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     tell(say.PROGRAM.adoptionDay(found), 'cats');
     if (found) changeConfidence(found * HOMES.confidence, say.REASONS.homes(found));
   }
+  /** @param {number} price */
+  function payClinic(price) {
+    const paid = Math.min(money, price);
+    money -= paid;
+    ledger.clinic += paid;
+  }
   function payForNeutering() {
-    const price = Math.min(money, TRAPS.surgery);
-    money -= price;
-    ledger.clinic += price;
+    payClinic(surgeryPrice());
     if (++neutered % RULES.neuteredEach === 0)
       changeConfidence(RULES.neutered, say.REASONS.neutered(neutered));
   }
@@ -893,7 +983,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     for (const loan of loans.dueSoon(day + 1)) tell(say.PROGRAM.loanDue(loan), 'money');
   }
 
-  // The collectors arrive and sell what the player has: for now, only food.
+  // The collectors arrive and sell what the player has: food, and then cat houses.
   // Property the player can own later belongs here too.
   /** @param {number} day the day they come */
   function bankrupt(day) {
@@ -908,13 +998,27 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     bags -= onTheWay;
     stock = Math.max(0, stock - bags * RULES.bag);
     if (sold) tell(say.PROGRAM.foodSold(sold), 'money');
+    sellHouses();
     afterSeizure(day - 1);
+  }
+  // One house after another, until the debt is paid. What is left over is the player's.
+  function sellHouses() {
+    const price = (PLANS.houses.price / EFFECTS.houses) * COLLECTORS.resale;
+    let sold = 0;
+    while (loans.collectors && houses.length) {
+      const { standing } = /** @type {CatHouse} */ (houses.pop());
+      if (standing) colony.removeHouse(standing);
+      money += price - loans.seize(price);
+      sold++;
+    }
+    if (sold) tell(say.PROGRAM.housesSold(sold, sold * price), 'money');
   }
   /** @param {number} day the one that just ended */
   function payCollectors(day) {
     const taken = loans.seize(money);
     money -= taken;
     ledger.loans -= taken;
+    sellHouses(); // those that came since the collectors did
     afterSeizure(day);
   }
   /** @param {number} day the one that just ended */
@@ -931,7 +1035,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     receive(confidence * RULES.donations, 'donations');
     if (!outToday && colony.foodInBowls() < EMPTY) {
       emptyDays++;
-      changeConfidence(RULES.emptyDay, say.REASONS.empty);
+      changeConfidence(plans.has('permit') ? EFFECTS.emptyDay : RULES.emptyDay, say.REASONS.empty);
     }
     if (manyThin()) changeConfidence(RULES.thinDay, say.REASONS.thin);
     foodYesterday = { out: outToday, stolen: colony.stolenFood(), cats: colony.catsCounted() };
@@ -995,6 +1099,19 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     changeConfidence(amount, reason);
   }
 
+  // ---------- plans ----------
+  // The plan under way moves ahead by itself, and twice as fast while the player
+  // helps. So a day of help is never lost, even if the player stops halfway.
+  function workOnPlan() {
+    const helping = task?.kind === 'help',
+      finished = plans.advance(helping ? 2 : 1);
+    if (!finished) return;
+    if (helping) task = null;
+    if (finished === 'houses')
+      for (let id = 1; id <= EFFECTS.houses; id++) houses.push({ id, spot: null, standing: null });
+    news.push({ text: say.PROGRAM.planDone(finished), place: 'plans', plan: finished });
+  }
+
   // ---------- the player's own tasks ----------
   /** @param {Task} done */
   function finishTask(done) {
@@ -1016,6 +1133,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
         pleased ? say.REASONS.inspectorPleased : say.REASONS.inspectorDispleased,
       );
     } else if (done.kind === 'adoption') holdAdoptionDay();
+    else if (done.kind === 'help') tell(say.PROGRAM.helped, 'plans');
     else if (done.kind === 'talk' && done.resident) {
       neighbors.talk(done.resident, colony.today());
       tell(say.PROGRAM.talked(done.resident), 'neighbors');
@@ -1051,8 +1169,10 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     }
     for (const employee of [...staff]) moveOn(employee);
     if (you) work(you);
+    vetCalls = vetCalls.filter(({ cat }) => !cat.dead);
     checkTraps();
     checkBowlMove();
+    workOnPlan();
     countCatsTaken();
     if (steps % colony.STEPS_PER_DAY === LOOK_AT) lookAtNeighbors();
     if (steps % colony.STEPS_PER_DAY === 0) endDay(day);
@@ -1070,6 +1190,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   function begin(kind, applicant, resident) {
     if (task || (kind === 'inspector' && visitDay !== colony.today())) return;
     if (kind === 'adoption' && (adoptionWait() || !homes.listed.length)) return;
+    if (kind === 'help' && !plans.current) return;
     task = {
       kind,
       began: steps,
@@ -1150,6 +1271,8 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     collectLetters: () => lettersCame.splice(0),
     // what the traps caught since the last call
     collectCaught: () => caught.splice(0),
+    // cats someone has taken to the vet since the last call
+    collectVetted: () => vetted.splice(0),
     // everyone who is out on the street and could see something happen
     /** @returns {Onlooker[]} */
     onlookers() {
@@ -1277,6 +1400,53 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     neighbors,
     traps,
     homes,
+    plans,
+    houses,
+    // Pays for a plan and starts it, or takes up one that was paid for before.
+    /** @param {PlanId} id */
+    startPlan(id) {
+      if (plans.refusal(id, money)) return;
+      const price = plans.price(id);
+      money -= price;
+      ledger.other -= price;
+      plans.start(id);
+    },
+    // Puts a cat house here, or back in the storeroom. False if it cannot stand there.
+    /**
+     * @param {CatHouse} house
+     * @param {Point | null} spot
+     */
+    putHouse(house, spot) {
+      const { standing, spot: before } = house;
+      if (standing) colony.removeHouse(standing); // it is not in its own way
+      const fits = !spot || colony.canPutHouse(spot),
+        now = fits ? spot : before;
+      house.spot = now;
+      house.standing = now && colony.putHouse(now);
+      return fits;
+    },
+    vetRefusal,
+    tripPrice,
+    // whether anyone who works here could pick this cat up
+    /** @param {Cat} cat */
+    trustsStaff: cat => staff.some(({ person }) => colony.letsCarry(cat, person)),
+    // how this cat is to go to the vet, or null if it is not
+    /** @param {Cat} cat */
+    vetTripOf: cat => vetCalls.find(call => call.cat === cat)?.trip ?? null,
+    // The next of the staff it trusts who is free takes it. It is paid for then.
+    /**
+     * @param {Cat} cat
+     * @param {VetTrip | null} trip null to call it off
+     */
+    sendToVet(cat, trip) {
+      vetCalls = vetCalls.filter(call => call.cat !== cat);
+      for (const worker of you ? [...staff, you] : staff)
+        if (worker.doing?.vet?.cat === cat) {
+          worker.doing = null;
+          colony.standStill(worker.person, 0);
+        }
+      if (trip && !vetRefusal(cat, trip)) vetCalls.push({ cat, trip });
+    },
     // days until another adoption day can begin
     adoptionWait,
     get neutered() {

@@ -410,6 +410,19 @@ export function createStories(seed) {
       remember(life, say.letterStory(text));
       tell(life, say.letterNews(life.name, text));
     },
+    // Someone has left for the vet with a cat.
+    /**
+     * @param {Cat} cat
+     * @param {string} by who took it, or "you"
+     * @param {VetTrip} trip
+     */
+    takenToVet(cat, by, trip) {
+      const life = lives.get(cat.id);
+      if (!life) return;
+      if (trip === 'treat') life.wound = null;
+      remember(life, say.toVet(say.cap(by), life.her));
+      tell(life, say.toVet(say.cap(by), life.name));
+    },
     // Someone has buried a cat, which ends its story.
     /**
      * @param {number} id

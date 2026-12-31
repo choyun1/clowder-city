@@ -168,6 +168,22 @@ try {
   await page.locator('[data-home]').first().click();
   assert.equal(await page.locator('[data-do=talk]').count(), 1);
   await shoot('4-neighbors');
+  // the button in the bar asks for a plan; choosing one takes two clicks, and help is a task
+  assert.ok(await page.locator('#plansButton.free').isVisible(), 'no plan is under way');
+  await openWindow('plans');
+  assert.equal(await page.locator('[data-plan]').count(), 8);
+  assert.ok(await page.locator('[data-plan=foster]').isDisabled(), 'the second steps come later');
+  await page.locator('[data-plan=houses]').click();
+  await shoot('4-plans');
+  await page.locator('[data-do=startPlan]').click();
+  assert.equal(await page.locator('#plansButton.free').count(), 0);
+  assert.equal(await text('#planSymbol'), '🏠');
+  await page.locator('[data-do=help]').click();
+  assert.match(await text('#yourTask'), /Helping with the plan/);
+  assert.equal(await page.locator('#plansButton.helped').count(), 1);
+  await shoot('4-plan-under-way');
+  await page.locator('#you').click();
+  await page.locator('[data-do=stop]').click();
   // borrow from the one lender who asks no questions, and pay it back
   await openWindow('money', 'Loans');
   const money = async () => Number((await text('#money')).replace(/\D/g, ''));
@@ -338,6 +354,20 @@ try {
     );
   }
   assert.notEqual(picks[0], picks[1], 'a second click picks the next one');
+  // a finished plan bounces in with a button, here to place both cat houses
+  const note = page.locator('.planNote');
+  if (!(await note.count())) await page.locator('#fastest').click();
+  await note.waitFor({ timeout: 60000 });
+  await page.locator('#pause').click();
+  await page.waitForTimeout(800); // it has stopped bouncing
+  await shoot('7-plan-finished');
+  await note.getByRole('button', { name: 'Place' }).click();
+  assert.equal(await note.count(), 0);
+  assert.match(await placing.innerText(), /where the cat house should go/);
+  await clickUntil(() => placing.isHidden());
+  await openWindow('traps', 'Cat houses');
+  assert.equal(await page.locator('[data-do=house]', { hasText: 'Move it' }).count(), 2);
+  await shoot('7-cat-houses');
   // the map gets closer with the wheel, and a drag moves it without opening anything
   await page.locator('#close').click();
   const sheet = () => page.locator('#sheet').boundingBox(),

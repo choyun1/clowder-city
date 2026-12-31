@@ -1,6 +1,6 @@
 # Plans: a tree of unlocks
 
-Status: written 2026-12-31 with AI help, for Cho to answer the questions in section 7. Nothing is built. Ticket: [#42](https://github.com/choyun1/clowder-city/issues/42).
+Status: written 2026-12-31 with AI help. Cho agreed to part 1 of section 8 the same day, and it is built (see "What came of it"). Parts 2 to 4 wait until Cho has played it. Ticket: [#42](https://github.com/choyun1/clowder-city/issues/42).
 
 ## In short
 
@@ -182,10 +182,38 @@ Each part is one pull request that you can play.
 3. **The rest of step 4,** with its own note. The year-end review offers another year.
 4. **The second year:** new demands and the last steps, with their own note.
 
+## What came of it
+
+**2026-12-31, part 1.** Cho answered "ok fine for now to start". The tree, the ring, vet partner, cat houses, feeding permit, and cat records are built. The rules are in `src/plans.js` and `src/program.js`.
+
+**Decided while building:**
+
+- **Help counts from moment to moment.** The plan moves twice as fast while you help, so stopping halfway keeps the work. If the plan is finished while you help, you are free at once.
+- **Vet partner:** you press a button on the cat's card. The next free staff member it trusts fetches it, whatever their list says, and you pay then. "Trusts" means 0.65 of 1, the simulator's own limit. Treating takes 2 days and neutering 0.6. A stethoscope in the list of cats marks those that trust your staff.
+- **Cat houses** can be moved at any time for free. While you place one, the areas close to homes are shaded, as for bowls. They have a tab under "Traps & bowls".
+- **Feeding permit:** its card also says what gets worse: "Complaints −3, empty days −4".
+- **Cat records** also show dots in the list of cats for how much you know about each.
+- The second steps say "Soon", and the last ones "Year 2".
+
+**What the script shows** (`results/plans-first-steps-2026-12-31.jsonl`, plan `2+tmac` against `2+tmacv`, 8 streets). With "v" the script does all four, cat houses first, helps on free days, and has trusted cats neutered.
+
+| At the end of the year | Without plans | With plans | Difference  |
+| ---------------------- | ------------- | ---------- | ----------- |
+| Confidence             | 76            | 97         | +20 ± 7     |
+| Complaints             | 2.0           | 0.5        | −1.5 ± 0.6  |
+| Things known per cat   | 1.2           | 2.3        | +1.1 ± 0.2  |
+| Cats                   | 50            | 54         | +3 ± 3      |
+| Money                  | $1,034        | $759       | −$275 ± 214 |
+
+- **The game gets easier.** Confidence was higher on all 8 streets, and 7 of them ended at 98 or more. Part of that may be chance (see "How much is chance?"), but it fits with [#6](https://github.com/choyun1/clowder-city/issues/6). Prices, or more pressure from events, have to answer it.
+- **All four plans were done between days 20 and 32.** After that there is nothing left to choose until part 2 is built.
+- 7 to 9 cats at a time were in the houses, and staff took 2 to 8 cats a street to the vet.
+- The four plans were tried only together, so this does not say which of them helps.
+
 ## What this rests on
 
 - **Guesses:** every price, length, and amount in section 3, and the distance of the lights.
-- **Not tried:** any plan as the player would get it, several plans together, foster homes, carrying a chosen cat to the vet, sponsors, the permit, and the return deal.
+- **Not tried when this was written:** any plan as the player would get it, several plans together, foster homes, carrying a chosen cat to the vet, sponsors, the permit, and the return deal. The four in part 1 have been since.
 - **The scripted player is not a person.** It looks at every neighbor many times a day and never watches a cat. Someone who does watch has fewer free days.
 - **Not known:** whether this is what was missing. Only playing can tell.
 - The claims about Frostpunk come from web search summaries, not from the game.

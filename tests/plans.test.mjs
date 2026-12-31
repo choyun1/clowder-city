@@ -1,0 +1,248 @@
+// The tree of plans, and what each one changes, without a page. Run with: npm test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as colony from '../src/colony.js';
+import * as say from '../src/messages.js';
+import { createProgram, RULES } from '../src/program.js';
+import { createPlans, PLANS, BRANCHES, EFFECTS } from '../src/plans.js';
+import { createStories } from '../src/stories.js';
+import { COLLECTORS } from '../src/loans.js';
+import { TRAPS } from '../src/traps.js';
+
+const SEED = 1002,
+  DAY = colony.STEPS_PER_DAY;
+function newGame() {
+  colony.startColony(SEED);
+  return createProgram(SEED);
+}
+function runSteps(program, steps) {
+  for (let step = 0; step < steps; step++) program.step();
+}
+// finishes a plan at once
+function finish(program, id) {
+  program.plans.start(id);
+  program.plans.advance(PLANS[id].days * DAY - 1);
+  program.step();
+  assert.ok(program.plans.has(id));
+}
+// someone works here whom this cat trusts, standing beside it
+function trustedHelper(program, cat) {
+  program.hire(program.applicants[0]);
+  const [employee] = program.staff;
+  employee.person.mem.set(cat.id, { tr: 0.9 });
+  return employee;
+}
+const grown = () =>
+  colony
+    .livingCats()
+    .filter(cat => !colony.isKitten(cat) && !colony.isNeutered(cat) && !colony.kittensInNest(cat));
+
+test('every plan is in one branch and has its words', () => {
+  const listed = BRANCHES.flatMap(({ steps }) => steps);
+  assert.deepEqual([...listed].sort(), Object.keys(PLANS).sort());
+  assert.deepEqual([...listed].sort(), Object.keys(say.PLANS_TEXT.plans).sort());
+});
+
+test('a plan moves ahead by itself, and twice as fast while the player helps', () => {
+  const days = help => {
+    const program = newGame();
+    program.startPlan('permit');
+    if (help)
+      program.plans.advance(5 * DAY); // so that the test is short
+    else program.plans.advance(6 * DAY);
+    const before = program.plans.progress('permit');
+    if (help) program.begin('help');
+    runSteps(program, DAY / 2);
+    return (program.plans.progress('permit') - before) * PLANS.permit.days;
+  };
+  assert.ok(Math.abs(days(false) - 0.5) < 1e-9);
+  assert.ok(Math.abs(days(true) - 1) < 1e-9);
+});
+
+test('help needs a plan, keeps its work if stopped, and ends with the plan', () => {
+  const program = newGame();
+  program.begin('help');
+  assert.equal(program.task, null, 'there is nothing to help with');
+  program.startPlan('vet');
+  program.begin('help');
+  runSteps(program, 100);
+  program.cancel();
+  assert.ok(Math.abs(program.plans.progress('vet') * PLANS.vet.days * DAY - 200) < 1e-6);
+  program.plans.advance(PLANS.vet.days * DAY - 300);
+  program.begin('help');
+  runSteps(program, 60);
+  assert.ok(program.plans.has('vet'));
+  assert.equal(program.task, null, 'the player is free again');
+  const done = program.collectNews().filter(({ plan }) => plan);
+  assert.deepEqual(
+    done.map(({ plan }) => plan),
+    ['vet'],
+  );
+});
+
+test('one plan at a time; a plan that waits keeps its progress and is paid for once', () => {
+  const program = newGame();
+  program.startPlan('vet');
+  assert.equal(program.money, RULES.money - PLANS.vet.price);
+  runSteps(program, 50);
+  program.startPlan('records');
+  assert.equal(program.plans.current, 'records');
+  const before = program.plans.progress('vet');
+  runSteps(program, 50);
+  assert.equal(program.plans.progress('vet'), before);
+  const money = program.money;
+  program.startPlan('vet');
+  assert.equal(program.money, money);
+  assert.equal(program.plans.current, 'vet');
+});
+
+test('a plan is refused without money, once done, and if it is not built yet', () => {
+  const plans = createPlans();
+  assert.equal(plans.refusal('vet', PLANS.vet.price - 1), 'money');
+  assert.equal(plans.refusal('vet', PLANS.vet.price), null);
+  assert.equal(plans.refusal('foster', 1e6), 'soon');
+  plans.start('vet');
+  assert.equal(plans.refusal('vet', 1e6), 'current');
+  assert.equal(plans.advance(PLANS.vet.days * DAY), 'vet');
+  assert.equal(plans.refusal('vet', 1e6), 'done');
+  assert.equal(plans.advance(1), null);
+});
+
+test('a feeding permit makes complaints cost less and empty bowls more', () => {
+  const lost = permit => {
+    const program = newGame();
+    if (permit) finish(program, 'permit');
+    const [resident] = program.neighbors.residents;
+    // nobody feeds the cats on day 1, and one neighbor has had enough
+    program.neighbors.look = () => ({ close: [], complaints: [resident], controlAt: null });
+    runSteps(program, DAY);
+    const amount = reason => program.changes.find(change => change.reason === reason)?.amount;
+    return [amount(say.REASONS.complaint(resident.name)), amount(say.REASONS.empty)];
+  };
+  assert.deepEqual(lost(false), [RULES.complaint, RULES.emptyDay]);
+  assert.deepEqual(lost(true), [EFFECTS.complaint, EFFECTS.emptyDay]);
+});
+
+test('with cat records each check teaches twice as much', () => {
+  const eyes = records => {
+    const program = newGame();
+    if (records) finish(program, 'records');
+    program.begin('watch');
+    let checked = [];
+    for (let step = 0; step < DAY / 2 && !checked.length; step++) {
+      program.step();
+      checked = program.collectChecked();
+    }
+    return checked[0].eye;
+  };
+  assert.equal(eyes(false), RULES.yourEye);
+  assert.equal(eyes(true), RULES.yourEye * EFFECTS.recordsLearning);
+});
+
+test('staff take a cat that trusts them to the vet, and it comes back neutered', () => {
+  const program = newGame(),
+    stories = createStories(SEED),
+    [cat] = grown();
+  trustedHelper(program, cat);
+  assert.equal(program.vetRefusal(cat, 'neuter'), 'plan');
+  assert.equal(program.tripPrice('neuter'), TRAPS.surgery);
+  finish(program, 'vet');
+  assert.equal(program.tripPrice('neuter'), EFFECTS.surgery);
+  assert.equal(program.vetRefusal(cat, 'neuter'), null);
+  program.sendToVet(cat, 'neuter');
+  assert.equal(program.vetTripOf(cat), 'neuter');
+  let taken = [];
+  for (let step = 0; step < 3 * DAY && !taken.length; step++) {
+    program.staff[0].person.mem.get(cat.id).tr = 0.9;
+    program.step();
+    taken = program.collectVetted();
+  }
+  assert.equal(taken[0]?.cat, cat);
+  assert.ok(colony.isNeutered(cat));
+  assert.equal(program.vetTripOf(cat), null);
+  assert.equal(program.neutered, 1);
+  assert.equal(program.vetRefusal(cat, 'treat'), 'away');
+  stories.takenToVet(cat, taken[0].name, 'neuter');
+  assert.match(stories.lifeOf(cat.id).story.at(-1).text, / took (her|him) to the vet\./);
+  runSteps(program, DAY);
+  assert.ok(colony.livingCats().includes(cat));
+  assert.ok(!cat.held, 'it is back within a day');
+});
+
+test('the vet treats wounds, and refuses cats that trust nobody or cannot be neutered', () => {
+  const program = newGame(),
+    [cat, shy] = grown();
+  const { person } = trustedHelper(program, cat);
+  finish(program, 'vet');
+  assert.equal(program.vetRefusal(shy, 'treat'), 'trust');
+  cat.litter = [{ age: 0, dead: null, mom: cat }];
+  assert.equal(program.vetRefusal(cat, 'neuter'), 'nursing');
+  assert.equal(program.vetRefusal(cat, 'treat'), null);
+  Object.assign(cat, { wound: 0.8, abscess: true });
+  colony.takeToVet(cat, person, 'treat');
+  assert.equal(colony.woundOf(cat), null);
+  assert.ok(person.mem.get(cat.id).tr < 0.9, 'it trusts them a little less');
+});
+
+test('cat houses are placed on open ground, and cats sleep in them', () => {
+  const program = newGame();
+  finish(program, 'houses');
+  assert.equal(program.houses.length, EFFECTS.houses);
+  const [house, other] = program.houses,
+    office = colony.officeAt();
+  assert.equal(program.putHouse(house, [office.x, office.y]), false);
+  assert.equal(house.spot, null);
+  const [bowl] = colony.bowlsOut();
+  let spot = null;
+  for (let i = 0; i < 300 && !spot; i++) {
+    const angle = i * 2.4,
+      far = 40 + i / 2,
+      at = [bowl.x + Math.cos(angle) * far, bowl.y + Math.sin(angle) * far];
+    if (colony.canPutHouse(at)) spot = at;
+  }
+  assert.ok(program.putHouse(house, spot));
+  assert.equal(program.putHouse(other, spot), false, 'two cannot stand in one place');
+  assert.deepEqual(house.spot, spot);
+  let most = 0;
+  for (let hour = 0; hour < 5 * 24; hour++) {
+    runSteps(program, DAY / 24);
+    most = Math.max(most, colony.catsInHouse(house.spot));
+  }
+  assert.ok(most > 0, 'cats use it');
+});
+
+test('collectors sell cat houses for half their price', () => {
+  const program = newGame();
+  finish(program, 'houses');
+  program.loans.borrow('quick', 5000, colony.today());
+  const [loan] = program.loans.open;
+  Object.assign(loan, { due: colony.today(), missed: 2 });
+  program.orderFood(20); // little money is left
+  program.orderFood(5);
+  runSteps(program, DAY);
+  assert.ok(program.loans.collectors);
+  assert.equal(program.houses.length, 0);
+  const sold = program.collectNews().map(({ text }) => text);
+  assert.ok(
+    sold.includes(say.PROGRAM.housesSold(EFFECTS.houses, PLANS.houses.price * COLLECTORS.resale)),
+  );
+});
+
+test('the same seed and choices give the same game with plans', () => {
+  const play = () => {
+    const program = newGame();
+    program.hire(program.applicants[0]);
+    for (const id of ['vet', 'houses']) finish(program, id);
+    const spot = [];
+    for (let x = 60; x < 900 && !spot.length; x += 20)
+      if (colony.canPutHouse([x, 300])) spot.push(x, 300);
+    program.putHouse(program.houses[0], spot);
+    runSteps(program, 3 * DAY);
+    return JSON.stringify([
+      program.money,
+      program.confidence,
+      colony.livingCats().map(({ id, x, y }) => [id, x, y]),
+    ]);
+  };
+  assert.equal(play(), play());
+});

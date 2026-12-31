@@ -87,6 +87,11 @@ export const ending = (cause, who) =>
  * @param {string} whom the cat's name, or "her" or "him"
  */
 export const buried = (by, whom) => `${by} buried ${whom}.`;
+/**
+ * @param {string} by who took the cat
+ * @param {string} whom the cat's name, or "her" or "him"
+ */
+export const toVet = (by, whom) => `${by} took ${whom} to the vet.`;
 /** @param {Life} who */
 export const leftHungry = who => `${who.name} left to look for food somewhere else.`;
 /** @param {Life} who */
@@ -523,6 +528,12 @@ export const PROGRAM = {
     `You are bankrupt. Collectors want ${dollars(owed)} by the end of day ${until}, and take all the money you have.`,
   /** @param {number} amount */
   foodSold: amount => `The collectors sold food from the storeroom for ${dollars(amount)}.`,
+  /**
+   * @param {number} houses
+   * @param {number} amount
+   */
+  housesSold: (houses, amount) =>
+    `The collectors sold ${houses === 1 ? 'a cat house' : `${houses} cat houses`} for ${dollars(amount)}.`,
   collectorsLeave: 'The debt is paid and the collectors have left.',
   /** @param {number} amount */
   loanCame: amount => `The ${dollars(amount)} you borrowed has arrived.`,
@@ -568,9 +579,76 @@ export const PROGRAM = {
   inspectorIgnored: 'The inspector left. Nobody had time for them.',
   inspectorPleased: 'The inspector was pleased with what they saw.',
   inspectorDispleased: 'The inspector was not happy with what they saw.',
+  helped: 'You finished a day of helping with the plan.',
+  /** @param {PlanId} id */
+  planDone: id => `Plan finished: ${PLANS_TEXT.plans[id].name.toLowerCase()}.`,
+};
+// The tree of plans. Words on the cards stay very short; the symbols are stand-ins.
+export const PLANS_TEXT = {
+  title: 'Plans',
+  /** @type {Record<BranchId, string>} */
+  branches: { care: 'Care', street: 'Street', city: 'City', supporters: 'Supporters' },
+  /** @type {Record<PlanId, { symbol: string, name: string, does: string }>} */
+  plans: {
+    vet: { symbol: '🩺', name: 'Vet partner', does: 'Send cats to the vet' },
+    foster: { symbol: '🍼', name: 'Foster homes', does: 'Kittens grow up safe' },
+    houses: { symbol: '🏠', name: 'Cat houses', does: 'Place 2 dry beds' },
+    lights: { symbol: '💡', name: 'Night lights', does: 'Scare off night animals' },
+    permit: { symbol: '📜', name: 'Feeding permit', does: 'Complaints −3, empty days −4' },
+    returns: { symbol: '🤝', name: 'Return deal', does: 'Animal control returns cats' },
+    records: { symbol: '📒', name: 'Cat records', does: 'Learn cats 2× faster' },
+    sponsors: { symbol: '💌', name: 'Sponsors', does: 'Known cats earn money' },
+  },
+  /** @type {Record<BranchId, { symbol: string, name: string }>} what a second year would bring */
+  later: {
+    care: { symbol: '🙋', name: 'Volunteers' },
+    street: { symbol: '🌳', name: 'Cat garden' },
+    city: { symbol: '🚸', name: 'Slow street' },
+    supporters: { symbol: '☕', name: 'Cat cafe' },
+  },
+  year2: 'Year 2',
+  soon: 'Soon',
+  start: 'Start',
+  goOn: 'Go on',
+  help: 'Help today · 2×',
+  helping: 'Helping · 2×',
+  choose: 'Pick a plan',
+  /** @param {number} days */
+  left: days => `${days} ${days === 1 ? 'day' : 'days'}`,
+  place: 'Place',
+  see: 'Show',
+};
+// Sending a cat to the vet.
+export const VET = {
+  /** @type {Record<VetTrip, string>} */
+  send: { treat: 'Treat at the vet', neuter: 'Neuter at the vet' },
+  waiting: 'Waiting for staff',
+  callOff: 'Call off the vet',
+  /** @type {Record<string, string>} */
+  refused: {
+    plan: 'needs a vet partner',
+    away: 'not here now',
+    young: 'too young',
+    neutered: 'neutered already',
+    nursing: 'has kittens to nurse',
+    trust: 'does not trust your staff yet',
+    money: 'not enough money',
+  },
+  trusts: 'Trusts your staff',
+};
+// Cat houses on the map.
+export const HOUSES = {
+  title: 'Cat houses',
+  place: 'Click where the cat house should go. Cats gather there.',
+  ground: 'It does not fit there. Pick an open, dry spot.',
+  /** @param {number} cats */
+  inside: cats =>
+    `${cats === 0 ? 'Empty now' : cats === 1 ? '1 cat inside' : `${cats} cats inside`}`,
+  stored: 'In the storeroom',
 };
 // The panels where the player decides what to do.
 export const PANEL = {
+  helpKeeps: 'keeps the work done',
   idle: 'You are free',
   /** @type {Record<TaskKind, (name: string) => string>} */
   doing: {
@@ -582,6 +660,7 @@ export const PANEL = {
     trap: () => 'Trapping cats',
     adoption: () => 'Holding an adoption day',
     talk: name => `Talking with ${name}`,
+    help: () => 'Helping with the plan',
   },
   notMet: 'You have not talked with them yet.',
   noStaff: 'Nobody works for you yet.',
@@ -813,7 +892,7 @@ export function staffShort({ doing, from }, attendance, catName) {
 const jobNow = (doing, catName) =>
   ({
     feed: 'Filling a bowl',
-    watch: `${doing.play ? 'Playing with' : 'Checking on'} ${catName}`,
+    watch: `${doing.vet ? 'Fetching' : doing.play ? 'Playing with' : 'Checking on'} ${catName}${doing.vet ? ' for the vet' : ''}`,
     guard: 'Guarding a bowl',
     trap: doing.opens ? 'Going to open a trap' : 'Waiting near the traps',
     clean: doing.yard ? `Cleaning ${doing.yard.name}’s yard` : 'Going to bury a cat',
