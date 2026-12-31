@@ -6,6 +6,25 @@
 // A "who" is { name, she, her, hers }, where she/her/hers are the right
 // pronouns for that cat: she/her/her or he/him/his.
 
+// News is a whole sentence for the history, and two to five words for the notification,
+// with how it looks and its picture. News on one subject, such as the inspector, replaces
+// what was said about it before.
+/**
+ * @param {string} text
+ * @param {NewsLook} look
+ * @param {Message['picture']} picture
+ * @param {string} short
+ * @param {string} [subject]
+ * @returns {Message}
+ */
+const message = (text, look, picture, short, subject = short) => ({
+  text,
+  look,
+  picture,
+  short,
+  subject,
+});
+
 export const PRONOUNS = {
   female: { she: 'she', her: 'her', hers: 'her' },
   male: { she: 'he', her: 'him', hers: 'his' },
@@ -82,16 +101,58 @@ const ENDINGS = {
  */
 export const ending = (cause, who) =>
   (ENDINGS[cause] || (() => `${who.name} has passed away.`))(who);
+// The same in a few words. Any other death is only said to be one.
+/** @type {Record<string, [look: NewsLook, picture: Message['picture'], words: string]>} */
+const SHORT_ENDINGS = {
+  'Coyote': ['grave', 'homes', 'was taken by a coyote'],
+  'Taken by a fox': ['grave', 'homes', 'was taken by a fox'],
+  'Taken by a hawk or owl': ['grave', 'homes', 'taken by a hawk or owl'],
+  'Killed by a tom': ['grave', 'homes', 'was killed by a tomcat'],
+  'Adopted': ['good', 'homes', 'has a home'],
+  'Removed': ['bad', 'gone', 'was taken by the city'],
+};
+/**
+ * @param {string} cause
+ * @param {Life} who
+ */
+export function endingNews(cause, who) {
+  const [look, picture, words] = SHORT_ENDINGS[cause] ?? ['grave', 'homes', 'has passed away'];
+  return message(ending(cause, who), look, picture, `${who.name} ${words}`);
+}
 /**
  * @param {string} by who did it
  * @param {string} whom the cat's name, or "her" or "him"
  */
 export const buried = (by, whom) => `${by} buried ${whom}.`;
 /**
+ * @param {string} by
+ * @param {string} name
+ */
+export const buriedNews = (by, name) =>
+  message(buried(by, name), 'info', 'clean', `${by} buried ${name}`);
+/**
  * @param {string} by who took the cat
  * @param {string} whom the cat's name, or "her" or "him"
  */
 export const toVet = (by, whom) => `${by} took ${whom} to the vet.`;
+/**
+ * @param {string} by
+ * @param {string} name
+ */
+export const toVetNews = (by, name) =>
+  message(toVet(by, name), 'info', 'vet', `${name} is at the vet`, `vet ${name}`);
+/**
+ * @param {string} name
+ * @param {VetTrip} trip
+ */
+export const fromVetNews = (name, trip) =>
+  message(
+    `${name} is back from the vet, ${trip === 'treat' ? 'healed' : 'neutered'} and vaccinated.`,
+    'good',
+    'vet',
+    `${name} is ${trip === 'treat' ? 'healed' : 'neutered'}`,
+    `vet ${name}`,
+  );
 /** @param {Life} who */
 export const leftHungry = who => `${who.name} left to look for food somewhere else.`;
 /** @param {Life} who */
@@ -101,7 +162,19 @@ export const leftHome = who => `${who.name} left to find a place of ${who.hers} 
 
 // Several endings on one day become one line of news.
 /** @param {string[]} names */
-export const manyLeft = names => `${list(names)} left to look for food somewhere else.`;
+export const hungryNews = names =>
+  message(
+    `${list(names)} left to look for food somewhere else.`,
+    'bad',
+    'gone',
+    `${names.length === 1 ? names[0] : `${names.length} cats`} left, hungry`,
+    'left hungry', // on hungry days this comes every day, and one notification is enough
+  );
+/** @param {Life} who */
+export const chasedNews = who =>
+  message(leftChased(who), 'bad', 'gone', `${who.name} left, chased off`);
+/** @param {Life} who */
+export const movedNews = who => message(leftHome(who), 'info', 'gone', `${who.name} moved on`);
 
 /**
  * @param {Life} who
@@ -110,6 +183,8 @@ export const manyLeft = names => `${list(names)} left to look for food somewhere
 export const born = (who, mother) => (mother ? `Born to ${mother}.` : 'Born here.');
 /** @param {Life} who */
 export const arrived = who => `${who.name} turned up in the neighborhood.`;
+/** @param {Life} who */
+export const arrivedNews = who => message(arrived(who), 'info', 'cats', `${who.name} turned up`);
 export const wasHere = 'Already lived here when you took over.';
 /** @param {string} kitten */
 export const lostKitten = kitten => `Lost a kitten, ${kitten}.`;
@@ -146,14 +221,39 @@ const NOISY = 'Could be heard in a noisy fight.';
 const SCRATCHED = 'Turned up with fresh scratches.';
 /** @type {Record<string, EventRule>} */
 export const EVENTS = {
-  kit: { news: true, known: true },
+  kit: {
+    news: true,
+    known: true,
+    message: ({ name }, text) => {
+      if (/lost her litter/.test(text))
+        return message(text, 'grave', 'homes', `${name} lost her litter`);
+      const count = /litter of (\d+)/.exec(text)?.[1];
+      return message(
+        text,
+        'good',
+        'homes',
+        `${name} had ${count === '1' ? '1 kitten' : count ? `${count} kittens` : 'kittens'}`,
+      );
+    },
+  },
   lostkits: { known: true },
-  tnr: { known: true, news: true, text: () => 'Was neutered and vaccinated, and is back.' },
-  retrap: { known: true, news: true, text: () => 'Walked into a trap again and was let go.' },
+  tnr: {
+    known: true,
+    news: true,
+    text: () => 'Was neutered and vaccinated, and is back.',
+    message: ({ name }, text) => message(text, 'good', 'traps', `${name} is neutered`),
+  },
+  retrap: {
+    known: true,
+    news: true,
+    text: () => 'Walked into a trap again and was let go.',
+    message: ({ name }, text) => message(text, 'info', 'traps', `${name} trapped again, let go`),
+  },
   acrel: {
     known: true,
     news: true,
     text: () => 'Was caught by animal control and let go, because of the tipped ear.',
+    message: ({ name }, text) => message(text, 'good', 'traps', `${name} caught and let go`),
   },
   vetback: { known: true },
   foster: {},
@@ -161,12 +261,20 @@ export const EVENTS = {
   wean: { text: () => `Left the nest for the first time.` },
   movenest: {},
   defend: { noisy: NOISY },
-  trapped: { known: true, news: true },
+  trapped: {
+    known: true,
+    news: true,
+    message: ({ name }, text) =>
+      /waiting in the nest/.test(text)
+        ? message(text, 'ask', 'traps', `${name} trapped, has kittens`)
+        : message(text, 'info', 'traps', `${name} trapped`),
+  },
   trapnurse: {
     known: true,
     news: true,
     text: () =>
       'Was trapped, but let go to get back to her kittens. Once they are weaned, she can be trapped again.',
+    message: ({ name }, text) => message(text, 'info', 'traps', `${name} let go, has kittens`),
   },
   carhurt: { trace: () => 'Came back limping.' },
   carx: {},
@@ -203,6 +311,9 @@ export const EVENTS = {
   ally: {},
   ganged: { noisy: NOISY, trace: () => SCRATCHED },
 };
+// Any other event of a cat that the player follows: the sentence itself, cut short on the map.
+/** @param {string} text */
+export const followedNews = text => message(text, 'info', 'watch', text.replace(/\.$/, ''));
 // Lasting marks (scars.js), when a cat gets one. How it happened is only known if
 // someone saw it, and then the line before this one tells it.
 /** @type {Record<'tail' | 'ear', (who: Life, seen: boolean) => string>} */
@@ -227,6 +338,16 @@ export function scarsSeen({ tail, nicks, broken }) {
       : last;
 }
 // Wounds are not shown on the map. The card tells what the last check found.
+// What is known to be wrong with a cat, for a mark beside its name.
+/** @param {Life} life */
+export const troubleOf = ({ wound, flu }) =>
+  wound
+    ? { symbol: '🩹', text: WOUNDS[wound.wound] }
+    : flu
+      ? { symbol: '🤧', text: 'cat flu' }
+      : null;
+/** @param {number} day */
+export const fluFound = day => `Was sneezing on day ${day}. It looks like cat flu.`;
 const WOUNDS = { open: 'an open wound', deep: 'a deep wound', infected: 'an infected wound' };
 /** @param {{ day: number, wound: keyof typeof WOUNDS }} found */
 export const woundFound = ({ day, wound }) => `Had ${WOUNDS[wound]} when checked on day ${day}.`;
@@ -267,6 +388,12 @@ export const playedFirst = name => `Played with ${name}.`;
 export const playedOften = (name, { she }) => `${cap(she)} ${playsOften(name)}`;
 /** @param {string} name */
 export const playsOften = name => `often plays with ${name} now.`;
+/**
+ * @param {string} cat
+ * @param {string} name
+ */
+export const playsNews = (cat, name) =>
+  message(`${cat} ${playsOften(name)}`, 'good', 'homes', `${cat} plays with ${name}`);
 export const NOTHING_KNOWN =
   "You don't know much about this cat yet. Follow it, or have someone check on the cats.";
 /**
@@ -488,111 +615,307 @@ export const PROGRAM = {
    * @param {string} name
    * @param {number} day
    */
-  hired: (name, day) => `${name} works for you from day ${day}.`,
+  hired: (name, day) =>
+    message(
+      `${name} works for you from day ${day}.`,
+      'good',
+      'staff',
+      `${name} starts on day ${day}`,
+    ),
   /** @param {string} name */
-  letGo: name => `You let ${name} go.`,
+  letGo: name => message(`You let ${name} go.`, 'info', 'staff', `${name} was let go`),
   /** @param {string} name */
-  arrived: name => `${name} came to work.`,
+  missed: name => message(`${name} did not come today.`, 'ask', 'staff', `${name} is absent`),
   /** @param {string} name */
-  missed: name => `${name} did not come today.`,
+  unpaid: name =>
+    message(`There was no money to pay ${name} today.`, 'bad', 'money', `${name} was not paid`),
   /** @param {string} name */
-  unpaid: name => `There was no money to pay ${name} today.`,
+  quit: name =>
+    message(`${name} has not been paid for days and has quit.`, 'bad', 'staff', `${name} quit`),
   /** @param {string} name */
-  quit: name => `${name} has not been paid for days and has quit.`,
+  newApplicant: name =>
+    message(`${name} would like to work for you.`, 'info', 'staff', `${name} wants a job`),
   /** @param {string} name */
-  newApplicant: name => `${name} would like to work for you.`,
-  /** @param {string} name */
-  interviewed: name => `You finished interviewing ${name}.`,
-  fed: 'You finished filling the bowls.',
-  watched: 'You spent the day checking on cats.',
+  interviewed: name =>
+    message(`You finished interviewing ${name}.`, 'good', 'staff', `Interviewed ${name}`),
+  fed: message('You finished filling the bowls.', 'good', 'food', 'Bowls filled'),
+  watched: message('You spent the day checking on cats.', 'good', 'watch', 'Done checking on cats'),
   /**
    * @param {number} amount
    * @param {boolean} soon
    */
   raised: (amount, soon) =>
-    `The fundraiser brought in ${dollars(amount)}.${soon ? ' People gave less so soon after the last one.' : ''}`,
+    message(
+      `The fundraiser brought in ${dollars(amount)}.${soon ? ' People gave less so soon after the last one.' : ''}`,
+      'good',
+      'money',
+      `Fundraiser: ${dollars(amount)}`,
+    ),
   /** @param {number} amount */
-  grant: amount => `The city paid its grant for the season: ${dollars(amount)}.`,
+  grant: amount =>
+    message(
+      `The city paid its grant for the season: ${dollars(amount)}.`,
+      'good',
+      'money',
+      `City grant: ${dollars(amount)}`,
+    ),
   /** @param {Loan} loan */
-  repaid: ({ lender }) => `The loan from ${LENDER_NAMES[lender]} is paid back.`,
+  repaid: ({ lender }) =>
+    message(
+      `The loan from ${LENDER_NAMES[lender]} is paid back.`,
+      'good',
+      'money',
+      'Loan paid back',
+      `loan ${lender}`,
+    ),
   /** @param {Loan} loan */
   lateLoan: ({ lender, owed, due, missed }) =>
-    missed > 1
-      ? `You could not pay back ${LENDER_NAMES[lender]} again. Half of your donations and grants now go to them. If any of the ${dollars(owed)} is left on day ${due}, collectors come.`
-      : `You could not pay back ${LENDER_NAMES[lender]}. You now owe ${dollars(owed)}, due on day ${due}.`,
+    message(
+      missed > 1
+        ? `You could not pay back ${LENDER_NAMES[lender]} again. Half of your donations and grants now go to them. If any of the ${dollars(owed)} is left on day ${due}, collectors come.`
+        : `You could not pay back ${LENDER_NAMES[lender]}. You now owe ${dollars(owed)}, due on day ${due}.`,
+      'bad',
+      'money',
+      `Loan is late: ${dollars(owed)}`,
+      `loan ${lender}`,
+    ),
   /**
    * @param {number} owed
    * @param {number} until
    */
   collectorsCome: (owed, until) =>
-    `You are bankrupt. Collectors want ${dollars(owed)} by the end of day ${until}, and take all the money you have.`,
+    message(
+      `You are bankrupt. Collectors want ${dollars(owed)} by the end of day ${until}, and take all the money you have.`,
+      'bad',
+      'alert',
+      `Bankrupt: pay by day ${until}`,
+      'collectors',
+    ),
   /** @param {number} amount */
-  foodSold: amount => `The collectors sold food from the storeroom for ${dollars(amount)}.`,
+  foodSold: amount =>
+    message(
+      `The collectors sold food from the storeroom for ${dollars(amount)}.`,
+      'bad',
+      'food',
+      'Collectors sold food',
+    ),
   /**
    * @param {number} houses
    * @param {number} amount
    */
   housesSold: (houses, amount) =>
-    `The collectors sold ${houses === 1 ? 'a cat house' : `${houses} cat houses`} for ${dollars(amount)}.`,
-  collectorsLeave: 'The debt is paid and the collectors have left.',
+    message(
+      `The collectors sold ${houses === 1 ? 'a cat house' : `${houses} cat houses`} for ${dollars(amount)}.`,
+      'bad',
+      'neighbors',
+      'Collectors sold cat houses',
+    ),
+  collectorsLeave: message(
+    'The debt is paid and the collectors have left.',
+    'good',
+    'money',
+    'Collectors have left',
+    'collectors',
+  ),
   /** @param {number} amount */
-  loanCame: amount => `The ${dollars(amount)} you borrowed has arrived.`,
+  loanCame: amount =>
+    message(
+      `The ${dollars(amount)} you borrowed has arrived.`,
+      'info',
+      'money',
+      `Loan arrived: ${dollars(amount)}`,
+    ),
   /** @param {Loan} loan */
   loanDue: ({ lender, owed, due, missed }) =>
     missed > 1
-      ? `Collectors come if you have not paid ${LENDER_NAMES[lender]} ${dollars(owed)} by the end of day ${due}.`
-      : `You owe ${LENDER_NAMES[lender]} ${dollars(owed)} on day ${due}.`,
-  bowlMoved: 'A bowl was moved. Cats that live farther off have to find it again.',
+      ? message(
+          `Collectors come if you have not paid ${LENDER_NAMES[lender]} ${dollars(owed)} by the end of day ${due}.`,
+          'bad',
+          'money',
+          `Pay ${dollars(owed)} or collectors come`,
+          `loan ${lender}`,
+        )
+      : message(
+          `You owe ${LENDER_NAMES[lender]} ${dollars(owed)} on day ${due}.`,
+          'ask',
+          'money',
+          `Loan due: ${dollars(owed)}`,
+          `loan ${lender}`,
+        ),
+  bowlMoved: message(
+    'A bowl was moved. Cats that live farther off have to find it again.',
+    'info',
+    'food',
+    'Bowl moved',
+  ),
   /** @param {string} name */
-  closeToComplaining: name => `Your neighbor ${name} is close to complaining to the city.`,
+  closeToComplaining: name =>
+    message(
+      `Your neighbor ${name} is close to complaining to the city.`,
+      'ask',
+      'neighbors',
+      `${name} is fed up`,
+      `neighbor ${name}`,
+    ),
   /** @param {string} name */
-  complained: name => `Your neighbor ${name} complained to the city about the cats.`,
+  complained: name =>
+    message(
+      `Your neighbor ${name} complained to the city about the cats.`,
+      'bad',
+      'neighbors',
+      `${name} complained`,
+      `neighbor ${name}`,
+    ),
   /** @param {string} name */
   controlComing: name =>
-    `Animal control is coming tomorrow morning, to ${name}’s house. They let cats go that are neutered, and take the others.`,
+    message(
+      `Animal control is coming tomorrow morning, to ${name}’s house. They let cats go that are neutered, and take the others.`,
+      'bad',
+      'alert',
+      'Animal control tomorrow',
+    ),
   /**
    * @param {number} annoyed
    * @param {number} calm
    */
   askedNeighbors: (annoyed, calm) =>
-    `The city asked your neighbors about the cats. ${annoyed} of ${annoyed + calm} ${annoyed === 1 ? 'was' : 'were'} annoyed.`,
+    message(
+      `The city asked your neighbors about the cats. ${annoyed} of ${annoyed + calm} ${annoyed === 1 ? 'was' : 'were'} annoyed.`,
+      'ask',
+      'neighbors',
+      `City asked: ${annoyed} of ${annoyed + calm} annoyed`,
+    ),
   /** @param {Resident} resident */
-  talked: ({ name, reason }) => `You talked with ${name}. ${THEY_SAY[reason ?? 'nothing']}`,
+  talked: ({ name, reason }) =>
+    message(
+      `You talked with ${name}. ${THEY_SAY[reason ?? 'nothing']}`,
+      'good',
+      'talk',
+      `Talked with ${name}`,
+      `neighbor ${name}`,
+    ),
   /** @param {number} homes */
   adoptionDay: homes =>
     homes
-      ? `${homes === 1 ? 'One cat' : `${homes} cats`} found a home on the adoption day.`
-      : 'The adoption day is over. No cat found a home this time.',
-  trapped: 'You spent the day with the traps.',
+      ? message(
+          `${homes === 1 ? 'One cat' : `${homes} cats`} found a home on the adoption day.`,
+          'good',
+          'homes',
+          `${homes} ${homes === 1 ? 'cat' : 'cats'} found a home`,
+        )
+      : message(
+          'The adoption day is over. No cat found a home this time.',
+          'info',
+          'homes',
+          'No homes found',
+        ),
+  trapped: message('You spent the day with the traps.', 'good', 'traps', 'Done trapping'),
   /**
    * @param {number} id
    * @param {number} times
    * @param {boolean} few whether few cats came near it the last time
    */
   trapEmpty: (id, times, few) =>
-    `Trap ${id} has caught nothing ${times} times in a row.${few ? ' Few cats come there.' : ''}`,
+    message(
+      `Trap ${id} has caught nothing ${times} times in a row.${few ? ' Few cats come there.' : ''}`,
+      'ask',
+      'traps',
+      `Trap ${id} empty ${times} times`,
+      `trap ${id}`,
+    ),
   /**
    * @param {number} id
    * @param {number} days
    */
-  trapShut: (id, days) => `Nobody has opened trap ${id} for ${days} days.`,
-  outOfFood: 'The storeroom is out of food.',
+  trapShut: (id, days) =>
+    message(
+      `Nobody has opened trap ${id} for ${days} days.`,
+      'ask',
+      'traps',
+      `Trap ${id} shut for ${days} days`,
+      `trap ${id}`,
+    ),
+  outOfFood: message('The storeroom is out of food.', 'bad', 'food', 'Out of food', 'food'),
   /** @param {number} days */
   lowFood: days =>
-    `Food is running low: ${days < 1 ? 'not enough for tomorrow' : `about ${days} ${days === 1 ? 'day' : 'days'} left`}.`,
+    message(
+      `Food is running low: ${days < 1 ? 'not enough for tomorrow' : `about ${days} ${days === 1 ? 'day' : 'days'} left`}.`,
+      'ask',
+      'food',
+      'Food is low',
+      'food',
+    ),
   /** @param {number} bags */
-  delivered: bags => `${bags === 1 ? 'A bag' : `${bags} bags`} of food arrived.`,
+  delivered: bags =>
+    message(
+      `${bags === 1 ? 'A bag' : `${bags} bags`} of food arrived.`,
+      'info',
+      'food',
+      'Food arrived',
+      'food',
+    ),
   /** @param {string} reason */
-  worried: reason => `The council is losing patience with you. Latest trouble: ${reason}.`,
+  worried: reason =>
+    message(
+      `The council is losing patience with you. Latest trouble: ${reason}.`,
+      'bad',
+      'city',
+      'City is losing patience',
+    ),
   /** @param {number} day */
-  inspectorComing: day => `The city is sending an inspector on day ${day}.`,
-  inspectorHere: 'The inspector is here today, waiting for you to show them round.',
-  inspectorIgnored: 'The inspector left. Nobody had time for them.',
-  inspectorPleased: 'The inspector was pleased with what they saw.',
-  inspectorDispleased: 'The inspector was not happy with what they saw.',
-  helped: 'You finished a day of helping with the plan.',
+  inspectorComing: day =>
+    message(
+      `The city is sending an inspector on day ${day}.`,
+      'ask',
+      'city',
+      `Inspector on day ${day}`,
+      'inspector',
+    ),
+  inspectorHere: message(
+    'The inspector is here today, waiting for you to show them round.',
+    'ask',
+    'city',
+    'Inspector is here',
+    'inspector',
+  ),
+  inspectorIgnored: message(
+    'The inspector left. Nobody had time for them.',
+    'bad',
+    'city',
+    'Nobody met the inspector',
+    'inspector',
+  ),
+  inspectorPleased: message(
+    'The inspector was pleased with what they saw.',
+    'good',
+    'city',
+    'Inspector is pleased',
+    'inspector',
+  ),
+  inspectorDispleased: message(
+    'The inspector was not happy with what they saw.',
+    'bad',
+    'city',
+    'Inspector is not happy',
+    'inspector',
+  ),
+  helped: message(
+    'You finished a day of work on the plan.',
+    'info',
+    'help',
+    'You worked on the plan',
+    'plan',
+  ),
   /** @param {PlanId} id */
-  planDone: id => `Plan finished: ${PLANS_TEXT.plans[id].name.toLowerCase()}.`,
+  planDone: id =>
+    message(
+      `Plan finished: ${PLANS_TEXT.plans[id].name.toLowerCase()}. ${PLANS_TEXT.plans[id].does}.`,
+      // it waits for the player where there is something to buy
+      id === 'houses' ? 'ask' : 'good',
+      id === 'vet' ? 'vet' : id === 'houses' ? 'neighbors' : 'help',
+      id === 'houses' ? 'You can buy cat houses' : `${PLANS_TEXT.plans[id].name}: ready`,
+      `plan ${id}`,
+    ),
 };
 // The tree of plans. Words on the cards stay very short; the symbols are stand-ins.
 export const PLANS_TEXT = {
@@ -601,9 +924,9 @@ export const PLANS_TEXT = {
   branches: { care: 'Care', street: 'Street', city: 'City', supporters: 'Supporters' },
   /** @type {Record<PlanId, { symbol: string, name: string, does: string }>} */
   plans: {
-    vet: { symbol: '🩺', name: 'Vet partner', does: 'Send cats to the vet' },
+    vet: { symbol: '🩺', name: 'Vet partner', does: 'Heal or neuter cats' },
     foster: { symbol: '🍼', name: 'Foster homes', does: 'Kittens grow up safe' },
-    houses: { symbol: '🏠', name: 'Cat houses', does: 'Buy dry beds for cats' },
+    houses: { symbol: '🏠', name: 'Cat houses', does: 'Dry, warm, safe beds' },
     lights: { symbol: '💡', name: 'Night lights', does: 'Scare off night animals' },
     permit: { symbol: '📜', name: 'Feeding permit', does: 'Complaints −3, empty days −4' },
     returns: { symbol: '🤝', name: 'Return deal', does: 'Animal control returns cats' },
@@ -621,8 +944,12 @@ export const PLANS_TEXT = {
   soon: 'Soon',
   start: 'Start',
   goOn: 'Go on',
-  help: 'Help today · 2×',
-  helping: 'Helping · 2×',
+  who: 'Who works on it?',
+  you: 'You',
+  nobody: 'It waits until someone does',
+  /** @param {number} share */
+  speed: share => `Speed ${Math.round(share * 100)}%`,
+  lessEach: 'Each one adds less.',
   choose: 'Pick a plan',
   /** @param {number} days */
   left: days => `${days} ${days === 1 ? 'day' : 'days'}`,
@@ -631,7 +958,12 @@ export const PLANS_TEXT = {
 // Sending a cat to the vet.
 export const VET = {
   /** @type {Record<VetTrip, string>} */
-  send: { treat: 'Treat at the vet', neuter: 'Neuter at the vet' },
+  send: { treat: 'Heal at the vet', neuter: 'Neuter at the vet' },
+  /** @type {Record<VetTrip, string>} how long the cat is away */
+  away: { treat: '2 days', neuter: '1 day' },
+  noKittens: 'No more kittens',
+  /** @param {string | null} trouble */
+  heals: trouble => (trouble ? `Heals ${trouble}` : 'Nothing wrong seen'),
   waiting: 'Waiting for staff',
   callOff: 'Call off the vet',
   /** @type {Record<string, string>} */
@@ -650,7 +982,13 @@ export const VET = {
 export const HOUSES = {
   title: 'Cat houses',
   one: 'Cat house',
-  about: 'Cats sleep in them, so a crowd gathers.',
+  // what a cat inside gets out of it
+  gives: [
+    ['🌧️', 'Dry in the rain'],
+    ['❄️', 'Warm in the cold'],
+    ['🛡️', 'Safe from predators'],
+    ['🐈', 'Room for about 5'],
+  ],
   place: 'Click where the cat house should go. Cats gather there.',
   ground: 'It does not fit there. Pick an open, dry spot.',
   /** @param {string} price */
@@ -673,7 +1011,7 @@ export const PANEL = {
     trap: () => 'Trapping cats',
     adoption: () => 'Holding an adoption day',
     talk: name => `Talking with ${name}`,
-    help: () => 'Helping with the plan',
+    help: () => 'Working on the plan',
   },
   notMet: 'You have not talked with them yet.',
   noStaff: 'Nobody works for you yet.',
@@ -693,6 +1031,7 @@ export const PANEL = {
     guard: 'Guard the bowls at night',
     trap: 'Trap cats',
     clean: 'Clean up',
+    plan: 'Work on plans',
   },
   jobsTitle: 'Does these jobs',
   notJobs: 'Does not do these',
@@ -706,7 +1045,7 @@ export const PANEL = {
    * What someone did on a day, from the jobs they finished.
    * @param {WorkDay} workDay
    */
-  workDay({ came, wet, feed, watch, play, guard, trap, bury, yards }) {
+  workDay({ came, wet, feed, watch, play, guard, trap, bury, yards, plan }) {
     if (!came) return wet ? 'Did not come. It was wet out.' : 'Did not come.';
     const count = (/** @type {number} */ number, /** @type {string} */ word) =>
         `${number} ${word}${number === 1 ? '' : 's'}`,
@@ -718,6 +1057,7 @@ export const PANEL = {
         trap && `opened ${count(trap, 'trap')}`,
         bury && `buried ${count(bury, 'cat')}`,
         yards && `cleaned ${count(yards, 'yard')}`,
+        plan && `worked on plans for ${count(plan, 'hour')}`,
       ].filter(Boolean),
       last = done.pop();
     if (!last) return 'Came, but finished nothing.';
@@ -813,7 +1153,7 @@ export const STREET = {
   placeBowl:
     'Click where the bowl should go, inside the circle. Shaded areas are close to a house.',
   far: 'That is too far. Pick a spot inside the circle.',
-  ground: 'Pick a spot on dry ground, off the road.',
+  ground: 'Pick a spot on dry ground, off the road and outside buildings.',
   noBowl: 'There is no bowl there.',
   stop: 'Esc to stop',
   bowls: 'Cats gather near bowls. Whoever fills it next moves it.',
@@ -887,7 +1227,8 @@ export const letterStory = text => `A letter came. ${text}`;
  * @param {string} name
  * @param {string} text
  */
-export const letterNews = (name, text) => `A letter came about ${name}. ${text}`;
+export const letterNews = (name, text) =>
+  message(`A letter came about ${name}. ${text}`, 'good', 'homes', `Letter about ${name}`);
 // What the player reads about borrowing.
 export const LOANS = {
   title: 'Borrow money',
@@ -938,6 +1279,7 @@ const jobNow = (doing, catName) =>
     guard: 'Guarding a bowl',
     trap: doing.opens ? 'Going to open a trap' : 'Waiting near the traps',
     clean: doing.yard ? `Cleaning ${doing.yard.name}’s yard` : 'Going to bury a cat',
+    plan: 'Working on the plan',
   })[doing.job];
 // the time to 10 minutes, as in "2:40 pm"
 /** @param {number} hour 0 to 24 */

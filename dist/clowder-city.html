@@ -15,6 +15,8 @@
   --paper: #fff;
   --blush: #fbe6da;
   --deep: #2b1a2f;
+  --good: #3f8a4c;
+  --bad: #c93a30;
   --bar: 72px; /* the height of the bar along the bottom */
   --line: #dfc3b4; /* around what can be clicked, and between the rows of a list */
 }
@@ -546,50 +548,240 @@ button:focus-visible {
   border: 1.5px solid var(--line);
 }
 
-/* ---------- the news, at the top right ---------- */
+/* ---------- notifications, at the top right ---------- */
 .corner {
   position: fixed;
-  z-index: 2;
-  right: 12px;
-  top: 12px;
-  width: 264px;
+  z-index: 3;
+  right: 10px;
+  top: 10px;
   display: grid;
-  gap: 6px;
+  justify-items: end;
+  gap: 5px;
   pointer-events: none;
 }
-.corner button {
+#news {
+  display: grid;
+  justify-items: end;
+  gap: 5px;
+}
+.notice {
+  position: relative;
   pointer-events: auto;
+  animation: land 0.7s cubic-bezier(0.3, 0.7, 0.4, 1) backwards;
+  transition:
+    transform 0.15s,
+    opacity 0.15s;
 }
-.news li {
+.notice.bounce {
+  animation: bounce 0.4s ease-out;
+}
+.notice:hover {
+  z-index: 1;
+  transform: translateX(-4px);
+}
+/* as long as LEAVING_MS in main.js */
+.notice.leaving {
+  transform: translateX(120%);
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: 0.17s;
+}
+.read {
   display: flex;
-  justify-content: flex-end;
-  margin-top: 3px;
-}
-.news button {
-  min-height: 0;
-  padding: 4px 10px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: rgb(255 255 255 / 0.86);
+  align-items: center;
+  gap: 5px;
+  min-height: 27px;
+  padding: 0 10px 0 4px;
+  border: 1.5px solid var(--plum);
+  border-radius: 14px;
+  background: var(--paper);
   font-size: 12px;
+  line-height: 1.3;
+  box-shadow: 0 2px 6px rgb(43 29 46 / 0.35);
+}
+.read:hover {
+  background: var(--paper);
+}
+.read > b {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.read .icon {
+  width: 19px;
+  height: 19px;
+  padding: 2.5px;
+  border-radius: 50%;
+  background: var(--plum-soft);
+  color: #fff;
+}
+.good .read .icon {
+  background: var(--good);
+}
+.ask .read {
+  border-color: #fff;
+  background: var(--marmalade);
+}
+.ask .read .icon {
+  background: var(--plum);
+}
+.bad .read {
+  border-color: #fff;
+  background: var(--bad);
+  color: #fff;
+}
+.bad .read .icon {
+  background: #fff;
+  color: var(--bad);
+}
+.grave .read {
+  border-color: #b9a3bd;
+  background: var(--deep);
+  color: #fff;
+}
+.ask .read .icon,
+.bad .read .icon {
+  animation: jiggle 0.5s 0.6s 2;
+}
+.read .full {
+  display: none;
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 0;
+  width: 230px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--deep);
+  color: #fff;
+  font-size: 13px;
   font-weight: 500;
-  line-height: 1.25;
+  line-height: 1.35;
   text-align: left;
 }
-.news button:hover {
-  background: var(--blush);
+.read:hover .full,
+.read:focus-visible .full {
+  display: block;
 }
-.news button span {
-  margin-right: 6px;
-  color: var(--plum-soft);
+.shut {
+  position: absolute;
+  right: -5px;
+  top: -7px;
+  width: 20px;
+  min-height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--deep);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1;
+  opacity: 0;
 }
-.news .about {
-  gap: 4px;
+.shut:hover {
+  background: var(--plum-soft);
 }
-.news .new button {
-  background: var(--paper);
-  font-weight: 700;
-  box-shadow: inset 4px 0 var(--marmalade);
+.notice:hover .shut,
+.shut:focus-visible {
+  opacity: 1;
+}
+#clear {
+  min-height: 22px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: rgb(255 255 255 / 0.86);
+  font-size: 11.5px;
+  pointer-events: auto;
+}
+#clear kbd {
+  margin-left: 3px;
+  font: inherit;
+  opacity: 0.6;
+}
+
+/* while the player picks a spot, nothing lies over the map */
+.away {
+  visibility: hidden;
+}
+#dock.away {
+  visibility: visible;
+  opacity: 0.45;
+}
+
+/* ---------- movement ---------- */
+.bounce {
+  animation: bounce 0.4s ease-out;
+}
+.numbers b {
+  display: inline-block;
+}
+/* how much a number changed, rising from it */
+.float {
+  white-space: nowrap;
+  position: absolute;
+  left: 50%;
+  top: -26px;
+  font-size: 17px;
+  font-weight: 900;
+  pointer-events: none;
+  animation: rise 1.4s ease-out forwards;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--deep);
+}
+.up {
+  color: #a6e58f;
+}
+.down {
+  color: #ff9d8f;
+}
+@keyframes land {
+  0% {
+    transform: translateY(-60px);
+    opacity: 0;
+  }
+  35% {
+    transform: translateY(12px) scale(1.06, 0.92);
+    opacity: 1;
+  }
+  60% {
+    transform: translateY(-9px) scale(0.98, 1.03);
+  }
+  80% {
+    transform: translateY(3px);
+  }
+}
+@keyframes jiggle {
+  20% {
+    transform: rotate(-16deg);
+  }
+  50% {
+    transform: rotate(13deg);
+  }
+  80% {
+    transform: rotate(-7deg);
+  }
+}
+@keyframes bounce {
+  30% {
+    scale: 1.28;
+  }
+  60% {
+    scale: 0.93;
+  }
+}
+@keyframes rise {
+  0% {
+    translate: -50% 0;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    translate: -50% -34px;
+    opacity: 0;
+  }
 }
 
 canvas {
@@ -672,17 +864,6 @@ canvas {
   background: var(--plum);
   color: #fff;
   font-size: 15px;
-}
-#notes {
-  display: grid;
-  gap: 6px;
-  justify-items: start;
-}
-#notes button {
-  padding: 8px 14px;
-  background: var(--paper);
-  text-align: left;
-  line-height: 1.3;
 }
 [hidden] {
   display: none !important;
@@ -775,16 +956,6 @@ canvas {
   width: 72px;
   border-radius: 14px;
   background: var(--blush);
-}
-#notes button {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 5px 14px 5px 6px;
-}
-#notes .face {
-  width: 34px;
-  border-radius: 8px;
 }
 .stepper {
   display: flex;
@@ -1208,9 +1379,6 @@ dialog .log {
   white-space: normal;
   text-align: right;
 }
-#notes {
-  justify-items: end;
-}
 @media (max-width: 1180px) {
   #content .tile {
     width: 108px;
@@ -1284,47 +1452,6 @@ dialog .log {
     transform: scale(1.12);
   }
 }
-@keyframes bounceIn {
-  0% {
-    transform: translateY(40px) scale(0.6);
-    opacity: 0;
-  }
-  45% {
-    transform: translateY(-12px) scale(1.08);
-    opacity: 1;
-  }
-  65% {
-    transform: translateY(5px) scale(0.98);
-  }
-  82% {
-    transform: translateY(-3px);
-  }
-}
-.planNote {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 6px 6px 10px;
-  border-radius: 14px;
-  background: var(--marmalade);
-  box-shadow: 0 2px 10px rgb(43 29 46 / 0.3);
-  pointer-events: auto;
-  animation: bounceIn 0.7s ease-out;
-}
-.planNote i {
-  font-size: 22px;
-  font-style: normal;
-  line-height: 1;
-}
-.planNote b {
-  flex: 1;
-}
-#notes .planNote button {
-  width: auto;
-  min-height: 32px;
-  padding: 0 10px;
-  font-size: 13px;
-}
 #content .go {
   width: auto;
   margin: 0;
@@ -1340,7 +1467,7 @@ dialog .log {
   gap: 6px;
 }
 #content > .plansSide {
-  width: 176px;
+  width: 196px;
 }
 .branch {
   display: grid;
@@ -1492,10 +1619,63 @@ dialog .log {
   letter-spacing: 1px;
   color: var(--plum-soft);
 }
+.planners {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#content .planners button {
+  display: grid;
+  justify-content: center;
+  justify-items: center;
+  gap: 1px;
+  width: 54px;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 2px;
+  border: 2.5px solid #e4d9e2;
+  background: var(--paper);
+  overflow: hidden;
+}
+#content .planners button[aria-pressed='true'] {
+  border-color: var(--marmalade);
+  background: var(--blush);
+}
+.planners svg,
+.planners canvas,
+.planners img {
+  width: 34px;
+  height: 34px;
+}
+.planners small {
+  font-size: 11px;
+}
+.plansSide p {
+  margin: 4px 0;
+}
+.plansSide p.short {
+  color: #b3202c;
+}
+.gives {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.gives i {
+  display: inline-block;
+  width: 26px;
+  font-style: normal;
+}
+/* for people who have asked their computer for less movement */
 @media (prefers-reduced-motion: reduce) {
-  #plansButton .ring,
-  .planNote {
-    animation: none !important;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
+    transition: none !important;
   }
 }
 </style>
@@ -1519,8 +1699,8 @@ dialog .log {
   <button id="applicants" type="button" class="chip" hidden><b class="mark">+<em id="waiting"></em></b><small class="tip" id="waitingText"></small></button>
 </section>
 <div class="corner" id="corner">
-  <section class="news" aria-label="News"><ol id="news"></ol></section>
-  <div id="notes" role="status"></div>
+  <div id="news" role="log" aria-label="News"></div>
+  <button id="clear" type="button" hidden></button>
 </div>
 <section id="window" aria-label="Details" hidden>
   <button id="close" type="button" aria-label="Close">×</button>
@@ -4106,11 +4286,11 @@ dialog .log {
   }
   var exempt = (cat) => !!cat.nest || !!cat.nestPos || !!(cat.mom && !cat.mom.dead && cat.age < WEAN_A);
   function restingNear(cat, x, y) {
-    let count = 0;
+    let count2 = 0;
     near(catGrid, x, y, GROUP_RADIUS, (other) => {
-      if (other !== cat && !exempt(other) && (other.sleep || !other.moving)) count++;
+      if (other !== cat && !exempt(other) && (other.sleep || !other.moving)) count2++;
     });
-    return count;
+    return count2;
   }
   var roomAt = (cat, x, y) => exempt(cat) || restingNear(cat, x, y) < restLimit(x, y);
   function pickPlace(cat, randomPlace) {
@@ -4864,8 +5044,8 @@ dialog .log {
         stressed: cats.filter((cat) => cat.stress.level >= STRESSED).length,
         // running totals since the start
         births_total: S.births,
-        deaths_total: Object.values(S.deaths).reduce((sum, count) => sum + (count || 0), 0),
-        adopted_total: S.adopted.reduce((sum, count) => sum + count, 0),
+        deaths_total: Object.values(S.deaths).reduce((sum, count2) => sum + (count2 || 0), 0),
+        adopted_total: S.adopted.reduce((sum, count2) => sum + count2, 0),
         mice_killed_total: S.kills ? S.kills.mouse : 0,
         rats_killed_total: S.kills ? S.kills.rat : 0,
         rabbits_killed_total: S.kills ? S.kills.rabbit : 0,
@@ -6232,9 +6412,9 @@ dialog .log {
       }
       return false;
     };
-    const woodsEdgePiles = (count) => {
+    const woodsEdgePiles = (count2) => {
       const woods2 = layout.woods;
-      for (let attempt = 0, added = 0; attempt < 40 && added < count; attempt++) {
+      for (let attempt = 0, added = 0; attempt < 40 && added < count2; attempt++) {
         const angle = between(0, 6.28);
         if (addPile(
           woods2.cx + Math.cos(angle) * (woods2.rx + 16),
@@ -6250,10 +6430,10 @@ dialog .log {
       }
       return null;
     };
-    const streamTrees = (count) => {
+    const streamTrees = (count2) => {
       for (const stream of STREAMS) {
         if (stream.ditch) continue;
-        for (let k = 2, added = 0; k < stream.pts.length - 1 && added < count; k += 3) {
+        for (let k = 2, added = 0; k < stream.pts.length - 1 && added < count2; k += 3) {
           const [x, y] = stream.pts[k], patchX = x - originX, patchY = y - originY;
           if (patchX < 0 || patchX > TW || patchY < 0 || patchY > TH || random() > 0.4) continue;
           const [prevX, prevY] = stream.pts[k - 1], stepLength = Math.hypot(x - prevX, y - prevY) || 1, side = random() < 0.5 ? 1 : -1, dist = between(26, 40);
@@ -6849,7 +7029,7 @@ dialog .log {
           ) / 300
         );
       stations();
-      for (let i = 0, count = 1 + Math.floor(between(0, 3)); i < count; i++) {
+      for (let i = 0, count2 = 1 + Math.floor(between(0, 3)); i < count2; i++) {
         const rect = randRect(130, 220, 80, 150);
         if (rect) layout.meadows.push({ rect: true, ...rect });
       }
@@ -6893,7 +7073,7 @@ dialog .log {
     if (P.rmap) {
       genHeight(random);
       if (random() < 0.5) {
-        for (let i = 0, count = K === 1 ? 1 : 1 + Math.floor(random() * K); i < count; i++) {
+        for (let i = 0, count2 = K === 1 ? 1 : 1 + Math.floor(random() * K); i < count2; i++) {
           const points = traceStream(random) || genStream(random), bridges = [];
           STREAMS.push({ pts: points, br: bridges });
           carve(points, 0.35, 110);
@@ -7590,7 +7770,7 @@ dialog .log {
     ), shareTotal = typeShares.reduce((sum, share2) => sum + share2, 0);
     for (let tileIndex = 0; tileIndex < tileCount; tileIndex++) {
       const counts = typeShares.map((share2) => Math.floor(P.n0 * share2 / shareTotal));
-      let short = P.n0 - counts.reduce((sum, count) => sum + count, 0);
+      let short = P.n0 - counts.reduce((sum, count2) => sum + count2, 0);
       for (let type = 0; short > 0; type = (type + 1) % 6)
         if (typeShares[type]) {
           counts[type]++;
@@ -7601,8 +7781,8 @@ dialog .log {
         counts[commonest]--;
         counts[0] = 1;
       }
-      counts.forEach((count, type) => {
-        for (let i = 0; i < count; i++) {
+      counts.forEach((count2, type) => {
+        for (let i = 0; i < count2; i++) {
           const [x, y] = homeSpot(type, tileIndex);
           S.cats.push(newCat(type, x, y));
         }
@@ -8909,12 +9089,12 @@ dialog .log {
           S.mIn = (S.mIn || 0) + 1;
           break;
         }
-      for (let count = 0.03 * tileCount * capacityScale / MK * TICK_SCALE; count > 0; count--)
-        if (SR() < Math.min(1, count)) spawnPrey();
+      for (let count2 = 0.03 * tileCount * capacityScale / MK * TICK_SCALE; count2 > 0; count2--)
+        if (SR() < Math.min(1, count2)) spawnPrey();
       addRabbits();
       if (P.birds && !isNight) {
-        for (let count = BIRD_ARRIVALS * tileCount * (1 - wetNow()) * seasonValue(climateProfile().birds, 1) * TICK_SCALE; count > 0; count--)
-          if (SR() < Math.min(1, count)) {
+        for (let count2 = BIRD_ARRIVALS * tileCount * (1 - wetNow()) * seasonValue(climateProfile().birds, 1) * TICK_SCALE; count2 > 0; count2--)
+          if (SR() < Math.min(1, count2)) {
             const tileIndex = Math.floor(rnd(0, tileCount)), [originX, originY] = tileOrigin(tileIndex), pond = LY[tileIndex].pond;
             let x, y;
             if (pond && SR() < 0.45) {
@@ -9619,16 +9799,16 @@ dialog .log {
       if (P.tnrMode !== "Off") {
         const trapsPerPatch = P.tnrMode === "Campaign" && S.cov < P.tgt ? 3 : P.tnrMode === "Campaign" ? P.tnr * 0.3 / 7 : P.tnr / 7;
         for (let tileIndex = 0; tileIndex < tileCount; tileIndex++) {
-          let count = Math.floor(trapsPerPatch) + (SR() < trapsPerPatch % 1 ? 1 : 0);
-          while (count--) setTrap(tileIndex, "tnr");
+          let count2 = Math.floor(trapsPerPatch) + (SR() < trapsPerPatch % 1 ? 1 : 0);
+          while (count2--) setTrap(tileIndex, "tnr");
         }
       }
       if (S.tnrPush) {
         for (let tileIndex = 0; tileIndex < tileCount; tileIndex++)
           if (S.tnrPush[tileIndex] > 0) {
-            const count = Math.min(2, S.tnrPush[tileIndex]);
-            S.tnrPush[tileIndex] -= count;
-            if (P.tnrMode !== "Off") for (let i = 0; i < count; i++) setTrap(tileIndex, "tnr");
+            const count2 = Math.min(2, S.tnrPush[tileIndex]);
+            S.tnrPush[tileIndex] -= count2;
+            if (P.tnrMode !== "Off") for (let i = 0; i < count2; i++) setTrap(tileIndex, "tnr");
           }
       }
       for (const due of S.acDue) {
@@ -9835,9 +10015,9 @@ dialog .log {
         }
       }
       if (x == null || water(x, y) || inRoad(x, y)) [x, y] = fieldSpot(tileIndex);
-      const isBox = SR() < 0.25, count = isBox ? 2 + Math.floor(rnd(0, 3)) : 1, typeWeights = [0.15, 1.2, 1.5, 2, 0.6, 0.3], weightTotal = typeWeights.reduce((sum, weight) => sum + weight, 0);
+      const isBox = SR() < 0.25, count2 = isBox ? 2 + Math.floor(rnd(0, 3)) : 1, typeWeights = [0.15, 1.2, 1.5, 2, 0.6, 0.3], weightTotal = typeWeights.reduce((sum, weight) => sum + weight, 0);
       const siblings = [];
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < count2; i++) {
         let pick = SR() * weightTotal, type = 0;
         while (pick > typeWeights[type]) {
           pick -= typeWeights[type];
@@ -12332,6 +12512,109 @@ dialog .log {
     if (S.tick % RECORD_EVERY === 0) record();
   }
 
+  // src/ways.js
+  var DIAGONAL = Math.SQRT2;
+  function createWays({ width, height, square, price }) {
+    const across = Math.ceil(width / square), down = Math.ceil(height / square), prices = new Float64Array(across * down), middleOf = (cell) => [
+      (cell % across + 0.5) * square,
+      (Math.floor(cell / across) + 0.5) * square
+    ], indexOf = (at, count2) => Math.max(0, Math.min(count2 - 1, Math.floor(at / square))), cellAt = (x, y) => indexOf(y, down) * across + indexOf(x, across);
+    for (let cell = 0; cell < prices.length; cell++) prices[cell] = price(...middleOf(cell));
+    function priceOfLine([x1, y1], [x2, y2]) {
+      const far = Math.hypot(x2 - x1, y2 - y1), steps = Math.ceil(far / 3);
+      let total = far / (steps || 1);
+      for (let i = 1; i < steps; i++)
+        total += prices[cellAt(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps)] * far / steps;
+      return total;
+    }
+    function search(start2, goal) {
+      const cost = new Float64Array(prices.length).fill(Infinity), cameFrom = new Int32Array(prices.length).fill(-1), done = new Uint8Array(prices.length), goalX = goal % across, goalY = Math.floor(goal / across), atLeast = (cell) => {
+        const dx = Math.abs(cell % across - goalX), dy = Math.abs(Math.floor(cell / across) - goalY);
+        return Math.max(dx, dy) + (DIAGONAL - 1) * Math.min(dx, dy);
+      }, waiting = createQueue();
+      cost[start2] = 0;
+      waiting.add(start2, 0);
+      for (let cell = waiting.take(); cell !== void 0; cell = waiting.take()) {
+        if (cell === goal) {
+          const cells = [];
+          for (let at = goal; at !== start2; at = cameFrom[at]) cells.unshift(at);
+          return cells;
+        }
+        if (done[cell]) continue;
+        done[cell] = 1;
+        const x = cell % across, y = Math.floor(cell / across);
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const nextX = x + dx, nextY = y + dy, next = nextY * across + nextX;
+            if (!dx && !dy || nextX < 0 || nextY < 0 || nextX >= across || nextY >= down) continue;
+            if (prices[next] === Infinity && next !== goal) continue;
+            if (dx && dy && (prices[y * across + nextX] === Infinity || prices[nextY * across + x] === Infinity))
+              continue;
+            const total = cost[cell] + (dx && dy ? DIAGONAL : 1) * (next === goal ? 1 : prices[next]);
+            if (total >= cost[next]) continue;
+            cost[next] = total;
+            cameFrom[next] = cell;
+            waiting.add(next, total + atLeast(next));
+          }
+      }
+      return null;
+    }
+    function plan(from, to) {
+      if (priceOfLine(from, to) <= Math.hypot(to[0] - from[0], to[1] - from[1]) + 0.01) return [];
+      const cells = search(cellAt(...from), cellAt(...to));
+      if (!cells) return null;
+      const places = [from, ...cells.slice(0, -1).map(middleOf), to], soFar = [0];
+      for (let i = 1; i < places.length; i++)
+        soFar.push(soFar[i - 1] + priceOfLine(places[i - 1], places[i]));
+      const isPlain = (i) => i === places.length - 1 || prices[cellAt(...places[i])] === 1, turns = [];
+      for (let at = 0; at < places.length - 1; ) {
+        let next = 0;
+        for (let i = places.length - 1; i > at && !next; i--)
+          if (isPlain(i) && priceOfLine(places[at], places[i]) <= (soFar[i] - soFar[at]) * SLACK)
+            next = i;
+        for (let i = at + 1; i < places.length && !next; i++)
+          if (isPlain(i) && priceOfLine(places[at], places[i]) < Infinity) next = i;
+        at = next || at + 1;
+        turns.push(places[at]);
+      }
+      turns.pop();
+      return turns;
+    }
+    return { plan, priceOfLine };
+  }
+  var SLACK = 1.02;
+  function createQueue() {
+    const heap = [];
+    return {
+      /**
+       * @param {number} item
+       * @param {number} rank
+       */
+      add(item, rank) {
+        let at = heap.length;
+        for (let up = at - 1 >> 1; at > 0 && heap[up].rank > rank; up = at - 1 >> 1) {
+          heap[at] = heap[up];
+          at = up;
+        }
+        heap[at] = { item, rank };
+      },
+      /** @returns {number | undefined} */
+      take() {
+        const first = heap[0], last = heap.pop();
+        if (!last || first === last) return first?.item;
+        let at = 0;
+        for (let down = 1; down < heap.length; down = 2 * at + 1) {
+          if (down + 1 < heap.length && heap[down + 1].rank < heap[down].rank) down++;
+          if (heap[down].rank >= last.rank) break;
+          heap[at] = heap[down];
+          at = down;
+        }
+        heap[at] = last;
+        return first.item;
+      }
+    };
+  }
+
   // src/colony.js
   var STEPS_PER_DAY = DAY;
   var STEPS_PER_HOUR = DAY / 24;
@@ -12358,6 +12641,7 @@ dialog .log {
       mc: false
     });
     reset();
+    ways = null;
     empty = S.carers[0];
     vacateHouse(empty, "Moved away");
     empty.noRepl = true;
@@ -12562,8 +12846,9 @@ dialog .log {
   }
   function sendTo(person, [x, y], wait, bowl = null, ounces = 0) {
     Object.assign(person, { age: 0, wait: 0, best: null, bt: 0, pat: wait });
+    const [toX, toY] = placeToSee({ x, y });
     person.route = [
-      [x, y, bowl],
+      [toX, toY, bowl],
       [person.home[0], person.home[1], null]
     ];
     welcoming.delete(person);
@@ -12621,20 +12906,30 @@ dialog .log {
   var WALKS = { times: 1, px: 6 };
   var ARRIVED = 3;
   var STOP_MOVED = 32;
+  var PRICES = { road: 6, curb: 2, building: 100, wall: 6, square: 10 };
+  var ways = null;
+  var waysHere = () => ways ??= createWays({
+    width: W,
+    height: H,
+    square: PRICES.square,
+    price: (x, y) => deepWater(x, y) ? Infinity : isInBuilding(x, y, PRICES.wall) ? PRICES.building : inRoad(x, y) ? PRICES.road : isClearOfRoad(x, y) ? 1 : PRICES.curb
+  });
+  function isBlocked({ x, y }, [toX, toY]) {
+    if (crossesWater(x, y, toX, toY)) return true;
+    const steps = Math.ceil(Math.hypot(toX - x, toY - y) / 4);
+    for (let i = 1; i < steps; i++)
+      if (isInBuilding(x + (toX - x) * i / steps, y + (toY - y) * i / steps)) return true;
+    return false;
+  }
   var waysRound = /* @__PURE__ */ new WeakMap();
   function headFor(person) {
     const [x, y] = person.route[0];
-    if (!crossesWater(person.x, person.y, x, y)) {
-      waysRound.delete(person);
-      return [x, y];
-    }
     let way = waysRound.get(person);
     while (way?.turns.length && isAt(person, way.turns[0])) way.turns.shift();
-    if (!way?.turns.length || Math.hypot(way.x - x, way.y - y) > STOP_MOVED) {
-      const found = route(person.x, person.y, x, y);
-      if (!found) return null;
-      way = { turns: found.pts.filter((turn) => !isAt(person, turn)), x, y };
-      way.turns.pop();
+    if (!way || Math.hypot(way.x - x, way.y - y) > STOP_MOVED || isBlocked(person, way.turns[0] ?? [x, y])) {
+      const turns = waysHere().plan([person.x, person.y], [x, y]);
+      if (!turns) return null;
+      way = { turns, x, y };
       waysRound.set(person, way);
     }
     return way.turns[0] ?? [x, y];
@@ -12723,7 +13018,7 @@ dialog .log {
   var bowlsToFill = () => bowlsNow().filter((bowl) => filledOn.get(bowl) !== dayNumber()).map((bowl) => ({ bowl, place: besideBowl(bowl) }));
   function besideBowl(bowl) {
     const x = bowl.x + 22, y = bowl.y - 6;
-    return water(x, y) || inRoad(x, y) ? nearestDry(x, y) : [x, y];
+    return canStandAt([x, y]) ? [x, y] : placeToStand({ x, y });
   }
   function feedYourself(ounces) {
     const person = yourself();
@@ -12934,7 +13229,15 @@ dialog .log {
   }
   var isNeutered = (cat) => cat.neut;
   var EDGE = 10;
-  var canStandAt = ([x, y]) => x > EDGE && y > EDGE && x < W - EDGE && y < H - EDGE && !water(x, y) && !inRoad(x, y);
+  var HOUSE = { left: 70, up: 44, w: 140, h: 86 };
+  function isInBuilding(x, y, margin = 0) {
+    const [{ house, sheds }] = LY, office = { x: house[0] - HOUSE.left, y: house[1] - HOUSE.up, w: HOUSE.w, h: HOUSE.h };
+    return [office, ...sheds].some(
+      (each) => x > each.x - margin && x < each.x + each.w + margin && y > each.y - margin && y < each.y + each.h + margin
+    );
+  }
+  var placeToSee = ({ x, y }) => isInBuilding(x, y) ? placeToStand({ x, y }) : [x, y];
+  var canStandAt = ([x, y]) => x > EDGE && y > EDGE && x < W - EDGE && y < H - EDGE && !water(x, y) && !inRoad(x, y) && !isInBuilding(x, y);
   function placeToStand({ x, y }) {
     if (canStandAt([x, y]) && isClearOfRoad(x, y)) return [x, y];
     for (let far = 6; far < 120; far += 6)
@@ -12986,6 +13289,7 @@ dialog .log {
   var isKitten = (cat) => cat.age < ADULT;
   var GROWN_AGE = ADULT;
   var yearsOf = (cat) => cat.age / YEAR;
+  var hasCatFlu = (cat) => cat.uri > 0;
   var woundOf = (cat) => cat.wound <= 0.15 ? null : cat.abscess ? "infected" : cat.wound > 0.5 ? "deep" : "open";
   var isThin = (cat) => cat.bc < THIN;
   var isOutOfEnergy = (cat) => !!cat.starving;
@@ -13063,23 +13367,25 @@ dialog .log {
     cat.held = true;
     stressEvent(cat, "vet");
   }
-  var HOUSE = { w: 22, h: 16 };
+  var CAT_HOUSE = { w: 22, h: 16 };
   var HOUSE_CLEAR = 8;
   function canPutHouse([x, y]) {
-    const { w, h } = HOUSE, corners = [-1, 1].flatMap((i) => [-1, 1].map((j) => [x + i * w / 2, y + j * h / 2])), [officeX, officeY] = LY[0].house;
+    const { w, h } = CAT_HOUSE, corners = [-1, 1].flatMap((i) => [-1, 1].map((j) => [x + i * w / 2, y + j * h / 2])), [officeX, officeY] = LY[0].house;
     return canStandAt([x, y]) && corners.every(([cornerX, cornerY]) => canStandAt([cornerX, cornerY])) && (Math.abs(x - officeX) > 72 + w / 2 || Math.abs(y - officeY) > 46 + h / 2) && LY[0].sheds.every(
       (shed) => Math.abs(shed.x + shed.w / 2 - x) > (shed.w + w) / 2 + HOUSE_CLEAR || Math.abs(shed.y + shed.h / 2 - y) > (shed.h + h) / 2 + HOUSE_CLEAR
     ) && S.stn.every((bowl) => Math.hypot(bowl.x - x, bowl.y - y) > w / 2 + HOUSE_CLEAR);
   }
   function putHouse([x, y]) {
-    const house = { ...HOUSE, x: x - HOUSE.w / 2, y: y - HOUSE.h / 2, k: "cathouse" };
+    const house = { ...CAT_HOUSE, x: x - CAT_HOUSE.w / 2, y: y - CAT_HOUSE.h / 2, k: "cathouse" };
     LY[0].sheds.push(house);
     return house;
   }
   function removeHouse(house) {
     LY[0].sheds = LY[0].sheds.filter((shed) => shed !== house);
   }
-  var catsInHouse = ([x, y]) => S.cats.filter((cat) => Math.abs(cat.x - x) < HOUSE.w / 2 && Math.abs(cat.y - y) < HOUSE.h / 2).length;
+  var catsInHouse = ([x, y]) => S.cats.filter(
+    (cat) => Math.abs(cat.x - x) < CAT_HOUSE.w / 2 && Math.abs(cat.y - y) < CAT_HOUSE.h / 2
+  ).length;
   var hasUnweaned = (cat) => kittensInNest(cat) > 0;
   var latestEvents = (cat) => cat.lg || [];
   var friendIds = (cat) => [...cat.fr].filter(([, strength]) => strength > 0.15).sort((a, b) => b[1] - a[1]).map(([id]) => id);
@@ -13110,6 +13416,13 @@ dialog .log {
   }
 
   // src/messages.js
+  var message = (text, look2, picture, short, subject = short) => ({
+    text,
+    look: look2,
+    picture,
+    short,
+    subject
+  });
   var PRONOUNS = {
     female: { she: "she", her: "her", hers: "her" },
     male: { she: "he", her: "him", hers: "his" }
@@ -13164,31 +13477,87 @@ dialog .log {
     "Removed": (who) => `${who.name} was taken away by animal control.`
   };
   var ending = (cause, who) => (ENDINGS[cause] || (() => `${who.name} has passed away.`))(who);
+  var SHORT_ENDINGS = {
+    "Coyote": ["grave", "homes", "was taken by a coyote"],
+    "Taken by a fox": ["grave", "homes", "was taken by a fox"],
+    "Taken by a hawk or owl": ["grave", "homes", "taken by a hawk or owl"],
+    "Killed by a tom": ["grave", "homes", "was killed by a tomcat"],
+    "Adopted": ["good", "homes", "has a home"],
+    "Removed": ["bad", "gone", "was taken by the city"]
+  };
+  function endingNews(cause, who) {
+    const [look2, picture, words2] = SHORT_ENDINGS[cause] ?? ["grave", "homes", "has passed away"];
+    return message(ending(cause, who), look2, picture, `${who.name} ${words2}`);
+  }
   var buried = (by, whom) => `${by} buried ${whom}.`;
+  var buriedNews = (by, name) => message(buried(by, name), "info", "clean", `${by} buried ${name}`);
   var toVet = (by, whom) => `${by} took ${whom} to the vet.`;
+  var toVetNews = (by, name) => message(toVet(by, name), "info", "vet", `${name} is at the vet`, `vet ${name}`);
+  var fromVetNews = (name, trip) => message(
+    `${name} is back from the vet, ${trip === "treat" ? "healed" : "neutered"} and vaccinated.`,
+    "good",
+    "vet",
+    `${name} is ${trip === "treat" ? "healed" : "neutered"}`,
+    `vet ${name}`
+  );
   var leftHungry = (who) => `${who.name} left to look for food somewhere else.`;
   var leftChased = (who) => `${who.name} left after being chased off too often.`;
   var leftHome = (who) => `${who.name} left to find a place of ${who.hers} own.`;
-  var manyLeft = (names) => `${list(names)} left to look for food somewhere else.`;
+  var hungryNews = (names) => message(
+    `${list(names)} left to look for food somewhere else.`,
+    "bad",
+    "gone",
+    `${names.length === 1 ? names[0] : `${names.length} cats`} left, hungry`,
+    "left hungry"
+    // on hungry days this comes every day, and one notification is enough
+  );
+  var chasedNews = (who) => message(leftChased(who), "bad", "gone", `${who.name} left, chased off`);
+  var movedNews = (who) => message(leftHome(who), "info", "gone", `${who.name} moved on`);
   var born = (who, mother) => mother ? `Born to ${mother}.` : "Born here.";
   var arrived = (who) => `${who.name} turned up in the neighborhood.`;
+  var arrivedNews = (who) => message(arrived(who), "info", "cats", `${who.name} turned up`);
   var wasHere = "Already lived here when you took over.";
   var lostKitten = (kitten) => `Lost a kitten, ${kitten}.`;
   var lostMother = (who, mother) => `Lost ${who.hers} mother, ${mother}.`;
   var lostFriend = (friend2) => `Lost a companion, ${friend2}.`;
-  var kittensWaiting = (count, who) => ` ${cap(who.she)} had ${count === 1 ? "a kitten" : count + " kittens"} waiting in the nest.`;
-  var again = (other, count, won) => ` That makes ${count} ${won ? "wins over" : "losses to"} ${other}.`;
+  var kittensWaiting = (count2, who) => ` ${cap(who.she)} had ${count2 === 1 ? "a kitten" : count2 + " kittens"} waiting in the nest.`;
+  var again = (other, count2, won) => ` That makes ${count2} ${won ? "wins over" : "losses to"} ${other}.`;
   var NOISY = "Could be heard in a noisy fight.";
   var SCRATCHED = "Turned up with fresh scratches.";
   var EVENTS = {
-    kit: { news: true, known: true },
+    kit: {
+      news: true,
+      known: true,
+      message: ({ name }, text) => {
+        if (/lost her litter/.test(text))
+          return message(text, "grave", "homes", `${name} lost her litter`);
+        const count2 = /litter of (\d+)/.exec(text)?.[1];
+        return message(
+          text,
+          "good",
+          "homes",
+          `${name} had ${count2 === "1" ? "1 kitten" : count2 ? `${count2} kittens` : "kittens"}`
+        );
+      }
+    },
     lostkits: { known: true },
-    tnr: { known: true, news: true, text: () => "Was neutered and vaccinated, and is back." },
-    retrap: { known: true, news: true, text: () => "Walked into a trap again and was let go." },
+    tnr: {
+      known: true,
+      news: true,
+      text: () => "Was neutered and vaccinated, and is back.",
+      message: ({ name }, text) => message(text, "good", "traps", `${name} is neutered`)
+    },
+    retrap: {
+      known: true,
+      news: true,
+      text: () => "Walked into a trap again and was let go.",
+      message: ({ name }, text) => message(text, "info", "traps", `${name} trapped again, let go`)
+    },
     acrel: {
       known: true,
       news: true,
-      text: () => "Was caught by animal control and let go, because of the tipped ear."
+      text: () => "Was caught by animal control and let go, because of the tipped ear.",
+      message: ({ name }, text) => message(text, "good", "traps", `${name} caught and let go`)
     },
     vetback: { known: true },
     foster: {},
@@ -13196,11 +13565,16 @@ dialog .log {
     wean: { text: () => `Left the nest for the first time.` },
     movenest: {},
     defend: { noisy: NOISY },
-    trapped: { known: true, news: true },
+    trapped: {
+      known: true,
+      news: true,
+      message: ({ name }, text) => /waiting in the nest/.test(text) ? message(text, "ask", "traps", `${name} trapped, has kittens`) : message(text, "info", "traps", `${name} trapped`)
+    },
     trapnurse: {
       known: true,
       news: true,
-      text: () => "Was trapped, but let go to get back to her kittens. Once they are weaned, she can be trapped again."
+      text: () => "Was trapped, but let go to get back to her kittens. Once they are weaned, she can be trapped again.",
+      message: ({ name }, text) => message(text, "info", "traps", `${name} let go, has kittens`)
     },
     carhurt: { trace: () => "Came back limping." },
     carx: {},
@@ -13237,6 +13611,7 @@ dialog .log {
     ally: {},
     ganged: { noisy: NOISY, trace: () => SCRATCHED }
   };
+  var followedNews = (text) => message(text, "info", "watch", text.replace(/\.$/, ""));
   var NEW_SCAR = {
     tail: (who, seen) => `${cap(who.hers)} tail is crooked now.${seen ? "" : " Nobody saw how it happened."}`,
     ear: (who, seen) => `${cap(who.hers)} right ear has a new nick.${seen ? "" : " Nobody saw how it happened."}`
@@ -13250,6 +13625,8 @@ dialog .log {
     const last = seen.pop();
     return !last ? "" : seen.length ? `${seen.join(", ")}${seen.length > 1 ? "," : ""} and ${last}` : last;
   }
+  var troubleOf = ({ wound, flu }) => wound ? { symbol: "🩹", text: WOUNDS[wound.wound] } : flu ? { symbol: "🤧", text: "cat flu" } : null;
+  var fluFound = (day) => `Was sneezing on day ${day}. It looks like cat flu.`;
   var WOUNDS = { open: "an open wound", deep: "a deep wound", infected: "an infected wound" };
   var woundFound = ({ day, wound }) => `Had ${WOUNDS[wound]} when checked on day ${day}.`;
   var plainWords = (text, who) => text.replace("over a queen", "over a female").replace(/\bits\b/g, who.hers).replace(/\bit\b/g, who.her);
@@ -13265,6 +13642,7 @@ dialog .log {
   var playedFirst = (name) => `Played with ${name}.`;
   var playedOften = (name, { she }) => `${cap(she)} ${playsOften(name)}`;
   var playsOften = (name) => `often plays with ${name} now.`;
+  var playsNews = (cat, name) => message(`${cat} ${playsOften(name)}`, "good", "homes", `${cat} plays with ${name}`);
   var NOTHING_KNOWN = "You don't know much about this cat yet. Follow it, or have someone check on the cats.";
   var howMuchKnown = (known, all) => `${known} of ${all} things known.`;
   var ANIMALS = {
@@ -13429,95 +13807,274 @@ dialog .log {
      * @param {string} name
      * @param {number} day
      */
-    hired: (name, day) => `${name} works for you from day ${day}.`,
+    hired: (name, day) => message(
+      `${name} works for you from day ${day}.`,
+      "good",
+      "staff",
+      `${name} starts on day ${day}`
+    ),
     /** @param {string} name */
-    letGo: (name) => `You let ${name} go.`,
+    letGo: (name) => message(`You let ${name} go.`, "info", "staff", `${name} was let go`),
     /** @param {string} name */
-    arrived: (name) => `${name} came to work.`,
+    missed: (name) => message(`${name} did not come today.`, "ask", "staff", `${name} is absent`),
     /** @param {string} name */
-    missed: (name) => `${name} did not come today.`,
+    unpaid: (name) => message(`There was no money to pay ${name} today.`, "bad", "money", `${name} was not paid`),
     /** @param {string} name */
-    unpaid: (name) => `There was no money to pay ${name} today.`,
+    quit: (name) => message(`${name} has not been paid for days and has quit.`, "bad", "staff", `${name} quit`),
     /** @param {string} name */
-    quit: (name) => `${name} has not been paid for days and has quit.`,
+    newApplicant: (name) => message(`${name} would like to work for you.`, "info", "staff", `${name} wants a job`),
     /** @param {string} name */
-    newApplicant: (name) => `${name} would like to work for you.`,
-    /** @param {string} name */
-    interviewed: (name) => `You finished interviewing ${name}.`,
-    fed: "You finished filling the bowls.",
-    watched: "You spent the day checking on cats.",
+    interviewed: (name) => message(`You finished interviewing ${name}.`, "good", "staff", `Interviewed ${name}`),
+    fed: message("You finished filling the bowls.", "good", "food", "Bowls filled"),
+    watched: message("You spent the day checking on cats.", "good", "watch", "Done checking on cats"),
     /**
      * @param {number} amount
      * @param {boolean} soon
      */
-    raised: (amount, soon) => `The fundraiser brought in ${dollars(amount)}.${soon ? " People gave less so soon after the last one." : ""}`,
+    raised: (amount, soon) => message(
+      `The fundraiser brought in ${dollars(amount)}.${soon ? " People gave less so soon after the last one." : ""}`,
+      "good",
+      "money",
+      `Fundraiser: ${dollars(amount)}`
+    ),
     /** @param {number} amount */
-    grant: (amount) => `The city paid its grant for the season: ${dollars(amount)}.`,
+    grant: (amount) => message(
+      `The city paid its grant for the season: ${dollars(amount)}.`,
+      "good",
+      "money",
+      `City grant: ${dollars(amount)}`
+    ),
     /** @param {Loan} loan */
-    repaid: ({ lender }) => `The loan from ${LENDER_NAMES[lender]} is paid back.`,
+    repaid: ({ lender }) => message(
+      `The loan from ${LENDER_NAMES[lender]} is paid back.`,
+      "good",
+      "money",
+      "Loan paid back",
+      `loan ${lender}`
+    ),
     /** @param {Loan} loan */
-    lateLoan: ({ lender, owed, due, missed }) => missed > 1 ? `You could not pay back ${LENDER_NAMES[lender]} again. Half of your donations and grants now go to them. If any of the ${dollars(owed)} is left on day ${due}, collectors come.` : `You could not pay back ${LENDER_NAMES[lender]}. You now owe ${dollars(owed)}, due on day ${due}.`,
+    lateLoan: ({ lender, owed, due, missed }) => message(
+      missed > 1 ? `You could not pay back ${LENDER_NAMES[lender]} again. Half of your donations and grants now go to them. If any of the ${dollars(owed)} is left on day ${due}, collectors come.` : `You could not pay back ${LENDER_NAMES[lender]}. You now owe ${dollars(owed)}, due on day ${due}.`,
+      "bad",
+      "money",
+      `Loan is late: ${dollars(owed)}`,
+      `loan ${lender}`
+    ),
     /**
      * @param {number} owed
      * @param {number} until
      */
-    collectorsCome: (owed, until) => `You are bankrupt. Collectors want ${dollars(owed)} by the end of day ${until}, and take all the money you have.`,
+    collectorsCome: (owed, until) => message(
+      `You are bankrupt. Collectors want ${dollars(owed)} by the end of day ${until}, and take all the money you have.`,
+      "bad",
+      "alert",
+      `Bankrupt: pay by day ${until}`,
+      "collectors"
+    ),
     /** @param {number} amount */
-    foodSold: (amount) => `The collectors sold food from the storeroom for ${dollars(amount)}.`,
+    foodSold: (amount) => message(
+      `The collectors sold food from the storeroom for ${dollars(amount)}.`,
+      "bad",
+      "food",
+      "Collectors sold food"
+    ),
     /**
      * @param {number} houses
      * @param {number} amount
      */
-    housesSold: (houses, amount) => `The collectors sold ${houses === 1 ? "a cat house" : `${houses} cat houses`} for ${dollars(amount)}.`,
-    collectorsLeave: "The debt is paid and the collectors have left.",
+    housesSold: (houses, amount) => message(
+      `The collectors sold ${houses === 1 ? "a cat house" : `${houses} cat houses`} for ${dollars(amount)}.`,
+      "bad",
+      "neighbors",
+      "Collectors sold cat houses"
+    ),
+    collectorsLeave: message(
+      "The debt is paid and the collectors have left.",
+      "good",
+      "money",
+      "Collectors have left",
+      "collectors"
+    ),
     /** @param {number} amount */
-    loanCame: (amount) => `The ${dollars(amount)} you borrowed has arrived.`,
+    loanCame: (amount) => message(
+      `The ${dollars(amount)} you borrowed has arrived.`,
+      "info",
+      "money",
+      `Loan arrived: ${dollars(amount)}`
+    ),
     /** @param {Loan} loan */
-    loanDue: ({ lender, owed, due, missed }) => missed > 1 ? `Collectors come if you have not paid ${LENDER_NAMES[lender]} ${dollars(owed)} by the end of day ${due}.` : `You owe ${LENDER_NAMES[lender]} ${dollars(owed)} on day ${due}.`,
-    bowlMoved: "A bowl was moved. Cats that live farther off have to find it again.",
+    loanDue: ({ lender, owed, due, missed }) => missed > 1 ? message(
+      `Collectors come if you have not paid ${LENDER_NAMES[lender]} ${dollars(owed)} by the end of day ${due}.`,
+      "bad",
+      "money",
+      `Pay ${dollars(owed)} or collectors come`,
+      `loan ${lender}`
+    ) : message(
+      `You owe ${LENDER_NAMES[lender]} ${dollars(owed)} on day ${due}.`,
+      "ask",
+      "money",
+      `Loan due: ${dollars(owed)}`,
+      `loan ${lender}`
+    ),
+    bowlMoved: message(
+      "A bowl was moved. Cats that live farther off have to find it again.",
+      "info",
+      "food",
+      "Bowl moved"
+    ),
     /** @param {string} name */
-    closeToComplaining: (name) => `Your neighbor ${name} is close to complaining to the city.`,
+    closeToComplaining: (name) => message(
+      `Your neighbor ${name} is close to complaining to the city.`,
+      "ask",
+      "neighbors",
+      `${name} is fed up`,
+      `neighbor ${name}`
+    ),
     /** @param {string} name */
-    complained: (name) => `Your neighbor ${name} complained to the city about the cats.`,
+    complained: (name) => message(
+      `Your neighbor ${name} complained to the city about the cats.`,
+      "bad",
+      "neighbors",
+      `${name} complained`,
+      `neighbor ${name}`
+    ),
     /** @param {string} name */
-    controlComing: (name) => `Animal control is coming tomorrow morning, to ${name}’s house. They let cats go that are neutered, and take the others.`,
+    controlComing: (name) => message(
+      `Animal control is coming tomorrow morning, to ${name}’s house. They let cats go that are neutered, and take the others.`,
+      "bad",
+      "alert",
+      "Animal control tomorrow"
+    ),
     /**
      * @param {number} annoyed
      * @param {number} calm
      */
-    askedNeighbors: (annoyed, calm2) => `The city asked your neighbors about the cats. ${annoyed} of ${annoyed + calm2} ${annoyed === 1 ? "was" : "were"} annoyed.`,
+    askedNeighbors: (annoyed, calm2) => message(
+      `The city asked your neighbors about the cats. ${annoyed} of ${annoyed + calm2} ${annoyed === 1 ? "was" : "were"} annoyed.`,
+      "ask",
+      "neighbors",
+      `City asked: ${annoyed} of ${annoyed + calm2} annoyed`
+    ),
     /** @param {Resident} resident */
-    talked: ({ name, reason }) => `You talked with ${name}. ${THEY_SAY[reason ?? "nothing"]}`,
+    talked: ({ name, reason }) => message(
+      `You talked with ${name}. ${THEY_SAY[reason ?? "nothing"]}`,
+      "good",
+      "talk",
+      `Talked with ${name}`,
+      `neighbor ${name}`
+    ),
     /** @param {number} homes */
-    adoptionDay: (homes) => homes ? `${homes === 1 ? "One cat" : `${homes} cats`} found a home on the adoption day.` : "The adoption day is over. No cat found a home this time.",
-    trapped: "You spent the day with the traps.",
+    adoptionDay: (homes) => homes ? message(
+      `${homes === 1 ? "One cat" : `${homes} cats`} found a home on the adoption day.`,
+      "good",
+      "homes",
+      `${homes} ${homes === 1 ? "cat" : "cats"} found a home`
+    ) : message(
+      "The adoption day is over. No cat found a home this time.",
+      "info",
+      "homes",
+      "No homes found"
+    ),
+    trapped: message("You spent the day with the traps.", "good", "traps", "Done trapping"),
     /**
      * @param {number} id
      * @param {number} times
      * @param {boolean} few whether few cats came near it the last time
      */
-    trapEmpty: (id, times, few) => `Trap ${id} has caught nothing ${times} times in a row.${few ? " Few cats come there." : ""}`,
+    trapEmpty: (id, times, few) => message(
+      `Trap ${id} has caught nothing ${times} times in a row.${few ? " Few cats come there." : ""}`,
+      "ask",
+      "traps",
+      `Trap ${id} empty ${times} times`,
+      `trap ${id}`
+    ),
     /**
      * @param {number} id
      * @param {number} days
      */
-    trapShut: (id, days) => `Nobody has opened trap ${id} for ${days} days.`,
-    outOfFood: "The storeroom is out of food.",
+    trapShut: (id, days) => message(
+      `Nobody has opened trap ${id} for ${days} days.`,
+      "ask",
+      "traps",
+      `Trap ${id} shut for ${days} days`,
+      `trap ${id}`
+    ),
+    outOfFood: message("The storeroom is out of food.", "bad", "food", "Out of food", "food"),
     /** @param {number} days */
-    lowFood: (days) => `Food is running low: ${days < 1 ? "not enough for tomorrow" : `about ${days} ${days === 1 ? "day" : "days"} left`}.`,
+    lowFood: (days) => message(
+      `Food is running low: ${days < 1 ? "not enough for tomorrow" : `about ${days} ${days === 1 ? "day" : "days"} left`}.`,
+      "ask",
+      "food",
+      "Food is low",
+      "food"
+    ),
     /** @param {number} bags */
-    delivered: (bags) => `${bags === 1 ? "A bag" : `${bags} bags`} of food arrived.`,
+    delivered: (bags) => message(
+      `${bags === 1 ? "A bag" : `${bags} bags`} of food arrived.`,
+      "info",
+      "food",
+      "Food arrived",
+      "food"
+    ),
     /** @param {string} reason */
-    worried: (reason) => `The council is losing patience with you. Latest trouble: ${reason}.`,
+    worried: (reason) => message(
+      `The council is losing patience with you. Latest trouble: ${reason}.`,
+      "bad",
+      "city",
+      "City is losing patience"
+    ),
     /** @param {number} day */
-    inspectorComing: (day) => `The city is sending an inspector on day ${day}.`,
-    inspectorHere: "The inspector is here today, waiting for you to show them round.",
-    inspectorIgnored: "The inspector left. Nobody had time for them.",
-    inspectorPleased: "The inspector was pleased with what they saw.",
-    inspectorDispleased: "The inspector was not happy with what they saw.",
-    helped: "You finished a day of helping with the plan.",
+    inspectorComing: (day) => message(
+      `The city is sending an inspector on day ${day}.`,
+      "ask",
+      "city",
+      `Inspector on day ${day}`,
+      "inspector"
+    ),
+    inspectorHere: message(
+      "The inspector is here today, waiting for you to show them round.",
+      "ask",
+      "city",
+      "Inspector is here",
+      "inspector"
+    ),
+    inspectorIgnored: message(
+      "The inspector left. Nobody had time for them.",
+      "bad",
+      "city",
+      "Nobody met the inspector",
+      "inspector"
+    ),
+    inspectorPleased: message(
+      "The inspector was pleased with what they saw.",
+      "good",
+      "city",
+      "Inspector is pleased",
+      "inspector"
+    ),
+    inspectorDispleased: message(
+      "The inspector was not happy with what they saw.",
+      "bad",
+      "city",
+      "Inspector is not happy",
+      "inspector"
+    ),
+    helped: message(
+      "You finished a day of work on the plan.",
+      "info",
+      "help",
+      "You worked on the plan",
+      "plan"
+    ),
     /** @param {PlanId} id */
-    planDone: (id) => `Plan finished: ${PLANS_TEXT.plans[id].name.toLowerCase()}.`
+    planDone: (id) => message(
+      `Plan finished: ${PLANS_TEXT.plans[id].name.toLowerCase()}. ${PLANS_TEXT.plans[id].does}.`,
+      // it waits for the player where there is something to buy
+      id === "houses" ? "ask" : "good",
+      id === "vet" ? "vet" : id === "houses" ? "neighbors" : "help",
+      id === "houses" ? "You can buy cat houses" : `${PLANS_TEXT.plans[id].name}: ready`,
+      `plan ${id}`
+    )
   };
   var PLANS_TEXT = {
     title: "Plans",
@@ -13525,9 +14082,9 @@ dialog .log {
     branches: { care: "Care", street: "Street", city: "City", supporters: "Supporters" },
     /** @type {Record<PlanId, { symbol: string, name: string, does: string }>} */
     plans: {
-      vet: { symbol: "🩺", name: "Vet partner", does: "Send cats to the vet" },
+      vet: { symbol: "🩺", name: "Vet partner", does: "Heal or neuter cats" },
       foster: { symbol: "🍼", name: "Foster homes", does: "Kittens grow up safe" },
-      houses: { symbol: "🏠", name: "Cat houses", does: "Buy dry beds for cats" },
+      houses: { symbol: "🏠", name: "Cat houses", does: "Dry, warm, safe beds" },
       lights: { symbol: "💡", name: "Night lights", does: "Scare off night animals" },
       permit: { symbol: "📜", name: "Feeding permit", does: "Complaints −3, empty days −4" },
       returns: { symbol: "🤝", name: "Return deal", does: "Animal control returns cats" },
@@ -13545,8 +14102,12 @@ dialog .log {
     soon: "Soon",
     start: "Start",
     goOn: "Go on",
-    help: "Help today · 2×",
-    helping: "Helping · 2×",
+    who: "Who works on it?",
+    you: "You",
+    nobody: "It waits until someone does",
+    /** @param {number} share */
+    speed: (share2) => `Speed ${Math.round(share2 * 100)}%`,
+    lessEach: "Each one adds less.",
     choose: "Pick a plan",
     /** @param {number} days */
     left: (days) => `${days} ${days === 1 ? "day" : "days"}`,
@@ -13554,7 +14115,12 @@ dialog .log {
   };
   var VET2 = {
     /** @type {Record<VetTrip, string>} */
-    send: { treat: "Treat at the vet", neuter: "Neuter at the vet" },
+    send: { treat: "Heal at the vet", neuter: "Neuter at the vet" },
+    /** @type {Record<VetTrip, string>} how long the cat is away */
+    away: { treat: "2 days", neuter: "1 day" },
+    noKittens: "No more kittens",
+    /** @param {string | null} trouble */
+    heals: (trouble) => trouble ? `Heals ${trouble}` : "Nothing wrong seen",
     waiting: "Waiting for staff",
     callOff: "Call off the vet",
     /** @type {Record<string, string>} */
@@ -13572,7 +14138,13 @@ dialog .log {
   var HOUSES = {
     title: "Cat houses",
     one: "Cat house",
-    about: "Cats sleep in them, so a crowd gathers.",
+    // what a cat inside gets out of it
+    gives: [
+      ["🌧️", "Dry in the rain"],
+      ["❄️", "Warm in the cold"],
+      ["🛡️", "Safe from predators"],
+      ["🐈", "Room for about 5"]
+    ],
     place: "Click where the cat house should go. Cats gather there.",
     ground: "It does not fit there. Pick an open, dry spot.",
     /** @param {string} price */
@@ -13594,7 +14166,7 @@ dialog .log {
       trap: () => "Trapping cats",
       adoption: () => "Holding an adoption day",
       talk: (name) => `Talking with ${name}`,
-      help: () => "Helping with the plan"
+      help: () => "Working on the plan"
     },
     notMet: "You have not talked with them yet.",
     noStaff: "Nobody works for you yet.",
@@ -13602,7 +14174,7 @@ dialog .log {
     noWorkYet: "They have not worked for you yet.",
     noApplicants: "Nobody right now.",
     /** @param {number} count */
-    waiting: (count) => `${count === 1 ? "person asks" : "people ask"} for a job`,
+    waiting: (count2) => `${count2 === 1 ? "person asks" : "people ask"} for a job`,
     noMoneyYet: "Nothing yet.",
     nothingNoticed: "Nothing yet.",
     prioritiesMean: "The job at the top usually comes first. They may still take another one that is close by, or that they like better.",
@@ -13612,7 +14184,8 @@ dialog .log {
       watch: "Check on cats",
       guard: "Guard the bowls at night",
       trap: "Trap cats",
-      clean: "Clean up"
+      clean: "Clean up",
+      plan: "Work on plans"
     },
     jobsTitle: "Does these jobs",
     notJobs: "Does not do these",
@@ -13626,16 +14199,17 @@ dialog .log {
      * What someone did on a day, from the jobs they finished.
      * @param {WorkDay} workDay
      */
-    workDay({ came, wet, feed, watch, play: play2, guard, trap, bury: bury2, yards }) {
+    workDay({ came, wet, feed, watch, play: play2, guard, trap, bury: bury2, yards, plan }) {
       if (!came) return wet ? "Did not come. It was wet out." : "Did not come.";
-      const count = (number, word) => `${number} ${word}${number === 1 ? "" : "s"}`, done = [
-        feed && `filled ${count(feed, "bowl")}`,
-        watch && `checked on ${count(watch, "cat")}`,
+      const count2 = (number, word) => `${number} ${word}${number === 1 ? "" : "s"}`, done = [
+        feed && `filled ${count2(feed, "bowl")}`,
+        watch && `checked on ${count2(watch, "cat")}`,
         play2 && `played with cats ${play2 === 1 ? "once" : `${play2} times`}`,
-        guard && `guarded bowls for ${count(guard, "hour")}`,
-        trap && `opened ${count(trap, "trap")}`,
-        bury2 && `buried ${count(bury2, "cat")}`,
-        yards && `cleaned ${count(yards, "yard")}`
+        guard && `guarded bowls for ${count2(guard, "hour")}`,
+        trap && `opened ${count2(trap, "trap")}`,
+        bury2 && `buried ${count2(bury2, "cat")}`,
+        yards && `cleaned ${count2(yards, "yard")}`,
+        plan && `worked on plans for ${count2(plan, "hour")}`
       ].filter(Boolean), last = done.pop();
       if (!last) return "Came, but finished nothing.";
       return `${cap(done.length ? `${done.join(", ")}${done.length > 1 ? "," : ""} and ${last}` : String(last))}.`;
@@ -13708,13 +14282,13 @@ dialog .log {
      * @param {number} count
      * @param {number} price
      */
-    neutered: (count, price) => `${count} ${count === 1 ? "cat" : "cats"} neutered so far. Each one costs ${dollars(price)}.`,
+    neutered: (count2, price) => `${count2} ${count2 === 1 ? "cat" : "cats"} neutered so far. Each one costs ${dollars(price)}.`,
     noTrapsOut: "Place a trap first.",
     placeTrap: "Click where the trap should go.",
     pickBowl: "Click the bowl to move.",
     placeBowl: "Click where the bowl should go, inside the circle. Shaded areas are close to a house.",
     far: "That is too far. Pick a spot inside the circle.",
-    ground: "Pick a spot on dry ground, off the road.",
+    ground: "Pick a spot on dry ground, off the road and outside buildings.",
     noBowl: "There is no bowl there.",
     stop: "Esc to stop",
     bowls: "Cats gather near bowls. Whoever fills it next moves it.",
@@ -13774,7 +14348,7 @@ dialog .log {
     }
   ];
   var letterStory = (text) => `A letter came. ${text}`;
-  var letterNews = (name, text) => `A letter came about ${name}. ${text}`;
+  var letterNews = (name, text) => message(`A letter came about ${name}. ${text}`, "good", "homes", `Letter about ${name}`);
   var LOANS = {
     title: "Borrow money",
     /** @param {Lender} lender */
@@ -13808,7 +14382,8 @@ dialog .log {
     watch: `${doing.vet ? "Fetching" : doing.play ? "Playing with" : "Checking on"} ${catName2}${doing.vet ? " for the vet" : ""}`,
     guard: "Guarding a bowl",
     trap: doing.opens ? "Going to open a trap" : "Waiting near the traps",
-    clean: doing.yard ? `Cleaning ${doing.yard.name}’s yard` : "Going to bury a cat"
+    clean: doing.yard ? `Cleaning ${doing.yard.name}’s yard` : "Going to bury a cat",
+    plan: "Working on the plan"
   })[doing.job];
   function time(hour) {
     const minutes = Math.floor(hour * 6 + 1e-6) * 10, whole = Math.floor(minutes / 60) % 24;
@@ -13873,9 +14448,9 @@ dialog .log {
      * @param {number} confidence
      * @param {number} owed dollars
      */
-    year: (count, confidence, owed) => ({
+    year: (count2, confidence, owed) => ({
       title: "A year has passed",
-      text: `${count === 1 ? "One cat is" : `${count} cats are`} still here. The city's confidence in you is ${confidence} out of 100.${owed ? ` You still owe ${dollars(owed)}.` : ""} ${verdict(confidence)}`
+      text: `${count2 === 1 ? "One cat is" : `${count2} cats are`} still here. The city's confidence in you is ${confidence} out of 100.${owed ? ` You still owe ${dollars(owed)}.` : ""} ${verdict(confidence)}`
     })
   };
   var dollars = (amount) => `$${Math.round(amount).toLocaleString("en-US")}`;
@@ -14082,15 +14657,15 @@ dialog .log {
       SIMULATOR_NAME,
       (_, id) => nameOf(Number(id))
     );
-    function tell(life, text, kind = "event") {
+    function tell(life, message2, kind = "event") {
       const day = today(), latest = news[0];
       if (kind === "left" && latest && latest.kind === "left" && latest.day === day) {
         latest.names.push(life.name);
         latest.ids.push(life.id);
-        latest.text = manyLeft(latest.names);
+        Object.assign(latest, hungryNews(latest.names));
         return;
       }
-      news.unshift({ day, text, kind, ids: [life.id], names: [life.name] });
+      news.unshift({ ...message2, day, kind, ids: [life.id], names: [life.name] });
       if (news.length > 80) news.pop();
     }
     const remember = (life, text) => life.story.push({ day: today(), text });
@@ -14111,14 +14686,16 @@ dialog .log {
         motherId: mother ? mother.id : null,
         luck,
         scars: firstScars(luck, yearsOf(cat), isFemale(cat)),
-        wound: null
+        wound: null,
+        flu: null,
+        atVet: null
       };
       lives.set(cat.id, life);
       if (mother) remember(life, born(life, nameOf(mother.id)));
       else if (!begun) remember(life, wasHere);
       else {
         remember(life, arrived(life));
-        tell(life, arrived(life));
+        tell(life, arrivedNews(life));
       }
       return life;
     }
@@ -14154,9 +14731,13 @@ dialog .log {
     function tellEvent(life, event, rule, seen) {
       if (!seen) {
         const found = rule.noisy && random() < HEARD ? rule.noisy : rule.trace ? rule.trace(life) : null;
-        if (found) add(life, found, rule);
+        if (found) {
+          add(life, found, rule);
+          if (event.k === "uri") life.flu = today();
+        }
         return;
       }
+      if (event.k === "uri") life.flu = today();
       if (!rule.known) life.attention += EVENT_SEEN;
       let text = rule.text ? rule.text(life) : plainWords(withNames(event.text), life);
       if (event.k === "tnr" && isFriendlyKitten(life.cat)) {
@@ -14184,8 +14765,8 @@ dialog .log {
       if (life.story.some((entry) => entry.day === day && entry.text === text)) return;
       remember(life, text);
       const rest = `${text[0].toLowerCase()}${text.slice(1)}`;
-      if (rule.news) tell(life, `${life.name} ${rest}`);
-      else if (life === followed) tell(life, `${life.name}: ${rest}`);
+      if (rule.news && rule.message) tell(life, rule.message(life, `${life.name} ${rest}`));
+      else if (life === followed) tell(life, followedNews(`${life.name}: ${rest}`));
     }
     function end(life, cause) {
       const left = cause === "Dispersed", [kind, what] = KILLERS[cause] ?? [];
@@ -14201,10 +14782,14 @@ dialog .log {
       if (left) {
         const reason = latestEvents(life.cat).find((event) => event.k === "disperse" || event.k === "pushed"), hungry = !reason || /food|hungry/i.test(reason.text);
         life.ending = hungry ? leftHungry(life) : reason.k === "pushed" ? leftChased(life) : leftHome(life);
-        tell(life, life.ending, hungry ? "left" : "event");
+        tell(
+          life,
+          hungry ? hungryNews([life.name]) : reason.k === "pushed" ? chasedNews(life) : movedNews(life),
+          hungry ? "left" : "event"
+        );
       } else {
         life.ending = ending(cause, life);
-        tell(life, life.ending, "gone");
+        tell(life, endingNews(cause, life), "gone");
       }
       remember(life, life.ending);
       if (life === followed) followed = null;
@@ -14226,6 +14811,12 @@ dialog .log {
       for (const life of lives.values()) {
         if (life.to) continue;
         for (const event of newEvents(life)) take(life, event, onlookers);
+        if (life.atVet && !life.cat.held && !life.cat.dead) {
+          const back = fromVetNews(life.name, life.atVet);
+          life.atVet = null;
+          remember(life, back.text);
+          tell(life, back);
+        }
         const cause = howGone(life.cat);
         if (cause) end(life, cause);
       }
@@ -14255,14 +14846,14 @@ dialog .log {
       },
       // news that is not about a cat
       /**
-       * @param {string} text
+       * @param {Message} message
        * @param {string} place the window it is about
        * @param {Employee | Applicant} [about] and whose card
        */
-      announce(text, place3, about) {
+      announce(message2, place3, about) {
         news.unshift({
+          ...message2,
           day: today(),
-          text,
           kind: "program",
           ids: [],
           names: [],
@@ -14283,6 +14874,7 @@ dialog .log {
         life.attention += CHECKED * eye;
         const wound = woundOf(cat);
         life.wound = wound && { day: today(), wound };
+        life.flu = hasCatFlu(cat) ? today() : null;
       },
       // Someone has played with the cat. The first thing that shows is how playful it is.
       /**
@@ -14299,7 +14891,7 @@ dialog .log {
         if (times === 1) remember(life, playedFirst(name));
         if (times === OFTEN) {
           remember(life, playedOften(name, life));
-          tell(life, `${life.name} ${playsOften(name)}`);
+          tell(life, playsNews(life.name, name));
         }
       },
       // A letter from the family that took a cat in, about something it does.
@@ -14320,9 +14912,10 @@ dialog .log {
       takenToVet(cat, by, trip) {
         const life = lives.get(cat.id);
         if (!life) return;
-        if (trip === "treat") life.wound = null;
+        if (trip === "treat") life.wound = life.flu = null;
+        life.atVet = trip;
         remember(life, toVet(cap(by), life.her));
-        tell(life, toVet(cap(by), life.name));
+        tell(life, toVetNews(cap(by), life.name));
       },
       // Someone has buried a cat, which ends its story.
       /**
@@ -14333,7 +14926,7 @@ dialog .log {
         const life = lives.get(id);
         if (!life) return;
         remember(life, buried(by, life.her));
-        tell(life, buried(by, life.name));
+        tell(life, buriedNews(by, life.name));
       },
       nameOf,
       lifeOf: (id) => lives.get(id),
@@ -15016,9 +15609,9 @@ dialog .log {
       bone: between(1, 7),
       dome: between(0.62, 0.84)
     };
-    const wear = clamp2((age - 36) / 34, 0, 1.2) * between(0.6, 1.25), spots = (count) => (
+    const wear = clamp2((age - 36) / 34, 0, 1.2) * between(0.6, 1.25), spots = (count2) => (
       // on the cheeks, chin, and brow, clear of the eyes and the mouth
-      Array.from({ length: count }, () => {
+      Array.from({ length: count2 }, () => {
         const side = chance(0.5) ? 1 : -1;
         return (
           /** @type {[number, number]} */
@@ -15858,15 +16451,17 @@ dialog .log {
 
   // src/plans.js
   var BUILT_STEPS = 1;
+  var WORK_DAY = 8 * STEPS_PER_HOUR;
+  var planSpeed = (people) => people < 3 ? [0, 1, 1.3][people] : 1.2 + people / 10;
   var PLANS = {
-    vet: { days: 8, price: 150 },
-    foster: { days: 14, price: 250 },
-    houses: { days: 8, price: 100 },
-    lights: { days: 14, price: 250 },
-    permit: { days: 8, price: 100 },
-    returns: { days: 14, price: 150 },
-    records: { days: 8, price: 100 },
-    sponsors: { days: 14, price: 100 }
+    vet: { days: 5, price: 150 },
+    foster: { days: 8, price: 250 },
+    houses: { days: 5, price: 100 },
+    lights: { days: 8, price: 250 },
+    permit: { days: 5, price: 100 },
+    returns: { days: 8, price: 150 },
+    records: { days: 5, price: 100 },
+    sponsors: { days: 8, price: 100 }
   };
   var BRANCHES = [
     { id: "care", steps: ["vet", "foster"] },
@@ -15893,7 +16488,7 @@ dialog .log {
     const worked = /* @__PURE__ */ new Map();
     const done = /* @__PURE__ */ new Set();
     let current = null;
-    const length = (id) => PLANS[id].days * STEPS_PER_DAY, stepsDone = (id) => worked.get(id) ?? 0;
+    const length = (id) => PLANS[id].days * WORK_DAY, stepsDone = (id) => worked.get(id) ?? 0;
     return {
       // the plan under way, or null
       get current() {
@@ -15905,8 +16500,8 @@ dialog .log {
       price: (id) => worked.has(id) ? 0 : PLANS[id].price,
       // share of it that is done, 0 to 1
       progress: (id) => done.has(id) ? 1 : stepsDone(id) / length(id),
-      // days left if nobody helps, rounded up
-      daysLeft: (id) => done.has(id) ? 0 : Math.ceil((length(id) - stepsDone(id)) / STEPS_PER_DAY),
+      // days left if this many people work on it, rounded up; the same for nobody as for one
+      daysLeft: (id, people = 1) => done.has(id) ? 0 : Math.ceil((length(id) - stepsDone(id)) / WORK_DAY / planSpeed(Math.max(1, people))),
       // whether there is a plan left to choose
       anyLeft: () => BRANCHES.some(({ steps }) => steps.slice(0, BUILT_STEPS).some((id) => !done.has(id))),
       // Why a plan cannot be started now, or null if it can.
@@ -16109,7 +16704,7 @@ dialog .log {
     // How someone picks their next job: points for its place on their list, up to
     // `liking` more or less for how they feel about it, up to `nearness` more for
     // being right beside it and none from `nearRange` px away.
-    jobPoints: [100, 60, 35, 20, 10],
+    jobPoints: [100, 60, 35, 20, 10, 5],
     // for the first job on the list, the second, and so on
     liking: 15,
     nearness: 50,
@@ -16128,6 +16723,8 @@ dialog .log {
     // time to bury a dead cat
     yardHours: 0.5,
     // time to clean a neighbor's yard
+    planHours: 1,
+    // time on the plan before looking for other work
     guardHours: 0.5,
     // time beside a bowl to keep raccoons off, before looking for other work
     yourEye: 0.6,
@@ -16188,7 +16785,7 @@ dialog .log {
     adoption: 2,
     help: 1
   };
-  var JOBS = ["feed", "watch", "guard", "trap", "clean"];
+  var JOBS = ["feed", "watch", "guard", "trap", "clean", "plan"];
   var LOOK_AT = Math.round(STEPS_PER_DAY * 0.3) + 2;
   var EMPTY = 1.5;
   var SCALES = {
@@ -16221,6 +16818,7 @@ dialog .log {
     const staff = [];
     const changes = [];
     const news = [];
+    const arrivals = [];
     const checked = [];
     const played = [];
     const buried2 = [];
@@ -16244,7 +16842,7 @@ dialog .log {
     let ledger = emptyLedger(), yesterday = emptyLedger();
     let foodYesterday = null;
     const bowlful = (share2) => portion * catsCounted() * share2 / bowlCount();
-    const tell = (text, place2 = "you", about) => news.push({ text, place: place2, about });
+    const tell = (message2, place2 = "you", about) => news.push({ ...message2, place: place2, about });
     const between = (low, high) => low + random() * (high - low);
     const firstNames = /* @__PURE__ */ new WeakMap();
     function findApplicant(isBalanced = false) {
@@ -16348,7 +16946,7 @@ dialog .log {
         };
       const nearness = ([x, y]) => RULES.nearness * Math.max(0, 1 - Math.hypot(x - here.x, y - here.y) / RULES.nearRange), options = [];
       worker.jobs.forEach((job, rank) => {
-        const liking = RULES.liking * worker.likes * { feed: -1, watch: 1, guard: 0, trap: 0, clean: 0 }[job], add = (place2, bowl, cat, { opens = null, buries = null, yard = null } = {}) => {
+        const liking = RULES.liking * worker.likes * { feed: -1, watch: 1, guard: 0, trap: 0, clean: 0, plan: 0 }[job], add = (place2, bowl, cat, { opens = null, buries = null, yard = null } = {}) => {
           const near2 = cat ? 0 : nearness(place2);
           options.push({
             job,
@@ -16379,6 +16977,9 @@ dialog .log {
                 add(placeNear([x, y], 40), null, null, { yard });
               }
           }
+        } else if (job === "plan") {
+          const { x, y } = officeAt();
+          if (plans.current) add(placeNear([x, y], 90), null, null);
         } else if (job === "guard") {
           for (const { bowl, place: place2 } of bowlsToGuard())
             if (!others.some((other) => other !== worker && other.doing?.guards === bowl))
@@ -16496,9 +17097,9 @@ dialog .log {
           worker.doing = null;
         } else if (isOnTheWay(person)) {
           if (doing.near) return;
-          const at = positionOf(cat2), me = positionOf(person);
-          doing.near = Math.hypot(at.x - me.x, at.y - me.y) < 40;
-          const [x, y] = doing.near ? placeToStand(me) : [at.x, at.y];
+          const at = positionOf(cat2), me = positionOf(person), [toX, toY] = placeToSee(at);
+          doing.near = Math.hypot(at.x - me.x, at.y - me.y) < 40 || Math.hypot(toX - me.x, toY - me.y) < 6;
+          const [x, y] = doing.near ? placeToStand(me) : [toX, toY];
           [person.route[0][0], person.route[0][1]] = [x, y];
           return;
         } else if (!isFree(person)) {
@@ -16535,6 +17136,7 @@ dialog .log {
       }
       noteBowl(worker);
       if (doing?.job === "guard" && worker.today) worker.today.guard += RULES.guardHours;
+      if (doing?.job === "plan" && worker.today) worker.today.plan += RULES.planHours;
       worker.doing = null;
       const next = chooseJob(worker);
       if (!next) {
@@ -16543,7 +17145,7 @@ dialog .log {
         const here = placeToStand(positionOf(person));
         return sendTo(person, here, STEPS_PER_HOUR / 4);
       }
-      const { job, cat, bowl, opens, buries, yard, vet, why } = next, fills = job === "feed", hours = fills ? RULES.fillHours : opens ? TRAPS.setHours : cat ? RULES.checkHours : buries ? RULES.buryHours : yard ? RULES.yardHours : RULES.guardHours;
+      const { job, cat, bowl, opens, buries, yard, vet, why } = next, fills = job === "feed", hours = fills ? RULES.fillHours : opens ? TRAPS.setHours : cat ? RULES.checkHours : buries ? RULES.buryHours : yard ? RULES.yardHours : job === "plan" ? RULES.planHours : RULES.guardHours;
       worker.doing = {
         job,
         cat,
@@ -16600,7 +17202,8 @@ dialog .log {
         guard: 0,
         trap: 0,
         bury: 0,
-        yards: 0
+        yards: 0,
+        plan: 0
       };
       employee.today = today2;
       employee.history.push(today2);
@@ -16624,7 +17227,7 @@ dialog .log {
       employee.came++;
       employee.working = true;
       employee.since = Math.floor(hourNow() + 1e-6);
-      news.push({ text: PROGRAM.arrived(employee.name), place: "staff", arrived: employee });
+      arrivals.push(employee);
       const { food, eye } = employee.truth;
       employee.portion = (1 + food / 100) * (1 + between(-1, 1) * RULES.miscount * (1 - eye));
       Object.assign(today2, { came: true, portion: employee.portion });
@@ -16899,10 +17502,17 @@ dialog .log {
       changeConfidence(amount, reason);
     }
     function workOnPlan() {
-      const helping = task?.kind === "help", finished = plans.advance(helping ? 2 : 1);
+      const helping = task?.kind === "help", atWork = staff.filter(
+        ({ person, doing }) => doing?.job === "plan" && !isOnTheWay(person)
+      ).length, finished = plans.advance(
+        helping ? WORK_DAY / STEPS_PER_DAY + planSpeed(atWork + 1) - planSpeed(1) : planSpeed(atWork)
+      );
       if (!finished) return;
       if (helping) task = null;
-      news.push({ text: PROGRAM.planDone(finished), place: "plans", plan: finished });
+      tell(
+        PROGRAM.planDone(finished),
+        finished === "houses" ? "houses" : finished === "permit" ? "plans" : "cats"
+      );
     }
     function finishTask(done) {
       if (done.kind === "interview" && done.applicant) {
@@ -17036,6 +17646,7 @@ dialog .log {
       progress: () => task ? (steps - task.began) / (task.ends - task.began) : 0,
       daysLeft: () => task ? Math.ceil((task.ends - steps) / STEPS_PER_DAY) : 0,
       collectNews: () => news.splice(0),
+      collectArrivals: () => arrivals.splice(0),
       // cats someone has spent time with since the last call
       collectChecked: () => checked.splice(0),
       collectPlayed: () => played.splice(0),
@@ -17202,6 +17813,16 @@ dialog .log {
         if (fits) house.spot = spot;
         house.standing = putHouse(house.spot);
         return fits;
+      },
+      // how many people are to work on the plan, the player included while they do
+      get planners() {
+        return staff.filter(({ jobs }) => jobs.includes("plan")).length + (task?.kind === "help" ? 1 : 0);
+      },
+      // Puts the plan first on someone's list, or takes it off.
+      /** @param {Employee} employee */
+      togglePlanning(employee) {
+        const others = employee.jobs.filter((job) => job !== "plan");
+        setJobs(employee, others.length < employee.jobs.length ? others : ["plan", ...others]);
       },
       vetRefusal,
       tripPrice,
@@ -17414,7 +18035,9 @@ dialog .log {
     talk: '<path d="M4 5.5h16v10h-9l-4 4v-4H4z"/>',
     vet: '<rect x="4" y="7" width="16" height="12" rx="2"/><path d="M9 7V4.5h6V7M12 10v6M9 13h6"/>',
     help: '<path d="M12 4v10M7.5 8.5 12 4l4.5 4.5M7.5 14.5 12 10l4.5 4.5M5 19.5h14"/>',
-    guard: '<path d="M18.5 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9 9.5z"/>'
+    guard: '<path d="M18.5 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9 9.5z"/>',
+    gone: '<path d="M4 12h13M12.5 7l5 5-5 5M20 5v14"/>',
+    alert: '<path d="M12 4.5 21 19.5H3zM12 10v4.5M12 17v.3"/>'
   };
   var icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${SHAPES[name]}</svg>`;
 
@@ -17437,15 +18060,15 @@ dialog .log {
   var BELOW_PANELS = 130;
   var DRAG = 8;
   var SHAPE = 0.65;
-  var SLACK = { left: 290, top: 110, right: 400, bottom: 100 };
+  var SLACK2 = { left: 290, top: 110, right: 400, bottom: 100 };
   var clamp3 = (value, low, high) => Math.max(low, Math.min(high, value));
   function createMapView(frame2, map3, repaint) {
     let zoom = 1, x = 0, y = 0, drawnWidth = 0, settle = 0, drag = null;
     const filling = () => Math.max(frame2.clientWidth, frame2.clientHeight / SHAPE), width = () => filling() * zoom;
     function show() {
       const across = width(), down = across * SHAPE, within = (at, size, room, before, after) => clamp3(at, Math.min(before, room - size - after), Math.max(before, room - size - after));
-      x = within(x, across, frame2.clientWidth, SLACK.left, SLACK.right);
-      y = within(y, down, frame2.clientHeight, SLACK.top, SLACK.bottom);
+      x = within(x, across, frame2.clientWidth, SLACK2.left, SLACK2.right);
+      y = within(y, down, frame2.clientHeight, SLACK2.top, SLACK2.bottom);
       map3.style.transform = `translate(${x}px, ${y}px) scale(${across / drawnWidth})`;
     }
     function draw2() {
@@ -20471,9 +21094,9 @@ dialog .log {
   var CLICK_RANGE = 26;
   var SAME_SPOT = 10;
   var SMALL_RANGE = 14;
-  var NEWS_SHOWN = 4;
-  var NEW_MS = 8e3;
-  var ARRIVED_MS = 3e3;
+  var LEAVING_MS = 170;
+  var MOST_NEWS = 7;
+  var NEWS_STAYS = { info: 9, good: 14 };
   var HURRY = Number(new URLSearchParams(location.search).get("hurry")) || 1;
   var $2 = (id) => document.getElementById(id);
   var map2 = $2("map");
@@ -20564,75 +21187,104 @@ dialog .log {
     }
     if (stepsOwed > Math.max(2, speed * HURRY * 15)) stepsOwed = 0;
   }
+  var toldLast = null;
+  var notices = /* @__PURE__ */ new Map();
+  var arrivedNow = /* @__PURE__ */ new Set();
   function tellNews() {
-    for (const { text, place: place2, arrived: arrived2, about, plan } of program.collectNews()) {
-      if (!arrived2) {
-        stories.announce(text, place2, about);
-        if (plan) showPlanNote(plan);
-        continue;
-      }
-      const note = document.createElement("button");
-      note.type = "button";
-      note.innerHTML = `${faceOf(arrived2.look)}${escapeHtml(text)}`;
-      note.onclick = () => {
-        note.remove();
-        if (program.staff.includes(arrived2)) showEmployee(arrived2);
-      };
-      $2("notes").append(note);
-      setTimeout(() => note.remove(), ARRIVED_MS);
-    }
+    for (const { place: place2, about, ...message2 } of program.collectNews())
+      stories.announce(message2, place2, about);
+    for (const employee of program.collectArrivals()) arrivedNow.add(employee);
   }
-  function showPlanNote(id) {
-    const { symbol, name } = PLANS_TEXT.plans[id], note = document.createElement("div"), button = (text, label, act) => {
-      const made = document.createElement("button");
-      made.type = "button";
-      made.textContent = text;
-      if (label) made.setAttribute("aria-label", label);
-      made.onclick = () => {
-        note.remove();
-        act();
-      };
-      return made;
-    };
-    note.className = "planNote";
-    note.dataset.plan = id;
-    note.innerHTML = `<i aria-hidden="true">${symbol}</i><b>${escapeHtml(name)}!</b>`;
-    note.append(
-      id === "houses" ? button(HOUSES.buy(dollars2(EFFECTS.housePrice)), "", buyHouse) : button(PLANS_TEXT.see, "", () => {
-        viewed = null;
-        openWindow(id === "permit" ? "plans" : "cats", "All");
-      }),
-      button("×", "Dismiss", () => {
-      })
-    );
-    $2("notes").append(note);
+  function showNews() {
+    const at = stories.news.indexOf(toldLast), fresh = at < 0 ? stories.news : stories.news.slice(0, at);
+    toldLast = stories.news[0] ?? null;
+    for (const line of [...fresh].reverse()) addNotice(line);
+    for (const [notice, shown] of notices) {
+      const { line } = shown, stays = NEWS_STAYS[line.look];
+      if (line.text !== shown.text) {
+        shown.text = line.text;
+        shown.seen = playedFor;
+        notice.querySelector("b").textContent = line.short;
+        notice.querySelector(".full").textContent = line.text;
+        bounce(notice);
+      }
+      if (notice.matches(":hover, :focus-within")) shown.seen = playedFor;
+      if (stays ? playedFor - shown.seen > stays : line.look === "ask" && line.day < today() - 1)
+        dismiss(notice);
+    }
   }
   function buyHouse() {
     if (program.houseRefusal()) openWindow("houses");
     else place({ house: "new" });
   }
-  var newsLines = [];
-  var lastDismissed = null;
-  var newsSeen = /* @__PURE__ */ new Map();
-  function showNews() {
-    const now = performance.now(), cleared = stories.news.indexOf(lastDismissed), fresh = cleared < 0 ? stories.news : stories.news.slice(0, cleared), lines = fresh.slice(0, NEWS_SHOWN);
-    newsLines = lines;
-    for (const line of lines) if (!newsSeen.has(line)) newsSeen.set(line, now);
-    shownNews = put(
-      $2("news"),
-      lines.map((line, i) => {
-        const { day, text } = line;
-        return `<li${now - newsSeen.get(line) < NEW_MS ? ' class="new"' : ""}><button type="button" data-line="${i}"><span>Day ${day}</span>${escapeHtml(text)}</button></li>`;
-      }).join("") + (stories.news.length ? `<li class="about"><button type="button" data-window="news">All news</button>${lines.length ? '<button type="button" data-dismiss="all">Dismiss all</button>' : ""}</li>` : ""),
-      shownNews
-    );
+  function addNotice(line) {
+    const { text, short, look: look2, picture, subject } = line, notice = document.createElement("div");
+    notice.className = `notice ${look2}`;
+    notice.innerHTML = `<button type="button" class="read">${icon(picture)}<b>${escapeHtml(short)}</b><span class="full">${escapeHtml(text)}</span></button><button type="button" class="shut" aria-label="Dismiss">×</button>`;
+    if (look2 !== "grave") {
+      for (const [other, shown] of notices) if (shown.line.subject === subject) dismiss(other);
+    }
+    notices.set(notice, { line, text, seen: playedFor });
+    $2("news").prepend(notice);
+    if (look2 === "bad" || look2 === "ask") bounce($2("history"));
+    countNotices();
+  }
+  function dismiss(notice) {
+    notices.delete(notice);
+    notice.classList.add("leaving");
+    setTimeout(() => notice.remove(), LEAVING_MS);
+    countNotices();
+  }
+  function countNotices() {
+    const passing = [...notices].slice(0, -1).filter(([, { line }]) => NEWS_STAYS[line.look]);
+    while (notices.size > MOST_NEWS && passing.length) {
+      const [oldest] = passing.shift();
+      notices.delete(oldest);
+      oldest.remove();
+    }
+    [...notices.keys()].reverse().forEach((notice, i) => notice.hidden = i >= MOST_NEWS);
+    const waiting = notices.size - MOST_NEWS;
+    $2("clear").hidden = notices.size < 2;
+    $2("clear").innerHTML = `${waiting > 0 ? `+${waiting} more. ` : ""}Clear all <kbd>X</kbd>`;
   }
   function dismissNews() {
-    lastDismissed = stories.news[0] ?? null;
-    $2("notes").replaceChildren();
-    showNews();
+    [...notices.keys()].reverse().forEach((notice, i) => {
+      notices.delete(notice);
+      setTimeout(() => dismiss(notice), i * 35);
+    });
+    countNotices();
+  }
+  function forgetNews() {
+    notices.clear();
+    $2("news").replaceChildren();
+    toldLast = null;
+    arrivedNow.clear();
+    countNotices();
+  }
+  $2("news").addEventListener("click", (event) => {
+    const notice = event.target.closest(".notice"), shown = notices.get(notice);
+    if (!shown || placing) return;
+    dismiss(notice);
+    if (event.target.closest(".read")) openNews(shown.line);
+  });
+  $2("news").addEventListener("contextmenu", (event) => {
+    const notice = event.target.closest(".notice");
+    if (!notice) return;
+    event.preventDefault();
+    if (notices.has(notice)) dismiss(notice);
+  });
+  $2("clear").onclick = dismissNews;
+  function bounce(element) {
+    element.classList.remove("bounce");
+    void element.offsetWidth;
+    element.classList.add("bounce");
   }
   function openNews({ place: place2, about, ids }) {
+    if (!place2 && ids.length > 1) {
+      open.tabs.cats = "No longer here";
+      viewed = null;
+      return openWindow("cats");
+    }
     if (!place2) return viewCat(stories.lifeOf(ids[0]));
     if (place2 === "staff") {
       const same = (other) => other.person === about?.person;
@@ -20909,11 +21561,11 @@ dialog .log {
   }
   var pointedAt = null;
   function showPointed() {
-    const { picked: picked2, count } = pointer && !placing && !view2.wasDragged() ? whoIsAt(pointer) : { picked: null, count: 0 }, tag = $2("pointed");
+    const { picked: picked2, count: count2 } = pointer && !placing && !view2.wasDragged() ? whoIsAt(pointer) : { picked: null, count: 0 }, tag = $2("pointed");
     pointedAt = picked2?.body ?? null;
     tag.hidden = !picked2;
     if (!picked2) return;
-    setText(tag, count > 1 ? `${picked2.name} +${count - 1}` : picked2.name);
+    setText(tag, count2 > 1 ? `${picked2.name} +${count2 - 1}` : picked2.name);
     const { x, y } = positionOf(picked2.body), scale2 = map2.clientWidth / mapWidth();
     tag.style.transform = `translate(${x * scale2}px, ${(y + 24) * scale2}px) translate(-50%, 0)`;
   }
@@ -21028,7 +21680,6 @@ dialog .log {
   for (const end of ["pointerup", "pointercancel"])
     addEventListener(end, () => setTimeout(() => pressed = null), true);
   var shownContent = "";
-  var shownNews = "";
   var shownStaff = "";
   function put(element, html, before) {
     const now = html.replace(/cat-head-\d+/g, "cat-head");
@@ -21042,12 +21693,14 @@ dialog .log {
   var conditionOf = (cat) => isThin(cat) ? "thin" : isOutOfEnergy(cat) ? "hungry" : "";
   var catMarks = (life) => {
     const { plans } = program, known = stories.knownFacts(life).length, all = life.facts.length;
-    return `${plans.has("vet") && program.trustsStaff(life.cat) ? `<i class="plain" title="${VET2.trusts}">${PLANS_TEXT.plans.vet.symbol}</i>` : ""}${plans.has("records") ? `<i class="plain dots" title="${howMuchKnown(known, all)}">${"●".repeat(known)}${"○".repeat(all - known)}</i>` : ""}`;
+    const trouble = troubleOf(life);
+    return `${trouble ? `<i class="plain" title="${cap(trouble.text)}">${trouble.symbol}</i>` : ""}${plans.has("vet") && program.trustsStaff(life.cat) ? `<i class="plain" title="${VET2.trusts}">${PLANS_TEXT.plans.vet.symbol}</i>` : ""}${plans.has("records") ? `<i class="plain dots" title="${howMuchKnown(known, all)}">${"●".repeat(known)}${"○".repeat(all - known)}</i>` : ""}`;
   };
   function catsHtml() {
     const lives = stories.allLives(), here = lives.filter((life) => !life.to), kinds = {
       All: here,
       "Hungry or thin": here.filter(({ cat }) => conditionOf(cat)),
+      "Hurt or sick": here.filter(troubleOf),
       Kittens: here.filter(({ cat }) => isKitten(cat)),
       "Not neutered": here.filter(({ cat }) => !isNeutered(cat) && !isKitten(cat)),
       "No longer here": lives.filter((life) => life.to)
@@ -21077,8 +21730,8 @@ dialog .log {
     return `<div class="split"><div>${rows.length ? `<ul class="cats many">${rows.join("")}</ul>` : `<p>${HOMES_TEXT.none}</p>`}</div><div class="text">${adoptionChoice()}<p class="known">${HOMES_TEXT.about(HOMES.visitors, program.tripPrice("neuter"))}</p></div></div>`;
   }
   function adoptionChoice() {
-    const wait = program.adoptionWait(), count = program.homes.listed.length;
-    return `${wait ? `<p>${HOMES_TEXT.wait(wait)}</p>` : ""}${choice("adoption", "Hold an adoption day", `${plural(TASK_DAYS.adoption, "day")}, ${count ? `${plural(count, "cat")} listed` : "no cat listed yet"}`, program.task || wait || !count)}`;
+    const wait = program.adoptionWait(), count2 = program.homes.listed.length;
+    return `${wait ? `<p>${HOMES_TEXT.wait(wait)}</p>` : ""}${choice("adoption", "Hold an adoption day", `${plural(TASK_DAYS.adoption, "day")}, ${count2 ? `${plural(count2, "cat")} listed` : "no cat listed yet"}`, program.task || wait || !count2)}`;
   }
   function catHtml(life) {
     const { cat } = life, gone = life.to !== null, condition = gone ? "" : conditionOf(cat), state = gone ? escapeHtml(life.ending) : `${ACTIVITY[activityOf(cat)]}${condition ? `. Looks ${condition}` : ""}`, known = stories.knownFacts(life);
@@ -21097,7 +21750,7 @@ dialog .log {
         `data-life="${Number(life.id)}"`
       )}${program.plans.has("vet") ? vetChoices(life) : ""}</section>`;
     }
-    return `<section class="text"><button id="back" type="button">All cats</button><div class="who">${catFace(life)}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div><p class="state">${state}</p>${life.wound && !gone ? `<p class="state">${woundFound(life.wound)}</p>` : ""}</section><section class="text"><p class="impressions">${escapeHtml(known.length ? `${stories.impressions(life).join(". ")}. ${howMuchKnown(known.length, life.facts.length)}` : NOTHING_KNOWN)}</p>${ties}</section><section class="story"><h3>${escapeHtml(life.name)}'s story</h3>${logHtml([...life.story].reverse())}</section>${acts}`;
+    return `<section class="text"><button id="back" type="button">All cats</button><div class="who">${catFace(life)}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div><p class="state">${state}</p>${life.wound && !gone ? `<p class="state">${woundFound(life.wound)}</p>` : ""}${life.flu && !gone ? `<p class="state">${fluFound(life.flu)}</p>` : ""}</section><section class="text"><p class="impressions">${escapeHtml(known.length ? `${stories.impressions(life).join(". ")}. ${howMuchKnown(known.length, life.facts.length)}` : NOTHING_KNOWN)}</p>${ties}</section><section class="story"><h3>${escapeHtml(life.name)}'s story</h3>${logHtml([...life.story].reverse())}</section>${acts}`;
   }
   function vetChoices(life) {
     const { cat } = life, who = `data-life="${Number(life.id)}"`, waiting = program.vetTripOf(cat);
@@ -21118,18 +21771,26 @@ dialog .log {
         "vet",
         "vet",
         VET2.send[trip],
-        refused && refused !== "money" ? VET2.refused[refused] : dollars2(program.tripPrice(trip)),
+        refused && refused !== "money" ? VET2.refused[refused] : `${trip === "treat" ? VET2.heals(troubleOf(life)?.text) : VET2.noKittens}, ${VET2.away[trip]}, ${dollars2(program.tripPrice(trip))}`,
         refused,
         `${who} data-trip="${trip}"`
       );
     }).join("");
   }
   function planCard(id) {
-    const { plans, money } = program, { symbol, name, does } = PLANS_TEXT.plans[id], refused = plans.refusal(id, money), waits = plans.isPaid(id) && !refused, price = plans.price(id), days = PLANS_TEXT.left(plans.isPaid(id) ? plans.daysLeft(id) : PLANS[id].days), look2 = ["done", "current", "soon"].includes(refused) ? refused : "open", sells = refused === "done" && id === "houses", cost = refused === "soon" ? PLANS_TEXT.soon : refused === "done" ? "✓" : `${days}${price ? `<br>${dollars2(price)}` : ""}`, bar = refused === "current" || waits ? `<span class="fill"><i style="width:${(plans.progress(id) * 100).toFixed(1)}%"></i></span>` : "", act = sells ? buyHouseButton() : picked === id && !refused ? `<button class="go" type="button" data-do="startPlan" data-id="${id}">${price ? `${PLANS_TEXT.start} · ${dollars2(price)}` : PLANS_TEXT.goOn}</button>` : "";
+    const { plans, money } = program, { symbol, name, does } = PLANS_TEXT.plans[id], refused = plans.refusal(id, money), waits = plans.isPaid(id) && !refused, price = plans.price(id), days = PLANS_TEXT.left(plans.daysLeft(id, id === plans.current ? program.planners : 1)), look2 = ["done", "current", "soon"].includes(refused) ? refused : "open", sells = refused === "done" && id === "houses", cost = refused === "soon" ? PLANS_TEXT.soon : refused === "done" ? "✓" : `${days}${price ? `<br>${dollars2(price)}` : ""}`, bar = refused === "current" || waits ? `<span class="fill"><i style="width:${(plans.progress(id) * 100).toFixed(1)}%"></i></span>` : "", act = sells ? buyHouseButton() : picked === id && !refused ? `<button class="go" type="button" data-do="startPlan" data-id="${id}">${price ? `${PLANS_TEXT.start} · ${dollars2(price)}` : PLANS_TEXT.goOn}</button>` : "";
     return `<div class="plan ${look2}${picked === id ? " picked" : ""}"><button type="button" ${sells ? 'data-open="houses"' : `data-plan="${id}"`} ${refused && !sells ? "disabled" : ""} aria-pressed="${picked === id}"><i aria-hidden="true">${symbol}</i><span><b>${escapeHtml(name)}</b>${escapeHtml(does)}${bar}</span>${act ? "" : `<small class="${refused === "money" ? "short" : ""}">${cost}</small>`}</button>${act}</div>`;
   }
   function plansHtml() {
-    const { plans, task } = program, helping = task?.kind === "help", help = plans.current ? `<button class="go" type="button" data-do="help" ${task ? "disabled" : ""}>${helping ? PLANS_TEXT.helping : PLANS_TEXT.help}</button>` : plans.anyLeft() ? `<p>${PLANS_TEXT.choose}</p>` : "", rows = BRANCHES.map(({ id, steps }) => {
+    const { plans, task } = program, helping = task?.kind === "help", count2 = program.planners, face = (action, name, look2, on, disabled = "") => `<button type="button" data-do="${action}" aria-pressed="${on}" ${disabled}>${look2}<small>${escapeHtml(name)}</small></button>`, help = plans.current ? `<p>${PLANS_TEXT.who}</p><div class="planners">${face(helping ? "stop" : "help", PLANS_TEXT.you, icon("you"), helping, task && !helping ? "disabled" : "")}${program.staff.map(
+      (employee, i) => face(
+        "planner",
+        employee.name,
+        faceOf(employee.look),
+        employee.jobs.includes("plan"),
+        `data-employee="${i}"`
+      )
+    ).join("")}</div><p class="${count2 ? "" : "short"}">${count2 ? `<b>${PLANS_TEXT.speed(planSpeed(count2))}</b> ${count2 > 1 ? PLANS_TEXT.lessEach : ""}` : PLANS_TEXT.nobody}</p>` : plans.anyLeft() ? `<p>${PLANS_TEXT.choose}</p>` : "", rows = BRANCHES.map(({ id, steps }) => {
       const later = PLANS_TEXT.later[id], cards = steps.map((step2) => `${planCard(step2)}<hr class="${plans.has(step2) ? "on" : ""}">`);
       return `<div class="branch" data-branch="${id}"><h3>${PLANS_TEXT.branches[id]}</h3>${cards.join("")}<div class="plan later" title="${escapeHtml(later.name)}"><i aria-hidden="true">${later.symbol}</i><small>${PLANS_TEXT.year2}</small></div></div>`;
     });
@@ -21141,7 +21802,7 @@ dialog .log {
   };
   function showPlanButton() {
     const { plans } = program, { current } = plans, button = $2("plansButton");
-    button.classList.toggle("free", !current && plans.anyLeft());
+    button.classList.toggle("free", current ? !program.planners : plans.anyLeft());
     button.classList.toggle("helped", program.task?.kind === "help");
     button.style.setProperty(
       "--share",
@@ -21153,7 +21814,7 @@ dialog .log {
     );
   }
   var dollars2 = (amount) => `$${Math.floor(amount).toLocaleString("en-US")}`;
-  var plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+  var plural = (count2, word) => `${count2} ${word}${count2 === 1 ? "" : "s"}`;
   function choice(action, label, cost, disabled, data = "") {
     return `<button type="button" data-do="${action}" ${data} ${disabled ? "disabled" : ""}>${escapeHtml(label)} <small>${escapeHtml(cost)}</small></button>`;
   }
@@ -21273,7 +21934,7 @@ dialog .log {
     const rows = program.houses.map(
       ({ id, spot }, i) => `<li><p><b>${HOUSES.one} ${id}.</b> ${HOUSES.inside(catsInHouse(spot))}.</p>${choice("house", "Move it", "free", false, `data-house="${i}"`)}</li>`
     );
-    return `<section class="text"><h2>${HOUSES.title}</h2><p class="known">${HOUSES.about}</p>${buyHouseButton()}</section>${rows.length ? `<section><ul class="places">${rows.join("")}</ul></section>` : ""}`;
+    return `<section class="text"><h2>${HOUSES.title}</h2><ul class="gives">${HOUSES.gives.map(([symbol, text]) => `<li><i aria-hidden="true">${symbol}</i>${text}</li>`).join("")}</ul>${buyHouseButton()}</section>${rows.length ? `<section><ul class="places">${rows.join("")}</ul></section>` : ""}`;
   }
   function trapsHtml() {
     const rows = program.traps.places.map((trap, i) => {
@@ -21339,15 +22000,7 @@ dialog .log {
       )
     ];
     if (program.plans.current)
-      tiles.push(
-        tile(
-          "help",
-          "help",
-          "Help with the plan",
-          `${plural(TASK_DAYS.help, "day")}, 2× as fast`,
-          task
-        )
-      );
+      tiles.push(tile("help", "help", "Work on the plan", plural(TASK_DAYS.help, "day"), task));
     if (program.visitDay === today())
       tiles.unshift(
         tile(
@@ -21402,10 +22055,10 @@ dialog .log {
     from: ({ employee, by }) => program.setHours(employee, employee.from + by, employee.hours),
     hours: ({ employee, by }) => program.setHours(employee, employee.from, employee.hours + by),
     raise: ({ employee, job }) => program.raiseJob(employee, job),
-    // Below checking on cats, which never ends, these two would not be reached.
+    // Below checking on cats, which never ends, these would not be reached.
     addJob: ({ employee, job }) => program.setJobs(
       employee,
-      job === "trap" || job === "clean" ? [job, ...employee.jobs] : [...employee.jobs, job]
+      ["trap", "clean", "plan"].includes(job) ? [job, ...employee.jobs] : [...employee.jobs, job]
     ),
     dropJob: ({ employee, job }) => program.setJobs(
       employee,
@@ -21423,6 +22076,7 @@ dialog .log {
     repay: ({ loan }) => program.repay(loan),
     council: () => program.askCouncil(),
     stop: () => program.cancel(),
+    planner: ({ employee }) => program.togglePlanning(employee),
     startPlan: ({ id }) => {
       program.startPlan(id);
       picked = null;
@@ -21509,11 +22163,9 @@ dialog .log {
   $2("content").addEventListener("click", press);
   $2("close").onclick = () => openWindow(null);
   document.addEventListener("click", (event) => {
-    const button = event.target.closest("#bar button, #corner button");
+    const button = event.target.closest("#bar button");
     if (!button || placing) return;
-    const { window: name, line, dismiss } = button.dataset;
-    if (dismiss) return dismissNews();
-    if (line) return openNews(newsLines[Number(line)]);
+    const { window: name } = button.dataset;
     if (name) openCommand(name);
   });
   function openCommand(name) {
@@ -21533,10 +22185,18 @@ dialog .log {
     const row = event.target.closest("button");
     if (row) showEmployee(program.staff[Number(row.dataset.employee)]);
   });
-  var DOING = { feed: "food", watch: "watch", guard: "guard", trap: "traps", clean: "clean" };
+  var DOING = {
+    feed: "food",
+    watch: "watch",
+    guard: "guard",
+    trap: "traps",
+    clean: "clean",
+    plan: "help"
+  };
   function showCrew() {
     const { task, staff, applicants } = program;
     $2("yourTask").textContent = task ? PANEL.doing[task.kind](task.applicant?.name ?? task.resident?.name) : PANEL.idle;
+    if (!task && !$2("you").classList.contains("free")) bounce($2("you"));
     $2("you").classList.toggle("free", !task);
     $2("you").style.setProperty("--share", task ? `${program.progress() * 100}%` : "0%");
     shownStaff = put(
@@ -21549,6 +22209,7 @@ dialog .log {
     staff.forEach((employee, i) => {
       const there = program.attendance(employee), chip = $2("staff").children[i], { doing } = employee;
       if (!chip) return;
+      if (arrivedNow.delete(employee)) bounce(chip);
       chip.classList.toggle("off", there !== "working");
       chip.classList.toggle("missed", there === "missed" || there === "unpaid");
       setText(
@@ -21556,9 +22217,24 @@ dialog .log {
         `${employee.name}: ${staffShort(employee, there, doing?.cat && stories.nameOf(doing.cat.id))}`
       );
     });
+    if (applicants.length > Number($2("waiting").textContent)) bounce($2("applicants"));
     $2("applicants").hidden = !applicants.length;
     $2("waiting").textContent = applicants.length;
     $2("waitingText").textContent = PANEL.waiting(applicants.length);
+  }
+  var counted = /* @__PURE__ */ new Map();
+  function count(id, value, text = String(value), unit = "") {
+    const element = $2(id), change = value - (counted.get(id) ?? value);
+    counted.set(id, value);
+    setText(element, text);
+    if (!change) return;
+    bounce(element);
+    const button = element.closest("button"), float = document.createElement("span");
+    float.className = `float ${change > 0 ? "up" : "down"}`;
+    float.textContent = `${change > 0 ? "+" : "−"}${unit}${Math.abs(change).toLocaleString("en-US")}`;
+    button.querySelector(".float")?.remove();
+    button.append(float);
+    float.addEventListener("animationend", () => float.remove());
   }
   var setText = (element, text) => {
     if (element.textContent !== text) element.textContent = text;
@@ -21572,12 +22248,12 @@ dialog .log {
   function showPanels() {
     if (!stories) return;
     const confidence = Math.round(program.confidence), day = Math.min(today(), YEAR_DAYS), cats = livingCats(), thin = cats.filter(isThin).length;
-    $2("confidence").textContent = confidence;
+    count("confidence", confidence);
     $2("dial").setAttribute("aria-valuenow", confidence);
     $2("dial").style.setProperty("--share", `${confidence}%`);
-    $2("money").textContent = dollars2(program.money);
-    $2("stock").textContent = `${Math.round(program.stock / 16)} lb`;
-    $2("cats").textContent = cats.length;
+    count("money", Math.round(program.money), dollars2(program.money), "$");
+    count("stock", Math.round(program.stock / 16), `${Math.round(program.stock / 16)} lb`);
+    count("cats", cats.length);
     $2("thin").textContent = thin ? `${thin} thin` : "";
     $2("date").textContent = `${SEASONS[Math.min(3, Math.floor((day - 1) / SEASON_DAYS))]}, day ${day} of ${YEAR_DAYS}`;
     setText($2("time"), time(hourNow()));
@@ -21639,7 +22315,8 @@ dialog .log {
     viewed = null;
     inspected = null;
     open.name = null;
-    $2("notes").replaceChildren();
+    forgetNews();
+    counted.clear();
     opened.clear();
     chosen = visited = picked = null;
     asked = 0;
@@ -21687,6 +22364,7 @@ dialog .log {
     if (!(event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || placing)) {
       const digit = /^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1], command = digit && $2("dock").children[digit - 1]?.dataset.window;
       if (command) openCommand(command);
+      if (event.code === "KeyX") dismissNews();
       if (event.code === "KeyC") openCommand("cats");
       if (event.code === "KeyH") openCommand("news");
     }

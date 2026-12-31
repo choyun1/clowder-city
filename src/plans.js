@@ -3,22 +3,30 @@
 // (docs/design/plans.md). It knows how far each plan is and what it costs.
 // What a finished plan does is up to program.js. Every price and length is a
 // guess, to be tuned by playing.
-import { STEPS_PER_DAY } from './colony.js';
+import { STEPS_PER_HOUR } from './colony.js';
 
 // How many cards of each branch can be started so far. The second steps are
 // designed but not built, and the third are for a second year.
 const BUILT_STEPS = 1;
 
+// Plans move only while someone works on them. Their length is in work days of
+// one person, 8 hours each. More people at once are faster, but each one adds
+// less: 100%, 130%, 150%, and 10% for each one after that, as for the workshops
+// in Frostpunk (https://frostpunk.fandom.com/wiki/Workshop).
+export const WORK_DAY = 8 * STEPS_PER_HOUR; // steps
+/** @param {number} people */
+export const planSpeed = people => (people < 3 ? [0, 1, 1.3][people] : 1.2 + people / 10);
+
 /** @type {Record<PlanId, { days: number, price: number }>} */
 export const PLANS = {
-  vet: { days: 8, price: 150 },
-  foster: { days: 14, price: 250 },
-  houses: { days: 8, price: 100 },
-  lights: { days: 14, price: 250 },
-  permit: { days: 8, price: 100 },
-  returns: { days: 14, price: 150 },
-  records: { days: 8, price: 100 },
-  sponsors: { days: 14, price: 100 },
+  vet: { days: 5, price: 150 },
+  foster: { days: 8, price: 250 },
+  houses: { days: 5, price: 100 },
+  lights: { days: 8, price: 250 },
+  permit: { days: 5, price: 100 },
+  returns: { days: 8, price: 150 },
+  records: { days: 5, price: 100 },
+  sponsors: { days: 8, price: 100 },
 };
 // each branch, first step first
 /** @type {{ id: BranchId, steps: PlanId[] }[]} */
@@ -40,12 +48,12 @@ export const EFFECTS = {
 
 export function createPlans() {
   /** @type {Map<PlanId, number>} */
-  const worked = new Map(); // steps put into each plan that was paid for
+  const worked = new Map(); // steps of one person's work put into each plan that was paid for
   /** @type {Set<PlanId>} */
   const done = new Set();
   /** @type {PlanId | null} */
   let current = null;
-  const length = (/** @type {PlanId} */ id) => PLANS[id].days * STEPS_PER_DAY,
+  const length = (/** @type {PlanId} */ id) => PLANS[id].days * WORK_DAY,
     stepsDone = (/** @type {PlanId} */ id) => worked.get(id) ?? 0;
 
   return {
@@ -59,9 +67,11 @@ export function createPlans() {
     price: (/** @type {PlanId} */ id) => (worked.has(id) ? 0 : PLANS[id].price),
     // share of it that is done, 0 to 1
     progress: (/** @type {PlanId} */ id) => (done.has(id) ? 1 : stepsDone(id) / length(id)),
-    // days left if nobody helps, rounded up
-    daysLeft: (/** @type {PlanId} */ id) =>
-      done.has(id) ? 0 : Math.ceil((length(id) - stepsDone(id)) / STEPS_PER_DAY),
+    // days left if this many people work on it, rounded up; the same for nobody as for one
+    daysLeft: (/** @type {PlanId} */ id, people = 1) =>
+      done.has(id)
+        ? 0
+        : Math.ceil((length(id) - stepsDone(id)) / WORK_DAY / planSpeed(Math.max(1, people))),
     // whether there is a plan left to choose
     anyLeft: () =>
       BRANCHES.some(({ steps }) => steps.slice(0, BUILT_STEPS).some(id => !done.has(id))),

@@ -8,7 +8,7 @@ import { createAnimals } from './animals.js';
 import { createProgram, wageFor, JOBS, RULES, TASK_DAYS } from './program.js';
 import { LENDERS, toPayBack } from './loans.js';
 import { NEIGHBORS } from './neighbors.js';
-import { BRANCHES, PLANS, EFFECTS } from './plans.js';
+import { BRANCHES, EFFECTS, planSpeed } from './plans.js';
 import { TRAPS, spotFor } from './traps.js';
 import { rattle } from './rattle.js';
 import { trapSign, alertHtml, ALERT, hasHint, hintClear } from './trap-sign.js';
@@ -43,9 +43,10 @@ const FRAME_MS = 1000 / 60, // the most pictures a second; a car at 1x still mov
   CLICK_RANGE = 26, // px on the map
   SAME_SPOT = 10, // px on the screen; clicks closer together than this go through a pile
   SMALL_RANGE = 14, // the same for rats, birds, and other small animals, so that they do not get in the way
-  NEWS_SHOWN = 4, // lines in the corner; the window has all of them
-  NEW_MS = 8000, // how long a line of news stands out
-  ARRIVED_MS = 3000,
+  LEAVING_MS = 170, // as long as .notice.leaving takes in styles.css
+  MOST_NEWS = 7, // notifications at once; the others wait, and the history has all of them
+  // seconds of play until good news and small news leave by themselves; a guess
+  NEWS_STAYS = { info: 9, good: 14 },
   // makes every speed this much faster, for the test of the page
   HURRY = Number(new URLSearchParams(location.search).get('hurry')) || 1;
 
@@ -150,94 +151,123 @@ function advance(elapsed) {
   if (stepsOwed > Math.max(2, speed * HURRY * 15)) stepsOwed = 0;
 }
 
-// ---------- news in the corner of the map ----------
-// The clock keeps running when something happens: noticing it is up to the
-// player. A new line stands out for a while, and a click on it opens the window it is about.
+// ---------- notifications at the top right ----------
+// The clock keeps running when something happens: noticing it is up to the player. News
+// makes no sound, so each notification drops in with a bounce. It shows a few words; the
+// whole sentence appears under the mouse, and a click opens the window it is about.
+let toldLast = null; // the newest line that has had its notification
+const notices = new Map(); // each notification on the page: { line, text, seen }
+const arrivedNow = new Set(); // staff whose faces should bounce
 function tellNews() {
-  for (const { text, place, arrived, about, plan } of program.collectNews()) {
-    if (!arrived) {
-      stories.announce(text, place, about);
-      if (plan) showPlanNote(plan);
-      continue;
-    }
-    const note = document.createElement('button');
-    note.type = 'button';
-    note.innerHTML = `${faceOf(arrived.look)}${escapeHtml(text)}`;
-    note.onclick = () => {
-      note.remove();
-      if (program.staff.includes(arrived)) showEmployee(arrived);
-    };
-    $('notes').append(note);
-    setTimeout(() => note.remove(), ARRIVED_MS);
-  }
+  for (const { place, about, ...message } of program.collectNews())
+    stories.announce(message, place, about);
+  for (const employee of program.collectArrivals()) arrivedNow.add(employee);
 }
-// A finished plan bounces in and stays until it is used or dismissed.
-function showPlanNote(id) {
-  const { symbol, name } = say.PLANS_TEXT.plans[id],
-    note = document.createElement('div'),
-    button = (text, label, act) => {
-      const made = document.createElement('button');
-      made.type = 'button';
-      made.textContent = text;
-      if (label) made.setAttribute('aria-label', label);
-      made.onclick = () => {
-        note.remove();
-        act();
-      };
-      return made;
-    };
-  note.className = 'planNote';
-  note.dataset.plan = id;
-  note.innerHTML = `<i aria-hidden="true">${symbol}</i><b>${escapeHtml(name)}!</b>`;
-  note.append(
-    id === 'houses'
-      ? button(say.HOUSES.buy(dollars(EFFECTS.housePrice)), '', buyHouse)
-      : button(say.PLANS_TEXT.see, '', () => {
-          viewed = null;
-          openWindow(id === 'permit' ? 'plans' : 'cats', 'All');
-        }),
-    button('×', 'Dismiss', () => {}),
-  );
-  $('notes').append(note);
+function showNews() {
+  // the list keeps only its newest lines, so all of them can be newer than the last one told
+  const at = stories.news.indexOf(toldLast),
+    fresh = at < 0 ? stories.news : stories.news.slice(0, at);
+  toldLast = stories.news[0] ?? null;
+  for (const line of [...fresh].reverse()) addNotice(line);
+  for (const [notice, shown] of notices) {
+    const { line } = shown,
+      stays = NEWS_STAYS[line.look];
+    // the line changes when more cats leave on the same day
+    if (line.text !== shown.text) {
+      shown.text = line.text;
+      shown.seen = playedFor;
+      notice.querySelector('b').textContent = line.short;
+      notice.querySelector('.full').textContent = line.text;
+      bounce(notice);
+    }
+    // the time starts again while the mouse is on it
+    if (notice.matches(':hover, :focus-within')) shown.seen = playedFor;
+    // what needed the player was about a day that is over by now
+    if (
+      stays ? playedFor - shown.seen > stays : line.look === 'ask' && line.day < colony.today() - 1
+    )
+      dismiss(notice);
+  }
 }
 // Starts choosing a spot for another cat house, or shows why there can be none now.
 function buyHouse() {
   if (program.houseRefusal()) openWindow('houses');
   else place({ house: 'new' });
 }
-let newsLines = [], // those in the corner now
-  lastDismissed = null; // the newest line when the player last cleared the corner
-const newsSeen = new Map(); // when each line first appeared
-function showNews() {
-  const now = performance.now(),
-    // the list keeps only its newest lines, so all of them can be newer than the one dismissed
-    cleared = stories.news.indexOf(lastDismissed),
-    fresh = cleared < 0 ? stories.news : stories.news.slice(0, cleared),
-    lines = fresh.slice(0, NEWS_SHOWN);
-  newsLines = lines;
-  for (const line of lines) if (!newsSeen.has(line)) newsSeen.set(line, now);
-  shownNews = put(
-    $('news'),
-    lines
-      .map((line, i) => {
-        const { day, text } = line;
-        return `<li${now - newsSeen.get(line) < NEW_MS ? ' class="new"' : ''}><button type="button" data-line="${i}"><span>Day ${day}</span>${escapeHtml(text)}</button></li>`;
-      })
-      .join('') +
-      (stories.news.length
-        ? `<li class="about"><button type="button" data-window="news">All news</button>${lines.length ? '<button type="button" data-dismiss="all">Dismiss all</button>' : ''}</li>`
-        : ''),
-    shownNews,
-  );
+function addNotice(line) {
+  const { text, short, look, picture, subject } = line,
+    notice = document.createElement('div');
+  notice.className = `notice ${look}`;
+  notice.innerHTML = `<button type="button" class="read">${icon(picture)}<b>${escapeHtml(short)}</b><span class="full">${escapeHtml(text)}</span></button><button type="button" class="shut" aria-label="Dismiss">×</button>`;
+  // newer news on the same subject takes the place of the older one, but every death counts
+  if (look !== 'grave')
+    for (const [other, shown] of notices) if (shown.line.subject === subject) dismiss(other);
+  notices.set(notice, { line, text, seen: playedFor });
+  $('news').prepend(notice);
+  if (look === 'bad' || look === 'ask') bounce($('history'));
+  countNotices();
 }
-// Clears the corner. Everything stays under "All news".
+function dismiss(notice) {
+  notices.delete(notice);
+  notice.classList.add('leaving');
+  setTimeout(() => notice.remove(), LEAVING_MS);
+  countNotices();
+}
+// When there are too many, those that would leave by themselves make room first. The rest wait.
+function countNotices() {
+  // but never the newest, which nobody has seen yet
+  const passing = [...notices].slice(0, -1).filter(([, { line }]) => NEWS_STAYS[line.look]);
+  while (notices.size > MOST_NEWS && passing.length) {
+    const [oldest] = passing.shift();
+    notices.delete(oldest);
+    oldest.remove();
+  }
+  [...notices.keys()].reverse().forEach((notice, i) => (notice.hidden = i >= MOST_NEWS));
+  const waiting = notices.size - MOST_NEWS;
+  $('clear').hidden = notices.size < 2;
+  $('clear').innerHTML = `${waiting > 0 ? `+${waiting} more. ` : ''}Clear all <kbd>X</kbd>`;
+}
+// Everything stays in the history.
 function dismissNews() {
-  lastDismissed = stories.news[0] ?? null;
-  $('notes').replaceChildren();
-  showNews();
+  [...notices.keys()].reverse().forEach((notice, i) => {
+    notices.delete(notice);
+    setTimeout(() => dismiss(notice), i * 35); // one after the other
+  });
+  countNotices();
+}
+function forgetNews() {
+  notices.clear();
+  $('news').replaceChildren();
+  toldLast = null;
+  arrivedNow.clear();
+  countNotices();
+}
+$('news').addEventListener('click', event => {
+  const notice = event.target.closest('.notice'),
+    shown = notices.get(notice);
+  if (!shown || placing) return;
+  dismiss(notice);
+  if (event.target.closest('.read')) openNews(shown.line);
+});
+$('news').addEventListener('contextmenu', event => {
+  const notice = event.target.closest('.notice');
+  if (!notice) return;
+  event.preventDefault();
+  if (notices.has(notice)) dismiss(notice);
+});
+$('clear').onclick = dismissNews;
+function bounce(element) {
+  element.classList.remove('bounce');
+  void element.offsetWidth; // so that it starts again
+  element.classList.add('bounce');
 }
 
 function openNews({ place, about, ids }) {
+  if (!place && ids.length > 1) {
+    open.tabs.cats = 'No longer here'; // several cats that left
+    viewed = null;
+    return openWindow('cats');
+  }
   if (!place) return viewCat(stories.lifeOf(ids[0]));
   if (place === 'staff') {
     const same = other => other.person === about?.person; // they may have been hired since
@@ -733,7 +763,6 @@ for (const end of ['pointerup', 'pointercancel'])
   // when no click follows
   addEventListener(end, () => setTimeout(() => (pressed = null)), true);
 let shownContent = '',
-  shownNews = '',
   shownStaff = '';
 // Changes the page only when there is something new, so that reading,
 // scrolling, and clicking are not disturbed several times a second
@@ -767,7 +796,8 @@ const catMarks = life => {
   const { plans } = program,
     known = stories.knownFacts(life).length,
     all = life.facts.length;
-  return `${plans.has('vet') && program.trustsStaff(life.cat) ? `<i class="plain" title="${say.VET.trusts}">${say.PLANS_TEXT.plans.vet.symbol}</i>` : ''}${plans.has('records') ? `<i class="plain dots" title="${say.howMuchKnown(known, all)}">${'●'.repeat(known)}${'○'.repeat(all - known)}</i>` : ''}`;
+  const trouble = say.troubleOf(life);
+  return `${trouble ? `<i class="plain" title="${say.cap(trouble.text)}">${trouble.symbol}</i>` : ''}${plans.has('vet') && program.trustsStaff(life.cat) ? `<i class="plain" title="${say.VET.trusts}">${say.PLANS_TEXT.plans.vet.symbol}</i>` : ''}${plans.has('records') ? `<i class="plain dots" title="${say.howMuchKnown(known, all)}">${'●'.repeat(known)}${'○'.repeat(all - known)}</i>` : ''}`;
 };
 // every cat, or those of one kind, so that nobody has to be opened to find the hungry ones
 function catsHtml() {
@@ -776,6 +806,7 @@ function catsHtml() {
     kinds = {
       All: here,
       'Hungry or thin': here.filter(({ cat }) => conditionOf(cat)),
+      'Hurt or sick': here.filter(say.troubleOf),
       Kittens: here.filter(({ cat }) => colony.isKitten(cat)),
       'Not neutered': here.filter(({ cat }) => !colony.isNeutered(cat) && !colony.isKitten(cat)),
       'No longer here': lives.filter(life => life.to),
@@ -852,7 +883,7 @@ function catHtml(life) {
       `data-life="${Number(life.id)}"`,
     )}${program.plans.has('vet') ? vetChoices(life) : ''}</section>`;
   }
-  return `<section class="text"><button id="back" type="button">All cats</button><div class="who">${catFace(life)}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div><p class="state">${state}</p>${life.wound && !gone ? `<p class="state">${say.woundFound(life.wound)}</p>` : ''}</section><section class="text"><p class="impressions">${escapeHtml(known.length ? `${stories.impressions(life).join('. ')}. ${say.howMuchKnown(known.length, life.facts.length)}` : say.NOTHING_KNOWN)}</p>${ties}</section><section class="story"><h3>${escapeHtml(life.name)}'s story</h3>${logHtml([...life.story].reverse())}</section>${acts}`;
+  return `<section class="text"><button id="back" type="button">All cats</button><div class="who">${catFace(life)}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div><p class="state">${state}</p>${life.wound && !gone ? `<p class="state">${say.woundFound(life.wound)}</p>` : ''}${life.flu && !gone ? `<p class="state">${say.fluFound(life.flu)}</p>` : ''}</section><section class="text"><p class="impressions">${escapeHtml(known.length ? `${stories.impressions(life).join('. ')}. ${say.howMuchKnown(known.length, life.facts.length)}` : say.NOTHING_KNOWN)}</p>${ties}</section><section class="story"><h3>${escapeHtml(life.name)}'s story</h3>${logHtml([...life.story].reverse())}</section>${acts}`;
 }
 
 // Buttons to send a cat to the vet, or to call that off.
@@ -880,7 +911,7 @@ function vetChoices(life) {
         say.VET.send[trip],
         refused && refused !== 'money'
           ? say.VET.refused[refused]
-          : dollars(program.tripPrice(trip)),
+          : `${trip === 'treat' ? say.VET.heals(say.troubleOf(life)?.text) : say.VET.noKittens}, ${say.VET.away[trip]}, ${dollars(program.tripPrice(trip))}`,
         refused,
         `${who} data-trip="${trip}"`,
       );
@@ -895,7 +926,7 @@ function planCard(id) {
     refused = plans.refusal(id, money),
     waits = plans.isPaid(id) && !refused, // begun, and can be taken up again
     price = plans.price(id),
-    days = say.PLANS_TEXT.left(plans.isPaid(id) ? plans.daysLeft(id) : PLANS[id].days),
+    days = say.PLANS_TEXT.left(plans.daysLeft(id, id === plans.current ? program.planners : 1)),
     look = ['done', 'current', 'soon'].includes(refused) ? refused : 'open',
     // a finished plan for things that can be bought leads to them
     sells = refused === 'done' && id === 'houses',
@@ -919,8 +950,25 @@ function planCard(id) {
 function plansHtml() {
   const { plans, task } = program,
     helping = task?.kind === 'help',
+    count = program.planners,
+    face = (action, name, look, on, disabled = '') =>
+      `<button type="button" data-do="${action}" aria-pressed="${on}" ${disabled}>${look}<small>${escapeHtml(name)}</small></button>`,
     help = plans.current
-      ? `<button class="go" type="button" data-do="help" ${task ? 'disabled' : ''}>${helping ? say.PLANS_TEXT.helping : say.PLANS_TEXT.help}</button>`
+      ? `<p>${say.PLANS_TEXT.who}</p><div class="planners">${face(helping ? 'stop' : 'help', say.PLANS_TEXT.you, icon('you'), helping, task && !helping ? 'disabled' : '')}${program.staff
+          .map((employee, i) =>
+            face(
+              'planner',
+              employee.name,
+              faceOf(employee.look),
+              employee.jobs.includes('plan'),
+              `data-employee="${i}"`,
+            ),
+          )
+          .join('')}</div><p class="${count ? '' : 'short'}">${
+          count
+            ? `<b>${say.PLANS_TEXT.speed(planSpeed(count))}</b> ${count > 1 ? say.PLANS_TEXT.lessEach : ''}`
+            : say.PLANS_TEXT.nobody
+        }</p>`
       : plans.anyLeft()
         ? `<p>${say.PLANS_TEXT.choose}</p>`
         : '',
@@ -942,7 +990,8 @@ function showPlanButton() {
   const { plans } = program,
     { current } = plans,
     button = $('plansButton');
-  button.classList.toggle('free', !current && plans.anyLeft());
+  // it asks for a plan, or for someone to work on the one under way
+  button.classList.toggle('free', current ? !program.planners : plans.anyLeft());
   button.classList.toggle('helped', program.task?.kind === 'help');
   button.style.setProperty(
     '--share',
@@ -1137,7 +1186,7 @@ function housesHtml() {
     ({ id, spot }, i) =>
       `<li><p><b>${say.HOUSES.one} ${id}.</b> ${say.HOUSES.inside(colony.catsInHouse(spot))}.</p>${choice('house', 'Move it', 'free', false, `data-house="${i}"`)}</li>`,
   );
-  return `<section class="text"><h2>${say.HOUSES.title}</h2><p class="known">${say.HOUSES.about}</p>${buyHouseButton()}</section>${rows.length ? `<section><ul class="places">${rows.join('')}</ul></section>` : ''}`;
+  return `<section class="text"><h2>${say.HOUSES.title}</h2><ul class="gives">${say.HOUSES.gives.map(([symbol, text]) => `<li><i aria-hidden="true">${symbol}</i>${text}</li>`).join('')}</ul>${buyHouseButton()}</section>${rows.length ? `<section><ul class="places">${rows.join('')}</ul></section>` : ''}`;
 }
 function trapsHtml() {
   const rows = program.traps.places
@@ -1234,15 +1283,7 @@ function yourTimeHtml() {
     ),
   ];
   if (program.plans.current)
-    tiles.push(
-      tile(
-        'help',
-        'help',
-        'Help with the plan',
-        `${plural(TASK_DAYS.help, 'day')}, 2× as fast`,
-        task,
-      ),
-    );
+    tiles.push(tile('help', 'help', 'Work on the plan', plural(TASK_DAYS.help, 'day'), task));
   if (program.visitDay === colony.today())
     tiles.unshift(
       tile(
@@ -1314,11 +1355,11 @@ const actions = {
   from: ({ employee, by }) => program.setHours(employee, employee.from + by, employee.hours),
   hours: ({ employee, by }) => program.setHours(employee, employee.from, employee.hours + by),
   raise: ({ employee, job }) => program.raiseJob(employee, job),
-  // Below checking on cats, which never ends, these two would not be reached.
+  // Below checking on cats, which never ends, these would not be reached.
   addJob: ({ employee, job }) =>
     program.setJobs(
       employee,
-      job === 'trap' || job === 'clean' ? [job, ...employee.jobs] : [...employee.jobs, job],
+      ['trap', 'clean', 'plan'].includes(job) ? [job, ...employee.jobs] : [...employee.jobs, job],
     ),
   dropJob: ({ employee, job }) =>
     program.setJobs(
@@ -1337,6 +1378,7 @@ const actions = {
   repay: ({ loan }) => program.repay(loan),
   council: () => program.askCouncil(),
   stop: () => program.cancel(),
+  planner: ({ employee }) => program.togglePlanning(employee),
   startPlan: ({ id }) => {
     program.startPlan(id);
     picked = null;
@@ -1424,11 +1466,9 @@ $('content').addEventListener('click', press);
 $('close').onclick = () => openWindow(null);
 // A button that names a window opens it, and a second click on it closes it.
 document.addEventListener('click', event => {
-  const button = event.target.closest('#bar button, #corner button');
+  const button = event.target.closest('#bar button');
   if (!button || placing) return;
-  const { window: name, line, dismiss } = button.dataset;
-  if (dismiss) return dismissNews();
-  if (line) return openNews(newsLines[Number(line)]);
+  const { window: name } = button.dataset;
   if (name) openCommand(name);
 });
 /** Opens the start of a window, or closes it if that is what it shows already. */
@@ -1451,13 +1491,21 @@ $('staff').addEventListener('click', event => {
 });
 
 // The job someone is on, as a small picture beside their face.
-const DOING = { feed: 'food', watch: 'watch', guard: 'guard', trap: 'traps', clean: 'clean' };
+const DOING = {
+  feed: 'food',
+  watch: 'watch',
+  guard: 'guard',
+  trap: 'traps',
+  clean: 'clean',
+  plan: 'help',
+};
 // who is working, at the top left of the map
 function showCrew() {
   const { task, staff, applicants } = program;
   $('yourTask').textContent = task
     ? say.PANEL.doing[task.kind](task.applicant?.name ?? task.resident?.name)
     : say.PANEL.idle;
+  if (!task && !$('you').classList.contains('free')) bounce($('you'));
   $('you').classList.toggle('free', !task);
   $('you').style.setProperty('--share', task ? `${program.progress() * 100}%` : '0%');
   shownStaff = put(
@@ -1476,6 +1524,7 @@ function showCrew() {
       chip = $('staff').children[i],
       { doing } = employee;
     if (!chip) return; // the mouse is down on one of them, so the list is not rebuilt yet
+    if (arrivedNow.delete(employee)) bounce(chip);
     chip.classList.toggle('off', there !== 'working');
     chip.classList.toggle('missed', there === 'missed' || there === 'unpaid');
     setText(
@@ -1483,9 +1532,27 @@ function showCrew() {
       `${employee.name}: ${say.staffShort(employee, there, doing?.cat && stories.nameOf(doing.cat.id))}`,
     );
   });
+  if (applicants.length > Number($('waiting').textContent)) bounce($('applicants'));
   $('applicants').hidden = !applicants.length;
   $('waiting').textContent = applicants.length;
   $('waitingText').textContent = say.PANEL.waiting(applicants.length);
+}
+// A number in the bar jumps when it changes, and says by how much.
+const counted = new Map(); // by the id of its element
+function count(id, value, text = String(value), unit = '') {
+  const element = $(id),
+    change = value - (counted.get(id) ?? value);
+  counted.set(id, value);
+  setText(element, text);
+  if (!change) return;
+  bounce(element);
+  const button = element.closest('button'),
+    float = document.createElement('span');
+  float.className = `float ${change > 0 ? 'up' : 'down'}`;
+  float.textContent = `${change > 0 ? '+' : '−'}${unit}${Math.abs(change).toLocaleString('en-US')}`;
+  button.querySelector('.float')?.remove();
+  button.append(float);
+  float.addEventListener('animationend', () => float.remove());
 }
 const setText = (element, text) => {
   if (element.textContent !== text) element.textContent = text;
@@ -1505,12 +1572,12 @@ function showPanels() {
     day = Math.min(colony.today(), colony.YEAR_DAYS),
     cats = colony.livingCats(),
     thin = cats.filter(colony.isThin).length;
-  $('confidence').textContent = confidence;
+  count('confidence', confidence);
   $('dial').setAttribute('aria-valuenow', confidence);
   $('dial').style.setProperty('--share', `${confidence}%`);
-  $('money').textContent = dollars(program.money);
-  $('stock').textContent = `${Math.round(program.stock / 16)} lb`;
-  $('cats').textContent = cats.length;
+  count('money', Math.round(program.money), dollars(program.money), '$');
+  count('stock', Math.round(program.stock / 16), `${Math.round(program.stock / 16)} lb`);
+  count('cats', cats.length);
   $('thin').textContent = thin ? `${thin} thin` : '';
   $('date').textContent =
     `${say.SEASONS[Math.min(3, Math.floor((day - 1) / colony.SEASON_DAYS))]}, day ${day} of ${colony.YEAR_DAYS}`;
@@ -1579,7 +1646,8 @@ function start() {
   viewed = null;
   inspected = null;
   open.name = null;
-  $('notes').replaceChildren();
+  forgetNews();
+  counted.clear();
   opened.clear();
   chosen = visited = picked = null;
   asked = 0;
@@ -1630,6 +1698,7 @@ addEventListener('keydown', event => {
     const digit = /^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1],
       command = digit && $('dock').children[digit - 1]?.dataset.window;
     if (command) openCommand(command);
+    if (event.code === 'KeyX') dismissNews();
     if (event.code === 'KeyC') openCommand('cats');
     if (event.code === 'KeyH') openCommand('news');
   }

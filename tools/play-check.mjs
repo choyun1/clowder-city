@@ -24,8 +24,8 @@
 // to like people, or to put up with them, and holds an adoption day when at least 3 are
 // listed; "u" is the same, but fills the list with cats nothing is known about; "d"
 // lists the tamest cats, known or not, which no player could do.
-// "v" works through the first four plans, cat houses first, and helps on free days when
-// no neighbor is annoyed; "p" does the same without helping. Both buy two cat houses, place them
+// "v" works through the first four plans, cat houses first, on free days when no neighbor
+// is annoyed; "p" has the last person hired do it before anything else; "vp" is both. All buy two cat houses, place them
 // near the bowls and away from homes, and send trusted cats to be neutered.
 // Adding "f" keeps the portion fixed; otherwise it goes up while more than 12% of the
 // cats are thin.
@@ -62,7 +62,7 @@ let fundraisers = 0,
   portionSum = 0,
   brokeDays = 0,
   visits = 0,
-  jobs = { feed: 0, watch: 0, guard: 0, trap: 0, clean: 0 },
+  jobs = { feed: 0, watch: 0, guard: 0, trap: 0, clean: 0, plan: 0 },
   plays = 0, // times someone played with a cat
   jumped = 0; // jobs that were not the first on someone's list
 
@@ -146,7 +146,10 @@ function followPlans() {
   const { plans, houses } = program,
     order = ['houses', 'vet', 'records', 'permit'];
   for (const id of order) if (plans.has(id)) finished[id] ??= colony.today();
-  const next = order.find(id => !plans.has(id));
+  const next = order.find(id => !plans.has(id)),
+    last = program.staff.at(-1);
+  if (planName.includes('p') && last && last.jobs.includes('plan') !== Boolean(next))
+    program.togglePlanning(last);
   if (colony.today() >= 3 && !plans.current && next) program.startPlan(next);
   // two houses, once there is money to spare
   if (houses.length < 2 && !program.houseRefusal() && program.money > 500) {

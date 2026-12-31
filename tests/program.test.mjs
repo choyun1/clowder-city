@@ -137,7 +137,7 @@ test('an empty storeroom feeds nobody, and orders come the next morning', () => 
   while (program.stock > 1) runDays(program, 1);
   runDays(program, 1);
   assert.ok(program.stock >= 0);
-  assert.ok(program.collectNews().some(({ text }) => text === say.PROGRAM.outOfFood));
+  assert.ok(program.collectNews().some(({ text }) => text === say.PROGRAM.outOfFood.text));
   const money = program.money;
   program.orderFood(2);
   assert.equal(program.money, money - 2 * RULES.bagPrice);
@@ -169,7 +169,7 @@ test('people who are not paid quit', () => {
   program.orderFood(Math.floor(program.money / RULES.bagPrice));
   runDays(program, 7);
   assert.equal(program.staff.length, 0);
-  assert.ok(program.collectNews().some(({ text }) => text === say.PROGRAM.quit(name)));
+  assert.ok(program.collectNews().some(({ text }) => text === say.PROGRAM.quit(name).text));
   assert.ok(program.money >= 0);
 });
 
@@ -305,11 +305,11 @@ test('the program says who came to work, and why someone is not there', () => {
     arrivals = [];
   runDays(program, 2, () => {
     seen.add(program.attendance(employee));
-    arrivals.push(...program.collectNews().filter(({ arrived }) => arrived));
+    arrivals.push(...program.collectArrivals());
   });
   assert.deepEqual([...seen], ['off', 'working']);
   assert.equal(arrivals.length, employee.came);
-  assert.ok(arrivals.length && arrivals.every(({ arrived }) => arrived === employee));
+  assert.ok(arrivals.length && arrivals.every(arrived => arrived === employee));
   assert.equal(employee.since, RULES.firstHour);
   employee.person.rel = -1; // never comes again
   const missedAt = [];

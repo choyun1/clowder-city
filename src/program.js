@@ -10,7 +10,7 @@ import { makePersona } from './people-looks.js';
 import { createLoans, LATE, COLLECTORS } from './loans.js';
 import { createHomes, HOMES } from './homes.js';
 import { createNeighbors } from './neighbors.js';
-import { createPlans, EFFECTS } from './plans.js';
+import { createPlans, EFFECTS, planSpeed, WORK_DAY } from './plans.js';
 import { createTraps, isQuiet, TRAPS } from './traps.js';
 
 export const RULES = {
@@ -50,7 +50,7 @@ export const RULES = {
   // How someone picks their next job: points for its place on their list, up to
   // `liking` more or less for how they feel about it, up to `nearness` more for
   // being right beside it and none from `nearRange` px away.
-  jobPoints: [100, 60, 35, 20, 10], // for the first job on the list, the second, and so on
+  jobPoints: [100, 60, 35, 20, 10, 5], // for the first job on the list, the second, and so on
   liking: 15,
   nearness: 50,
   nearRange: 400,
@@ -61,6 +61,7 @@ export const RULES = {
   playRange: 300, // px, how far someone with nothing to do goes to play
   buryHours: 0.25, // time to bury a dead cat
   yardHours: 0.5, // time to clean a neighbor's yard
+  planHours: 1, // time on the plan before looking for other work
   guardHours: 0.5, // time beside a bowl to keep raccoons off, before looking for other work
   yourEye: 0.6, // how much you notice about cats, 0 to 1
 
@@ -107,7 +108,7 @@ export const TASK_DAYS = {
 };
 // every job there is; someone new does the first three, until the player changes it
 /** @type {Job[]} */
-export const JOBS = ['feed', 'watch', 'guard', 'trap', 'clean'];
+export const JOBS = ['feed', 'watch', 'guard', 'trap', 'clean', 'plan'];
 const LOOK_AT = Math.round(colony.STEPS_PER_DAY * 0.3) + 2; // just after the simulator updates the neighbors, about 1 pm
 const EMPTY = 1.5; // ounces; less than this in all the bowls together is nothing to a cat
 
@@ -173,6 +174,8 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   const changes = []; // newest first
   /** @type {Notice[]} */
   const news = []; // what the page has not collected yet
+  /** @type {Employee[]} */
+  const arrivals = []; // who came to work, which happens too often to be news
   /** @type {{ cat: Cat, eye: number }[]} */
   const checked = []; // cats someone has just checked on, not collected yet
   /** @type {{ cat: Cat, eye: number, name: string }[]} */
@@ -245,11 +248,11 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     (portion * colony.catsCounted() * share) / colony.bowlCount();
 
   /**
-   * @param {string} text
+   * @param {Message} message
    * @param {Notice['place']} [place]
    * @param {Employee | Applicant} [about] whose card a click on the news opens
    */
-  const tell = (text, place = 'you', about) => news.push({ text, place, about });
+  const tell = (message, place = 'you', about) => news.push({ ...message, place, about });
   const between = (/** @type {number} */ low, /** @type {number} */ high) =>
     low + random() * (high - low);
 
@@ -395,7 +398,9 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       options = [];
     worker.jobs.forEach((job, rank) => {
       const liking =
-          RULES.liking * worker.likes * { feed: -1, watch: 1, guard: 0, trap: 0, clean: 0 }[job],
+          RULES.liking *
+          worker.likes *
+          { feed: -1, watch: 1, guard: 0, trap: 0, clean: 0, plan: 0 }[job],
         /** @type {(place: Point, bowl: Bowl | null, cat: Cat | null, more?: { opens?: TrapPlace, buries?: Remains, yard?: Resident }) => void} */
         add = (place, bowl, cat, { opens = null, buries = null, yard = null } = {}) => {
           // There is nearly always a cat close by, and that must not keep anyone
@@ -433,6 +438,10 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
               const { x, y } = yard.neighbor;
               add(colony.placeNear([x, y], 40), null, null, { yard });
             }
+      } else if (job === 'plan') {
+        // at the office; as many as the player likes
+        const { x, y } = colony.officeAt();
+        if (plans.current) add(colony.placeNear([x, y], 90), null, null);
       } else if (job === 'guard') {
         // stay with the bowl they are at while there is food in it
         for (const { bowl, place } of colony.bowlsToGuard())
@@ -645,10 +654,13 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       } else if (colony.isOnTheWay(person)) {
         if (doing.near) return;
         const at = colony.positionOf(cat),
-          me = colony.positionOf(person);
-        // close enough to see it: stop here rather than walk into it, but never in the road
-        doing.near = Math.hypot(at.x - me.x, at.y - me.y) < 40;
-        const [x, y] = doing.near ? colony.placeToStand(me) : [at.x, at.y];
+          me = colony.positionOf(person),
+          [toX, toY] = colony.placeToSee(at);
+        // close enough to see it, or as close as one can get to a cat in a shed: stop
+        // here rather than walk into it, but never in the road
+        doing.near =
+          Math.hypot(at.x - me.x, at.y - me.y) < 40 || Math.hypot(toX - me.x, toY - me.y) < 6;
+        const [x, y] = doing.near ? colony.placeToStand(me) : [toX, toY];
         [person.route[0][0], person.route[0][1]] = [x, y];
         return;
       } else if (!colony.isFree(person)) {
@@ -686,6 +698,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     }
     noteBowl(worker);
     if (doing?.job === 'guard' && worker.today) worker.today.guard += RULES.guardHours;
+    if (doing?.job === 'plan' && worker.today) worker.today.plan += RULES.planHours;
     worker.doing = null;
     const next = chooseJob(worker);
     if (!next) {
@@ -706,7 +719,9 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
               ? RULES.buryHours
               : yard
                 ? RULES.yardHours
-                : RULES.guardHours;
+                : job === 'plan'
+                  ? RULES.planHours
+                  : RULES.guardHours;
     worker.doing = {
       job,
       cat,
@@ -774,6 +789,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       trap: 0,
       bury: 0,
       yards: 0,
+      plan: 0,
     };
     employee.today = today;
     employee.history.push(today);
@@ -797,7 +813,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     employee.came++;
     employee.working = true;
     employee.since = Math.floor(colony.hourNow() + 1e-6);
-    news.push({ text: say.PROGRAM.arrived(employee.name), place: 'staff', arrived: employee });
+    arrivals.push(employee);
     // how generous they are, and how well they judge how many cats there are
     const { food, eye } = employee.truth;
     employee.portion = (1 + food / 100) * (1 + between(-1, 1) * RULES.miscount * (1 - eye));
@@ -1133,14 +1149,25 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   }
 
   // ---------- plans ----------
-  // The plan under way moves ahead by itself, and twice as fast while the player
-  // helps. So a day of help is never lost, even if the player stops halfway.
+  // Staff put in their hours at the office. The player's day is as much as one work
+  // day, spread over all 24 hours so that something moves at once, and the player
+  // counts as the first person on the plan. No work is lost if anyone stops halfway.
   function workOnPlan() {
     const helping = task?.kind === 'help',
-      finished = plans.advance(helping ? 2 : 1);
+      atWork = staff.filter(
+        ({ person, doing }) => doing?.job === 'plan' && !colony.isOnTheWay(person),
+      ).length,
+      finished = plans.advance(
+        helping
+          ? WORK_DAY / colony.STEPS_PER_DAY + planSpeed(atWork + 1) - planSpeed(1)
+          : planSpeed(atWork),
+      );
     if (!finished) return;
     if (helping) task = null;
-    news.push({ text: say.PROGRAM.planDone(finished), place: 'plans', plan: finished });
+    tell(
+      say.PROGRAM.planDone(finished),
+      finished === 'houses' ? 'houses' : finished === 'permit' ? 'plans' : 'cats',
+    );
   }
 
   // ---------- the player's own tasks ----------
@@ -1293,6 +1320,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     progress: () => (task ? (steps - task.began) / (task.ends - task.began) : 0),
     daysLeft: () => (task ? Math.ceil((task.ends - steps) / colony.STEPS_PER_DAY) : 0),
     collectNews: () => news.splice(0),
+    collectArrivals: () => arrivals.splice(0),
     // cats someone has spent time with since the last call
     collectChecked: () => checked.splice(0),
     collectPlayed: () => played.splice(0),
@@ -1461,6 +1489,18 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       if (fits) house.spot = spot;
       house.standing = colony.putHouse(house.spot);
       return fits;
+    },
+    // how many people are to work on the plan, the player included while they do
+    get planners() {
+      return (
+        staff.filter(({ jobs }) => jobs.includes('plan')).length + (task?.kind === 'help' ? 1 : 0)
+      );
+    },
+    // Puts the plan first on someone's list, or takes it off.
+    /** @param {Employee} employee */
+    togglePlanning(employee) {
+      const others = employee.jobs.filter(job => job !== 'plan');
+      setJobs(employee, others.length < employee.jobs.length ? others : ['plan', ...others]);
     },
     vetRefusal,
     tripPrice,
