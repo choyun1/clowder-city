@@ -274,6 +274,16 @@ try {
   await page.locator('[data-do=bowl]').click();
   await page.keyboard.press('Escape');
   assert.ok(await placing.isHidden(), 'Escape stops placing');
+  // buy another bowl; its sign appears where it was put
+  const bowlsBefore = await signs.count();
+  await page.locator('[data-do=buyBowl]').click();
+  assert.match(await placing.innerText(), /where the new bowl should go/);
+  await page.mouse.move(map.width * 0.5, map.height * 0.5);
+  await shoot('4-buying-a-bowl');
+  await clickUntil(() => placing.isHidden());
+  assert.equal(await signs.count(), bowlsBefore + 1);
+  await says(/3 bowls for about \d+ cats/);
+  await shoot('4-bowl-bought');
   await openWindow('neighbors');
   assert.ok((await page.locator('[data-home]').count()) > 3, 'every neighbor is listed');
   await page.locator('[data-home]').first().click();

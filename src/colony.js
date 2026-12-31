@@ -15,11 +15,7 @@ import {
   wetNow,
   seasonValue,
 } from '../vendor/cat-colony-sim/src/sim/weather.js';
-import {
-  vacateHouse,
-  updateBowls,
-  bowlsInUse,
-} from '../vendor/cat-colony-sim/src/sim/caretaker-lives.js';
+import { vacateHouse, bowlsInUse } from '../vendor/cat-colony-sim/src/sim/caretaker-lives.js';
 import {
   makeCarer,
   annoyanceTotal,
@@ -81,6 +77,9 @@ export function startColony(seed) {
   empty = S.carers[0];
   vacateHouse(empty, 'Moved away');
   empty.noRepl = true; // nobody takes over unless the player hires them
+  // The simulator has more places for bowls than it uses, and fills them in as the colony
+  // grows. Here they are left out, because the player buys every bowl after the first ones.
+  S.stn = bowlsNow();
   for (const bowl of S.stn) bowl.stock = 0;
   meetNeighbors();
   you = null;
@@ -665,7 +664,6 @@ export function sendHome(person) {
 function carry(person, ounces) {
   const before = S.carers[0];
   if (before !== person) {
-    person.bowls = before.bowls;
     person.today = before.today;
     S.carers[0] = person;
   }
@@ -691,7 +689,6 @@ export const bowlCount = () => bowlsNow().length;
 export function letGo(person) {
   S.hum = S.hum.filter(other => other !== person);
   if (S.carers[0] !== person) return;
-  empty.bowls = person.bowls;
   S.carers[0] = empty;
 }
 
@@ -741,11 +738,6 @@ export const bowlsToGuard = () =>
 /** @param {Bowl} bowl */
 export const isTaken = bowl =>
   S.hum.some(person => person.route?.some((/** @type {any[]} */ stop) => stop[2] === bowl));
-
-// How many bowls there are follows the number of cats. Once a day is enough.
-export const countBowls = () => {
-  if (S.carers[0] !== empty) updateBowls(S.carers[0]);
-};
 
 // where the caretaker's house stands, which the game uses as the office
 export const officeAt = () => ({ x: LY[0].house[0], y: LY[0].house[1] });
@@ -1150,6 +1142,27 @@ export const howFull = bowl => Math.min(1, Math.max(0, bowl.stock) / LOOKS_FULL)
  */
 export const lastFilled = bowl => filledAt.get(bowl) ?? 0;
 export const stepNow = () => S.tick;
+const BOWLS_APART = 50; // px between one bowl and the next, so that each can be clicked; a guess
+/** @type {(from: Point, to: Point) => boolean} */
+export const areBowlsTooClose = ([x1, y1], [x2, y2]) => Math.hypot(x2 - x1, y2 - y1) < BOWLS_APART;
+/**
+ * Why a bowl cannot stand here, or null if it can.
+ * @param {Point} spot
+ * @param {Bowl} [moved] the one to be moved here, which is not in its own way
+ * @returns {'ground' | 'near' | null}
+ */
+export function bowlSpotRefusal(spot, moved) {
+  if (!canStandAt(spot)) return 'ground';
+  return bowlsNow().some(bowl => bowl !== moved && areBowlsTooClose([bowl.x, bowl.y], spot))
+    ? 'near'
+    : null;
+}
+// Puts another bowl out, empty. Cats learn of it once they see it.
+/** @param {Point} spot */
+export function addBowl([x, y]) {
+  // the simulator uses every bowl whose number is below how many it wants, so -1 is always in use
+  S.stn.push({ x, y, q: -1, ti: 0, stock: 0, water: 0, clk: 0 });
+}
 // Cats that live or are near the new spot soon know it; the others have to find
 // the bowl again. One on its way there drops that trip, or it would wait at
 // the old spot.

@@ -275,6 +275,91 @@ test('a bowl is moved by whoever fills it next, a short way, once in 7 days', ()
   assert.equal(program.bowlMove, null, 'not again so soon');
 });
 
+// open spots all over the map where a bowl may stand
+const openSpots = () => {
+  const spots = [];
+  for (let x = 40; x < colony.mapWidth(); x += 90)
+    for (let y = 40; y < colony.mapHeight(); y += 90)
+      if (!colony.bowlSpotRefusal([x, y])) spots.push([x, y]);
+  return spots;
+};
+
+test('a bowl you buy is paid for, stands where you put it, and is filled with the others', () => {
+  const program = newGame(),
+    [first] = colony.bowlsOut(),
+    before = colony.bowlCount(),
+    { money } = program;
+  assert.equal(colony.bowlSpotRefusal([-5, 100]), 'ground');
+  assert.equal(colony.bowlSpotRefusal(colony.placeNear([first.x, first.y], 20)), 'near');
+  assert.equal(program.buyBowl([-5, 100]), false);
+  assert.equal(program.money, money, 'nothing is paid for a bowl that cannot stand there');
+  const spots = openSpots(),
+    spot = spots[Math.floor(spots.length / 2)];
+  assert.ok(program.buyBowl(spot));
+  assert.equal(program.money, money - RULES.bowlPrice);
+  assert.equal(program.buyBowl(spot), false, 'two cannot stand in one place');
+  assert.equal(colony.bowlCount(), before + 1);
+  const bowl = colony.bowlsOut().at(-1);
+  assert.deepEqual([bowl.x, bowl.y], spot);
+  program.begin('feed');
+  runDays(program, 1);
+  assert.ok(colony.lastFilled(bowl) > 0, 'you fill it on your round');
+  runDays(program, 3);
+  assert.ok(
+    colony.livingCats().some(cat => cat.kn.has(bowl)),
+    'cats find it by themselves',
+  );
+});
+
+test('no bowl can be put on another, or where one is about to be moved', () => {
+  const program = newGame(),
+    [first, second] = colony.bowlsOut();
+  second.x = first.x + 100;
+  second.y = first.y;
+  assert.equal(program.bowlRefusal(first, colony.placeNear([second.x, second.y], 20)), 'near');
+  const spot = openSpots().find(at => !program.bowlRefusal(first, at));
+  program.moveBowl(first, spot);
+  assert.ok(program.bowlMove);
+  assert.equal(program.newBowlRefusal(spot), 'near');
+  assert.equal(program.buyBowl(spot), false);
+});
+
+test('you can buy bowls for as long as there is money and room', () => {
+  const program = newGame();
+  let bought = 0;
+  for (const spot of openSpots()) if (program.buyBowl(spot)) bought++;
+  assert.ok(bought > 10);
+  while (program.money >= RULES.adPrice) program.placeAd();
+  for (const spot of openSpots()) program.buyBowl(spot);
+  if (!openSpots().length) return; // the street is full
+  assert.ok(program.money < RULES.bowlPrice);
+  assert.equal(program.buyBowl(openSpots()[0]), false);
+});
+
+test('nobody buys a bowl while collectors are there', () => {
+  const program = newGame();
+  program.loans.borrow('quick', 5000, colony.today());
+  Object.assign(program.loans.open[0], { due: colony.today(), missed: 2 });
+  program.orderFood(20); // little money is left
+  program.orderFood(5);
+  runDays(program, 1);
+  assert.ok(program.loans.collectors);
+  assert.equal(program.canBuyBowl, false);
+});
+
+test('bowls are never set out or taken away by themselves', () => {
+  const program = newGame(),
+    before = colony.bowlCount();
+  program.hire(program.applicants[0]);
+  // far more cats seen than the 30 for each bowl that the simulator goes by
+  runDays(program, 2);
+  const seen = program.staff[0].person.lastSeen;
+  for (let id = 0; id < 100; id++) seen.set(-1 - id, Infinity);
+  runDays(program, 8);
+  assert.ok(colony.catsCounted() > 100);
+  assert.equal(colony.bowlCount(), before);
+});
+
 test('a worried city asks the neighbors once a season', () => {
   const program = newGame();
   while (program.confidence >= RULES.askNeighborsBelow) runDays(program, 1);

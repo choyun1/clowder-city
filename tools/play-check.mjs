@@ -27,6 +27,7 @@
 // "v" works through the first four plans, cat houses first, on free days when no neighbor
 // is annoyed; "p" has the last person hired do it before anything else; "vp" is both. All buy two cat houses, place them
 // near the bowls and away from homes, and send trusted cats to be neutered.
+// "b" buys two more bowls from day 2 on, within 300 px of the first ones and away from homes.
 // Adding "f" keeps the portion fixed; otherwise it goes up while more than 12% of the
 // cats are thin.
 // Prints one JSON line. Money is in dollars.
@@ -120,6 +121,7 @@ function decide() {
   if (planName.includes('m') && isAnnoyed(angriest) && !program.bowlMove && !program.bowlWait())
     moveBowlFrom(angriest.neighbor);
   if (/[vp]/.test(planName)) followPlans();
+  if (planName.includes('b') && colony.today() >= 2) buyBowls();
   if (program.task) return;
   if (busy && program.visitDay === colony.today()) {
     visits++;
@@ -164,8 +166,8 @@ function followPlans() {
     if (!program.vetTripOf(cat) && !program.vetRefusal(cat, 'neuter'))
       program.sendToVet(cat, 'neuter');
 }
-// the spot within 150 px of a bowl that is farthest from every home, or null
-function quietSpot(bowl) {
+// the spot that fits, within this many px of a bowl, that is farthest from every home, or null
+function quietSpot(bowl, reach = 150, fits = colony.canPutHouse) {
   const clear = ([x, y]) =>
     Math.min(
       ...program.neighbors.residents.map(({ neighbor }) =>
@@ -175,11 +177,22 @@ function quietSpot(bowl) {
   let best = null;
   for (let i = 0; i < 300; i++) {
     const angle = i * 2.4,
-      far = 40 + 110 * Math.sqrt(i / 300),
+      far = 40 + (reach - 40) * Math.sqrt(i / 300),
       spot = [bowl.x + Math.cos(angle) * far, bowl.y + Math.sin(angle) * far];
-    if (colony.canPutHouse(spot) && (!best || clear(spot) > clear(best))) best = spot;
+    if (fits(spot) && (!best || clear(spot) > clear(best))) best = spot;
   }
   return best;
+}
+
+const firstBowls = colony.bowlCount();
+function buyBowls() {
+  const bowls = colony.bowlsOut(),
+    bought = bowls.length - firstBowls;
+  if (bought >= 2 || !program.canBuyBowl) return;
+  const apart = ([x, y]) => bowls.every(bowl => Math.hypot(bowl.x - x, bowl.y - y) > 100),
+    fits = spot => !program.newBowlRefusal(spot) && apart(spot),
+    spot = quietSpot(bowls[bought], 300, fits);
+  if (spot) program.buyBowl(spot);
 }
 
 // Fills the adoption list, the tamest first, and says if there are enough for a day.
@@ -288,6 +301,7 @@ console.log(
     fundraisers,
     talks,
     moves,
+    bowls: colony.bowlCount(),
     complaints: program.changes.filter(({ reason }) => /complained about/.test(reason)).length,
     controlVisits,
     owed: Math.round(program.loans.owed()),

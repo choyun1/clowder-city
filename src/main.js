@@ -75,7 +75,7 @@ let stories,
   soundscape,
   viewed, // the life (stories.js) shown in the Cats window, or null for the list of cats
   chosen = null, // the staff member whose card was opened from the map; ringed there
-  placing = null, // { trap }, { bowl: null } or { bowl }: what a click on the map puts down
+  placing = null, // { trap }, { house }, { newBowl }, { bowl: null }, or { bowl }: what a click on the map puts down
   seed = seedIn(new URLSearchParams(location.search).get('seed')) ?? newSeed(),
   balanced = true, // the first applicants are equally good; the player's choice
   running = false,
@@ -554,7 +554,7 @@ function showMarks() {
   let html = '';
   for (const bowl of colony.bowlsOut())
     html += bowlSign(bowl, colony.howFull(bowl), colony.isFilledToday(bowl));
-  if (placing?.bowl || placing?.house)
+  if (placing?.bowl || placing?.newBowl || placing?.house)
     for (const { neighbor } of residents)
       html += circle(neighbor.x, neighbor.y, NEIGHBORS.hears, 'fill="#b3202c" fill-opacity="0.22"');
   if (placing?.house) {
@@ -565,6 +565,18 @@ function showMarks() {
       html += markup`
         <rect x="${(x - 11).toFixed(1)}" y="${(y - 8).toFixed(1)}" width="22" height="16" rx="2" fill="${fits ? '#3f8f78' : '#b3202c'}" fill-opacity="0.75" stroke="#fff" stroke-width="2"/>
       `;
+    }
+  } else if (placing?.newBowl) {
+    // where the bowl would stand follows the pointer, green where it can
+    if (pointer) {
+      const [x, y] = onMap(pointer),
+        color = program.newBowlRefusal([x, y]) ? '#b3202c' : '#3f8f78';
+      html += circle(
+        x.toFixed(1),
+        y.toFixed(1),
+        9,
+        `fill="${color}" fill-opacity="0.75" stroke="#fff" stroke-width="2"`,
+      );
     }
   } else if (placing?.bowl) {
     html += circle(placing.bowl.x, placing.bowl.y, RULES.bowlRange, `fill="none" ${line}`);
@@ -627,7 +639,7 @@ function place(what, note = '') {
   $('window').hidden = Boolean(what) || !open.name;
   if (what)
     $('placing').textContent =
-      `${note || (what.house ? say.HOUSES.place : what.trap ? say.STREET.placeTrap : what.bowl ? say.STREET.placeBowl : say.STREET.pickBowl)} ${say.STREET.stop}.`;
+      `${note || (what.house ? say.HOUSES.place : what.newBowl ? say.STREET.placeNewBowl : what.trap ? say.STREET.placeTrap : what.bowl ? say.STREET.placeBowl : say.STREET.pickBowl)} ${say.STREET.stop}.`;
   showMarks();
 }
 // the bowl here, if any: within this many map px, which takes in its sign
@@ -649,6 +661,11 @@ function putDown(x, y) {
     if (!stands) return place(placing, say.HOUSES.ground);
     place(null);
     return openWindow('houses');
+  } else if (placing.newBowl) {
+    const refused = program.newBowlRefusal([x, y]);
+    if (refused) return place(placing, say.STREET[refused]);
+    // the money may have gone, or collectors come, since the button was clicked
+    if (!program.buyBowl([x, y])) return place(placing, say.STREET.cannotBuy);
   } else if (!placing.bowl) {
     const bowl = bowlAt(x, y, 40);
     return bowl ? place({ bowl }) : place(placing, say.STREET.noBowl);
@@ -1651,6 +1668,8 @@ function bowlsHtml() {
   return markup`
     <section class="buttons">
       ${head('Bowls', 'bowls')}
+      <p class="known">${say.STREET.bowlsFor(colony.bowlCount(), colony.catsCounted())}</p>
+      ${choice('buyBowl', say.STREET.buyBowl, dollars(RULES.bowlPrice), !program.canBuyBowl)}
       ${choice('bowl', program.bowlMove ? 'Choose again' : 'Move a bowl', 'free', wait > 0)}
       ${note && `<p class="known">${note}</p>`}
     </section>
@@ -1985,6 +2004,7 @@ const actions = {
   place: ({ trap }) => place({ trap }),
   store: ({ trap }) => program.traps.put(trap, null),
   bowl: () => place({ bowl: null }),
+  buyBowl: () => place({ newBowl: true }),
   portion: ({ by }) => program.setPortion(program.portion + by * RULES.portionStep),
   order: ({ bags }) => program.orderFood(bags),
   borrow: ({ lender, amount }) => program.borrow(lender, amount),
@@ -2243,6 +2263,7 @@ const GUIDE = say.guide(
       councilDays: RULES.councilStrings,
       mostInARow: RULES.mostInARow,
       adBrings: RULES.adBrings,
+      bowlPrice: RULES.bowlPrice,
       bowlRest: RULES.bowlRest,
       inspectorBelow: RULES.inspectorBelow,
     },
