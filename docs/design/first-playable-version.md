@@ -337,6 +337,10 @@ spot. The new copy also lets stress build up in cats, lets fed cats hunt for fun
 (`results/new-simulator-play-2026-12-30.jsonl`) no clear change in how the game goes was seen. With two people who do not trap, on 16 streets,
 confidence at the end went from 52.8 to 48.1 (-4.7 ± 7.8, mean ± standard error, paired by street).
 
+**Cats come up to people only at bowls (2026-12-31).** In the simulator, tame, hungry cats come up to a caretaker who stands still. In the
+game, people also stop for a few minutes beside each cat they check on, so cats set off toward them and turned back, over and over
+([#31](https://github.com/choyun1/clowder-city/issues/31)). Now they come only to someone filling or guarding a bowl.
+
 **Build order.** Each step is one pull request that you can play.
 
 | Step | You can | Size |

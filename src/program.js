@@ -646,6 +646,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       fills ? bowl : null,
       bowlful(worker.portion),
     );
+    if (job === 'guard') colony.welcomeCats(person); // they stay beside a bowl
   }
 
   /**

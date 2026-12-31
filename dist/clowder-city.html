@@ -11815,7 +11815,7 @@ dialog .log {
   function runStep(stock = Infinity) {
     S.carers[0].went = S.carers[0].went2 = true;
     const before = new Map(S.stn.map((bowl) => [bowl, bowl.stock])), gained = (bowl) => bowl.stock - (before.get(bowl) ?? 0), total = foodOut();
-    walkEveryone(step);
+    walkEveryone(() => passUnnoticed(step));
     const added = foodOut() - total, affordable = stock * ENERGY_PER_OUNCE;
     if (added > FILL) {
       let excess = Math.max(0, added - affordable);
@@ -11979,9 +11979,31 @@ dialog .log {
       [x, y, bowl],
       [person.home[0], person.home[1], null]
     ];
-    if (bowl) carry(person, ounces);
+    welcoming.delete(person);
+    if (!bowl) return;
+    carry(person, ounces);
+    welcomeCats(person);
+  }
+  var welcoming = /* @__PURE__ */ new WeakSet();
+  var welcomeCats = (person) => welcoming.add(person);
+  function passUnnoticed(runSimulator) {
+    const passing = (
+      /** @type {Caretaker[]} */
+      S.hum.filter((person) => person.kind === "care" && !welcoming.has(person)).map((person) => ({ person, wait: person.wait, pat: person.pat, stops: person.route.length }))
+    );
+    for (const { person, wait } of passing) {
+      person.wait = Math.min(wait, 1);
+      person.pat = 0;
+    }
+    runSimulator();
+    for (const { person, wait, pat, stops } of passing) {
+      person.pat = pat;
+      if (wait > 0) person.wait = wait - 1;
+      else if (person.route.length < stops && !person.done) person.wait = pat;
+    }
   }
   function standStill(person, wait) {
+    welcoming.delete(person);
     Object.assign(person, { age: 0, wait, best: null });
     person.route = [[person.home[0], person.home[1], null]];
   }
@@ -12096,6 +12118,7 @@ dialog .log {
     const person = yourself();
     goOut(person);
     carry(person, ounces);
+    welcomeCats(person);
     Object.assign(person, { wait: 0, pat: 20, age: 0 });
     person.route = [
       ...bowlsNow().map((bowl) => {
@@ -15459,6 +15482,7 @@ dialog .log {
         fills ? bowl : null,
         bowlful(worker.portion)
       );
+      if (job === "guard") welcomeCats(person);
     }
     function payWages(amount) {
       money -= amount;

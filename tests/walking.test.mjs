@@ -64,3 +64,28 @@ test('nobody waits in the road or in the water, or is run through while waiting'
   });
   assert.ok(waited > 800); // enough steps to have met a car or the water
 });
+
+test('cats come up to people at bowls, and not to those who only stop for a moment', () => {
+  const comings = { bowl: 0, elsewhere: 0 };
+  let stops = 0;
+  colony.startColony(1002);
+  const program = createProgram(1002),
+    [applicant] = program.applicants;
+  Object.assign(applicant.person, { rel: 1, hardy: 1 });
+  program.hire(applicant);
+  const [employee] = program.staff;
+  for (let step = 0; step < 4 * colony.STEPS_PER_DAY; step++) {
+    const { doing, person } = employee,
+      wait = person.wait;
+    program.step();
+    const atBowl = Boolean(doing?.fills || doing?.guards);
+    if (doing && !atBowl && wait > 1 && person.wait > 0) {
+      stops++;
+      assert.equal(person.wait, wait - 1, `the stop is as long as before, at step ${step}`);
+    }
+    comings[atBowl ? 'bowl' : 'elsewhere'] += S.cats.filter(cat => cat.fl === 'care').length;
+  }
+  assert.ok(stops > 100, `${stops} steps of stops`);
+  assert.ok(comings.bowl > 0);
+  assert.equal(comings.elsewhere, 0);
+});
