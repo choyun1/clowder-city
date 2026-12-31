@@ -1,6 +1,6 @@
 # Sound
 
-Status: written 2026-12-31 with AI help, for [#47](https://github.com/choyun1/clowder-city/issues/47). Nothing is built. Cho listened to three rounds of
+Status: written 2026-12-31 with AI help, for [#47](https://github.com/choyun1/clowder-city/issues/47). Cho chose the recommended answer to every question in section 4 the same day, which is a go for building it. Cho listened to three rounds of
 [samples](https://claude.ai/artifact/VfUrRP6DVjoYwRgLWc2a5P) that day and decided what section 1 lists. The fourth round, with the wind and the storms, is on the same page.
 
 ## In short
@@ -27,6 +27,7 @@ closes, and coins. News stays silent. A mute button and two volumes control it. 
 | Birds and rain | Sparse and quiet |
 | Seasons | Each sounds different: spring is warm, summer vibrant, fall cozy, and winter crystalline |
 | Wind | It comes and goes. A zephyr in spring, hardly any in summer outside thunderstorms, dry rustling in fall, and more in winter |
+| Snow | It muffles the background a bit |
 | Winter storms | The wind sometimes howls, not too loudly. Some snowfalls count as storms for the sound, because real winter storms are uncommon (section 3) |
 | Cats | Silent on the map. Perhaps the followed cat makes sounds |
 | Traps and coins | Both make a sound, the coins with a little reverb |
@@ -72,7 +73,9 @@ year on each of 16 streets (`tools/weather-check.mjs`, seeds 1001 to 1016; `resu
 | Winter | 3.9 | 82 | 4 of 16 |
 
 - **Rain is heard for more than a quarter of the time outside winter,** so it has to stay quiet.
-- **Snow has no sound of its own.** The wind howls in every winter storm and in half of the other snowfalls, which makes about 2 a winter. The seed and the day the snowfall began decide which, so it does not
+- **Snow has no sound of its own, but it muffles the background while it falls,** as Cho asked. Birds, wind, and the quiet notes all lose their high part and become a little quieter. Clicks and the other sounds stay as they
+  are. Snow that only lies on the ground muffles nothing, because otherwise much of the winter would lose its crystalline sound.
+- **The wind howls in every winter storm and in half of the other snowfalls,** which makes about 2 a winter. The seed and the day the snowfall began decide which, so it does not
   change halfway, and a game that is played again sounds the same. The half is a guess.
 - **A storm in spring or summer has thunder,** quieter in spring. A storm in fall has heavy rain and gusts. Nothing flashes on the map.
 
@@ -83,6 +86,8 @@ year on each of 16 streets (`tools/weather-check.mjs`, seeds 1001 to 1016; `resu
 - the first thunder comes within a second of the storm
 
 ## 4. Questions for Cho
+
+Cho chose the recommended answer to each on 2026-12-31.
 
 1. **Which click?**
    - **Round tap (recommended).** It is low and short. Of the two, it should be the harder one to tire of.
@@ -128,4 +133,4 @@ A new agent, given only this note, the code, the data, and the samples, tried to
 - a trap that would have been heard up to 3 hours late, and a purr that would have come after the play was over (now their own signals)
 - changes to three files that the note had left out, a wrong reason for silence in a hidden tab, the council's money missing from the coins, and an overstated share of rain (corrected)
 
-No point is disputed. It confirmed the sizes and the numbers of the first 8 streets. It is Claude checking Claude, and does not replace a review by Cho.
+No point is disputed. The muffling by snow was added after the review. The review confirmed the sizes and the numbers of the first 8 streets. It is Claude checking Claude, and does not replace a review by Cho.
