@@ -422,7 +422,11 @@ function whoIsAt({ clientX, clientY }) {
     for (const cat of colony.livingCats())
       if (!cat.held) consider(cat, stories.nameOf(cat.id), () => viewCat(stories.lifeOf(cat.id)));
     for (const animal of colony.regularsAbout())
-      consider(animal.body, say.ANIMALS[animal.kind].name, () => viewAnimal(animal));
+      consider(
+        animal.body,
+        animals.regularOf(animal.body)?.name ?? say.ANIMALS[animal.kind].name,
+        () => viewAnimal(animal),
+      );
   }
   near.sort((a, b) => a.away - b.away);
   if (near.every(({ body }) => pickedHere.has(body))) pickedHere.clear();
@@ -615,7 +619,9 @@ function listHtml() {
     here = lives.filter(life => !life.to),
     gone = lives.filter(life => life.to);
   return `<h2>The cats</h2><ul class="cats many">${here.map(row).join('')}</ul>${
-    gone.length ? `<h2>No longer here</h2><ul class="cats">${gone.map(row).join('')}</ul>` : ''
+    gone.length
+      ? `<h2>No longer here</h2><ul class="cats many gone">${gone.map(row).join('')}</ul>`
+      : ''
   }`;
 }
 
@@ -747,6 +753,7 @@ function dropCard(keep) {
       [...$('jobs').children].map(card => card.dataset.card),
     );
   shownContent = ''; // the page may not match what was last written to it
+  pressed = null; // the press ends here, so the list can be rebuilt at once
   showPanels();
 }
 $('content').addEventListener('pointerdown', event => {

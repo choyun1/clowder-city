@@ -292,10 +292,10 @@ try {
   await says(/next adoption day can start in/);
   await shoot('7-after-adoption-day');
   // the corner has the newest news on top; dismissing it leaves all of it one click away
-  const corner = page.locator('#news [data-line]'),
-    newest = await corner.first().innerText();
+  const corner = page.locator('#news [data-line]');
   assert.ok((await corner.count()) > 1);
-  await page.locator('#news [data-window=news]').click();
+  await page.locator('#news [data-window=news]').click(); // brings the corner up to date too
+  const newest = await corner.first().innerText();
   const history = page.locator('#content .log li'),
     kept = await history.count(),
     plain = text => text.replace(/\s+/g, '');
@@ -328,9 +328,14 @@ try {
   for (let i = 0; i < 2; i++) {
     const name = (await pointed.innerText()).replace(/ \+\d+$/, '');
     await page.mouse.click(...pile);
-    assert.ok((await opened.innerText()).startsWith(name), 'a click picks the one shown');
+    const card = await opened.innerText();
+    assert.ok(card.startsWith(name), `a click picks the one shown: ${name}, not ${card}`);
     picks.push(name);
-    await page.waitForTimeout(60);
+    // the name of the next one appears with the next picture
+    await page.waitForFunction(
+      old => !document.getElementById('pointed').textContent.startsWith(old),
+      name,
+    );
   }
   assert.notEqual(picks[0], picks[1], 'a second click picks the next one');
   // the map gets closer with the wheel, and a drag moves it without opening anything

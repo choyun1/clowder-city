@@ -115,6 +115,7 @@ Cho's message drew three play symbols for four speeds. The fourth, for the faste
 - The mouse shows whom a click will pick, with a ring, a name, and how many others are within reach. Another click on the same spot picks the next one, so every cat in a pile can be reached.
 - A click may move by 8 px before it counts as a drag. It was 5. This is a guess.
 - The list of cats shows each one's sex and age (kitten, young, adult, or old), which anyone could see. The C key opens and closes it.
+- Lines separate the cats in the list, and everything that can be clicked in the windows, the bars, and the row at the bottom has an outline.
 - People on the map are drawn at 72% of their size before. This is a guess until played.
 
 The larger change, a bar along the bottom instead of windows over the map, gets a note of its own.

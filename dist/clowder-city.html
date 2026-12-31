@@ -14,6 +14,7 @@
   --marmalade: #f0843a;
   --paper: #fff;
   --blush: #fbe6da;
+  --line: #dfc3b4; /* around what can be clicked, and between the rows of a list */
 }
 * {
   box-sizing: border-box;
@@ -117,6 +118,7 @@ button:focus-visible {
   left: 12px;
   top: 12px;
   display: flex;
+  gap: 4px;
   align-items: center;
   padding: 4px;
 }
@@ -311,13 +313,36 @@ button:focus-visible {
   bottom: 12px;
   transform: translateX(-50%);
   display: flex;
-  gap: 2px;
-  padding: 4px;
+  gap: 5px;
+  padding: 5px;
 }
 .dock button {
   padding: 0 12px;
   background: none;
   white-space: nowrap;
+}
+.dock button,
+.tabs button,
+.faces button,
+[data-do],
+#close,
+#back,
+#follow {
+  border: 1.5px solid var(--line);
+}
+.crew {
+  border: 0;
+}
+.crew button {
+  border: 1.5px solid var(--line);
+}
+.crew button + button,
+.crew #staff,
+.crew #applicants {
+  margin-top: 5px;
+}
+.dark button {
+  border: 1.5px solid #7d5c82;
 }
 .dock button:hover {
   background: var(--blush);
@@ -772,6 +797,17 @@ h2 {
   flex: none;
   width: 34px;
 }
+.cats li {
+  border-bottom: 1px solid var(--line);
+}
+.many li:nth-child(odd) {
+  border-right: 1px solid var(--line);
+}
+.log li + li,
+.ledger li + li,
+.changes li + li {
+  border-top: 1px solid var(--blush);
+}
 .cats i {
   font-style: normal;
   font-size: 14px;
@@ -901,6 +937,10 @@ dialog .log {
   color: #a8481a;
   font-style: normal;
   font-weight: 700;
+}
+.gone em {
+  color: inherit;
+  font-weight: 500;
 }
 .many span {
   padding: 3px 0;
@@ -19385,7 +19425,11 @@ dialog .log {
       for (const cat of livingCats())
         if (!cat.held) consider(cat, stories.nameOf(cat.id), () => viewCat(stories.lifeOf(cat.id)));
       for (const animal of regularsAbout())
-        consider(animal.body, ANIMALS[animal.kind].name, () => viewAnimal(animal));
+        consider(
+          animal.body,
+          animals.regularOf(animal.body)?.name ?? ANIMALS[animal.kind].name,
+          () => viewAnimal(animal)
+        );
     }
     near2.sort((a, b) => a.away - b.away);
     if (near2.every(({ body }) => pickedHere.has(body))) pickedHere.clear();
@@ -19517,7 +19561,7 @@ dialog .log {
       const note = life.to ? `until day ${life.to}` : conditionOf(life.cat);
       return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b>${stories.followed === life ? "<i>following</i>" : ""}${!life.to && program.homes.isListed(life.cat) ? "<i>for adoption</i>" : ""}<small>${sexAndAge(isFemale(life.cat), isKitten(life.cat), yearsOf(life.cat))}${note ? `, <em>${note}</em>` : ""}</small></span></button></li>`;
     }, here = lives.filter((life) => !life.to), gone = lives.filter((life) => life.to);
-    return `<h2>The cats</h2><ul class="cats many">${here.map(row).join("")}</ul>${gone.length ? `<h2>No longer here</h2><ul class="cats">${gone.map(row).join("")}</ul>` : ""}`;
+    return `<h2>The cats</h2><ul class="cats many">${here.map(row).join("")}</ul>${gone.length ? `<h2>No longer here</h2><ul class="cats many gone">${gone.map(row).join("")}</ul>` : ""}`;
   }
   function adoptionHtml() {
     const { listed } = program.homes, rows = listed.map((cat) => {
@@ -19602,6 +19646,7 @@ dialog .log {
         [...$2("jobs").children].map((card2) => card2.dataset.card)
       );
     shownContent = "";
+    pressed = null;
     showPanels();
   }
   $2("content").addEventListener("pointerdown", (event) => {
