@@ -240,6 +240,7 @@ Every number is a guess until played, apart from those with a source.
 Every game used to have the same applicants. Cho asked for random ones, and for a choice between a balanced start and chance. Built in PR 4.
 
 - **New people each game,** on the same street. At the end, "Same people again" brings back the ones you had.
+  Since 2026-12-31 the street is new each game too, and one seed decides both: see `first-playable-version.md`, section 6.
 - **Balanced start,** a box on the opening screen, ticked at first. The first three applicants get 3.2 points each: 3 for reliability, 1 for not minding
   rain, 1 for noticing things about cats, each times how good they are, from 0 to 1. How much food they put out and what they like doing stay random.
 - **Without the box,** the first three are drawn at random. Later applicants are always random.
