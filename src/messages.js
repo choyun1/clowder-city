@@ -893,6 +893,7 @@ export const PROGRAM = {
 // The panels where the player decides what to do.
 export const PANEL = {
   idle: 'You are free',
+  stripes: 'The truth is somewhere in the stripes.', // under what an interview showed
   /** @type {Record<TaskKind, (name: string) => string>} */
   doing: {
     interview: name => `Interviewing ${name}`,
@@ -1275,7 +1276,8 @@ export const guide = (rules, lenders) => ({
     'Hiring',
     [
       'The office is where people ask for a job. What they say about themselves may not be true.',
-      'An interview takes a day. It marks a part of each line, and the truth is somewhere in it. Another interview makes that part smaller.',
+      'An interview takes a day. It puts stripes on a part of each line. The truth is somewhere in the stripes, and nobody knows where, so a ? wanders through them. Another interview makes them half as long, and a plain dot means that you can be nearly sure.',
+      'The mark in the middle of the line for food is the amount you ask for.',
       'Hiring is paid once. After that, staff are paid by the hour.',
     ],
   ],

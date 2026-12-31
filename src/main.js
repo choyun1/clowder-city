@@ -873,23 +873,37 @@ const head = (title, subject, tag = 'h2') =>
 const pounds = ounces => `${(ounces / 16).toFixed(1)} lb`;
 
 // ---------- the office: staff and applicants ----------
-// What the interviews showed, as the part of each line that the truth is in. The sentence
-// for it is under the mouse.
+// What the interviews showed, as the striped part of each line that the truth is in. A ? wanders
+// through it, because nobody knows where in it the truth is. The line below says what the stripes
+// mean, and what is known about a trait while the mouse is on it.
+// When the part is too short to wander in, a plain dot takes its place.
+const SURE = 14; // percent of the line, about as wide as the dot
+const WANDER = 0.06; // seconds for each percent of the line, so that every ? is equally fast; a guess
 function knownHtml({ known, claim }) {
   const rows = say.TRAITS.map(trait => {
-    const [left, right] = say.TRAIT_ENDS[trait];
-    if (!known) return `<span>${left}</span><i class="range unknown">?</i><span>${right}</span>`;
+    const [left, right] = say.TRAIT_ENDS[trait],
+      middle = trait === 'food' ? ' middle' : ''; // the amount you ask for
+    if (!known)
+      return `<div class="trait"><span>${left}</span><i class="range${middle} unknown"><b>?</b></i><span>${right}</span></div>`;
     const [low, high] = SCALES[trait],
       better = trait === 'missed' || trait === 'rain', // the low end is on the right
       [from, to] = known[trait]
         .map(value => (100 * (value - low)) / (high - low))
         .map(share => Math.min(100, Math.max(0, better ? 100 - share : share)))
         .sort((a, b) => a - b),
-      sentence = escapeHtml(say.describeTrait(trait, known[trait]));
-    return `<span>${left}</span><i class="range" role="img" aria-label="${sentence}" title="${sentence}"><u style="left:${from.toFixed(0)}%;right:${(100 - to).toFixed(0)}%"></u></i><span>${right}</span>`;
+      sentence = escapeHtml(say.describeTrait(trait, known[trait])),
+      place = `left:${from.toFixed(0)}%;right:${(100 - to).toFixed(0)}%`,
+      wander = `animation-duration:${((to - from) * WANDER).toFixed(2)}s`;
+    return `<div class="trait" data-means="${sentence}"><span>${left}</span><i class="range${middle}" role="img" aria-label="${sentence}"><u style="${place}"${to - from < SURE ? ' class="sure"></u>' : `><b style="${wander}">?</b></u>`}</i><span>${right}</span></div>`;
   });
-  return `<p class="claim">${say.CLAIMS[claim]}</p><div class="ranges">${rows.join('')}</div>`;
+  return `<p class="claim">${say.CLAIMS[claim]}</p><div class="ranges">${rows.join('')}</div>${
+    known ? `<p class="means" data-key="${say.PANEL.stripes}">${say.PANEL.stripes}</p>` : ''
+  }`;
 }
+$('content').addEventListener('mouseover', ({ target }) => {
+  const line = $('content').querySelector('.means');
+  if (line) line.textContent = target.closest('.trait')?.dataset.means ?? line.dataset.key;
+});
 
 function applicantHtml(applicant, i) {
   const who = `data-applicant="${i}"`,

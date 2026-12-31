@@ -166,6 +166,10 @@ try {
   );
   await page.locator('#you.free').waitFor({ timeout: 5000 }); // a sign says that you are free
   assert.equal(await page.locator('#content .range:not(.unknown)').count(), 5);
+  const means = () => page.locator('#content .means').textContent();
+  assert.match(await means(), /stripes/, 'the stripes are explained');
+  await page.locator('#content .trait').first().hover();
+  assert.match(await means(), /miss/i, 'a trait under the mouse is told in a sentence');
   await shoot('3-interviewed');
   await page.locator('#pause').click(); // no days pass while the buttons are tried
   await page.locator('[data-do=hire]').first().click();
