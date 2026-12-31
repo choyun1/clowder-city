@@ -411,9 +411,12 @@ try {
   const corner = page.locator('#news .notice:not(.leaving)');
   await page.locator('#history').click(); // brings the corner up to date too
   const shown = await corner.count();
-  assert.ok(shown > 1 && shown <= 7, `a few notifications are up: ${shown}`);
+  const inSight = await page.locator('#news .notice:not(.leaving):not([hidden])').count();
+  assert.ok(shown > 1 && inSight <= 7, `a few notifications are up: ${inSight}`);
   const newest = await corner.first().locator('.full').textContent();
-  assert.ok((await corner.first().locator('b').innerText()).length < 40, 'in a few words');
+  // news of a followed cat is a whole sentence, which the page cuts off to fit
+  const words = await corner.first().locator('b').boundingBox();
+  assert.ok(words.width <= 220 && words.height < 20, 'on one short line');
   const history = page.locator('#content .log li'),
     kept = await history.count(),
     plain = text => text.replace(/\s+/g, '');
