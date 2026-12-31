@@ -806,6 +806,10 @@ canvas {
   paint-order: stroke;
 }
 /* the words by a trap, which should not stand out more than the trap itself */
+/* the sign of an empty bowl, around the tip that points at the bowl (bowl-sign.js) */
+#marks .bowlSign[data-food='0'] .swell {
+  scale: var(--swell, 1);
+}
 #marks .hint {
   font-weight: 600;
   stroke-width: 0.14em;
@@ -17313,17 +17317,17 @@ dialog .log {
   var icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${SHAPES[name]}</svg>`;
 
   // src/bowl-sign.js
-  var DRAWN_TALL = 42;
-  var HALF_WIDTH = 19;
-  var SHOWN_TALL = 35;
-  var SHRINK = SHOWN_TALL / DRAWN_TALL;
-  var RIM = 5;
+  var WIDE = 14;
+  var DRAWN_WIDE = 32;
+  var RIM = 6;
+  var SWELL = 0.1;
+  var SWELL_SECONDS = 1.6;
   var FOOD_STEPS = 4;
-  function bowlSign({ x, y }, food, size) {
+  function bowlSign({ x, y }, food) {
     const step2 = Math.ceil(food * FOOD_STEPS), heap = step2 && 2 + step2 * 2;
-    return `<g class="bowlSign" data-food="${step2}" transform="translate(${x} ${y - RIM}) scale(${(size * SHRINK).toFixed(3)})"><path d="M0 0l-6-8h-7a6 6 0 0 1-6-6v-22a6 6 0 0 1 6-6h26a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6h-7z" fill="#fff" stroke="var(--plum)" stroke-width="2"/><ellipse cx="0" cy="-24" rx="12" ry="3.5" fill="#204a7c"/>${heap ? `<path d="M-10-23.5C-7 ${-24 - heap * 1.3} 7 ${-24 - heap * 1.3} 10-23.5C6-21 -6-21 -10-23.5z" fill="#b9824a" stroke="#6b431c" stroke-width="1"/>` : ""}<path d="M-12-24c3 4.5 21 4.5 24 0l3 11h-30z" fill="#3d7cc9"/></g>`;
+    return `<g class="bowlSign" data-food="${step2}" transform="translate(${x} ${y - RIM}) scale(${WIDE / DRAWN_WIDE})"><g class="swell"><path d="M0 0l-4-5h-6a5 5 0 0 1-5-5v-13a5 5 0 0 1 5-5h20a5 5 0 0 1 5 5v13a5 5 0 0 1-5 5h-6z" fill="#fff" stroke="var(--plum)" stroke-width="2"/><g transform="translate(0 3.5) scale(0.85)"><ellipse cx="0" cy="-24" rx="12" ry="3.5" fill="#204a7c"/>${heap ? `<path d="M-10-23.5C-7 ${-24 - heap * 0.8} 7 ${-24 - heap * 0.8} 10-23.5C6-21 -6-21 -10-23.5z" fill="#b9824a" stroke="#6b431c" stroke-width="1"/>` : ""}<path d="M-12-24c3 4.5 21 4.5 24 0l3 11h-30z" fill="#3d7cc9"/></g></g></g>`;
   }
-  var isOnSign = (bowl, x, y, size) => Math.abs(x - bowl.x) < HALF_WIDTH * SHRINK * size && y < bowl.y && y > bowl.y - RIM - SHOWN_TALL * size;
+  var swellAt = (seconds) => 1 + SWELL * Math.sin(2 * Math.PI * seconds / SWELL_SECONDS);
 
   // src/map-view.js
   var CLOSEST = 3;
@@ -21038,6 +21042,10 @@ dialog .log {
         showPointed();
         placeTags();
         showMarks();
+        $2("marks").style.setProperty(
+          "--swell",
+          lessMotion.matches ? 1 : swellAt(now / 1e3).toFixed(3)
+        );
       },
       (trap) => {
         const place2 = program.traps.places.find(({ open: open2 }) => open2 === trap);
@@ -21171,7 +21179,7 @@ dialog .log {
   function showMarks() {
     const width = mapWidth(), size = 15 * mapPxPerPx(), label = (x, y, text) => `<text x="${x}" y="${y}" font-size="${size.toFixed(1)}">${escapeHtml(text)}</text>`, circle = (x, y, r, look2) => `<circle cx="${x}" cy="${y}" r="${r}" ${look2}/>`, line = 'stroke="#fff" stroke-width="3" stroke-dasharray="9 7"', { residents, isAnnoyed } = program.neighbors, { bowlMove } = program;
     let html = "";
-    for (const bowl of bowlsOut()) html += bowlSign(bowl, howFull(bowl), mapPxPerPx());
+    for (const bowl of bowlsOut()) html += bowlSign(bowl, howFull(bowl));
     if (placing?.bowl) {
       for (const { neighbor } of residents)
         html += circle(neighbor.x, neighbor.y, NEIGHBORS.hears, 'fill="#b3202c" fill-opacity="0.22"');
@@ -21224,7 +21232,7 @@ dialog .log {
       $2("placing").textContent = `${note || (what.trap ? STREET.placeTrap : what.bowl ? STREET.placeBowl : STREET.pickBowl)} ${STREET.stop}.`;
     showMarks();
   }
-  var bowlAt = (x, y, range) => bowlsOut().find((bowl) => Math.hypot(bowl.x - x, bowl.y - y) < range || isOnSign(bowl, x, y, mapPxPerPx()));
+  var bowlAt = (x, y, range) => bowlsOut().find((bowl) => Math.hypot(bowl.x - x, bowl.y - y) < range);
   function putDown(x, y) {
     if (placing.trap) {
       if (!canStandAt([x, y])) return place(placing, STREET.ground);

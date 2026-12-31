@@ -75,8 +75,20 @@ try {
   const signs = page.locator('#marks .bowlSign');
   assert.equal(await signs.count(), 2);
   assert.equal(await signs.first().getAttribute('data-food'), '0');
+  // it swells and shrinks, and is always less wide than its bowl, about 17 of the map's 1000 px
+  const widths = await page.evaluate(async () => {
+    const seen = [];
+    for (let i = 0; i < 20; i++) {
+      const sign = document.querySelector('#marks .bowlSign').getBoundingClientRect();
+      seen.push((1000 * sign.width) / document.getElementById('map').getBoundingClientRect().width);
+      await new Promise(done => setTimeout(done, 90));
+    }
+    return seen;
+  });
+  assert.ok(Math.max(...widths) < 16.8, `the sign is ${Math.max(...widths)} px wide`);
+  assert.ok(Math.max(...widths) - Math.min(...widths) > 1, 'the sign swells and shrinks');
   const sign = await signs.first().boundingBox();
-  await page.mouse.click(sign.x + sign.width / 2, sign.y + 8);
+  await page.mouse.click(sign.x + sign.width / 2, sign.y + 5);
   assert.equal(await page.locator('[data-do=bowl]').count(), 1);
 
   // an interview takes a day, and the game goes on when it is over
@@ -213,9 +225,18 @@ try {
     if (await page.locator('#window').isVisible()) await page.keyboard.press('Escape');
     await page.mouse.click(...spot);
   };
-  for (const spot of spots) {
-    await clickMap(spot);
-    if (await page.locator('[data-person]').count()) break;
+  // they may be going home as the game pauses, or be under the faces, so it plays on and tries again
+  for (let tries = 0; tries < 4 && !(await page.locator('[data-person]').count()); tries++) {
+    if (tries) {
+      await page.locator('#fastest').click();
+      await page.waitForTimeout(500);
+      await page.locator('#staff .chip:not(.off)').waitFor();
+      await page.locator('#pause').click();
+    }
+    for (const spot of spots) {
+      await clickMap(spot);
+      if (await page.locator('[data-person]').count()) break;
+    }
   }
   assert.ok(await page.locator('[data-person]').isVisible(), 'a click on someone opens their card');
   await page.locator('[data-tab=Work]').click();

@@ -16,7 +16,7 @@ import { wearOf } from './scars.js';
 import { faceOf, drawFromAbove, throughLayers, PLAYER_LOOK } from './people-looks.js';
 import { walkOf } from './people-walk.js';
 import { icon } from './icons.js';
-import { bowlSign, isOnSign } from './bowl-sign.js';
+import { bowlSign, swellAt } from './bowl-sign.js';
 import { createMapView } from './map-view.js';
 import { roofLift } from '../vendor/cat-colony-sim/src/ui/buildings.js';
 import { draw } from '../vendor/cat-colony-sim/src/ui/draw.js';
@@ -297,6 +297,11 @@ function frame(now) {
       showPointed();
       placeTags(); // the name moves with its cat
       showMarks(); // and the ring with its animal
+      // a style, so that the signs need not be made again for every frame; it goes on while paused
+      $('marks').style.setProperty(
+        '--swell',
+        lessMotion.matches ? 1 : swellAt(now / 1000).toFixed(3),
+      );
     },
     trap => {
       const place = program.traps.places.find(({ open }) => open === trap);
@@ -468,7 +473,7 @@ function showMarks() {
     { residents, isAnnoyed } = program.neighbors,
     { bowlMove } = program;
   let html = '';
-  for (const bowl of colony.bowlsOut()) html += bowlSign(bowl, colony.howFull(bowl), mapPxPerPx());
+  for (const bowl of colony.bowlsOut()) html += bowlSign(bowl, colony.howFull(bowl));
   if (placing?.bowl) {
     for (const { neighbor } of residents)
       html += circle(neighbor.x, neighbor.y, NEIGHBORS.hears, 'fill="#b3202c" fill-opacity="0.22"');
@@ -526,11 +531,9 @@ function place(what, note = '') {
       `${note || (what.trap ? say.STREET.placeTrap : what.bowl ? say.STREET.placeBowl : say.STREET.pickBowl)} ${say.STREET.stop}.`;
   showMarks();
 }
-// the bowl here, if any: on it, within this many map px, or on its sign
+// the bowl here, if any: within this many map px, which takes in its sign
 const bowlAt = (x, y, range) =>
-  colony
-    .bowlsOut()
-    .find(bowl => Math.hypot(bowl.x - x, bowl.y - y) < range || isOnSign(bowl, x, y, mapPxPerPx()));
+  colony.bowlsOut().find(bowl => Math.hypot(bowl.x - x, bowl.y - y) < range);
 function putDown(x, y) {
   if (placing.trap) {
     if (!colony.canStandAt([x, y])) return place(placing, say.STREET.ground);
