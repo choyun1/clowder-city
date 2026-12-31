@@ -833,6 +833,21 @@ dialog .log {
 .rule b {
   display: block;
 }
+.seed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  margin: 14px 0 0;
+}
+.seed input {
+  font: inherit;
+  width: 7em;
+  padding: 4px 8px;
+}
+.seed span {
+  flex-basis: 100%;
+}
 .main {
   background: var(--marmalade);
 }

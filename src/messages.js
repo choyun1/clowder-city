@@ -19,6 +19,9 @@ export const OPENING = {
     'You are the director of a small nonprofit that looks after them, under an agreement with the city. It runs on donations and a city grant each season. Three people would like to work for you. You can talk to them at the office, or fill the bowls yourself, but you can only do one thing at a time.',
   ],
   begin: 'Look around',
+  seed: 'Seed',
+  seedMeans:
+    'It decides the street, its cats, and who applies. Type another number, from 1 to 99999, to play that street.',
   balanced: 'Balanced start',
   balancedMeans:
     'The first three applicants are equally good on the whole, in different ways. Without this, it is the luck of the draw.',
@@ -624,6 +627,8 @@ export const PANEL = {
 };
 // What the player reads about the street: traps, bowls, and neighbors.
 export const STREET = {
+  /** @param {number} seed */
+  seed: seed => `Seed ${seed}.`,
   traps:
     'Hungry cats walk into traps, so trap before the bowls are filled. A cat that was caught stays away from traps for a while, and some never go in again. When a neutered cat walks in, it is let go for free, but nothing else goes into that trap for the day. Someone at the office needs trapping on their list, or do it yourself.',
   /**
@@ -766,7 +771,12 @@ export const REASONS = {
   inspectorDispleased: 'a poor inspection',
 };
 
-export const AGAIN = { newPeople: 'Start again', samePeople: 'Same people again' };
+export const AGAIN = {
+  newStreet: 'New street',
+  sameStreet: 'Same street again',
+  /** @param {number} seed */
+  seed: seed => `This was seed ${seed}. The same street has the same cats and the same applicants.`,
+};
 export const CLOSING = {
   dismissed: {
     title: 'You have been dismissed',

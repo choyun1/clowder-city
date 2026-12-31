@@ -16,10 +16,16 @@ import { createMapView } from './map-view.js';
 import { draw } from '../vendor/cat-colony-sim/src/ui/draw.js';
 import { resize, seasonRepaint } from '../vendor/cat-colony-sim/src/ui/paint.js';
 
-const SEED = 1002; // the hand-picked street; the same seed always plays out the same way
-// Which people apply: a new number each game, unless the player asks for the same
-// again. It only picks the game; everything inside the game follows from it.
-const newPeople = () => crypto.getRandomValues(new Uint16Array(1))[0];
+// The seed decides the street, its cats, and who applies: the same seed and the
+// same choices always give the same game. Each new game gets one by chance, and
+// the player can type another.
+const MOST_SEEDS = 99999, // five digits are easy to read out and type
+  newSeed = () => 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % MOST_SEEDS);
+/** @returns the seed in this text, or null if there is none in it */
+const seedIn = text => {
+  const number = /^\s*\d+\s*$/.test(text ?? '') ? Number(text) : 0;
+  return number >= 1 && number <= MOST_SEEDS ? number : null;
+};
 const FRAME_MS = 1000 / 60, // the most pictures a second; a car at 1x still moves 7 px in each
   STEP_BUDGET_MS = 26, // time a frame may spend running the colony before it draws
   CLICK_RANGE = 26, // px on the map
@@ -40,7 +46,7 @@ let stories,
   viewed, // the life (stories.js) shown in the Cats window, or null for the list of cats
   chosen = null, // the staff member whose card was opened from the map; ringed there
   placing = null, // { trap }, { bowl: null } or { bowl }: what a click on the map puts down
-  people = 0,
+  seed = seedIn(new URLSearchParams(location.search).get('seed')) ?? newSeed(),
   balanced = true, // the first applicants are equally good; the player's choice
   running = false,
   speed = 0.66,
@@ -413,7 +419,8 @@ const windows = {
   cats: () =>
     viewed ? catHtml(viewed) : tabbed('cats', { Cats: listHtml, 'Other animals': animalsHtml }),
   animal: () => animalHtml(),
-  news: () => `<h2>On the street</h2>${logHtml(stories.news)}`,
+  news: () =>
+    `<h2>On the street</h2><p class="known">${say.STREET.seed(seed)}</p>${logHtml(stories.news)}`,
 };
 function viewCat(life) {
   viewed = life;
@@ -1041,45 +1048,59 @@ function finish({ title, text }) {
   setRunning(false);
   showPanels();
   openCard(
-    `<h2>${escapeHtml(title)}</h2><p>${escapeHtml(text)}</p><button class="main" type="button" autofocus>${say.AGAIN.newPeople}</button> <button type="button" data-same>${say.AGAIN.samePeople}</button>`,
-    button => start('same' in button.dataset),
+    `<h2>${escapeHtml(title)}</h2><p>${escapeHtml(text)}</p><p class="known">${say.AGAIN.seed(seed)}</p><button class="main" type="button" autofocus>${say.AGAIN.newStreet}</button> <button type="button" data-same>${say.AGAIN.sameStreet}</button>`,
+    button => {
+      if (!('same' in button.dataset)) seed = newSeed();
+      start();
+    },
   );
 }
 
-function start(samePeople) {
-  if (!samePeople) people = newPeople();
-  over = false;
-  viewed = null;
-  colony.startColony(SEED);
-  stories = createStories(SEED);
-  program = createProgram(SEED, { people, balanced });
+// Everything that follows from the seed, on day 1 with nothing done yet.
+function setUp() {
+  colony.startColony(seed);
+  stories = createStories(seed);
+  program = createProgram(seed, { balanced });
   animals = createAnimals(
-    SEED,
+    seed,
     program.neighbors.residents.map(({ name }) => name),
   );
+  resize();
+  view.center(colony.officeAt().y / colony.mapHeight());
+  showPanels();
+}
+
+function start() {
+  over = false;
+  viewed = null;
   inspected = null;
   open.name = null;
   $('notes').replaceChildren();
   opened.clear();
   chosen = visited = null;
   asked = 0;
-  place(null);
   open.tabs = {};
+  setUp();
+  place(null);
   openWindow(null);
-  resize();
-  view.center();
   setSpeed(0.66);
-  showPanels();
   openCard(
-    `<h2>${say.OPENING.title}</h2>${say.OPENING.paragraphs.map(text => `<p>${text}</p>`).join('')}${samePeople ? '' : `<label class="rule"><input type="checkbox" id="balanced" ${balanced ? 'checked' : ''}><span><b>${say.OPENING.balanced}</b>${say.OPENING.balancedMeans}</span></label>`}<button class="main" type="button" autofocus>${say.OPENING.begin}</button>`,
-    // still paused: the player presses Play
-    () => {
-      if (samePeople || $('balanced').checked === balanced) return;
-      balanced = !balanced;
-      program = createProgram(SEED, { people, balanced }); // nothing has happened yet
-      showPanels();
-    },
+    `<h2>${say.OPENING.title}</h2>${say.OPENING.paragraphs.map(text => `<p>${text}</p>`).join('')}<label class="seed"><b>${say.OPENING.seed}</b><input id="seed" inputmode="numeric" autocomplete="off" maxlength="5" value="${seed}"><span>${say.OPENING.seedMeans}</span></label><label class="rule"><input type="checkbox" id="balanced" ${balanced ? 'checked' : ''}><span><b>${say.OPENING.balanced}</b>${say.OPENING.balancedMeans}</span></label><button class="main" type="button" autofocus>${say.OPENING.begin}</button>`,
+    () => {}, // still paused: the player presses Play
   );
+  // the street behind the card changes as soon as another seed is typed
+  $('seed').onchange = () => {
+    const typed = seedIn($('seed').value);
+    if (typed && typed !== seed) {
+      seed = typed;
+      setUp();
+    }
+    $('seed').value = seed;
+  };
+  $('balanced').onchange = () => {
+    balanced = $('balanced').checked;
+    setUp();
+  };
 }
 
 $('pause').onclick = () => setRunning(false);
@@ -1115,5 +1136,5 @@ addEventListener('keyup', event => {
 });
 const view = createMapView($('street'), $('sheet'), () => stories && resize());
 
-start(false);
+start();
 requestAnimationFrame(frame);

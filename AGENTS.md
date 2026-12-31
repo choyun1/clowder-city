@@ -39,8 +39,8 @@ publishing are about the simulator and do not apply here.
   The planning scripts in `tools/` may.
 - **Every sentence about the colony is in `src/messages.js`.** The tone is
   neutral and gentle, as in "Biscuit has passed away."
-- **The same street, the same people, and the same choices give the same game.** `src/main.js` picks new people
-  for each game; nothing after that is left to chance. The game's random
+- **The same seed and the same choices give the same game.** The seed decides the street, its cats, and who
+  applies. `src/main.js` picks a new one for each game; nothing after that is left to chance. The game's random
   numbers are seeded and separate from the simulator's `SR()`. Never use
   `Math.random` in game code.
 - **Cats' traits stay hidden.** The player learns them by watching.

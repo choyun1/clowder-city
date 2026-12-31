@@ -272,3 +272,22 @@ test('fear of traps lasts longer the more careful a cat is, and the most careful
   assert.equal(colony.whatTrapDid(trap), 'before');
   assert.ok(bold.trapShy);
 });
+
+test('every seed has a street of its own, and gives the same game again later', () => {
+  const play = seed => {
+    colony.startColony(seed);
+    const program = createProgram(seed, { balanced: true }),
+      start = [
+        colony.bowlsOut().map(colony.positionOf),
+        colony.livingCats().map(colony.positionOf),
+        program.applicants.map(({ name, truth }) => [name, truth]),
+      ];
+    program.hire(program.applicants[0]);
+    for (let step = 0; step < 2 * colony.STEPS_PER_DAY; step++) program.step();
+    return JSON.stringify([start, colony.livingCats().map(colony.positionOf), program.money]);
+  };
+  const seeds = [1, 1002, 99999],
+    games = seeds.map(play);
+  assert.equal(new Set(games).size, seeds.length);
+  assert.deepEqual(seeds.map(play), games);
+});
