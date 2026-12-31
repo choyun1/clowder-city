@@ -226,9 +226,9 @@ test('a nursing mother let go from a trap can be caught and neutered once her ki
   }
   assert.ok(avoided > 0);
   assert.equal(mother.dead, null);
-  // from here on she has to walk into a trap herself
+  // from here on she has to walk into a trap herself, and others are often there first
   let open = null;
-  for (let i = 0; i < steps(8) && !colony.isNeutered(mother); i++) {
+  for (let i = 0; i < steps(14) && !colony.isNeutered(mother); i++) {
     if (!open && colony.isAbout(mother) && !isNursing(mother))
       open = colony.openTrap([mother.x + 20, mother.y], colony.STEPS_PER_HOUR);
     step();

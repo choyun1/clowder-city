@@ -115,6 +115,7 @@ function advance(elapsed) {
     animals.look(onlookers, stories.encounters, stories.nameOf);
     for (const { cat, eye } of program.collectChecked()) stories.checkedOn(cat, eye);
     for (const { cat, eye, name } of program.collectPlayed()) stories.playedWith(cat, eye, name);
+    for (const { id, name } of program.collectBuried()) stories.buriedBy(id, name);
     tellNews();
     stepsOwed--;
     if (program.dismissed) return finish(say.CLOSING.dismissed);
@@ -750,7 +751,7 @@ function neighborsHtml() {
   const { residents, isAnnoyed } = program.neighbors;
   if (visited) {
     const { name, look, reason, talkedDay } = visited;
-    return `<button type="button" data-home="all">All neighbors</button><div class="neighbor"><div class="name">${faceOf(look)}<h2>${escapeHtml(name)}</h2></div><p>${moodOf(visited)}. ${reason ? `${say.STREET.said(talkedDay)} ${say.THEY_SAY[reason]}` : isAnnoyed(visited) ? say.STREET.notAsked : ''}</p>${reason && say.HELPS[reason] ? `<p class="known">${say.HELPS[reason]}</p>` : ''}${choice('talk', `Talk with ${name}`, plural(TASK_DAYS.talk, 'day'), program.task, `data-resident="${residents.indexOf(visited)}"`)}</div>`;
+    return `<button type="button" data-home="all">All neighbors</button><div class="neighbor"><div class="name">${faceOf(look)}<h2>${escapeHtml(name)}</h2></div><p>${moodOf(visited)}. ${reason ? `${say.STREET.said(talkedDay)} ${say.THEY_SAY[reason]}` : isAnnoyed(visited) ? say.STREET.notAsked : ''}</p>${reason && say.HELPS[reason] ? `<p class="known">${say.HELPS[reason]}</p>` : ''}${visited.yardUntil >= colony.today() ? `<p class="known">${say.STREET.yard(visited.yardUntil)}</p>` : ''}${choice('talk', `Talk with ${name}`, plural(TASK_DAYS.talk, 'day'), program.task, `data-resident="${residents.indexOf(visited)}"`)}</div>`;
   }
   const rows = [...residents]
     .sort((a, b) => isAnnoyed(b) - isAnnoyed(a))
@@ -874,7 +875,12 @@ const actions = {
   from: ({ employee, by }) => program.setHours(employee, employee.from + by, employee.hours),
   hours: ({ employee, by }) => program.setHours(employee, employee.from, employee.hours + by),
   raise: ({ employee, job }) => program.raiseJob(employee, job),
-  addJob: ({ employee, job }) => program.setJobs(employee, [...employee.jobs, job]),
+  // Below checking on cats, which never ends, these two would not be reached.
+  addJob: ({ employee, job }) =>
+    program.setJobs(
+      employee,
+      job === 'trap' || job === 'clean' ? [job, ...employee.jobs] : [...employee.jobs, job],
+    ),
   dropJob: ({ employee, job }) =>
     program.setJobs(
       employee,

@@ -14,6 +14,8 @@ export const NEIGHBORS = {
   rest: 5, // days before the same neighbor complains again, as in the simulator
   together: 14, // two complaints within this many days bring animal control
   controlRest: 7, // days between visits of animal control, at least
+  yardDays: 14, // how long staff clean the yard of someone who told you about the mess
+  yardCleaned: 1 / 3, // share of the mess that one visit takes away
 };
 
 /** @param {number} seed the street; the same people always live there */
@@ -35,6 +37,8 @@ export function createNeighbors(seed) {
       look,
       reason: null,
       talkedDay: 0,
+      yardUntil: 0,
+      yardDay: 0,
       lastComplaint: -Infinity,
       warned: false,
     });
@@ -93,6 +97,25 @@ export function createNeighbors(seed) {
       resident.reason = colony.whatAnnoys(resident.neighbor);
       resident.talkedDay = day;
       colony.calm(resident.neighbor, NEIGHBORS.talkCalms);
+      if (resident.reason === 'mess') resident.yardUntil = day + NEIGHBORS.yardDays;
+    },
+    // Those whose yard is due for cleaning: they told the player about the mess,
+    // and it still bothers them. Once a day each.
+    /** @param {number} day */
+    yardsToClean: day =>
+      residents.filter(
+        resident =>
+          day <= resident.yardUntil &&
+          resident.yardDay !== day &&
+          mood(resident) > NEIGHBORS.annoyed,
+      ),
+    /**
+     * @param {Resident} resident
+     * @param {number} day
+     */
+    cleanYard(resident, day) {
+      resident.yardDay = day;
+      colony.cleanYard(resident.neighbor, NEIGHBORS.yardCleaned);
     },
   };
 }

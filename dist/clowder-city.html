@@ -11718,6 +11718,8 @@ dialog .log {
     caughtAt = /* @__PURE__ */ new Map();
     stolen = 0;
     scaredBy = /* @__PURE__ */ new WeakMap();
+    lying = /* @__PURE__ */ new Map();
+    collectRandom = mulberry(seed2 + 11);
     lureRandom = mulberry(seed2 + 9);
   }
   var randomFrom = mulberry;
@@ -11758,6 +11760,7 @@ dialog .log {
         }
       }
     }
+    tendBodies();
     letRaidersEat();
     scareRaiders();
     forgetTraps();
@@ -12138,6 +12141,44 @@ dialog .log {
   }
   var sendAnimalControl = ({ x, y }) => S.acDue.push({ ti: 0, x, y });
   var catsTaken = () => S.acRemoved;
+  var DEATH = {
+    grown: 30,
+    // what the simulator adds to the annoyance of each neighbor in reach (leaveBody)
+    kitten: 18,
+    reach: 110 * 1.3,
+    // px, for a suburb
+    hours: 6,
+    // of daylight until a body has annoyed them that much. A guess.
+    collected: { road: 0.7, yard: 0.4 }
+    // chance a day that the city takes it, as in the simulator
+  };
+  var lying = /* @__PURE__ */ new Map();
+  var collectRandom = mulberry(0);
+  function tendBodies() {
+    for (const body of S.bodies) {
+      if (body.gone || body.spot === "cover" || lying.has(body)) continue;
+      const annoys = S.nbrs.filter(({ x, y }) => Math.hypot(x - body.x, y - body.y) < DEATH.reach), each = body.kit ? DEATH.kitten : DEATH.grown;
+      for (const { c } of annoys) c.body = Math.max(0, c.body - each);
+      lying.set(body, { annoys, each: each / (DEATH.hours * STEPS_PER_HOUR), spot: body.spot });
+      body.spot = "cover";
+    }
+    for (const [body, { annoys, each, spot }] of lying) {
+      if (S.tick % (DAY / 4) === 0 && collectRandom() < 1 - (1 - DEATH.collected[spot]) ** 0.25)
+        body.gone = 1;
+      if (body.gone) lying.delete(body);
+      else if (!night()) for (const { c } of annoys) c.body += each;
+    }
+  }
+  var bodiesOut = () => [...lying.keys()].map((body) => ({ body, place: placeToStand({ x: body.x, y: body.y }) }));
+  var isLying = (body) => lying.has(body);
+  function bury(body) {
+    body.gone = 1;
+    lying.delete(body);
+    return body.id;
+  }
+  function cleanYard(neighbor, share2) {
+    neighbor.c.mess *= 1 - share2;
+  }
   function openTrap([x, y], steps) {
     const trap = { x, y, ti: 0, kind: "tnr", pol: "std", until: S.tick + steps, id: S.nid++ };
     S.traps.push(trap);
@@ -12358,6 +12399,7 @@ dialog .log {
     "Removed": (who) => `${who.name} was taken away by animal control.`
   };
   var ending = (cause, who) => (ENDINGS[cause] || (() => `${who.name} has passed away.`))(who);
+  var buried = (by, whom) => `${by} buried ${whom}.`;
   var leftHungry = (who) => `${who.name} left to look for food somewhere else.`;
   var leftChased = (who) => `${who.name} left after being chased off too often.`;
   var leftHome = (who) => `${who.name} left to find a place of ${who.hers} own.`;
@@ -12612,9 +12654,9 @@ dialog .log {
   };
   var HELPS = {
     noise: "Females in heat and fighting males make the noise. Neutering helps.",
-    mess: "Mostly males that are not neutered, and raccoons. Neutering helps, and so does guarding the bowls at night.",
+    mess: "Mostly males that are not neutered, and raccoons. Neutering helps, and so does guarding the bowls at night. Staff with “Clean up” on their list also clean the yard for two weeks after such a talk.",
     crowd: "Many cats live near this house. Moving a bowl can draw them elsewhere.",
-    body: "Fewer cats die where there is enough food.",
+    body: "A dead cat bothers people for as long as it lies there. Staff with “Clean up” on their list bury it. Fewer cats die where there is enough food.",
     nothing: ""
   };
   var PROGRAM = {
@@ -12717,7 +12759,8 @@ dialog .log {
       feed: "Fill the bowls",
       watch: "Check on cats",
       guard: "Guard the bowls at night",
-      trap: "Trap cats"
+      trap: "Trap cats",
+      clean: "Clean up"
     },
     jobsTitle: "Does these jobs",
     notJobs: "Does not do these",
@@ -12731,14 +12774,16 @@ dialog .log {
      * What someone did on a day, from the jobs they finished.
      * @param {WorkDay} workDay
      */
-    workDay({ came, wet, feed, watch, play: play2, guard, trap }) {
+    workDay({ came, wet, feed, watch, play: play2, guard, trap, bury: bury2, yards }) {
       if (!came) return wet ? "Did not come. It was wet out." : "Did not come.";
       const count = (number, word) => `${number} ${word}${number === 1 ? "" : "s"}`, done = [
         feed && `filled ${count(feed, "bowl")}`,
         watch && `checked on ${count(watch, "cat")}`,
         play2 && `played with cats ${play2 === 1 ? "once" : `${play2} times`}`,
         guard && `guarded bowls for ${count(guard, "hour")}`,
-        trap && `opened ${count(trap, "trap")}`
+        trap && `opened ${count(trap, "trap")}`,
+        bury2 && `buried ${count(bury2, "cat")}`,
+        yards && `cleaned ${count(yards, "yard")}`
       ].filter(Boolean), last = done.pop();
       if (!last) return "Came, but finished nothing.";
       return `${cap(done.length ? `${done.join(", ")}${done.length > 1 ? "," : ""} and ${last}` : String(last))}.`;
@@ -12804,6 +12849,8 @@ dialog .log {
     isCalm: "Calm",
     /** @param {number} day */
     said: (day) => `On day ${day} they said:`,
+    /** @param {number} day */
+    yard: (day) => `Staff with “Clean up” on their list clean this yard until day ${day}, while it still bothers them.`,
     notAsked: "You do not know why. Talk to them to find out."
   };
   var LOANS = {
@@ -12838,7 +12885,8 @@ dialog .log {
     feed: "Filling a bowl",
     watch: `${doing.play ? "Playing with" : "Checking on"} ${catName2}`,
     guard: "Guarding a bowl",
-    trap: doing.opens ? "Going to open a trap" : "Waiting near the traps"
+    trap: doing.opens ? "Going to open a trap" : "Waiting near the traps",
+    clean: doing.yard ? `Cleaning ${doing.yard.name}’s yard` : "Going to bury a cat"
   })[doing.job];
   function time(hour) {
     const minutes = Math.floor(hour * 6 + 1e-6) * 10, whole = Math.floor(minutes / 60) % 24;
@@ -14732,6 +14780,17 @@ dialog .log {
           tell(life, `${life.name} ${playsOften(name)}`);
         }
       },
+      // Someone has buried a cat, which ends its story.
+      /**
+       * @param {number} id
+       * @param {string} by
+       */
+      buriedBy(id, by) {
+        const life = lives.get(id);
+        if (!life) return;
+        remember(life, buried(by, life.her));
+        tell(life, buried(by, life.name));
+      },
       nameOf,
       lifeOf: (id) => lives.get(id),
       allLives: () => [...lives.values()],
@@ -15077,8 +15136,12 @@ dialog .log {
     // days before the same neighbor complains again, as in the simulator
     together: 14,
     // two complaints within this many days bring animal control
-    controlRest: 7
+    controlRest: 7,
     // days between visits of animal control, at least
+    yardDays: 14,
+    // how long staff clean the yard of someone who told you about the mess
+    yardCleaned: 1 / 3
+    // share of the mess that one visit takes away
   };
   function createNeighbors(seed2) {
     const residents = [];
@@ -15096,6 +15159,8 @@ dialog .log {
         look: look2,
         reason: null,
         talkedDay: 0,
+        yardUntil: 0,
+        yardDay: 0,
         lastComplaint: -Infinity,
         warned: false
       });
@@ -15143,6 +15208,21 @@ dialog .log {
         resident.reason = whatAnnoys(resident.neighbor);
         resident.talkedDay = day;
         calm(resident.neighbor, NEIGHBORS.talkCalms);
+        if (resident.reason === "mess") resident.yardUntil = day + NEIGHBORS.yardDays;
+      },
+      // Those whose yard is due for cleaning: they told the player about the mess,
+      // and it still bothers them. Once a day each.
+      /** @param {number} day */
+      yardsToClean: (day) => residents.filter(
+        (resident) => day <= resident.yardUntil && resident.yardDay !== day && mood(resident) > NEIGHBORS.annoyed
+      ),
+      /**
+       * @param {Resident} resident
+       * @param {number} day
+       */
+      cleanYard(resident, day) {
+        resident.yardDay = day;
+        cleanYard(resident.neighbor, NEIGHBORS.yardCleaned);
       }
     };
   }
@@ -15263,8 +15343,8 @@ dialog .log {
     // How someone picks their next job: points for its place on their list, up to
     // `liking` more or less for how they feel about it, up to `nearness` more for
     // being right beside it and none from `nearRange` px away.
-    jobPoints: [100, 60, 35, 20],
-    // first, second, third, and fourth
+    jobPoints: [100, 60, 35, 20, 10],
+    // for the first job on the list, the second, and so on
     liking: 15,
     nearness: 50,
     nearRange: 400,
@@ -15278,6 +15358,10 @@ dialog .log {
     // how long someone plays with a cat, by how much they like cats
     playRange: 300,
     // px, how far someone with nothing to do goes to play
+    buryHours: 0.25,
+    // time to bury a dead cat
+    yardHours: 0.5,
+    // time to clean a neighbor's yard
     guardHours: 0.5,
     // time beside a bowl to keep raccoons off, before looking for other work
     yourEye: 0.6,
@@ -15336,7 +15420,7 @@ dialog .log {
     trap: 1,
     talk: 1
   };
-  var JOBS = ["feed", "watch", "guard", "trap"];
+  var JOBS = ["feed", "watch", "guard", "trap", "clean"];
   var LOOK_AT = Math.round(STEPS_PER_DAY * 0.3) + 2;
   var EMPTY = 1.5;
   var SCALES = {
@@ -15371,6 +15455,7 @@ dialog .log {
     const news = [];
     const checked = [];
     const played = [];
+    const buried2 = [];
     const playRandom = randomFrom(seed2 * 31 + people);
     const lastChecked = /* @__PURE__ */ new Map();
     const loans = createLoans(), neighbors2 = createNeighbors(seed2), traps = createTraps();
@@ -15469,7 +15554,7 @@ dialog .log {
       worker.minding = false;
       const nearness = ([x, y]) => RULES.nearness * Math.max(0, 1 - Math.hypot(x - here.x, y - here.y) / RULES.nearRange), options = [];
       worker.jobs.forEach((job, rank) => {
-        const liking = RULES.liking * worker.likes * { feed: -1, watch: 1, guard: 0, trap: 0 }[job], add = (place2, bowl, cat, opens = null) => {
+        const liking = RULES.liking * worker.likes * { feed: -1, watch: 1, guard: 0, trap: 0, clean: 0 }[job], add = (place2, bowl, cat, { opens = null, buries = null, yard = null } = {}) => {
           const near2 = cat ? 0 : nearness(place2);
           options.push({
             job,
@@ -15477,17 +15562,29 @@ dialog .log {
             bowl,
             cat,
             opens,
+            buries,
+            yard,
             near: near2,
             liking,
             score: RULES.jobPoints[rank] + liking + near2
           });
         };
         if (job === "trap") {
-          if (trapping?.opens) add(trapping.place, null, null, trapping.opens);
+          if (trapping?.opens) add(trapping.place, null, null, { opens: trapping.opens });
         } else if (job === "feed") {
           if (stock < 1) return;
           for (const { bowl, place: place2 } of bowlsToFill())
             if (!isTaken(bowl) && !isTrappedAt(bowl)) add(place2, bowl, null);
+        } else if (job === "clean") {
+          const free = bodiesOut().filter(({ body }) => !others.some(({ doing }) => doing?.buries === body));
+          for (const { body, place: place2 } of free) add(place2, null, null, { buries: body });
+          if (!free.length) {
+            for (const yard of neighbors2.yardsToClean(today()))
+              if (!others.some(({ doing }) => doing?.yard === yard)) {
+                const { x, y } = yard.neighbor;
+                add(placeNear([x, y], 40), null, null, { yard });
+              }
+          }
         } else if (job === "guard") {
           for (const { bowl, place: place2 } of bowlsToGuard())
             if (!others.some((other) => other !== worker && other.doing?.guards === bowl))
@@ -15523,7 +15620,9 @@ dialog .log {
         place: next ? spot : placeNear(spot, TRAPS.stand),
         bowl: null,
         cat: null,
-        opens: next
+        opens: next,
+        buries: null,
+        yard: null
       };
     }
     const nameOf = (worker) => worker === you2 ? "you" : (
@@ -15559,7 +15658,12 @@ dialog .log {
       sendTo(person, Array.isArray(at) ? at : [at.x, at.y], hours * STEPS_PER_HOUR);
     }
     function work(worker) {
-      const { person, doing } = worker;
+      const { person } = worker;
+      if (worker.doing?.buries && !isLying(worker.doing.buries)) {
+        worker.doing = null;
+        standStill(person, 0);
+      }
+      const { doing } = worker;
       if (doing?.cat) {
         const { cat: cat2 } = doing;
         if (!isAbout(cat2) || steps > doing.until) {
@@ -15595,6 +15699,14 @@ dialog .log {
         if (worker.today) worker.today.trap++;
         worker.minding = true;
       }
+      if (doing?.buries) {
+        buried2.push({ id: bury(doing.buries), name: nameOf(worker) });
+        if (worker.today) worker.today.bury++;
+      }
+      if (doing?.yard) {
+        neighbors2.cleanYard(doing.yard, today());
+        if (worker.today) worker.today.yards++;
+      }
       noteBowl(worker);
       if (doing?.job === "guard" && worker.today) worker.today.guard += RULES.guardHours;
       worker.doing = null;
@@ -15605,13 +15717,15 @@ dialog .log {
         const here = placeToStand(positionOf(person));
         return sendTo(person, here, STEPS_PER_HOUR / 4);
       }
-      const { job, cat, bowl, opens, why } = next, fills = job === "feed", hours = fills ? RULES.fillHours : opens ? TRAPS.setHours : cat ? RULES.checkHours : RULES.guardHours;
+      const { job, cat, bowl, opens, buries, yard, why } = next, fills = job === "feed", hours = fills ? RULES.fillHours : opens ? TRAPS.setHours : cat ? RULES.checkHours : buries ? RULES.buryHours : yard ? RULES.yardHours : RULES.guardHours;
       worker.doing = {
         job,
         cat,
         near: false,
         why,
         opens,
+        buries,
+        yard,
         guards: fills ? null : bowl,
         fills: fills ? bowl : null,
         began: stepNow(),
@@ -15656,7 +15770,9 @@ dialog .log {
         watch: 0,
         play: 0,
         guard: 0,
-        trap: 0
+        trap: 0,
+        bury: 0,
+        yards: 0
       };
       employee.today = today2;
       employee.history.push(today2);
@@ -16013,6 +16129,8 @@ dialog .log {
       // cats someone has spent time with since the last call
       collectChecked: () => checked.splice(0),
       collectPlayed: () => played.splice(0),
+      // dead cats someone has buried since the last call
+      collectBuried: () => buried2.splice(0),
       // what the traps caught since the last call
       collectCaught: () => caught.splice(0),
       // everyone who is out on the street and could see something happen
@@ -16072,7 +16190,7 @@ dialog .log {
           eye: applicant.truth.eye,
           likes: applicant.truth.likes,
           jobs: ["feed", "watch", "guard"],
-          // trapping needs traps to be placed first
+          // trapping needs traps to be placed first, and cleaning up is for the player to think of
           portion: 1,
           doing: null,
           startsDay,
@@ -18777,6 +18895,7 @@ dialog .log {
       animals.look(onlookers, stories.encounters, stories.nameOf);
       for (const { cat, eye } of program.collectChecked()) stories.checkedOn(cat, eye);
       for (const { cat, eye, name } of program.collectPlayed()) stories.playedWith(cat, eye, name);
+      for (const { id, name } of program.collectBuried()) stories.buriedBy(id, name);
       tellNews();
       stepsOwed--;
       if (program.dismissed) return finish(CLOSING.dismissed);
@@ -19234,7 +19353,7 @@ dialog .log {
     const { residents, isAnnoyed } = program.neighbors;
     if (visited) {
       const { name, look: look2, reason, talkedDay } = visited;
-      return `<button type="button" data-home="all">All neighbors</button><div class="neighbor"><div class="name">${faceOf(look2)}<h2>${escapeHtml(name)}</h2></div><p>${moodOf(visited)}. ${reason ? `${STREET.said(talkedDay)} ${THEY_SAY[reason]}` : isAnnoyed(visited) ? STREET.notAsked : ""}</p>${reason && HELPS[reason] ? `<p class="known">${HELPS[reason]}</p>` : ""}${choice("talk", `Talk with ${name}`, plural(TASK_DAYS.talk, "day"), program.task, `data-resident="${residents.indexOf(visited)}"`)}</div>`;
+      return `<button type="button" data-home="all">All neighbors</button><div class="neighbor"><div class="name">${faceOf(look2)}<h2>${escapeHtml(name)}</h2></div><p>${moodOf(visited)}. ${reason ? `${STREET.said(talkedDay)} ${THEY_SAY[reason]}` : isAnnoyed(visited) ? STREET.notAsked : ""}</p>${reason && HELPS[reason] ? `<p class="known">${HELPS[reason]}</p>` : ""}${visited.yardUntil >= today() ? `<p class="known">${STREET.yard(visited.yardUntil)}</p>` : ""}${choice("talk", `Talk with ${name}`, plural(TASK_DAYS.talk, "day"), program.task, `data-resident="${residents.indexOf(visited)}"`)}</div>`;
     }
     const rows = [...residents].sort((a, b) => isAnnoyed(b) - isAnnoyed(a)).map(
       (resident) => `<li><button type="button" data-home="${residents.indexOf(resident)}">${faceOf(resident.look)}<b>${escapeHtml(resident.name)}</b><small>${moodOf(resident)}</small></button></li>`
@@ -19321,7 +19440,11 @@ dialog .log {
     from: ({ employee, by }) => program.setHours(employee, employee.from + by, employee.hours),
     hours: ({ employee, by }) => program.setHours(employee, employee.from, employee.hours + by),
     raise: ({ employee, job }) => program.raiseJob(employee, job),
-    addJob: ({ employee, job }) => program.setJobs(employee, [...employee.jobs, job]),
+    // Below checking on cats, which never ends, these two would not be reached.
+    addJob: ({ employee, job }) => program.setJobs(
+      employee,
+      job === "trap" || job === "clean" ? [job, ...employee.jobs] : [...employee.jobs, job]
+    ),
     dropJob: ({ employee, job }) => program.setJobs(
       employee,
       employee.jobs.filter((other) => other !== job)

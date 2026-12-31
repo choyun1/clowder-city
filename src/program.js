@@ -48,7 +48,7 @@ export const RULES = {
   // How someone picks their next job: points for its place on their list, up to
   // `liking` more or less for how they feel about it, up to `nearness` more for
   // being right beside it and none from `nearRange` px away.
-  jobPoints: [100, 60, 35, 20], // first, second, third, and fourth
+  jobPoints: [100, 60, 35, 20, 10], // for the first job on the list, the second, and so on
   liking: 15,
   nearness: 50,
   nearRange: 400,
@@ -57,6 +57,8 @@ export const RULES = {
   checkAgain: 16, // hours before anyone checks on the same cat again, so once a day
   playHours: [1 / 6, 1 / 2], // how long someone plays with a cat, by how much they like cats
   playRange: 300, // px, how far someone with nothing to do goes to play
+  buryHours: 0.25, // time to bury a dead cat
+  yardHours: 0.5, // time to clean a neighbor's yard
   guardHours: 0.5, // time beside a bowl to keep raccoons off, before looking for other work
   yourEye: 0.6, // how much you notice about cats, 0 to 1
 
@@ -99,9 +101,9 @@ export const TASK_DAYS = {
   trap: 1,
   talk: 1,
 };
-// every job there is; someone new does all but the trapping, until the player changes it
+// every job there is; someone new does the first three, until the player changes it
 /** @type {Job[]} */
-export const JOBS = ['feed', 'watch', 'guard', 'trap'];
+export const JOBS = ['feed', 'watch', 'guard', 'trap', 'clean'];
 const LOOK_AT = Math.round(colony.STEPS_PER_DAY * 0.3) + 2; // just after the simulator updates the neighbors, about 1 pm
 const EMPTY = 1.5; // ounces; less than this in all the bowls together is nothing to a cat
 
@@ -171,6 +173,8 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   const checked = []; // cats someone has just checked on, not collected yet
   /** @type {{ cat: Cat, eye: number, name: string }[]} */
   const played = []; // cats someone has just played with, not collected yet
+  /** @type {{ id: number, name: string }[]} */
+  const buried = []; // dead cats by number, and who buried them, not collected yet
   // apart from the other random numbers, so that playing changes nothing else
   const playRandom = colony.randomFrom(seed * 31 + people);
   /** @type {Map<number, number>} */
@@ -356,12 +360,13 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     const /** @type {(place: Point) => number} */
       nearness = ([x, y]) =>
         RULES.nearness * Math.max(0, 1 - Math.hypot(x - here.x, y - here.y) / RULES.nearRange),
-      /** @type {{ job: Job, place: Point, bowl: Bowl | null, cat: Cat | null, opens: TrapPlace | null, near: number, liking: number, score: number }[]} */
+      /** @type {{ job: Job, place: Point, bowl: Bowl | null, cat: Cat | null, opens: TrapPlace | null, buries: Remains | null, yard: Resident | null, near: number, liking: number, score: number }[]} */
       options = [];
     worker.jobs.forEach((job, rank) => {
-      const liking = RULES.liking * worker.likes * { feed: -1, watch: 1, guard: 0, trap: 0 }[job],
-        /** @type {(place: Point, bowl: Bowl | null, cat: Cat | null, opens?: TrapPlace | null) => void} */
-        add = (place, bowl, cat, opens = null) => {
+      const liking =
+          RULES.liking * worker.likes * { feed: -1, watch: 1, guard: 0, trap: 0, clean: 0 }[job],
+        /** @type {(place: Point, bowl: Bowl | null, cat: Cat | null, more?: { opens?: TrapPlace, buries?: Remains, yard?: Resident }) => void} */
+        add = (place, bowl, cat, { opens = null, buries = null, yard = null } = {}) => {
           // There is nearly always a cat close by, and that must not keep anyone
           // from the empty bowl they are standing next to.
           const near = cat ? 0 : nearness(place);
@@ -371,18 +376,32 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
             bowl,
             cat,
             opens,
+            buries,
+            yard,
             near,
             liking,
             score: RULES.jobPoints[rank] + liking + near,
           });
         };
       if (job === 'trap') {
-        if (trapping?.opens) add(trapping.place, null, null, trapping.opens);
+        if (trapping?.opens) add(trapping.place, null, null, { opens: trapping.opens });
       } else if (job === 'feed') {
         if (stock < 1) return;
         for (const { bowl, place } of colony.bowlsToFill())
           // a bowl waits while there is a trap open beside it: hungry cats are the ones that walk in
           if (!colony.isTaken(bowl) && !colony.isTrappedAt(bowl)) add(place, bowl, null);
+      } else if (job === 'clean') {
+        const free = colony
+          .bodiesOut()
+          .filter(({ body }) => !others.some(({ doing }) => doing?.buries === body));
+        for (const { body, place } of free) add(place, null, null, { buries: body });
+        // yards can wait until no dead cat is left to bury
+        if (!free.length)
+          for (const yard of neighbors.yardsToClean(colony.today()))
+            if (!others.some(({ doing }) => doing?.yard === yard)) {
+              const { x, y } = yard.neighbor;
+              add(colony.placeNear([x, y], 40), null, null, { yard });
+            }
       } else if (job === 'guard') {
         // stay with the bowl they are at while there is food in it
         for (const { bowl, place } of colony.bowlsToGuard())
@@ -452,6 +471,8 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       bowl: null,
       cat: null,
       opens: next,
+      buries: null,
+      yard: null,
     };
   }
 
@@ -519,7 +540,13 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   // Moves someone's work on by one step.
   /** @param {Helper} worker */
   function work(worker) {
-    const { person, doing } = worker;
+    const { person } = worker;
+    // an animal or the city was quicker
+    if (worker.doing?.buries && !colony.isLying(worker.doing.buries)) {
+      worker.doing = null;
+      colony.standStill(person, 0);
+    }
+    const { doing } = worker;
     if (doing?.cat) {
       const { cat } = doing;
       if (!colony.isAbout(cat) || steps > doing.until) {
@@ -558,6 +585,14 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       if (worker.today) worker.today.trap++;
       worker.minding = true;
     }
+    if (doing?.buries) {
+      buried.push({ id: colony.bury(doing.buries), name: nameOf(worker) });
+      if (worker.today) worker.today.bury++;
+    }
+    if (doing?.yard) {
+      neighbors.cleanYard(doing.yard, colony.today());
+      if (worker.today) worker.today.yards++;
+    }
     noteBowl(worker);
     if (doing?.job === 'guard' && worker.today) worker.today.guard += RULES.guardHours;
     worker.doing = null;
@@ -568,7 +603,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       const here = colony.placeToStand(colony.positionOf(person));
       return colony.sendTo(person, here, colony.STEPS_PER_HOUR / 4);
     }
-    const { job, cat, bowl, opens, why } = next,
+    const { job, cat, bowl, opens, buries, yard, why } = next,
       fills = job === 'feed',
       hours = fills
         ? RULES.fillHours
@@ -576,13 +611,19 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
           ? TRAPS.setHours
           : cat
             ? RULES.checkHours
-            : RULES.guardHours;
+            : buries
+              ? RULES.buryHours
+              : yard
+                ? RULES.yardHours
+                : RULES.guardHours;
     worker.doing = {
       job,
       cat,
       near: false,
       why,
       opens,
+      buries,
+      yard,
       guards: fills ? null : bowl,
       fills: fills ? bowl : null,
       began: colony.stepNow(),
@@ -638,6 +679,8 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       play: 0,
       guard: 0,
       trap: 0,
+      bury: 0,
+      yards: 0,
     };
     employee.today = today;
     employee.history.push(today);
@@ -1062,6 +1105,8 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     // cats someone has spent time with since the last call
     collectChecked: () => checked.splice(0),
     collectPlayed: () => played.splice(0),
+    // dead cats someone has buried since the last call
+    collectBuried: () => buried.splice(0),
     // what the traps caught since the last call
     collectCaught: () => caught.splice(0),
     // everyone who is out on the street and could see something happen
@@ -1122,7 +1167,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
         ...applicant,
         eye: applicant.truth.eye,
         likes: applicant.truth.likes,
-        jobs: ['feed', 'watch', 'guard'], // trapping needs traps to be placed first
+        jobs: ['feed', 'watch', 'guard'], // trapping needs traps to be placed first, and cleaning up is for the player to think of
         portion: 1,
         doing: null,
         startsDay,

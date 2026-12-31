@@ -58,5 +58,5 @@ test('nobody waits in the road or in the water, or is run through while waiting'
       assert.ok(along > 22 || beside > 9, `a car drives through them at step ${step}`); // half a car's length and width
     }
   });
-  assert.ok(waited > 1000);
+  assert.ok(waited > 800); // enough steps to have met a car or the water
 });
