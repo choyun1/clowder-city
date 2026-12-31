@@ -44,6 +44,8 @@ export const RULES = {
   unpaidDays: 3, // days without pay before someone quits
   applicants: 3, // people waiting at any time
   newApplicantDays: [2, 5], // how long until the next one, at random
+  adPrice: 50, // dollars; a guess
+  adBrings: 3, // people who apply the morning after a job ad
   // Staff have one day off a week, are rarely sick, and overlook a bowl now and then
   // (docs/design/days-off-and-careless-work.md).
   sickChance: 0.03, // on each day they should work
@@ -211,6 +213,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     nextApplicantDay = 0,
     stock = RULES.bag * RULES.bags, // ounces in the storeroom
     ordered = 0, // bags that come tomorrow morning
+    ads = 0, // job ads that bring people tomorrow morning
     portion = RULES.portion,
     outToday = 0, // ounces put in the bowls
     emptyDays = 0, // this season
@@ -1083,6 +1086,12 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
         applicants[applicants.length - 1],
       );
     }
+    if (ads) {
+      const answers = ads * RULES.adBrings;
+      ads = 0;
+      for (let i = 0; i < answers; i++) findApplicant();
+      tell(say.PROGRAM.adAnswered(answers), 'staff', applicants[applicants.length - answers]);
+    }
     if (controlAt) colony.sendAnimalControl(controlAt.neighbor);
     controlAt = null;
     if (confidence > 0 && confidence < RULES.askNeighborsBelow && !askedNeighbors) askNeighbors();
@@ -1309,6 +1318,18 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       money -= price;
       ledger.food += price;
       ordered += bags;
+    },
+    // Pays for a job ad. There is no limit to how many, so that only money limits how many
+    // people can be hired.
+    placeAd() {
+      if (loans.collectors || money < RULES.adPrice) return;
+      money -= RULES.adPrice;
+      ledger.other -= RULES.adPrice;
+      ads++;
+    },
+    // people who will apply tomorrow morning because of an ad
+    get answering() {
+      return ads * RULES.adBrings;
     },
     // Sets how much food a cat you ask for, in ounces a day.
     /** @param {number} ounces */

@@ -164,6 +164,36 @@ test('turning someone down makes room for a new applicant within days', () => {
   assert.ok(!program.applicants.includes(first));
 });
 
+test('only money limits how many people you hire: a job ad brings more the next morning', () => {
+  const program = newGame();
+  RULES.sickChance = 0;
+  while (program.applicants.length) program.hire(program.applicants[0]);
+  const { money } = program;
+  program.placeAd();
+  program.placeAd();
+  assert.equal(program.money, money - 2 * RULES.adPrice);
+  assert.equal(program.applicants.length, 0, 'not before tomorrow');
+  assert.equal(program.answering, 2 * RULES.adBrings);
+  runDays(program, 1);
+  assert.equal(program.answering, 0);
+  // one more may have come without the ad
+  assert.ok(program.applicants.length >= 2 * RULES.adBrings);
+  assert.ok(
+    program.collectNews().some(({ text }) => text === say.PROGRAM.adAnswered(6).text),
+    'the news says so',
+  );
+  while (program.applicants.length && program.money >= RULES.hireCost)
+    program.hire(program.applicants[0]);
+  assert.ok(program.staff.length >= 9);
+  const names = [...program.staff, ...program.applicants].map(({ name }) => name);
+  assert.equal(new Set(names).size, names.length);
+  program.orderFood(Math.floor(program.money / RULES.bagPrice)); // too little is left for an ad
+  while (program.money >= RULES.adPrice) program.placeAd();
+  const before = program.answering;
+  program.placeAd();
+  assert.equal(program.answering, before);
+});
+
 test('people who are not paid quit', () => {
   const program = newGame(),
     name = hireSteady(program).name;

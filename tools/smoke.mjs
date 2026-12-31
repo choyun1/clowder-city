@@ -184,9 +184,22 @@ try {
   assert.match(await means(), /overlook/i, 'a trait under the mouse is told in a sentence');
   await shoot('3-interviewed');
   await page.locator('#pause').click(); // no days pass while the buttons are tried
+  // a job ad brings more people tomorrow
+  await page.locator('[data-do=ad]').click();
+  await says(/3 people will come tomorrow/);
   await page.locator('[data-do=hire]').first().click();
   await page.locator('[data-do=dismiss]').first().click();
   assert.equal(await text('#waiting'), '1');
+  // however many people work here, their faces stay clear of the word in the middle and the news
+  const reach = await page.evaluate(() => {
+    const staff = document.getElementById('staff'),
+      extra = Array.from({ length: 24 }, () => staff.firstElementChild.cloneNode(true));
+    staff.append(...extra);
+    const right = Math.max(...extra.map(each => each.getBoundingClientRect().right));
+    for (const each of extra) each.remove();
+    return right - document.getElementById('paused').getBoundingClientRect().left;
+  });
+  assert.ok(reach < 0, `25 faces reach ${reach} px too far`);
   await page.locator('#staff button').click();
   await page.locator('[data-do=hours][data-by="1"]').click();
   await says(/9 hours/);
@@ -420,7 +433,7 @@ try {
   const newest = await corner.first().locator('.full').textContent();
   // news of a cat that is followed is a whole sentence, which is cut off on the map
   const words = corner.first().locator('b'),
-    wide = async () => (await words.boundingBox()).width;
+    wide = () => words.evaluate(each => each.offsetWidth); // however much it bounces
   assert.ok((await wide()) <= 221, 'in a few words');
   const few = await words.textContent();
   await words.evaluate(

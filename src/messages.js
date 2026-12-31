@@ -627,6 +627,9 @@ export const PROGRAM = {
   /** @param {string} name */
   newApplicant: name =>
     message(`${name} would like to work for you.`, 'info', 'staff', `${name} wants a job`),
+  /** @param {number} count */
+  adAnswered: count =>
+    message(`${count} people answered your job ad.`, 'info', 'staff', `${count} answered your ad`),
   /** @param {string} name */
   interviewed: name =>
     message(`You finished interviewing ${name}.`, 'good', 'staff', `Interviewed ${name}`),
@@ -900,6 +903,9 @@ export const PANEL = {
   noCats: 'None right now.',
   noWorkYet: 'They have not worked for you yet.',
   noApplicants: 'Nobody right now.',
+  ad: 'Place a job ad',
+  /** @param {number} count */
+  answering: count => `${count} people will come tomorrow`,
   /** @param {number} count */
   waiting: count => `${count === 1 ? 'person asks' : 'people ask'} for a job`,
   noMoneyYet: 'Nothing yet.',
@@ -1248,7 +1254,7 @@ export function list(names) {
 // ---------- the guide: everything that takes more than a few words ----------
 /**
  * Each subject has a title and its paragraphs.
- * @param {Record<'bag' | 'surgery' | 'visitors' | 'councilDays' | 'bowlRest' | 'inspectorBelow' | 'mostInARow', number>} rules
+ * @param {Record<'bag' | 'surgery' | 'visitors' | 'councilDays' | 'bowlRest' | 'inspectorBelow' | 'mostInARow' | 'adBrings', number>} rules
  * @param {Record<LenderId, Lender>} lenders
  * @returns {Record<string, [title: string, paragraphs: string[]]>}
  */
@@ -1277,6 +1283,7 @@ export const guide = (rules, lenders) => ({
       'The office is where people ask for a job. What they say about themselves may not be true.',
       'An interview takes a day. It puts stripes on a part of each line. The truth is somewhere in the stripes, and nobody knows where, so a ? wanders through them. Another interview makes them half as long, and a plain dot means that you can be nearly sure.',
       'The mark in the middle of the line for food is the amount you ask for.',
+      `New people ask by themselves every few days. A job ad brings ${rules.adBrings} more the next morning, and you can place as many as you can pay for.`,
       'Hiring is paid once. After that, staff are paid by the hour.',
       'Some people overlook a bowl now and then. The sign over a bowl has a check mark once somebody has filled it that day.',
     ],

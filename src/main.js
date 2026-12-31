@@ -1063,11 +1063,12 @@ function staffHtml() {
         ({ name, look }, i) =>
           `<button type="button" data-ask="${i}" aria-pressed="${i === shown}">${faceOf(look)}${escapeHtml(name)}</button>`,
       )
-      .join('');
+      .join(''),
+    ad = `${choice('ad', say.PANEL.ad, dollars(RULES.adPrice), program.loans.collectors || program.money < RULES.adPrice)}${program.answering ? `<p>${say.PANEL.answering(program.answering)}</p>` : ''}`;
   return `<section class="text">${head('Would like to work here', 'staff')}${program.needsApproval ? `<p>${say.PANEL.approval(program.approvalUntil)}</p>` : ''}${
     applicants.length
-      ? `<div class="faces">${faces}</div></section>${applicantHtml(applicants[shown], shown)}`
-      : `<p>${say.PANEL.noApplicants}</p></section>`
+      ? `${ad}<div class="faces${applicants.length > 3 ? ' many' : ''}">${faces}</div></section>${applicantHtml(applicants[shown], shown)}`
+      : `<p>${say.PANEL.noApplicants}</p>${ad}</section>`
   }`;
 }
 
@@ -1267,6 +1268,7 @@ function cityHtml() {
 // what the buttons in the windows do
 const actions = {
   interview: ({ applicant }) => program.begin('interview', applicant),
+  ad: () => program.placeAd(),
   hire: ({ applicant }) => program.hire(applicant),
   dismiss: ({ applicant }) => program.dismissApplicant(applicant),
   letGo: ({ employee }) => program.letGo(employee),
@@ -1506,6 +1508,7 @@ const GUIDE = say.guide(
       visitors: HOMES.visitors,
       councilDays: RULES.councilStrings,
       mostInARow: RULES.mostInARow,
+      adBrings: RULES.adBrings,
       bowlRest: RULES.bowlRest,
       inspectorBelow: RULES.inspectorBelow,
     },

@@ -29,6 +29,7 @@ test('news from the program', () => {
     loanCame: [1000],
     loanDue: [loan],
     askedNeighbors: [3, 7],
+    adAnswered: [3],
     talked: [{ name: 'Francisco', reason: 'mess' }],
     adoptionDay: [2],
     trapEmpty: [1, 3, true],

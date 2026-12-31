@@ -357,12 +357,14 @@ button:focus-visible {
   left: 12px;
   top: 12px;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  /* any number of people fits: they go on in a new row before the word "Paused" in the middle */
+  max-width: calc(50vw - 65px);
   pointer-events: none;
 }
 #staff {
-  display: flex;
-  gap: 8px;
+  display: contents;
 }
 .chip {
   position: relative;
@@ -942,6 +944,19 @@ canvas {
   gap: 2px;
   padding: 6px;
   background: none;
+}
+/* more people than fit side by side: smaller, in rows; the window scrolls */
+.faces.many {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.faces.many button {
+  padding: 4px 0;
+  font-size: 12px;
+}
+.faces.many .face {
+  width: 52px;
+  height: 52px;
 }
 .faces button:hover {
   background: var(--blush);
