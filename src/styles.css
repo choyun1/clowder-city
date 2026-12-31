@@ -1338,7 +1338,7 @@ dialog .log {
 }
 
 /* a small window: the pictures stand for the commands, and the numbers get less room */
-@media (max-width: 1430px) {
+@media (max-width: 1490px) {
   #bar {
     gap: 6px;
     padding: 0 6px;
@@ -1358,7 +1358,7 @@ dialog .log {
     width: 186px;
   }
 }
-@media (max-width: 1180px) {
+@media (max-width: 1270px) {
   #bar #dock button {
     width: 44px;
   }
@@ -1414,7 +1414,7 @@ dialog .log {
   white-space: normal;
   text-align: right;
 }
-@media (max-width: 1180px) {
+@media (max-width: 1270px) {
   #content .tile {
     width: 108px;
   }
