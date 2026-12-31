@@ -49,7 +49,7 @@ try {
   await page.waitForFunction(old => document.getElementById('map').toDataURL() !== old, first);
   await shoot('1-opening');
   assert.ok(await page.locator('#balanced').isChecked());
-  await page.locator('#card button').click();
+  await page.locator('#card .main').click();
   await shoot('2-first-choice');
   assert.equal(await text('#confidence'), '50');
   assert.ok(await page.locator('#window').isHidden(), 'nothing covers the map to begin with');
@@ -118,6 +118,26 @@ try {
   await page.locator('#showCity').click();
   await says(/What the city noticed/);
 
+  // a ? opens the guide at its subject, over the tray
+  await openWindow('money');
+  await page.locator('#content [data-guide=loans]').first().click();
+  const guide = page.locator('#guide');
+  assert.match(await guide.locator('article').innerText(), /with 3% on top/);
+  await shoot('2-guide');
+  const subjects = await guide.locator('nav button').count();
+  for (let i = 0; i < subjects; i++) {
+    await guide.locator('nav button').nth(i).click();
+    const text = await guide.locator('article').innerText();
+    assert.ok(text.length > 80 && !/undefined|NaN|\[object/.test(text), text);
+  }
+  await page.keyboard.press('Escape');
+  assert.ok(await guide.isHidden());
+  await page.keyboard.press('?');
+  assert.ok(await guide.isVisible());
+  await guide.locator('[data-shut]').click();
+  assert.ok(await page.locator('#paused').isVisible(), 'the guide does not start the clock');
+  await page.keyboard.press('Escape');
+
   // a sign shows where each bowl is and that it is empty, and a click on it opens the bowls
   const signs = page.locator('#marks .bowlSign');
   assert.equal(await signs.count(), 2);
@@ -157,7 +177,11 @@ try {
     'a click on the news opens the applicant',
   );
   await page.locator('#you.free').waitFor({ timeout: 5000 }); // a sign says that you are free
-  assert.equal(await page.locator('#content .person .known').count(), 5);
+  assert.equal(await page.locator('#content .range:not(.unknown)').count(), 5);
+  const means = () => page.locator('#content .means').textContent();
+  assert.match(await means(), /stripes/, 'the stripes are explained');
+  await page.locator('#content .trait').first().hover();
+  assert.match(await means(), /miss/i, 'a trait under the mouse is told in a sentence');
   await shoot('3-interviewed');
   await page.locator('#pause').click(); // no days pass while the buttons are tried
   await page.locator('[data-do=hire]').first().click();
@@ -228,7 +252,7 @@ try {
   await clickUntil(async () => /inside the circle/.test(await placing.innerText()));
   await shoot('4-moving-a-bowl');
   await clickUntil(() => placing.isHidden());
-  await says(/moved the next time someone fills it/);
+  await says(/Moves at the next filling/);
   await page.locator('[data-do=bowl]').click();
   await page.keyboard.press('Escape');
   assert.ok(await placing.isHidden(), 'Escape stops placing');
@@ -306,7 +330,7 @@ try {
   await page.locator('#pause').click();
   // every other animal has a card too, and those that come back are listed beside the cats
   const animal = page.locator('#content h2', {
-    hasText: /^(Rat|Rabbit|Bird|Hawk|Owl)$/,
+    hasText: /^(Rat|Rabbit|Bird|Hawk|Owl) ?\?$/,
   });
   const isAnimal = async () =>
     (await animal.count()) || (await page.locator('[data-animal=all]').count());
@@ -319,7 +343,7 @@ try {
   await shoot('5-animal');
   await page.locator('#count').click();
   await page.locator('[data-tab="Other animals"]').click();
-  await says(/dogs or night visitors|Other animals/);
+  await says(/None seen yet|Other animals/);
   await shoot('5-animals');
   await page.locator('[data-tab=All]').click();
   // the space bar pauses and plays, also right after a button was clicked
@@ -381,7 +405,7 @@ try {
   await page.locator('#fastest').click();
   await page.locator('#news button', { hasText: /adoption day/i }).waitFor({ timeout: 60000 });
   await page.locator('#pause').click();
-  await says(/next adoption day can start in/);
+  await says(/Next one in \d+ days/);
   await shoot('7-after-adoption-day');
   // the corner has the newest news on top; dismissing it leaves all of it one click away
   const corner = page.locator('#news .notice:not(.leaving)');
