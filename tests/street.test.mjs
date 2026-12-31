@@ -192,12 +192,8 @@ test('a trap says why it is shut or empty', () => {
   Object.assign(trapper, { stayedAway: false });
   place.last = null;
   assert.match(sign(), /starts at 9 am/);
-  program.orderFood(Math.floor(program.money / RULES.bagPrice));
-  // what is left is less than a bag costs, but it could still pay for a cat
-  const { surgery } = TRAPS;
-  TRAPS.surgery = program.money + 1;
+  program.orderFood(program.money / RULES.bagPrice); // a part of a bag too, so that nothing is left
   assert.equal(sign(), 'No money to neuter a cat');
-  TRAPS.surgery = surgery;
 });
 
 test('the news tells of a trap that stays shut or empty for 3 days, not of each day', () => {
