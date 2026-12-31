@@ -20,11 +20,12 @@
 // 2 to 20, with a trap beside each of the 2 bowls. "m" moves the bowl nearest to an annoyed
 // neighbor away from the houses, and "a" talks to whoever is close to complaining.
 // "c" has the last person hired clean up before anything else, and with "s" as well
-// they start at 6 in the morning. "h" puts up to 6 cats
-// up for adoption that are known to like people, or to put up with them, and holds an
-// adoption day when at least 3 are listed; "d" lists the tamest cats, known or not.
-// Adding "f" keeps the portion fixed; otherwise
-// it goes up while more than 12% of the cats are thin.
+// they start at 6 in the morning. "h" puts up to 6 cats up for adoption that are known
+// to like people, or to put up with them, and holds an adoption day when at least 3 are
+// listed; "u" is the same, but fills the list with cats nothing is known about; "d"
+// lists the tamest cats, known or not, which no player could do.
+// Adding "f" keeps the portion fixed; otherwise it goes up while more than 12% of the
+// cats are thin.
 // Prints one JSON line. Money is in dollars.
 import * as colony from '../src/colony.js';
 import { createProgram, RULES } from '../src/program.js';
@@ -122,7 +123,7 @@ function decide() {
   } else if (planName.includes('a') && isClose(angriest)) {
     talks++;
     program.begin('talk', undefined, angriest);
-  } else if (/[hd]/.test(planName) && colony.today() > 1 && readyForHomes()) {
+  } else if (/[hdu]/.test(planName) && colony.today() > 1 && readyForHomes()) {
     adoptionDays++;
     program.begin('adoption');
   } else if (people === 0 || colony.today() === 1) program.begin('feed');
@@ -138,10 +139,14 @@ function readyForHomes() {
   const { homes } = program,
     people = cat => colony.characterOf(cat).people,
     known = cat => stories.knownFacts(stories.lifeOf(cat.id)).includes('people'),
+    fits = cat =>
+      planName.includes('d') || (known(cat) ? people(cat) > 1 / 3 : planName.includes('u')),
+    // how early it is listed; for "u" those nothing is known about come last
+    rank = cat => (planName.includes('u') && !known(cat) ? 0 : people(cat)),
     fitting = colony
       .livingCats()
-      .filter(cat => planName.includes('d') || (known(cat) && people(cat) > 1 / 3))
-      .sort((a, b) => people(b) - people(a));
+      .filter(fits)
+      .sort((a, b) => rank(b) - rank(a));
   for (const cat of fitting) homes.list(cat);
   return homes.listed.length >= 3;
 }

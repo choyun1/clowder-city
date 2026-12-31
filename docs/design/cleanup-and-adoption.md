@@ -1,6 +1,6 @@
 # Step 4, first part: cleaning up and finding homes
 
-Status: written 2026-12-31 with AI help. Cho chose to build both parts the same day, which says yes to the four questions in section 7. Cleaning up is built; what came of it is at the end. Finding homes comes next.
+Status: written 2026-12-31 with AI help. Cho chose to build both parts the same day, which says yes to the four questions in section 7. Both are built; what came of them is at the end.
 It is part of [#5](https://github.com/choyun1/clowder-city/issues/5), and replaces the lines about cleaning up and adoption drives in `first-playable-version.md`, whose prices
 were set before staff had hourly pay.
 
@@ -212,6 +212,23 @@ Built as recommended: the second rule from section 2, the job from section 3, an
 - **It takes little time:** 2 to 4% of all shifts. Staff buried about 15 cats a year. In the main plan they cleaned 5 ± 3 yards.
 - **Adding a job:** "Clean up" and "Trap cats" now both go to the top of the list when you add them.
 - **Not tested:** how it feels to play, and whether a third person who mostly cleans up is worth the wages.
+
+## What came of it (2026-12-31): finding homes
+
+Built as recommended in sections 4 to 6, with the numbers given there. The script added adoption days to the main plan with cleaning up, on the same 8 streets (`results/homes-built-2026-12-31.jsonl`). It holds one whenever it can and at least 3 cats are listed.
+
+| Which cats the script lists                                          | Homes a year | Adoption days | Confidence at the end | Dismissed, of 8 |
+| -------------------------------------------------------------------- | ------------ | ------------- | --------------------- | --------------- |
+| No adoption days, and staff still give cats away                     | 4.5 ± 0.4    | 0             | 81 ± 7                | 0               |
+| Only cats known to like people, or to put up with them               | 2.2 ± 1.2    | 1.1 ± 0.4     | 82 ± 12               | 1               |
+| Those first, then cats nothing is known about                        | 6.6 ± 1.0    | 3.9 ± 0.1     | 84 ± 12               | 1               |
+| The tamest cats, known or not, which no player could do              | 12.2 ± 0.6   | 4.0 ± 0.0     | 100 ± 0               | 0               |
+
+- **Knowing your cats pays.** With perfect knowledge there are about twice as many homes as with little.
+- **The script learns too little.** At the end of the year it knows about 1.3 of the 6 things about each cat, so it often cannot find 3 cats to list. A player who watches and follows cats should do better than its second and third plans.
+- **Finding homes may make the game too easy ([#6](https://github.com/choyun1/clowder-city/issues/6)).** On average the third plan gained nothing (+2 ± 12), but that hides two things: 5 of 8 streets ended at 100, against 1 without adoption days, and street 1005 was lost, which it was not before. Why 1005 was lost was not looked into. I kept the +2 for each home until somebody has played it. +1 is the first thing to try.
+- **The clinic says when a kitten caught in a trap is friendly,** and you then know how it is with people.
+- **Not tested:** how it feels to play, and whether the letters are good to read.
 
 ## Review (2026-12-31)
 
