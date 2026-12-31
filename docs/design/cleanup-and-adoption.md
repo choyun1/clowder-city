@@ -1,7 +1,7 @@
 # Step 4, first part: cleaning up and finding homes
 
-Status: a proposal, written 2026-12-31 with AI help. Nothing here is built. It waits for Cho's answers to the four questions in section 7.
-It is part of [#5](https://github.com/choyun1/clowder-city/issues/5), and would replace the lines about cleaning up and adoption drives in `first-playable-version.md`, whose prices
+Status: written 2026-12-31 with AI help. Cho chose to build both parts the same day, which says yes to the four questions in section 7. Cleaning up is built; what came of it is at the end. Finding homes comes next.
+It is part of [#5](https://github.com/choyun1/clowder-city/issues/5), and replaces the lines about cleaning up and adoption drives in `first-playable-version.md`, whose prices
 were set before staff had hourly pay.
 
 ## In short
@@ -191,6 +191,27 @@ Two pull requests, each of which you can play: first cleaning up, then finding h
 - **Guesses:** the 6 hours, all times and points, the number of visitors, and the 14 days.
 - **Not tested:** cleaning up as a real job that takes time from others and needs walking, cleaning only the yards from section 3 C, adoption days with visitors and points, and how any of it feels to play.
 - The 59% is from a study of dogs, and was read in the simulator's notes, not in the paper.
+
+## What came of it (2026-12-31): cleaning up
+
+Built as recommended: the second rule from section 2, the job from section 3, and yards as in section 3 C. The script played 8 streets again with five plans (`results/cleanup-built-2026-12-31.jsonl`). A dismissed player counts as 0 confidence.
+
+| Plan                                                     | Complaints | Confidence at the end | Dismissed, of 8 |
+| -------------------------------------------------------- | ---------- | --------------------- | --------------- |
+| Main plan before this change                             | 1.1 ± 0.4  | 86 ± 4                | 0               |
+| Main plan now, nobody cleans up                          | 3.2 ± 0.6  | 67 ± 8                | 0               |
+| Main plan now, one of the two cleans up first            | 1.5 ± 0.6  | 81 ± 7                | 0               |
+| Without talks and bowl moves, before this change         | 6.2 ± 1.7  | 44 ± 11               | 2               |
+| Without talks and bowl moves now, nobody cleans up       | 5.8 ± 1.5  | 49 ± 12               | 2               |
+| The same, one cleans up first, 9 to 5                    | 5.1 ± 1.8  | 57 ± 14               | 1               |
+| The same, one cleans up first, and starts at 6           | 5.2 ± 1.4  | 50 ± 13               | 2               |
+
+- **The game did not get easier.** In the main plan, ignoring dead cats now costs 19 ± 6 confidence compared with before, and cleaning up wins back 14 ± 7. With cleaning up, it is about as hard as it was (−4 ± 5).
+- **The trials had suggested otherwise for a player who ignores it.** They used the plan without talks, where the new rule changes little (+5 ± 6). In the main plan it costs more than I expected.
+- **Without talks and bowl moves, there is no clear gain** from cleaning up (+8 ± 7 confidence), and starting at 6 did not help (+1 ± 8), although the trials gave +17 ± 7 for that. There the cleaner was an extra person who did not have to walk.
+- **It takes little time:** 2 to 4% of all shifts. Staff buried about 15 cats a year. In the main plan they cleaned 5 ± 3 yards.
+- **Adding a job:** "Clean up" and "Trap cats" now both go to the top of the list when you add them.
+- **Not tested:** how it feels to play, and whether a third person who mostly cleans up is worth the wages.
 
 ## Review (2026-12-31)
 
