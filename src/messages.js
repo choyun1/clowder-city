@@ -32,22 +32,18 @@ export const PRONOUNS = {
 
 export const OPENING = {
   title: 'The feeder quit',
-  /**
-   * @param {number} cats
-   * @param {number} bowls
-   * @param {number} applicants
-   */
-  facts: (cats, bowls, applicants) =>
-    /** @type {[Message['picture'], string][]} */ ([
-      ['cats', `${cats} hungry cats`],
-      ['food', `${bowls} empty bowls`],
-      ['staff', `${applicants} people want a job`],
-    ]),
-  goal: 'You run the cat program now. Keep the city’s confidence for a year.',
+  paragraphs: [
+    'For years, someone on this street put food out for the neighborhood cats. Yesterday they moved away.',
+    'The bowls are empty. 36 cats are still coming to them.',
+    'You are the director of a small nonprofit that looks after them, under an agreement with the city. It runs on donations and a city grant each season. Three people would like to work for you. You can talk to them at the office, or fill the bowls yourself, but you can only do one thing at a time.',
+  ],
   begin: 'Look around',
-  guide: 'How it goes',
   seed: 'Seed',
+  seedMeans:
+    'It decides the street, its cats, and who applies. Type another number, from 1 to 99999, to play that street.',
   balanced: 'Balanced start',
+  balancedMeans:
+    'The first three applicants are equally good on the whole, in different ways. Without this, it is the luck of the draw.',
 };
 
 // What anyone can see of a cat. The ages are in years; an adult cat here is seldom over 5.
