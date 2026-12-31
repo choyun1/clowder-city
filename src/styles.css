@@ -1016,6 +1016,26 @@ canvas {
   margin: 0;
   padding: 0;
 }
+/* the days of the week, with the day off pressed and a line under today */
+.days {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+.days button {
+  flex: 1;
+  justify-content: center;
+  min-height: 34px;
+  margin: 0;
+  padding: 0;
+}
+.days [aria-pressed='true'] {
+  background: var(--marmalade);
+}
+.days [aria-current] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 /* each job is a card in an outlined list */
 .jobs {
   counter-reset: rank;

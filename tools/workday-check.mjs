@@ -13,7 +13,7 @@ const DAYS = 10, // they start on day 2
 colony.startColony(Number(seed));
 const program = createProgram(Number(seed)),
   [applicant] = program.applicants;
-Object.assign(applicant.person, { rel: 1, hardy: 1 });
+applicant.truth.overlooks = 0; // the most careful person there is
 program.hire(applicant);
 const [employee] = program.staff;
 if (trap) {

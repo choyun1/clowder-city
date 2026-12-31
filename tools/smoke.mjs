@@ -177,11 +177,11 @@ try {
     'a click on the news opens the applicant',
   );
   await page.locator('#you.free').waitFor({ timeout: 5000 }); // a sign says that you are free
-  assert.equal(await page.locator('#content .range:not(.unknown)').count(), 5);
+  assert.equal(await page.locator('#content .range:not(.unknown)').count(), 4);
   const means = () => page.locator('#content .means').textContent();
   assert.match(await means(), /stripes/, 'the stripes are explained');
   await page.locator('#content .trait').first().hover();
-  assert.match(await means(), /miss/i, 'a trait under the mouse is told in a sentence');
+  assert.match(await means(), /overlook/i, 'a trait under the mouse is told in a sentence');
   await shoot('3-interviewed');
   await page.locator('#pause').click(); // no days pass while the buttons are tried
   await page.locator('[data-do=hire]').first().click();
@@ -191,6 +191,11 @@ try {
   await page.locator('[data-do=hours][data-by="1"]').click();
   await says(/9 hours/);
   await says(/\$142 a day/); // the ninth hour is overtime
+  // the day off is Sunday until another day is picked
+  const dayOff = page.locator('.days [aria-pressed=true]');
+  assert.equal(await dayOff.getAttribute('aria-label'), 'Sunday');
+  await page.locator('.days button', { hasText: 'Fr' }).click();
+  assert.equal(await dayOff.getAttribute('aria-label'), 'Friday');
   // any job can be dropped, added, and dragged to any place
   const jobs = () =>
       page.locator('#jobs li').evaluateAll(cards => cards.map(({ dataset }) => dataset.card)),

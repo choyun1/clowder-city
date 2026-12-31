@@ -246,11 +246,13 @@ console.log(
     visits,
     brokeDays,
     emptyDays: program.changes.filter(({ amount }) => amount === RULES.emptyDay).length,
-    staff: program.staff.map(({ came, missed, truth }) => ({
+    staff: program.staff.map(({ came, sick, history, truth }) => ({
       came,
-      missed,
-      truth: Number(truth.missed.toFixed(1)),
-      rain: Number(truth.rain.toFixed(1)),
+      sick,
+      off: history.filter(({ away }) => away === 'dayOff').length,
+      filled: history.reduce((sum, { feed }) => sum + feed, 0),
+      overlooked: history.reduce((sum, { overlooked }) => sum + overlooked, 0),
+      truth: Number(truth.overlooks.toFixed(1)),
       eye: Number(truth.eye.toFixed(2)),
     })),
     caught,

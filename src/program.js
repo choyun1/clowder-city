@@ -44,7 +44,11 @@ export const RULES = {
   unpaidDays: 3, // days without pay before someone quits
   applicants: 3, // people waiting at any time
   newApplicantDays: [2, 5], // how long until the next one, at random
-  leastReliable: 0.5, // share of dry days the worst applicant turns up
+  // Staff have one day off a week, are rarely sick, and overlook a bowl now and then
+  // (docs/design/days-off-and-careless-work.md).
+  sickChance: 0.03, // on each day they should work
+  mostInARow: 6, // days; whoever has worked this many takes the next one off
+  mostOverlooked: 4, // bowls in 10, by the most careless applicant
 
   // How someone picks their next job: points for its place on their list, up to
   // `liking` more or less for how they feel about it, up to `nearness` more for
@@ -110,12 +114,11 @@ export const JOBS = ['feed', 'watch', 'guard', 'trap', 'clean'];
 const LOOK_AT = Math.round(colony.STEPS_PER_DAY * 0.3) + 2; // just after the simulator updates the neighbors, about 1 pm
 const EMPTY = 1.5; // ounces; less than this in all the bowls together is nothing to a cat
 
-// The lowest and highest each trait can be. missed and rain are days in 10,
+// The lowest and highest each trait can be. overlooks is bowls in 10,
 // food is percent more or less than the player asked for.
 /** @type {Record<Trait, Span>} */
 export const SCALES = {
-  missed: [0, (1 - RULES.leastReliable) * 10],
-  rain: [0, colony.RAIN_KEEPS_HOME * 10],
+  overlooks: [0, RULES.mostOverlooked],
   food: [-30, 30],
   eye: [0, 1],
   likes: [-1, 1],
@@ -146,15 +149,16 @@ export function wageFor(from, hours) {
 }
 
 // In a balanced game the first applicants are equally good on the whole: how
-// reliable, how hardy in the rain, and how observant they are, each from 0 to 1,
-// add up to the same for all of them. Reliability counts three times, and none
-// of them is very unreliable, since missed days are what hurts the cats most.
-// The numbers are guesses, checked by script (docs/design/staff.md).
+// careful and how observant they are, each from 0 to 1, add up to the same for all
+// of them. Care counts three times, and none of them is very careless, since
+// overlooked bowls hurt the cats most. The numbers are guesses.
 export const BALANCE = {
-  reliability: 3,
-  total: 3.2, // of 5 points
-  range: [0.5, 0.9], // of reliability: from 2.5 missed days in 10 down to half a day
-  apart: 0.1, // the least their reliability differs, so that they are different people
+  care: 3,
+  total: 2.5, // of 4 points
+  range: [0.5, 0.833], // of care: from 2 overlooked bowls in 10 down to 0.7
+  // The least their care differs, so that they are different people. The range has to be
+  // more than 4 times this, or two people could leave no room for a third.
+  apart: 0.08,
 };
 
 // `people` picks who applies: the same number always gives the same people.
@@ -163,7 +167,8 @@ export const BALANCE = {
  * @param {{ people?: number, balanced?: boolean }} [rules]
  */
 export function createProgram(seed, { people = 0, balanced = false } = {}) {
-  const random = colony.randomFrom(seed + 2 + people * 7);
+  const random = colony.randomFrom(seed + 2 + people * 7),
+    careRandom = colony.randomFrom(colony.scatter(seed * 103 + people)); // for overlooked bowls
   /** @type {Applicant[]} */
   const applicants = [];
   /** @type {Employee[]} */
@@ -174,6 +179,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   const news = []; // what the page has not collected yet
   /** @type {Employee[]} */
   const arrivals = []; // who came to work, which happens too often to be news
+  let bowlDayBegan = 0; // the step at which the bowls were last due to be filled again
   /** @type {{ cat: Cat, eye: number }[]} */
   const checked = []; // cats someone has just checked on, not collected yet
   /** @type {{ cat: Cat, eye: number, name: string }[]} */
@@ -260,15 +266,14 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     let person;
     const others = [...applicants, ...staff],
       taken = others.map(({ person }) => firstNames.get(person));
-    do person = colony.makePerson(++peopleSeen, RULES.leastReliable);
+    do person = colony.makePerson(++peopleSeen);
     while (taken.includes(person.name) && peopleSeen % 50); // give up when names run out
     firstNames.set(person, person.name);
-    const eye = isBalanced ? shareOutPoints(person) : random();
-    const { reliability, hardiness, generosity } = colony.traitsOf(person),
+    const { care: drawn, generosity } = colony.traitsOf(person),
+      { care, eye } = isBalanced ? shareOutPoints() : { care: drawn, eye: random() },
       /** @type {Record<Trait, number>} */
       truth = {
-        missed: (1 - reliability) * 10,
-        rain: colony.RAIN_KEEPS_HOME * (1 - hardiness) * 10,
+        overlooks: (1 - care) * RULES.mostOverlooked,
         food: (generosity - 1) * 100,
         eye,
         likes: between(-1, 1),
@@ -296,25 +301,16 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       interviews: 0,
     });
   }
-  // Gives someone the points every balanced applicant gets, spread by chance.
-  // Returns how observant that makes them.
-  /** @param {Caretaker} person */
-  function shareOutPoints(person) {
-    const others = applicants.map(({ truth }) => goodness(truth, 'missed'));
-    let reliability = 0,
-      hardiness = 0,
+  // the points every balanced applicant gets, spread by chance
+  function shareOutPoints() {
+    const others = applicants.map(({ truth }) => goodness(truth, 'overlooks'));
+    let care = 0,
       eye = 0;
     do {
-      reliability = between(BALANCE.range[0], BALANCE.range[1]);
-      hardiness = random();
-      eye = BALANCE.total - BALANCE.reliability * reliability - hardiness;
-    } while (
-      eye < 0 ||
-      eye > 1 ||
-      others.some(other => Math.abs(other - reliability) < BALANCE.apart)
-    );
-    colony.setTraits(person, 1 - (1 - reliability) * (1 - RULES.leastReliable), hardiness);
-    return eye;
+      care = between(BALANCE.range[0], BALANCE.range[1]);
+      eye = BALANCE.total - BALANCE.care * care;
+    } while (eye < 0 || eye > 1 || others.some(other => Math.abs(other - care) < BALANCE.apart));
+    return { care, eye };
   }
   // a place among the applicants is free: someone new comes in a few days
   function awaitApplicant() {
@@ -403,7 +399,8 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
         if (stock < 1) return;
         for (const { bowl, place } of colony.bowlsToFill())
           // a bowl waits while there is a trap open beside it: hungry cats are the ones that walk in
-          if (!colony.isTaken(bowl) && !colony.isTrappedAt(bowl)) add(place, bowl, null);
+          if (!colony.isTaken(bowl) && !colony.isTrappedAt(bowl) && !overlooks(worker, bowl))
+            add(place, bowl, null);
       } else if (job === 'clean') {
         const free = colony
           .bodiesOut()
@@ -490,6 +487,35 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     };
   }
 
+  // Whether someone overlooks a bowl today. It is decided the first time they could fill
+  // it, and again for each new day of the bowls, which begins at dawn.
+  /**
+   * @param {Helper} worker
+   * @param {Bowl} bowl
+   */
+  function overlooks(worker, bowl) {
+    const { truth, today, overlooked } = /** @type {Employee} */ (worker);
+    if (!truth) return false; // the player sees them all
+    let missed = overlooked.get(bowl);
+    if (!missed) {
+      missed = { is: careRandom() * 10 < truth.overlooks, workDay: today };
+      overlooked.set(bowl, missed);
+    }
+    return missed.is;
+  }
+  /** @param {Helper} worker */
+  const hasBowlToFill = worker => colony.bowlsToFill().some(({ bowl }) => !overlooks(worker, bowl));
+  // A new day begins for the bowls. Those that somebody overlooked the day before, and
+  // that nobody else filled, are noted for the staff member's card.
+  function endBowlDay() {
+    for (const { overlooked } of staff) {
+      for (const [bowl, { is, workDay }] of overlooked)
+        if (is && workDay && colony.lastFilled(bowl) < bowlDayBegan) workDay.overlooked++;
+      overlooked.clear();
+    }
+    bowlDayBegan = colony.stepNow();
+  }
+
   /** @param {Helper} worker */
   const nameOf = worker => (worker === you ? 'you' : /** @type {Employee} */ (worker).name);
   // Counts the bowl someone has just filled, for the list of what they did.
@@ -509,7 +535,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
    */
   const wantToPlay = (worker, cat) =>
     colony.canPlay(cat) &&
-    !(worker.jobs.includes('feed') && stock >= 1 && colony.bowlsToFill().length) &&
+    !(worker.jobs.includes('feed') && stock >= 1 && hasBowlToFill(worker)) &&
     playRandom() < 2 * joyOf(worker) * colony.playsWith(cat, worker.person);
   // Someone with nothing to do may go and play with the cat nearby that likes it most.
   /** @param {Helper} worker */
@@ -682,14 +708,19 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
    * @param {number} shift
    */
   function startShift(employee, shift) {
+    // a day that the hours were moved past was a day without work
+    if (shift > employee.shift + 1) employee.inARow = 0;
+    const isOff = takesOff(employee, shift);
     employee.shift = shift;
-    employee.stayedAway = false;
+    employee.away = null;
+    /** @type {WorkDay} */
     const today = {
       // not colony.today(), which changes between 5 and 8 on the clock: a shift that
       // starts then would skip one day and get another twice
       day: shift,
       came: false,
-      wet: colony.isWet(),
+      away: null,
+      overlooked: 0,
       portion: 1,
       feed: 0,
       watch: 0,
@@ -705,20 +736,28 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       payWages(employee.owed);
       employee.owed = employee.unpaidDays = 0;
     }
+    /** @type {(why: NonNullable<Away>) => void} */
+    const stayAway = why => {
+      employee.away = today.away = why;
+      employee.inARow = 0;
+    };
+    if (isOff) return stayAway('dayOff');
     if (employee.owed) {
+      stayAway('unpaid');
       if (++employee.unpaidDays >= RULES.unpaidDays) {
         tell(say.PROGRAM.quit(employee.name), 'staff');
         remove(employee);
       }
       return;
     }
-    if (random() >= colony.chanceToCome(employee.person)) {
-      employee.missed++;
-      employee.stayedAway = true;
-      tell(say.PROGRAM.missed(employee.name), 'staff', employee);
+    if (random() < RULES.sickChance) {
+      stayAway('sick');
+      employee.sick++;
+      tell(say.PROGRAM.sick(employee.name), 'staff', employee);
       return;
     }
     employee.came++;
+    employee.inARow++;
     employee.working = true;
     employee.since = Math.floor(colony.hourNow() + 1e-6);
     arrivals.push(employee);
@@ -744,15 +783,37 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     employee.jobs = [...jobs];
     if (!jobs.includes('trap')) leaveTraps(employee);
   }
+  // the day of the week, 0 for Monday to 6 for Sunday; the game begins on a Monday
+  const weekdayOf = (/** @type {number} */ day) => (day + 6) % 7;
+  // Whether someone does not work on a day. The second rule keeps the player from
+  // moving the day off again and again, so that it never comes.
+  /**
+   * @param {Employee} employee
+   * @param {number} day
+   */
+  const takesOff = ({ dayOff, inARow }, day) =>
+    weekdayOf(day) === dayOff || inARow >= RULES.mostInARow;
+  // For someone new: the day the fewest others have off, the latest in the week if there
+  // are several, and not the day they start.
+  /** @param {number} startsDay */
+  function pickDayOff(startsDay) {
+    const others = (/** @type {number} */ day) =>
+      staff.filter(({ dayOff }) => dayOff === day).length;
+    return [6, 5, 4, 3, 2, 1, 0]
+      .filter(day => day !== weekdayOf(startsDay))
+      .reduce((a, b) => (others(b) < others(a) ? b : a));
+  }
+  // The day of someone's latest shift that has begun, or would have. Hours before 6 belong
+  // to the day before, since the day changes about then.
+  const shiftNow = (/** @type {Employee} */ { from }) =>
+    Math.floor((colony.clockNow() - from) / 24) + (from < 6 ? 0 : 1);
   // hours since their shift began, or would have
   const hoursInto = (/** @type {Employee} */ { from }) => (colony.clockNow() - from + 24) % 24;
   /** @param {Employee} employee */
   function moveOn(employee) {
     const hour = colony.hourNow(),
       into = hoursInto(employee),
-      // The day it began. Hours before 6 belong to the day before, since the day
-      // changes about then.
-      shift = Math.floor((colony.clockNow() - employee.from) / 24) + (employee.from < 6 ? 0 : 1),
+      shift = shiftNow(employee),
       onShift = into < employee.hours;
     if (employee.working) {
       if (!onShift) return endShift(employee);
@@ -778,7 +839,17 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   function attendance(employee) {
     if (employee.working) return 'working';
     if (employee.owed) return 'unpaid';
-    return employee.stayedAway && hoursInto(employee) < employee.hours ? 'missed' : 'off';
+    const { from, hours, away, shift, startsDay } = employee,
+      hour = colony.hourNow(),
+      isTheirTime = hoursInto(employee) < hours;
+    if (away === 'sick' && isTheirTime) return 'sick';
+    // a day off lasts from midnight to midnight, or until the shift would have ended
+    if (away === 'dayOff' && shift === shiftNow(employee) && (isTheirTime || hour >= from))
+      return 'dayOff';
+    const next = shiftNow(employee) + 1;
+    return hour < from && !isTheirTime && next >= startsDay && takesOff(employee, next)
+      ? 'dayOff'
+      : 'off';
   }
   // Why a trap is empty or shut, for the sign on it.
   /**
@@ -798,7 +869,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     if (money < TRAPS.surgery) return { kind: 'money' };
     if (youTrap) return { kind: 'wait', who: null };
     // whoever is likeliest to open it next
-    for (const wanted of /** @type {const} */ (['working', 'off', 'missed', 'unpaid'])) {
+    for (const wanted of /** @type {const} */ (['working', 'off', 'dayOff', 'sick', 'unpaid'])) {
       const who = trappers.find(employee => attendance(employee) === wanted);
       if (who) return { kind: wanted === 'working' ? 'wait' : wanted, who };
     }
@@ -1084,6 +1155,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     const day = colony.today(),
       food = colony.runStep(stock);
     steps++;
+    if (colony.today() !== day) endBowlDay();
     if (food) {
       stock = Math.max(0, stock - food);
       outToday += food;
@@ -1271,11 +1343,14 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
         from: RULES.firstHour,
         hours: RULES.hours,
         came: 0,
-        missed: 0,
+        sick: 0,
+        dayOff: pickDayOff(startsDay),
+        inARow: 0,
+        overlooked: new Map(),
         working: false,
         shift: 0,
         since: 0,
-        stayedAway: false,
+        away: null,
         earned: 0,
         owed: 0,
         unpaidDays: 0,
@@ -1300,8 +1375,20 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       employee.from = (from + 24) % 24;
       employee.hours = Math.max(1, Math.min(RULES.mostHours, hours));
     },
-    // Moves a job one place up someone's list.
+    // The day of the week someone has off, 0 for Monday to 6 for Sunday. A shift that has
+    // begun is not changed.
+    /**
+     * @param {Employee} employee
+     * @param {number} day
+     */
+    setDayOff(employee, day) {
+      employee.dayOff = day;
+    },
+    get weekday() {
+      return weekdayOf(colony.today());
+    },
     attendance,
+    // Moves a job one place up someone's list.
     /**
      * @param {Employee} employee
      * @param {Job} job
@@ -1396,5 +1483,5 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
 function goodness(truth, trait) {
   const [low, high] = SCALES[trait],
     share = (truth[trait] - low) / (high - low);
-  return trait === 'missed' || trait === 'rain' ? 1 - share : share;
+  return trait === 'overlooks' ? 1 - share : share;
 }

@@ -17,11 +17,11 @@ function runDays(program, days, each = () => {}) {
     each();
   }
 }
-// someone hired who always turns up
+// someone hired who is never sick and overlooks no bowl
 function hireSteady(program, changes = {}) {
   const [applicant] = program.applicants;
-  Object.assign(applicant.person, { rel: 1, hardy: 1 });
-  Object.assign(applicant.truth, { food: 0, eye: 1, likes: 0, ...changes });
+  RULES.sickChance = 0;
+  Object.assign(applicant.truth, { overlooks: 0, food: 0, eye: 1, likes: 0, ...changes });
   program.hire(applicant);
   return program.staff.at(-1);
 }
@@ -271,19 +271,17 @@ test('in a balanced game the first applicants are equally good, in different way
   for (let people = 0; people < 40; people++) {
     colony.startColony(SEED);
     const { applicants } = createProgram(SEED, { people, balanced: true }),
-      reliable = [];
-    for (const { person, truth } of applicants) {
-      const reliability = 1 - truth.missed / SCALES.missed[1],
-        hardiness = 1 - truth.rain / SCALES.rain[1],
-        points = BALANCE.reliability * reliability + hardiness + truth.eye;
-      assert.ok(Math.abs(points - BALANCE.total) < 1e-9);
-      for (const each of [hardiness, truth.eye]) assert.ok(each >= -1e-9 && each <= 1 + 1e-9);
-      // what is shown is what they do
-      assert.ok(Math.abs(person.rel - (1 - truth.missed / 10)) < 1e-9);
-      assert.ok(reliable.every(other => Math.abs(other - reliability) >= BALANCE.apart - 1e-9));
-      reliable.push(reliability);
+      careful = [];
+    for (const { truth } of applicants) {
+      const care = 1 - truth.overlooks / SCALES.overlooks[1];
+      assert.ok(Math.abs(BALANCE.care * care + truth.eye - BALANCE.total) < 1e-9);
+      assert.ok(truth.eye >= -1e-9 && truth.eye <= 1 + 1e-9);
+      assert.ok(careful.every(other => Math.abs(other - care) >= BALANCE.apart - 1e-9));
+      careful.push(care);
     }
   }
+  // however far apart the first two are, there is room for a third
+  assert.ok(BALANCE.range[1] - BALANCE.range[0] > 4 * BALANCE.apart);
 });
 
 test('looks come with the person, differ in clothes, and do not follow what someone is like', () => {
@@ -312,16 +310,81 @@ test('the program says who came to work, and why someone is not there', () => {
   assert.equal(arrivals.length, employee.came);
   assert.ok(arrivals.length && arrivals.every(arrived => arrived === employee));
   assert.equal(employee.since, RULES.firstHour);
-  employee.person.rel = -1; // never comes again
-  const missedAt = [];
+  RULES.sickChance = 1;
+  const sickAt = [];
   runDays(program, 1, () => {
-    if (program.attendance(employee) === 'missed') missedAt.push(colony.hourNow());
+    if (program.attendance(employee) === 'sick') sickAt.push(colony.hourNow());
   });
-  const hours = (missedAt.length / colony.STEPS_PER_HOUR).toFixed(1);
+  RULES.sickChance = 0;
+  const hours = (sickAt.length / colony.STEPS_PER_HOUR).toFixed(1);
   assert.equal(hours, '8.0', 'only during the hours they should have worked');
+  assert.equal(employee.sick, 1);
+  assert.ok(
+    program.collectNews().some(({ text }) => text === say.PROGRAM.sick(employee.name).text),
+  );
 });
 
-test('the card lists what someone did, and their missed days and food show how they work', () => {
+test('everyone has one day off a week, on the day the player picks', () => {
+  const program = newGame(),
+    first = hireSteady(program),
+    second = hireSteady(program);
+  assert.deepEqual([first.dayOff, second.dayOff], [6, 5], 'Sunday and Saturday');
+  const offAt = { hours: new Set(), days: new Set() };
+  runDays(program, 14, () => {
+    if (program.attendance(first) !== 'dayOff') return;
+    offAt.hours.add(Math.floor(colony.hourNow()));
+    offAt.days.add(program.weekday);
+  });
+  const daysOff = ({ history }) =>
+    history.filter(({ away }) => away === 'dayOff').map(({ day }) => day);
+  assert.deepEqual(daysOff(first), [7, 14]);
+  assert.deepEqual(daysOff(second), [6, 13]);
+  assert.equal(offAt.hours.size, 24, 'from midnight to midnight');
+  assert.ok(offAt.days.has(6));
+  assert.equal(say.PANEL.workDay(first.history.find(({ day }) => day === 7)), 'Day off.');
+  program.setDayOff(first, 2);
+  runDays(program, 4);
+  assert.deepEqual(daysOff(first), [7, 14, 17], 'the Wednesday');
+});
+
+test('moving the day off again and again does not keep it from coming', () => {
+  const program = newGame(),
+    employee = hireSteady(program);
+  let inARow = 0,
+    most = 0;
+  for (let day = 0; day < 20; day++) {
+    program.setDayOff(employee, (program.weekday + 3) % 7); // always 3 days from now
+    const { came } = employee;
+    runDays(program, 1);
+    inARow = employee.came > came ? inARow + 1 : 0;
+    most = Math.max(most, inARow);
+  }
+  assert.equal(most, RULES.mostInARow);
+});
+
+test('a careless person leaves bowls unfilled, their card counts them, and someone else can fill them', () => {
+  const program = newGame(),
+    careless = hireSteady(program, { overlooks: 10 });
+  runDays(program, 4);
+  assert.equal(careless.history[0].feed, 0);
+  assert.equal(careless.history[0].overlooked, colony.bowlCount());
+  assert.match(say.PANEL.workDay(careless.history[0]), /^Overlooked \d bowls/);
+  assert.match(say.PANEL.shown(careless.history)[0], /^Overlooked (\d+) of \1 bowls/);
+  const before = careless.history.reduce((sum, { overlooked }) => sum + overlooked, 0),
+    careful = hireSteady(program);
+  runDays(program, 1); // their first day is tomorrow
+  const counted = careless.history.reduce((sum, { overlooked }) => sum + overlooked, 0);
+  runDays(program, 2);
+  assert.ok(careful.history.some(({ feed }) => feed === colony.bowlCount()));
+  assert.ok(before < counted);
+  assert.equal(
+    careless.history.reduce((sum, { overlooked }) => sum + overlooked, 0),
+    counted,
+    'a bowl that someone else filled does not count',
+  );
+});
+
+test('the card lists what someone did, and their food shows how they work', () => {
   const program = newGame(),
     employee = hireSteady(program, { food: -20 });
   runDays(program, 6);
@@ -331,11 +394,8 @@ test('the card lists what someone did, and their missed days and food show how t
   assert.ok(history[0].feed > 0 && history[0].feed <= colony.bowlCount());
   assert.match(say.PANEL.workDay(history[0]), /^Filled \d+ bowls/);
   assert.ok(say.PANEL.shown(history).some(text => /about 20% less than/.test(text)));
-  employee.person.rel = -1; // never comes again
-  runDays(program, 2);
-  assert.equal(history.filter(({ came }) => !came).length, employee.missed);
-  assert.match(say.PANEL.workDay(history.at(-1)), /^Did not come/);
-  const text = say.PANEL.shown(history).join(' ');
-  const missed = [...text.matchAll(/missed (\d+) of/g)].reduce((sum, [, n]) => sum + Number(n), 0);
-  assert.equal(missed, employee.missed);
+  RULES.sickChance = 1;
+  runDays(program, 1);
+  RULES.sickChance = 0;
+  assert.equal(say.PANEL.workDay(history.at(-1)), 'Day off.', 'on the seventh day');
 });

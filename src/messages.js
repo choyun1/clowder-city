@@ -511,14 +511,13 @@ export const KILLERS = {
 
 // ---------- the program: people, money, and the city ----------
 /** @type {Trait[]} */
-export const TRAITS = ['missed', 'rain', 'food', 'eye', 'likes'];
+export const TRAITS = ['overlooks', 'food', 'eye', 'likes'];
 /** @type {Trait[]} */
-export const CLAIMED = ['missed', 'rain', 'food', 'eye'];
+export const CLAIMED = ['overlooks', 'food', 'eye'];
 // What applicants say of themselves, true or not.
 /** @type {Record<Trait, string>} */
 export const CLAIMS = {
-  missed: '“I never miss a day.”',
-  rain: '“A bit of rain won’t stop me.”',
+  overlooks: '“I never forget a bowl.”',
   food: '“I know how much cats need.”',
   eye: '“I notice everything about cats.”',
   likes: '',
@@ -527,21 +526,14 @@ export const CLAIMS = {
 // outward, so what is said always holds the truth.
 /**
  * @param {Trait} trait
- * @param {Span} range missed and rain in days out of 10, food in percent
+ * @param {Span} range overlooks in bowls out of 10, food in percent
  */
 export function describeTrait(trait, [low, high]) {
-  if (trait === 'missed' || trait === 'rain') {
+  if (trait === 'overlooks') {
     const least = Math.floor(low),
-      most = Math.ceil(high),
-      most10 = trait === 'missed' ? 5 : 6;
-    if (least === 0 && most >= most10)
-      return trait === 'missed'
-        ? 'Hard to say how often they miss a day.'
-        : 'Hard to say how they feel about rain.';
-    const days = `${least === most ? most : `${least} to ${most}`} ${most === 1 && least ? 'day' : 'days'}`;
-    return trait === 'missed'
-      ? `Misses ${days} in 10 when it is dry.`
-      : `In heavy rain, stays home ${days} in 10 on top of that.`;
+      most = Math.ceil(high);
+    if (least === 0 && most >= 4) return 'Hard to say how often they overlook a bowl.';
+    return `Overlooks ${least === most ? most : `${least} to ${most}`} in 10 bowls.`;
   }
   if (trait === 'food') {
     const least = Math.floor(low / 10) * 10,
@@ -568,12 +560,11 @@ export function describeTrait(trait, [low, high]) {
   if (high < 0) return 'Would rather fill bowls than check on cats.';
   return 'Hard to say which work they like best.';
 }
-// The two ends of the line that shows what an interview found. For missed days and rain, the
+// The two ends of the line that shows what an interview found. For overlooked bowls, the
 // low end of the scale is the better one, so it is on the right.
 /** @type {Record<Trait, [left: string, right: string]>} */
 export const TRAIT_ENDS = {
-  missed: ['Misses days', 'Shows up'],
-  rain: ['Avoids rain', 'Braves rain'],
+  overlooks: ['Forgets bowls', 'Thorough'],
   food: ['Feeds less', 'Feeds more'],
   eye: ['Misses a lot', 'Sharp eye'],
   likes: ['Prefers bowls', 'Prefers cats'],
@@ -626,7 +617,7 @@ export const PROGRAM = {
   /** @param {string} name */
   letGo: name => message(`You let ${name} go.`, 'info', 'staff', `${name} was let go`),
   /** @param {string} name */
-  missed: name => message(`${name} did not come today.`, 'ask', 'staff', `${name} is absent`),
+  sick: name => message(`${name} is sick today.`, 'ask', 'staff', `${name} is sick`),
   /** @param {string} name */
   unpaid: name =>
     message(`There was no money to pay ${name} today.`, 'bad', 'money', `${name} was not paid`),
@@ -927,18 +918,22 @@ export const PANEL = {
   allJobs: 'Drag a job here',
   soFar: 'Their work so far',
   workHours: 'Work hours',
+  dayOff: 'Day off',
+  weekdays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
   lastDays: 'Their last days',
   today: 'Today',
   /**
    * What someone did on a day, from the jobs they finished.
    * @param {WorkDay} workDay
    */
-  workDay({ came, wet, feed, watch, play, guard, trap, bury, yards }) {
-    if (!came) return wet ? 'Did not come. It was wet out.' : 'Did not come.';
+  workDay({ away, overlooked, feed, watch, play, guard, trap, bury, yards }) {
+    if (away)
+      return { dayOff: 'Day off.', sick: 'Was sick.', unpaid: 'Was waiting to be paid.' }[away];
     const count = (/** @type {number} */ number, /** @type {string} */ word) =>
         `${number} ${word}${number === 1 ? '' : 's'}`,
       done = [
         feed && `filled ${count(feed, 'bowl')}`,
+        overlooked && `overlooked ${feed ? overlooked : count(overlooked, 'bowl')}`,
         watch && `checked on ${count(watch, 'cat')}`,
         play && `played with cats ${play === 1 ? 'once' : `${play} times`}`,
         guard && `guarded bowls for ${count(guard, 'hour')}`,
@@ -955,11 +950,10 @@ export const PANEL = {
    * @param {WorkDay[]} history
    */
   shown(history) {
-    const missed = (/** @type {boolean} */ wet) => {
-        const days = history.filter(day => day.wet === wet),
-          away = days.filter(day => !day.came).length;
-        return days.length ? `${wet ? 'Wet' : 'Dry'} days: missed ${away} of ${days.length}.` : '';
-      },
+    const total = (/** @type {'feed' | 'overlooked'} */ what) =>
+        history.reduce((sum, day) => sum + day[what], 0),
+      due = total('feed') + total('overlooked'),
+      bowls = due ? `Overlooked ${total('overlooked')} of ${due} bowls.` : '',
       fed = history.filter(({ feed }) => feed),
       percent =
         Math.round(
@@ -969,15 +963,17 @@ export const PANEL = {
         fed.length < 5
           ? ''
           : `Food put out: ${percent ? `about ${Math.abs(percent)}% ${percent < 0 ? 'less' : 'more'} than` : 'about as much as'} you asked for.`;
-    return [missed(false), missed(true), food].filter(Boolean);
+    return [bowls, food].filter(Boolean);
   },
   /**
    * @param {number} came
-   * @param {number} missed
+   * @param {number} sick
    * @param {number} startsDay
    */
-  record: (came, missed, startsDay) =>
-    came + missed ? `Came ${came} of ${came + missed} days.` : `Starts on day ${startsDay}.`,
+  record: (came, sick, startsDay) =>
+    came + sick
+      ? `Worked ${came} day${came === 1 ? '' : 's'}${sick ? ` and was sick for ${sick}` : ''}.`
+      : `Starts on day ${startsDay}.`,
   foodOut: 'Put in the bowls',
   foodStolen: 'Eaten by wild animals',
   foodCats: 'Cats counted',
@@ -986,7 +982,7 @@ export const PANEL = {
   /** @param {number} day */
   approval: day => `The city approves each hire until day ${day}`,
 };
-/** @type {Record<Exclude<TrapState['kind'], 'wait' | 'off' | 'missed' | 'unpaid'>, string>} */
+/** @type {Record<Exclude<TrapState['kind'], 'wait' | 'off' | 'dayOff' | 'sick' | 'unpaid'>, string>} */
 const TRAP_SIGNS = {
   open: 'Open',
   caught: 'Cat inside!',
@@ -1008,7 +1004,8 @@ export const STREET = {
     if (!('who' in state)) return TRAP_SIGNS[state.kind];
     const { kind, who } = state;
     if (!who) return 'Waiting for you';
-    if (kind === 'missed') return `${who.name} did not come today`;
+    if (kind === 'dayOff') return `${who.name} has the day off`;
+    if (kind === 'sick') return `${who.name} is sick today`;
     if (kind === 'unpaid') return `${who.name} is waiting to be paid`;
     return kind === 'off' ? `${who.name} starts at ${clock(who.from)}` : `Waiting for ${who.name}`;
   },
@@ -1127,7 +1124,8 @@ export const LOANS = {
  * @param {string} catName
  */
 export function staffShort({ doing, from }, attendance, catName) {
-  if (attendance === 'missed') return 'Did not come today';
+  if (attendance === 'dayOff') return 'Has the day off';
+  if (attendance === 'sick') return 'Sick today';
   if (attendance === 'unpaid') return 'Waiting to be paid';
   if (attendance === 'off') return `Starts at ${clock(from)}`;
   return doing ? jobNow(doing, catName) : 'Nothing to do';
@@ -1159,7 +1157,8 @@ export function time(hour) {
  * @param {string} catName
  */
 export function staffDoing({ doing, since, from }, attendance, catName) {
-  if (attendance === 'missed') return 'Did not come today.';
+  if (attendance === 'dayOff') return 'Not at work. They have the day off.';
+  if (attendance === 'sick') return 'Not at work. They are sick today.';
   if (attendance === 'unpaid') return 'Not at work. They are waiting to be paid.';
   if (attendance === 'off') return `Not at work. Starts at ${clock(from)}.`;
   const here = `At work since ${clock(since)}.`;
@@ -1249,7 +1248,7 @@ export function list(names) {
 // ---------- the guide: everything that takes more than a few words ----------
 /**
  * Each subject has a title and its paragraphs.
- * @param {Record<'bag' | 'surgery' | 'visitors' | 'councilDays' | 'bowlRest' | 'inspectorBelow', number>} rules
+ * @param {Record<'bag' | 'surgery' | 'visitors' | 'councilDays' | 'bowlRest' | 'inspectorBelow' | 'mostInARow', number>} rules
  * @param {Record<LenderId, Lender>} lenders
  * @returns {Record<string, [title: string, paragraphs: string[]]>}
  */
@@ -1279,6 +1278,7 @@ export const guide = (rules, lenders) => ({
       'An interview takes a day. It puts stripes on a part of each line. The truth is somewhere in the stripes, and nobody knows where, so a ? wanders through them. Another interview makes them half as long, and a plain dot means that you can be nearly sure.',
       'The mark in the middle of the line for food is the amount you ask for.',
       'Hiring is paid once. After that, staff are paid by the hour.',
+      'Some people overlook a bowl now and then. The sign over a bowl has a check mark once somebody has filled it that day.',
     ],
   ],
   jobs: [
@@ -1292,6 +1292,7 @@ export const guide = (rules, lenders) => ({
     'Hours and pay',
     [
       'Pay is $15 an hour. Hours from 10 pm to 6 am cost 20% more, and hours after the eighth 50% more.',
+      `Everyone has one day off a week, and you choose which. Nobody works more than ${rules.mostInARow} days in a row. On rare days someone is sick. Nobody is paid for a day they do not work.`,
     ],
   ],
   food: [

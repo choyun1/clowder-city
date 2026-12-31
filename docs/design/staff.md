@@ -3,6 +3,8 @@
 Status: built 2026-12-30, after Cho said go. See "What came of it" at the end. Written with AI help, after
 Cho played step 2. It changes sections 4 to 6 of `first-playable-version.md`.
 
+**Changed 2026-12-31.** Staff no longer miss days at random or because of rain. They have a weekly day off, are rarely sick, and may overlook a bowl. `days-off-and-careless-work.md` replaces what this note says about missed days, rain, and the balanced start.
+
 **Corrected 2026-12-30.** Some statements below went further than the tests. They are marked "see Review", and the last section says what is right.
 
 ## In short

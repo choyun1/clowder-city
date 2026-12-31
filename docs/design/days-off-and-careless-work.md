@@ -1,8 +1,8 @@
 # Days off, and careful or careless work
 
-Status: a proposal for Cho, 2026-12-31. Nothing in it is built. Written with AI help. Ticket: [#62](https://github.com/choyun1/clowder-city/issues/62).
+Status: approved by Cho on 2026-12-31, with one day off a week, and built the same day in PR 63. See "What came of it" near the end. Written with AI help. Ticket: [#62](https://github.com/choyun1/clowder-city/issues/62).
 
-If Cho agrees, this replaces the traits "missed days" and "rain" in section 3 of `staff.md`.
+This replaces the traits "missed days" and "rain" in section 3 of `staff.md`.
 
 ## In short
 
@@ -77,7 +77,7 @@ With two people, each as careless in the trial as the missed-days trait would ha
 
 | Where | What you see |
 |---|---|
-| Interview | One line of stripes, from "Overlooks bowls" to "Thorough", in the place of the two lines "Shows up" and "Braves rain". As with the other traits, the truth is somewhere in the stripes, and a second interview halves them |
+| Interview | One line of stripes, from "Forgets bowls" to "Thorough", in the place of the two lines "Shows up" and "Braves rain". As with the other traits, the truth is somewhere in the stripes, and a second interview halves them |
 | What they say of themselves | "I never forget a bowl." It may not be true |
 | The map | The sign over a bowl gets a small check mark once it has been filled that day. A bowl that still has none in the evening was overlooked, or nobody came. There is no message, because noticing it is part of the game |
 | Their card, "Their work so far" | "Overlooked 5 of 40 bowls." For each day they were at work, it counts the bowls they overlooked and nobody else filled before the next day began |
@@ -112,8 +112,33 @@ The trial used `tools/play-check.mjs` on commit `0e6a5f3` with the changes in `r
 
 ## Questions for Cho
 
+**Answered 2026-12-31:** Cho chose to build it with one day off. Cho did not ask for a message about overlooked bowls, so there is none.
+
 1. **One day off a week, or two?** One is recommended, because two leaves the bowls empty more often than now.
 2. **Should you be told when someone overlooks a bowl?** The recommendation is no: the missing check mark over the bowl shows it, and the card counts it.
+
+## What came of it (2026-12-31)
+
+It is built as described, with these details added:
+
+- Someone new does not get the day they start as their day off, so that "Naomi starts on day 3" stays true.
+- "Overlooked 5 of 40 bowls" counts the bowls that they filled or overlooked, not those that somebody else filled.
+- The line in the interview goes from "Forgets bowls" to "Thorough", because "Overlooks bowls" did not fit on one line.
+
+The scripted player played the game before and after the change, on the same 8 streets, with a balanced start (`results/days-off-built-2026-12-31.jsonl`):
+
+| Averages for the year | One person, before | One person, now | Two people, before | Two people, now |
+|---|---|---|---|---|
+| Confidence at the end | 34 ± 9 | 26 ± 9 | 24 ± 8 | 26 ± 11 |
+| Cats at the end | 67 ± 6 | 61 ± 4 | 73 ± 5 | 77 ± 4 |
+| Days that cost confidence for empty bowls | 2.6 ± 0.9 | 2.8 ± 0.5 | 0 | 0.1 ± 0.1 |
+| Money at the end | $3,299 ± 197 | $3,903 ± 206 | $731 ± 346 | $1,216 ± 450 |
+| Streets where the player is dismissed, of 8 | 2 | 3 | 3 | 3 |
+
+- **No clear change in difficulty.** Paired by street, confidence changed by −8 ± 10 with one person and by +2 ± 10 with two, so a difference of that size could be chance or could be hidden.
+- **With one person you end the year with about $600 more** (± 260). Part of this may come from paying fewer days of wages; that was not looked into.
+- **The people differ more than the rule does.** Each street has other applicants than before, because the game's random numbers changed.
+- **Not tried:** whether it is fun, and whether players notice the check mark.
 
 ## Review (2026-12-31)
 
