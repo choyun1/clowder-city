@@ -368,3 +368,27 @@
  * @property {string} name
  * @property {boolean | null} seen null if stories.js has not worked it out, as for a death
  */
+
+// ---------- sound (soundscape.js, sounds.js, speaker.js) ----------
+/** @typedef {'clear' | 'rain' | 'snow' | 'storm'} Sky */
+/** @typedef {'click' | 'trap' | 'coins' | 'meow' | 'youngMeow' | 'asking' | 'purr' | 'hiss'} SoundName */
+/** @typedef {'slurred' | 'twoNotes' | 'trill' | 'coo' | 'geese' | 'chirps'} Song */
+/** @typedef {{ every: number, loud: number, pitch: number, rise: number }} Wind seconds between gusts, loudness, Hz, and seconds to rise */
+/**
+ * The quiet music of a season.
+ * @typedef {object} QuietNotes
+ * @property {number[]} notes in Hz
+ * @property {number} chord how many sound together
+ * @property {number} every seconds between them, about
+ * @property {number} long seconds until one has died away
+ * @property {number} attack seconds until it is at its loudest
+ * @property {[number, number][]} tones higher tones in it: how many times as high, and how loud
+ * @property {number} echo
+ * @property {number} loud
+ */
+/** @typedef {{ name: string, birds: number, songs: Song[], crickets: number, bugs: number, owl: number, leaves: number, wind: Wind, music: QuietNotes }} SeasonSound */
+/**
+ * What the background is made of at one moment. How much there is of each sound is from 0 to 1,
+ * and more than 1 for the rain of a storm.
+ * @typedef {Omit<SeasonSound, 'name'> & { season: number, weather: Sky, day: number, air: number, howl: number, thunder: number, rain: number, muffled: boolean }} Mix
+ */

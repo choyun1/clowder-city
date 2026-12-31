@@ -15,6 +15,20 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 760 } }),
     errors = [];
+  // counts every sound that starts
+  await page.addInitScript(() => {
+    window.started = 0;
+    const { start } = AudioScheduledSourceNode.prototype,
+      ofBuffer = AudioBufferSourceNode.prototype.start;
+    AudioScheduledSourceNode.prototype.start = function (...when) {
+      window.started++;
+      return start.apply(this, when);
+    };
+    AudioBufferSourceNode.prototype.start = function (...when) {
+      window.started++;
+      return ofBuffer.apply(this, when);
+    };
+  });
   page.on('pageerror', error => errors.push(String(error)));
   await page.route(/fonts\.g/, route => route.abort()); // the page must work offline
   const shoot = async name => shots && page.screenshot({ path: join(shots, `${name}.png`) });
@@ -39,6 +53,39 @@ try {
   await shoot('2-first-choice');
   assert.equal(await text('#confidence'), '50');
   assert.ok(await page.locator('#window').isHidden(), 'nothing covers the map to begin with');
+
+  // the click on the card starts the sound; M, the button, and another tab stop it
+  const sound = state => page.waitForSelector(`#sound[data-state=${state}]`),
+    startedIn = async ms => {
+      const before = await page.evaluate(() => window.started);
+      await page.waitForTimeout(ms);
+      return (await page.evaluate(() => window.started)) - before;
+    },
+    hide = hidden =>
+      page.evaluate(value => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, hidden);
+  await sound('running');
+  assert.ok((await startedIn(3000)) > 0, 'the background plays');
+  await page.keyboard.press('m');
+  await sound('suspended');
+  await page.locator('#showCity').click({ clickCount: 2 }); // opens and closes a window
+  assert.equal(await startedIn(1500), 0, 'nothing plays while muted');
+  await page.locator('#mute').click();
+  await sound('running');
+  await hide(true);
+  await sound('suspended');
+  assert.equal(await startedIn(1000), 0, 'nothing plays in a hidden tab');
+  await hide(false);
+  await sound('running');
+  await page.locator('#backgroundVolume').fill('20');
+  await shoot('2-volumes');
+  const volumes = await page.evaluate(() => JSON.parse(localStorage.getItem('clowder-city-sound')));
+  assert.deepEqual(volumes, { muted: false, background: 20, effects: 70 });
+  await page.mouse.move(640, 300);
+  await page.evaluate(() => document.activeElement.blur());
+
   const inWindow = page.locator('#content'),
     openWindow = async (name, tab) => {
       const button = page.locator(`#dock [data-window=${name}]`);
@@ -202,10 +249,23 @@ try {
   await page.locator('[data-do=repay]').click();
   assert.equal(await page.locator('[data-do=repay]').count(), 0);
 
+  // staff have faces, and a click on them on the map opens their card
+  const pauseAtWork = async () => {
+    await page.locator('#fastest').click();
+    // their face lights up at work; a workday is short at this speed, so the page itself pauses then
+    await page.waitForFunction(() => {
+      const atWork = document.querySelector('#staff .chip:not(.off)');
+      if (atWork) document.getElementById('pause').click();
+      return Boolean(atWork);
+    });
+  };
+  await pauseAtWork();
+  // the list says what they are doing
+  await page
+    .locator('#staff small', { hasNotText: 'Starts at' })
+    .waitFor({ state: 'attached', timeout: 5000 });
   await page.locator('#close').click();
   assert.ok(await page.locator('#window').isHidden());
-
-  // staff have faces, and a click on them on the map opens their card
   const spots = [],
     door = await page.locator('#officeSign').boundingBox();
   // below the faces and the news, which lie over the top of the map
@@ -219,21 +279,20 @@ try {
     if (await page.locator('#window').isVisible()) await page.keyboard.press('Escape');
     await page.mouse.click(...spot);
   };
-  // they may be going home as the game pauses, or be under the faces, so it plays on and tries again
-  const working = page.locator('#staff small', { hasNotText: 'Starts at' });
-  for (let tries = 0; tries < 6 && !(await page.locator('[data-person]').count()); tries++) {
-    await page.locator('#fastest').click();
-    await page.waitForTimeout(tries && 400);
-    await page.locator('#staff .chip:not(.off)').waitFor(); // their face lights up at work
-    await page.locator('#pause').click();
-    await page.waitForTimeout(300);
-    if (!(await working.count())) continue; // the list says what they are doing
+  const card = page.locator('[data-person]');
+  // they may be going home by now, or stand under the faces, so it plays on and tries again
+  for (let tries = 0; tries < 6 && !(await card.count()); tries++) {
+    if (tries) {
+      await page.locator('#fastest').click();
+      await page.waitForTimeout(400);
+      await pauseAtWork();
+    }
     for (const spot of spots) {
       await clickMap(spot);
-      if (await page.locator('[data-person]').count()) break;
+      if (await card.count()) break;
     }
   }
-  assert.ok(await page.locator('[data-person]').isVisible(), 'a click on someone opens their card');
+  assert.ok(await card.isVisible(), 'a click on someone opens their card');
   await page.locator('[data-tab=Work]').click();
   await says(/Their work so far/);
   await shoot('5-staff');
