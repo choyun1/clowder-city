@@ -20,6 +20,8 @@ const SHAPES = {
     '<path d="M3 12c3-5 6-6.5 9-6.5s6 1.5 9 6.5c-3 5-6 6.5-9 6.5S6 17 3 12z"/><circle cx="12" cy="12" r="2.5"/>',
   talk: '<path d="M4 5.5h16v10h-9l-4 4v-4H4z"/>',
   guard: '<path d="M18.5 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9 9.5z"/>',
+  gone: '<path d="M4 12h13M12.5 7l5 5-5 5M20 5v14"/>',
+  alert: '<path d="M12 4.5 21 19.5H3zM12 10v4.5M12 17v.3"/>',
 };
 /** @typedef {keyof typeof SHAPES} IconName */
 
