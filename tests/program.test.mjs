@@ -142,8 +142,9 @@ test('an empty storeroom feeds nobody, and orders come the next morning', () => 
   program.orderFood(2);
   assert.equal(program.money, money - 2 * RULES.bagPrice);
   assert.ok(program.stock < 1);
+  const left = program.stock; // less than an ounce, too little to put out
   runDays(program, 1);
-  assert.equal(program.stock, 2 * RULES.bag);
+  assert.ok(Math.abs(program.stock - (left + 2 * RULES.bag)) < 1e-6);
 });
 
 test('emergency money costs confidence and slows down hiring', () => {
