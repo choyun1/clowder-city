@@ -150,3 +150,10 @@ for (const who of ['you', 'staff'])
         assert.ok(!colony.isInBuilding(x, y, -1), `in a building at ${x}, ${y}, step ${step}`);
       });
   });
+
+test('nothing can be put on a building, and a cat in one is looked at from outside', () => {
+  colony.startColony(1001);
+  const { x, y } = colony.officeAt();
+  assert.ok(!colony.canStandAt([x, y]));
+  assert.ok(colony.canStandAt(colony.placeToSee({ x, y })));
+});
