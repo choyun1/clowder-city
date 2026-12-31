@@ -622,7 +622,9 @@ map.addEventListener('click', event => {
   const [x, y] = spotUnder(event);
   if (view.wasDragged()) return;
   if (placing) return over || putDown(x, y);
-  const { picked } = whoIsAt(event);
+  // everyone is where they were last drawn, so that this picks the one whose name is shown
+  let picked = null;
+  colony.drawBetween(Math.min(1, stepsOwed), () => ({ picked } = whoIsAt(event)));
   if (picked) {
     pickedHere.add(picked.body);
     return picked.open();

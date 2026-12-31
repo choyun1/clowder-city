@@ -21308,7 +21308,8 @@ dialog .log {
     const [x, y] = spotUnder(event);
     if (view2.wasDragged()) return;
     if (placing) return over || putDown(x, y);
-    const { picked } = whoIsAt(event);
+    let picked = null;
+    drawBetween(Math.min(1, stepsOwed), () => ({ picked } = whoIsAt(event)));
     if (picked) {
       pickedHere.add(picked.body);
       return picked.open();

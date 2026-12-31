@@ -202,16 +202,10 @@ try {
   await page.locator('[data-do=repay]').click();
   assert.equal(await page.locator('[data-do=repay]').count(), 0);
 
-  // staff have faces, and a click on them on the map opens their card
-  await page.locator('#fastest').click();
-  await page.locator('#staff .chip:not(.off)').waitFor(); // their face lights up at work
-  await page.locator('#pause').click();
-  // the list says what they are doing
-  await page
-    .locator('#staff small', { hasNotText: 'Starts at' })
-    .waitFor({ state: 'attached', timeout: 5000 });
   await page.locator('#close').click();
   assert.ok(await page.locator('#window').isHidden());
+
+  // staff have faces, and a click on them on the map opens their card
   const spots = [],
     door = await page.locator('#officeSign').boundingBox();
   // below the faces and the news, which lie over the top of the map
@@ -226,13 +220,14 @@ try {
     await page.mouse.click(...spot);
   };
   // they may be going home as the game pauses, or be under the faces, so it plays on and tries again
-  for (let tries = 0; tries < 4 && !(await page.locator('[data-person]').count()); tries++) {
-    if (tries) {
-      await page.locator('#fastest').click();
-      await page.waitForTimeout(500);
-      await page.locator('#staff .chip:not(.off)').waitFor();
-      await page.locator('#pause').click();
-    }
+  const working = page.locator('#staff small', { hasNotText: 'Starts at' });
+  for (let tries = 0; tries < 6 && !(await page.locator('[data-person]').count()); tries++) {
+    await page.locator('#fastest').click();
+    await page.waitForTimeout(tries && 400);
+    await page.locator('#staff .chip:not(.off)').waitFor(); // their face lights up at work
+    await page.locator('#pause').click();
+    await page.waitForTimeout(300);
+    if (!(await working.count())) continue; // the list says what they are doing
     for (const spot of spots) {
       await clickMap(spot);
       if (await page.locator('[data-person]').count()) break;
@@ -408,6 +403,11 @@ try {
   await shoot('8-closer');
   assert.deepEqual(errors, []);
   console.log('smoke test passed:', await text('#date'), '|', await text('#count'));
+} catch (error) {
+  // a picture of what went wrong
+  const page = browser.contexts()[0]?.pages()[0];
+  if (shots) await page?.screenshot({ path: join(shots, 'failed.png') });
+  throw error;
 } finally {
   await browser.close();
 }
