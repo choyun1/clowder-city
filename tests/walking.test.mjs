@@ -35,10 +35,14 @@ for (const who of ['you', 'staff'])
       path.push(colony.positionOf(person));
       walked++;
       if (path.length < 50) return;
-      const from = path.shift(),
-        gone = Math.hypot(from.x - person.x, from.y - person.y);
-      // 50 steps are an hour, in which people walk several hundred px
-      assert.ok(gone > 100, `went ${gone} px in an hour, at step ${step}`);
+      // 50 steps are an hour, in which people walk several hundred px. What counts is
+      // how far apart the places they passed are, since a way round the water can lead
+      // back to near where it began.
+      const span = axis =>
+          Math.max(...path.map(at => at[axis])) - Math.min(...path.map(at => at[axis])),
+        reach = Math.hypot(span('x'), span('y'));
+      path.shift();
+      assert.ok(reach > 100, `stayed within ${reach} px for an hour, at step ${step}`);
     });
     assert.ok(walked > 500);
   });
