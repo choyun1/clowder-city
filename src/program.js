@@ -10,7 +10,7 @@ import { makePersona } from './people-looks.js';
 import { createLoans, LATE, COLLECTORS } from './loans.js';
 import { createHomes, HOMES } from './homes.js';
 import { createNeighbors } from './neighbors.js';
-import { createPlans, PLANS, EFFECTS } from './plans.js';
+import { createPlans, EFFECTS } from './plans.js';
 import { createTraps, isQuiet, TRAPS } from './traps.js';
 
 export const RULES = {
@@ -191,7 +191,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   const homeRandom = colony.randomFrom(seed * 37 + people);
   const plans = createPlans();
   /** @type {CatHouse[]} */
-  const houses = []; // once the plan for them is finished
+  const houses = []; // bought once the plan for them is finished
   /** @type {VetCall[]} */
   let vetCalls = []; // cats that staff are to take to the vet
   /** @type {{ cat: Cat, trip: VetTrip, name: string }[]} */
@@ -1034,11 +1034,11 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   }
   // One house after another, until the debt is paid. What is left over is the player's.
   function sellHouses() {
-    const price = (PLANS.houses.price / EFFECTS.houses) * COLLECTORS.resale;
+    const price = EFFECTS.housePrice * COLLECTORS.resale;
     let sold = 0;
     while (loans.collectors && houses.length) {
       const { standing } = /** @type {CatHouse} */ (houses.pop());
-      if (standing) colony.removeHouse(standing);
+      colony.removeHouse(standing);
       money += price - loans.seize(price);
       sold++;
     }
@@ -1049,7 +1049,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     const taken = loans.seize(money);
     money -= taken;
     ledger.loans -= taken;
-    sellHouses(); // those that came since the collectors did
+    sellHouses(); // any bought since the collectors came
     afterSeizure(day);
   }
   /** @param {number} day the one that just ended */
@@ -1140,8 +1140,6 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       finished = plans.advance(helping ? 2 : 1);
     if (!finished) return;
     if (helping) task = null;
-    if (finished === 'houses')
-      for (let id = 1; id <= EFFECTS.houses; id++) houses.push({ id, spot: null, standing: null });
     news.push({ text: say.PROGRAM.planDone(finished), place: 'plans', plan: finished });
   }
 
@@ -1436,18 +1434,32 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       ledger.other -= price;
       plans.start(id);
     },
-    // Puts a cat house here, or back in the storeroom. False if it cannot stand there.
+    // Why no cat house can be bought now, or null if one can.
+    /** @returns {'plan' | 'full' | 'money' | null} */
+    houseRefusal() {
+      if (!plans.has('houses')) return 'plan';
+      if (houses.length >= EFFECTS.mostHouses) return 'full';
+      return money < EFFECTS.housePrice ? 'money' : null;
+    },
+    // Buys a cat house and puts it here. False if it cannot be bought or cannot stand there.
+    /** @param {Point} spot */
+    buyHouse(spot) {
+      if (this.houseRefusal() || !colony.canPutHouse(spot)) return false;
+      money -= EFFECTS.housePrice;
+      ledger.other -= EFFECTS.housePrice;
+      houses.push({ id: houses.length + 1, spot, standing: colony.putHouse(spot) });
+      return true;
+    },
+    // False if it cannot stand there; then it stays where it was.
     /**
      * @param {CatHouse} house
-     * @param {Point | null} spot
+     * @param {Point} spot
      */
-    putHouse(house, spot) {
-      const { standing, spot: before } = house;
-      if (standing) colony.removeHouse(standing); // it is not in its own way
-      const fits = !spot || colony.canPutHouse(spot),
-        now = fits ? spot : before;
-      house.spot = now;
-      house.standing = now && colony.putHouse(now);
+    moveHouse(house, spot) {
+      colony.removeHouse(house.standing); // it is not in its own way
+      const fits = colony.canPutHouse(spot);
+      if (fits) house.spot = spot;
+      house.standing = colony.putHouse(house.spot);
       return fits;
     },
     vetRefusal,

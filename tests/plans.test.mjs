@@ -187,11 +187,11 @@ test('the vet treats wounds, and refuses cats that trust nobody or cannot be neu
 test('cat houses are placed on open ground, and cats sleep in them', () => {
   const program = newGame();
   finish(program, 'houses');
-  assert.equal(program.houses.length, EFFECTS.houses);
-  const [house, other] = program.houses,
-    office = colony.officeAt();
-  assert.equal(program.putHouse(house, [office.x, office.y]), false);
-  assert.equal(house.spot, null);
+  assert.equal(program.houses.length, 0, 'the plan brings none by itself');
+  const office = colony.officeAt(),
+    { money } = program;
+  assert.equal(program.buyHouse([office.x, office.y]), false);
+  assert.equal(program.money, money, 'nothing is paid for a house that does not fit');
   const [bowl] = colony.bowlsOut();
   let spot = null;
   for (let i = 0; i < 300 && !spot; i++) {
@@ -200,8 +200,11 @@ test('cat houses are placed on open ground, and cats sleep in them', () => {
       at = [bowl.x + Math.cos(angle) * far, bowl.y + Math.sin(angle) * far];
     if (colony.canPutHouse(at)) spot = at;
   }
-  assert.ok(program.putHouse(house, spot));
-  assert.equal(program.putHouse(other, spot), false, 'two cannot stand in one place');
+  assert.ok(program.buyHouse(spot));
+  assert.equal(program.money, money - EFFECTS.housePrice);
+  assert.equal(program.buyHouse(spot), false, 'two cannot stand in one place');
+  const [house] = program.houses;
+  assert.equal(program.moveHouse(house, [office.x, office.y]), false);
   assert.deepEqual(house.spot, spot);
   let most = 0;
   for (let hour = 0; hour < 5 * 24; hour++) {
@@ -214,6 +217,9 @@ test('cat houses are placed on open ground, and cats sleep in them', () => {
 test('collectors sell cat houses for half their price', () => {
   const program = newGame();
   finish(program, 'houses');
+  for (let x = 60; x < 900; x += 20) program.buyHouse([x, 300]);
+  assert.equal(program.houses.length, EFFECTS.mostHouses);
+  assert.equal(program.houseRefusal(), 'full');
   program.loans.borrow('quick', 5000, colony.today());
   const [loan] = program.loans.open;
   Object.assign(loan, { due: colony.today(), missed: 2 });
@@ -224,7 +230,12 @@ test('collectors sell cat houses for half their price', () => {
   assert.equal(program.houses.length, 0);
   const sold = program.collectNews().map(({ text }) => text);
   assert.ok(
-    sold.includes(say.PROGRAM.housesSold(EFFECTS.houses, PLANS.houses.price * COLLECTORS.resale)),
+    sold.includes(
+      say.PROGRAM.housesSold(
+        EFFECTS.mostHouses,
+        EFFECTS.mostHouses * EFFECTS.housePrice * COLLECTORS.resale,
+      ),
+    ),
   );
 });
 
@@ -233,10 +244,8 @@ test('the same seed and choices give the same game with plans', () => {
     const program = newGame();
     program.hire(program.applicants[0]);
     for (const id of ['vet', 'houses']) finish(program, id);
-    const spot = [];
-    for (let x = 60; x < 900 && !spot.length; x += 20)
-      if (colony.canPutHouse([x, 300])) spot.push(x, 300);
-    program.putHouse(program.houses[0], spot);
+    for (let x = 60; x < 900 && !program.houses.length; x += 20) program.buyHouse([x, 300]);
+    assert.equal(program.houses.length, 1);
     runSteps(program, 3 * DAY);
     return JSON.stringify([
       program.money,
@@ -256,7 +265,7 @@ test('a trap waits for money only below the price of the vet partner', () => {
   program.startPlan('permit');
   program.startPlan('vet');
   program.startPlan('houses');
-  program.orderFood(23); // leaves $50, between the two prices
+  program.orderFood(24); // leaves $50, between the two prices
   assert.equal(program.money, 50);
   assert.equal(program.trapState(trap).kind, 'money');
   finish(program, 'vet');

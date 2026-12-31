@@ -79,9 +79,9 @@
  * @typedef {{ cat: Cat, trip: VetTrip }} VetCall
  */
 /**
- * A cat house the player owns. spot is its middle, null while it is in the storeroom.
+ * A cat house the player owns. spot is its middle.
  * standing is the house on the map.
- * @typedef {{ id: number, spot: Point | null, standing: object | null }} CatHouse
+ * @typedef {{ id: number, spot: Point, standing: object }} CatHouse
  */
 /** @typedef {'feed' | 'watch' | 'guard' | 'trap' | 'clean'} Job */
 /** @typedef {'missed' | 'rain' | 'food' | 'eye' | 'likes'} Trait */

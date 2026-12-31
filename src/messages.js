@@ -603,7 +603,7 @@ export const PLANS_TEXT = {
   plans: {
     vet: { symbol: '🩺', name: 'Vet partner', does: 'Send cats to the vet' },
     foster: { symbol: '🍼', name: 'Foster homes', does: 'Kittens grow up safe' },
-    houses: { symbol: '🏠', name: 'Cat houses', does: 'Place 2 dry beds' },
+    houses: { symbol: '🏠', name: 'Cat houses', does: 'Buy dry beds for cats' },
     lights: { symbol: '💡', name: 'Night lights', does: 'Scare off night animals' },
     permit: { symbol: '📜', name: 'Feeding permit', does: 'Complaints −3, empty days −4' },
     returns: { symbol: '🤝', name: 'Return deal', does: 'Animal control returns cats' },
@@ -626,7 +626,6 @@ export const PLANS_TEXT = {
   choose: 'Pick a plan',
   /** @param {number} days */
   left: days => `${days} ${days === 1 ? 'day' : 'days'}`,
-  place: 'Place',
   see: 'Show',
 };
 // Sending a cat to the vet.
@@ -650,12 +649,15 @@ export const VET = {
 // Cat houses on the map.
 export const HOUSES = {
   title: 'Cat houses',
+  one: 'Cat house',
+  about: 'Cats sleep in them, so a crowd gathers.',
   place: 'Click where the cat house should go. Cats gather there.',
   ground: 'It does not fit there. Pick an open, dry spot.',
+  /** @param {string} price */
+  buy: price => `Buy · ${price}`,
+  refused: { plan: 'Not yet', full: 'No more', money: 'Not enough money' },
   /** @param {number} cats */
-  inside: cats =>
-    `${cats === 0 ? 'Empty now' : cats === 1 ? '1 cat inside' : `${cats} cats inside`}`,
-  stored: 'In the storeroom',
+  inside: cats => (cats === 0 ? 'Empty now' : cats === 1 ? '1 cat inside' : `${cats} cats inside`),
 };
 // The panels where the player decides what to do.
 export const PANEL = {
@@ -675,6 +677,8 @@ export const PANEL = {
   },
   notMet: 'You have not talked with them yet.',
   noStaff: 'Nobody works for you yet.',
+  noCats: 'None right now.',
+  noWorkYet: 'They have not worked for you yet.',
   noApplicants: 'Nobody right now.',
   /** @param {number} count */
   waiting: count => `${count === 1 ? 'person asks' : 'people ask'} for a job`,

@@ -37,5 +37,6 @@ lines of the file were not repeated.
 | `trap-spot-check-2026-12-31.jsonl` | `tools/trap-spot-check.mjs` | `915caef`, with the script from the next commit | Same: 1 of 112 |
 | `plans-trials-2026-12-31.jsonl` | `tools/play-check.mjs`, plan `2+tmac` | `915caef` with `plans-trials-2026-12-31.patch` applied. Set `TRIAL` to the line's `trial`, `FROM` to its `from` (10 if missing), and `YEARS` to its `years` (1 if missing) | Same: 3 of 102, on 2026-12-31, and 1 more with the final patch |
 | `plans-first-steps-2026-12-31.jsonl` | `tools/play-check.mjs`, plans `2+tmac` and `2+tmacv` | `a937116` | Not repeated |
+| `plans-paid-houses-2026-12-31.jsonl` | `tools/play-check.mjs`, plan `2+tmacv` | The commit that added this file | Not repeated |
 
 The 14-day runs were probably made with an earlier, unsaved version of the script. That is a guess. Use the repeat instead.

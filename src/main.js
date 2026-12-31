@@ -8,13 +8,14 @@ import { createAnimals } from './animals.js';
 import { createProgram, wageFor, JOBS, RULES, TASK_DAYS } from './program.js';
 import { LENDERS, toPayBack } from './loans.js';
 import { NEIGHBORS } from './neighbors.js';
-import { BRANCHES, PLANS } from './plans.js';
+import { BRANCHES, PLANS, EFFECTS } from './plans.js';
 import { TRAPS, spotFor } from './traps.js';
 import { rattle } from './rattle.js';
 import { trapSign, alertHtml, ALERT, hasHint, hintClear } from './trap-sign.js';
 import { HOMES } from './homes.js';
 import { wearOf } from './scars.js';
 import { faceOf, drawFromAbove, throughLayers, PLAYER_LOOK } from './people-looks.js';
+import { icon } from './icons.js';
 import { bowlSign, isOnSign } from './bowl-sign.js';
 import { createMapView } from './map-view.js';
 import { draw } from '../vendor/cat-colony-sim/src/ui/draw.js';
@@ -189,19 +190,19 @@ function showPlanNote(id) {
   note.innerHTML = `<i aria-hidden="true">${symbol}</i><b>${escapeHtml(name)}!</b>`;
   note.append(
     id === 'houses'
-      ? button(say.PLANS_TEXT.place, '', placeHouse)
+      ? button(say.HOUSES.buy(dollars(EFFECTS.housePrice)), '', buyHouse)
       : button(say.PLANS_TEXT.see, '', () => {
           viewed = null;
-          openWindow(id === 'permit' ? 'plans' : 'cats', id === 'permit' ? undefined : 'Cats');
+          openWindow(id === 'permit' ? 'plans' : 'cats', 'All');
         }),
     button('×', 'Dismiss', () => {}),
   );
   $('notes').append(note);
 }
-// Starts placing a cat house that is still in the storeroom, if there is one.
-function placeHouse() {
-  const house = program.houses.find(({ spot }) => !spot);
-  if (house) place({ house });
+// Starts choosing a spot for another cat house, or shows why there can be none now.
+function buyHouse() {
+  if (program.houseRefusal()) openWindow('houses');
+  else place({ house: 'new' });
 }
 let newsLines = [], // those in the corner now
   lastDismissed = null; // the newest line when the player last cleared the corner
@@ -511,10 +512,11 @@ function putDown(x, y) {
     if (!colony.canStandAt([x, y])) return place(placing, say.STREET.ground);
     program.traps.put(placing.trap, [x, y]);
   } else if (placing.house) {
-    if (!program.putHouse(placing.house, [x, y])) return place(placing, say.HOUSES.ground);
+    const stands =
+      placing.house === 'new' ? program.buyHouse([x, y]) : program.moveHouse(placing.house, [x, y]);
+    if (!stands) return place(placing, say.HOUSES.ground);
     place(null);
-    placeHouse(); // the next one, if it is still in the storeroom
-    return showPanels();
+    return openWindow('houses');
   } else if (!placing.bowl) {
     const bowl = bowlAt(x, y, 40);
     return bowl ? place({ bowl }) : place(placing, say.STREET.noBowl);
@@ -606,11 +608,9 @@ map.addEventListener('click', event => {
   }
   if (isOffice(x, y)) return openWindow('staff');
   const near = ([atX, atY]) => Math.hypot(atX - x, atY - y) < CLICK_RANGE;
-  if (program.traps.places.some(({ spot }) => spot && near(spot)))
-    return openWindow('traps', 'Traps');
-  if (program.houses.some(({ spot }) => spot && near(spot)))
-    return openWindow('traps', say.HOUSES.title);
-  if (bowlAt(x, y, CLICK_RANGE)) return openWindow('traps', 'Bowls');
+  if (program.traps.places.some(({ spot }) => spot && near(spot))) return openWindow('traps');
+  if (program.houses.some(({ spot }) => near(spot))) return openWindow('houses');
+  if (bowlAt(x, y, CLICK_RANGE)) return openWindow('traps');
   let small = null,
     distance = SMALL_RANGE;
   for (const animal of colony.othersAbout()) {
@@ -630,8 +630,8 @@ map.addEventListener('click', event => {
   openWindow(null);
 });
 
-// ---------- windows ----------
-// One small window is open at a time, or none. Those with a lot in them have tabs.
+// ---------- the tray above the bar ----------
+// It shows one command at a time, or whoever was clicked, side by side in sections.
 const open = { name: null, tabs: {} }; // which window, and the tab last used in each
 let visited = null, // the neighbor whose card is shown
   picked = null, // the plan whose card was clicked; a second click starts it
@@ -640,23 +640,23 @@ function openWindow(name, tab) {
   open.name = name;
   if (tab) open.tabs[name] = tab;
   $('window').hidden = !name || Boolean(placing);
-  $('window').classList.toggle('wide', name === 'plans');
   if (name !== 'plans') picked = null;
-  $('content').scrollTop = 0;
-  for (const button of $('dock').children)
+  $('content').scrollTop = $('content').scrollLeft = 0;
+  for (const button of $('bar').querySelectorAll('[data-window]'))
     button.setAttribute('aria-pressed', String(button.dataset.window === name));
   if (name !== 'cats') colony.outlineOnMap(null);
   animals.watch((name === 'animal' && inspected?.regular) || null);
   showPanels();
 }
-// tabs with something under each: names and functions that give the page text
-function tabbed(name, parts) {
+// Tabs with something under each. The parts are functions that give the page text; the
+// counts stand beside the names of those that have one.
+function tabbed(name, parts, counts = {}) {
   const names = Object.keys(parts),
     now = names.includes(open.tabs[name]) ? open.tabs[name] : names[0];
   return `<div class="tabs" role="tablist">${names
     .map(
       each =>
-        `<button type="button" role="tab" data-tab="${each}" aria-selected="${each === now}">${each}</button>`,
+        `<button type="button" role="tab" data-tab="${each}" aria-selected="${each === now}">${each}${each in counts ? ` <em>${counts[each]}</em>` : ''}</button>`,
     )
     .join('')}</div>${parts[now]()}`;
 }
@@ -665,21 +665,15 @@ const windows = {
   you: () => yourTimeHtml(),
   staff: () => staffHtml(),
   food: () => foodHtml(),
-  traps: () =>
-    tabbed('traps', {
-      Traps: trapsHtml,
-      Bowls: bowlsHtml,
-      ...(program.houses.length ? { [say.HOUSES.title]: housesHtml } : {}),
-    }),
+  traps: () => trapsHtml() + bowlsHtml(),
+  houses: () => housesHtml(),
   neighbors: () => neighborsHtml(),
-  money: () => tabbed('money', { Yesterday: ledgerHtml, Loans: loansHtml, 'The city': cityHtml }),
-  cats: () =>
-    viewed
-      ? catHtml(viewed)
-      : tabbed('cats', { Cats: listHtml, Adoption: adoptionHtml, 'Other animals': animalsHtml }),
+  money: () => ledgerHtml() + loansHtml(),
+  city: () => cityHtml(),
+  cats: () => (viewed ? catHtml(viewed) : catsHtml()),
   animal: () => animalHtml(),
   news: () =>
-    `<h2>On the street</h2><p class="known">${say.STREET.seed(seed)}</p>${logHtml(stories.news)}`,
+    `<section class="wide"><h2>On the street</h2><p class="known">${say.STREET.seed(seed)}</p>${logHtml(stories.news)}</section>`,
 };
 function viewCat(life) {
   viewed = life;
@@ -707,8 +701,8 @@ function animalHtml() {
         ? say.NOT_HERE
         : say.OUT_OF_SIGHT,
     rest = `<p class="state">${state}</p><p class="impressions">${about}</p>`;
-  if (!regular) return `<h2>${name}</h2>${rest}`;
-  return `<button type="button" data-animal="all">All animals</button><h2>${escapeHtml(regular.name)}</h2><p>${escapeHtml(say.regularLooks(regular))} ${say.timesSeen(regular.days)}</p>${rest}<h3>${escapeHtml(regular.name)}'s story</h3>${logHtml([...regular.story].reverse())}`;
+  if (!regular) return `<section class="text"><h2>${name}</h2>${rest}</section>`;
+  return `<section class="text"><button type="button" data-animal="all">All animals</button><h2>${escapeHtml(regular.name)}</h2><p>${escapeHtml(say.regularLooks(regular))} ${say.timesSeen(regular.days)}</p>${rest}</section><section class="story"><h3>${escapeHtml(regular.name)}'s story</h3>${logHtml([...regular.story].reverse())}</section>`;
 }
 // the dogs and night visitors somebody has seen, those here now first
 function animalsHtml() {
@@ -720,7 +714,7 @@ function animalsHtml() {
       ({ regular, here }) =>
         `<li><button type="button" data-animal="${regular.id}"><b>${escapeHtml(regular.name)}</b><small>${say.ANIMALS[regular.kind].name}${here ? ', here now' : ''}</small></button></li>`,
     );
-  return `<h2>Other animals</h2><ul class="cats">${rows.join('')}</ul>`;
+  return `<ul class="cats many">${rows.join('')}</ul>`;
 }
 
 let pressed = null; // what the mouse button went down on, until its click arrives
@@ -758,31 +752,47 @@ const tie = (label, life) =>
 const conditionOf = cat =>
   colony.isThin(cat) ? 'thin' : colony.isOutOfEnergy(cat) ? 'hungry' : '';
 
-// how much is known about a cat, as dots, once there are records
-const knownDots = life => {
-  const known = stories.knownFacts(life).length,
+// what finished plans add beside a cat's name: whether it trusts the staff, and, as
+// dots, how much is known about it
+const catMarks = life => {
+  const { plans } = program,
+    known = stories.knownFacts(life).length,
     all = life.facts.length;
-  return `<i class="plain dots" title="${say.howMuchKnown(known, all)}">${'●'.repeat(known)}${'○'.repeat(all - known)}</i>`;
+  return `${plans.has('vet') && program.trustsStaff(life.cat) ? `<i class="plain" title="${say.VET.trusts}">${say.PLANS_TEXT.plans.vet.symbol}</i>` : ''}${plans.has('records') ? `<i class="plain dots" title="${say.howMuchKnown(known, all)}">${'●'.repeat(known)}${'○'.repeat(all - known)}</i>` : ''}`;
 };
-// every cat, the one the player follows first, then by name; the ones that are gone below
-function listHtml() {
-  const lives = stories
-      .allLives()
-      .sort(
-        (a, b) =>
-          (b === stories.followed) - (a === stories.followed) || a.name.localeCompare(b.name),
-      ),
-    row = life => {
-      const note = life.to ? `until day ${life.to}` : conditionOf(life.cat);
-      return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b>${stories.followed === life ? '<i>following</i>' : ''}${!life.to && program.homes.isListed(life.cat) ? '<i>for adoption</i>' : ''}${!life.to && program.plans.has('vet') && program.trustsStaff(life.cat) ? `<i class="plain" title="${say.VET.trusts}">${say.PLANS_TEXT.plans.vet.symbol}</i>` : ''}${!life.to && program.plans.has('records') ? knownDots(life) : ''}<small>${say.sexAndAge(colony.isFemale(life.cat), colony.isKitten(life.cat), colony.yearsOf(life.cat))}${note ? `, <em>${note}</em>` : ''}</small></span></button></li>`;
-    },
+// every cat, or those of one kind, so that nobody has to be opened to find the hungry ones
+function catsHtml() {
+  const lives = stories.allLives(),
     here = lives.filter(life => !life.to),
-    gone = lives.filter(life => life.to);
-  return `<h2>The cats</h2><ul class="cats many">${here.map(row).join('')}</ul>${
-    gone.length
-      ? `<h2>No longer here</h2><ul class="cats many gone">${gone.map(row).join('')}</ul>`
-      : ''
-  }`;
+    kinds = {
+      All: here,
+      'Hungry or thin': here.filter(({ cat }) => conditionOf(cat)),
+      Kittens: here.filter(({ cat }) => colony.isKitten(cat)),
+      'Not neutered': here.filter(({ cat }) => !colony.isNeutered(cat) && !colony.isKitten(cat)),
+      'No longer here': lives.filter(life => life.to),
+    },
+    parts = Object.fromEntries(
+      Object.entries(kinds).map(([kind, some]) => [kind, () => listHtml(some)]),
+    ),
+    counts = Object.fromEntries(Object.entries(kinds).map(([kind, some]) => [kind, some.length]));
+  parts.Adoption = adoptionHtml;
+  counts.Adoption = program.homes.listed.length;
+  parts['Other animals'] = animalsHtml;
+  counts['Other animals'] = animals.known().length;
+  return `<section class="wide">${tabbed('cats', parts, counts)}</section>`;
+}
+// the one the player follows first, then by name
+function listHtml(lives) {
+  const rows = [...lives]
+    .sort(
+      (a, b) => (b === stories.followed) - (a === stories.followed) || a.name.localeCompare(b.name),
+    )
+    .map(life => {
+      const state = life.to ? '' : conditionOf(life.cat),
+        note = life.to ? `until day ${life.to}` : state;
+      return `<li class="${state}"><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b>${stories.followed === life ? '<i>following</i>' : ''}${life.to ? '' : catMarks(life)}<small>${say.sexAndAge(colony.isFemale(life.cat), colony.isKitten(life.cat), colony.yearsOf(life.cat))}${note ? `, <em>${note}</em>` : ''}</small></span></button></li>`;
+    });
+  return rows.length ? `<ul class="cats many">${rows.join('')}</ul>` : `<p>${say.PANEL.noCats}</p>`;
 }
 
 // the cats that are up for adoption, with what is known of how they are with people
@@ -793,7 +803,7 @@ function adoptionHtml() {
         known = stories.knownFacts(life).includes('people');
       return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b><small>${known ? say.describeFact('people', colony.characterOf(cat).people) : say.HOMES_TEXT.notKnown}</small></span></button></li>`;
     });
-  return `<section><h2>${say.HOMES_TEXT.title}</h2>${rows.length ? `<ul class="cats listed">${rows.join('')}</ul>` : `<p>${say.HOMES_TEXT.none}</p>`}${adoptionChoice()}<p class="known">${say.HOMES_TEXT.about(HOMES.visitors, program.tripPrice('neuter'))}</p></section>`;
+  return `<div class="split"><div>${rows.length ? `<ul class="cats many">${rows.join('')}</ul>` : `<p>${say.HOMES_TEXT.none}</p>`}</div><div class="text">${adoptionChoice()}<p class="known">${say.HOMES_TEXT.about(HOMES.visitors, program.tripPrice('neuter'))}</p></div></div>`;
 }
 function adoptionChoice() {
   const wait = program.adoptionWait(),
@@ -803,40 +813,37 @@ function adoptionChoice() {
 
 function catHtml(life) {
   const { cat } = life,
-    gone = life.to !== null;
-  let html = `<button id="back" type="button">All cats</button><div class="who">${catFace(life)}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div>`;
-  if (gone) html += `<p class="state">${escapeHtml(life.ending)}</p>`;
-  else {
-    const condition = conditionOf(cat);
-    html += `<p class="state">${say.ACTIVITY[colony.activityOf(cat)]}${condition ? `. Looks ${condition}` : ''}</p>`;
-    if (life.wound) html += `<p class="state">${say.woundFound(life.wound)}</p>`;
-  }
-  const known = stories.knownFacts(life);
-  html += `<p class="impressions">${escapeHtml(known.length ? `${stories.impressions(life).join('. ')}. ${say.howMuchKnown(known.length, life.facts.length)}` : say.NOTHING_KNOWN)}</p>`;
+    gone = life.to !== null,
+    condition = gone ? '' : conditionOf(cat),
+    state = gone
+      ? escapeHtml(life.ending)
+      : `${say.ACTIVITY[colony.activityOf(cat)]}${condition ? `. Looks ${condition}` : ''}`,
+    known = stories.knownFacts(life);
+  let ties = '',
+    acts = '';
   if (!gone) {
     const rival = colony.rivalOf(cat),
       friend = colony
         .friendIds(cat)
         .map(stories.lifeOf)
-        .find(other => other && !other.to);
-    // who a cat gets on with is part of what there is to find out
-    if (known.includes('company')) html += tie('Often with', friend);
-    if (known.includes('temper'))
-      html += tie('Has been losing to', rival && stories.lifeOf(rival.id));
-    html += `<button id="follow" type="button" aria-pressed="${stories.followed === life}">${stories.followed === life ? 'Stop following' : 'Follow'} ${escapeHtml(life.name)}</button>`;
-    const { homes } = program,
+        .find(other => other && !other.to),
+      { homes } = program,
       listed = homes.isListed(cat),
       refused = !listed && homes.refusal(cat);
-    html += choice(
+    // who a cat gets on with is part of what there is to find out
+    if (known.includes('company')) ties += tie('Often with', friend);
+    if (known.includes('temper'))
+      ties += tie('Has been losing to', rival && stories.lifeOf(rival.id));
+    acts = `<section class="acts"><button id="follow" type="button" class="tile" aria-pressed="${stories.followed === life}">${icon('watch')}<b>${stories.followed === life ? 'Stop following' : 'Follow'}</b></button>${tile(
       listed ? 'unlist' : 'list',
+      'homes',
       listed ? 'Take off the adoption list' : 'Put up for adoption',
       refused ? say.HOMES_TEXT.refused[refused] : `${homes.listed.length} of ${HOMES.most} listed`,
       refused,
       `data-life="${Number(life.id)}"`,
-    );
-    if (program.plans.has('vet')) html += vetChoices(life);
+    )}${program.plans.has('vet') ? vetChoices(life) : ''}</section>`;
   }
-  return html + `<h3>${escapeHtml(life.name)}'s story</h3>` + logHtml([...life.story].reverse());
+  return `<section class="text"><button id="back" type="button">All cats</button><div class="who">${catFace(life)}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div><p class="state">${state}</p>${life.wound && !gone ? `<p class="state">${say.woundFound(life.wound)}</p>` : ''}</section><section class="text"><p class="impressions">${escapeHtml(known.length ? `${stories.impressions(life).join('. ')}. ${say.howMuchKnown(known.length, life.facts.length)}` : say.NOTHING_KNOWN)}</p>${ties}</section><section class="story"><h3>${escapeHtml(life.name)}'s story</h3>${logHtml([...life.story].reverse())}</section>${acts}`;
 }
 
 // Buttons to send a cat to the vet, or to call that off.
@@ -846,7 +853,8 @@ function vetChoices(life) {
     waiting = program.vetTripOf(cat);
   if (waiting) {
     const refused = program.vetRefusal(cat, waiting);
-    return choice(
+    return tile(
+      'vet',
       'vet',
       say.VET.callOff,
       refused ? say.VET.refused[refused] : say.VET.waiting,
@@ -857,7 +865,8 @@ function vetChoices(life) {
   return (colony.isNeutered(cat) ? ['treat'] : ['treat', 'neuter'])
     .map(trip => {
       const refused = program.vetRefusal(cat, trip);
-      return choice(
+      return tile(
+        'vet',
         'vet',
         say.VET.send[trip],
         refused && refused !== 'money'
@@ -875,21 +884,28 @@ function planCard(id) {
   const { plans, money } = program,
     { symbol, name, does } = say.PLANS_TEXT.plans[id],
     refused = plans.refusal(id, money),
-    paused = plans.isPaid(id) && !refused, // begun, and waiting to be taken up again
+    waits = plans.isPaid(id) && !refused, // begun, and can be taken up again
     price = plans.price(id),
     days = say.PLANS_TEXT.left(plans.isPaid(id) ? plans.daysLeft(id) : PLANS[id].days),
-    look = refused === 'done' || refused === 'current' || refused === 'soon' ? refused : 'open',
-    bar = refused === 'current' || paused,
+    look = ['done', 'current', 'soon'].includes(refused) ? refused : 'open',
+    // a finished plan for things that can be bought leads to them
+    sells = refused === 'done' && id === 'houses',
     cost =
       refused === 'soon'
         ? say.PLANS_TEXT.soon
         : refused === 'done'
-          ? ''
-          : price
-            ? `${days} · ${dollars(price)}`
-            : days,
-    card = `<i aria-hidden="true">${symbol}</i><span><b>${escapeHtml(name)}</b>${escapeHtml(does)}${bar ? `<span class="bar"><i style="width:${(plans.progress(id) * 100).toFixed(1)}%"></i></span>` : ''}<small class="${refused === 'money' ? 'short' : ''}">${cost}</small></span>${refused === 'done' ? '<em aria-hidden="true">✓</em>' : ''}`;
-  return `<div class="plan ${look}${picked === id ? ' picked' : ''}"><button type="button" data-plan="${id}" ${refused ? 'disabled' : ''} aria-pressed="${picked === id}">${card}</button>${picked === id && !refused ? `<button class="go" type="button" data-do="startPlan" data-id="${id}">${price ? `${say.PLANS_TEXT.start} · ${dollars(price)}` : say.PLANS_TEXT.goOn}</button>` : ''}</div>`;
+          ? '✓'
+          : `${days}${price ? `<br>${dollars(price)}` : ''}`,
+    bar =
+      refused === 'current' || waits
+        ? `<span class="fill"><i style="width:${(plans.progress(id) * 100).toFixed(1)}%"></i></span>`
+        : '',
+    act = sells
+      ? buyHouseButton()
+      : picked === id && !refused
+        ? `<button class="go" type="button" data-do="startPlan" data-id="${id}">${price ? `${say.PLANS_TEXT.start} · ${dollars(price)}` : say.PLANS_TEXT.goOn}</button>`
+        : '';
+  return `<div class="plan ${look}${picked === id ? ' picked' : ''}"><button type="button" ${sells ? 'data-open="houses"' : `data-plan="${id}"`} ${refused && !sells ? 'disabled' : ''} aria-pressed="${picked === id}"><i aria-hidden="true">${symbol}</i><span><b>${escapeHtml(name)}</b>${escapeHtml(does)}${bar}</span>${act ? '' : `<small class="${refused === 'money' ? 'short' : ''}">${cost}</small>`}</button>${act}</div>`;
 }
 function plansHtml() {
   const { plans, task } = program,
@@ -897,18 +913,20 @@ function plansHtml() {
     help = plans.current
       ? `<button class="go" type="button" data-do="help" ${task ? 'disabled' : ''}>${helping ? say.PLANS_TEXT.helping : say.PLANS_TEXT.help}</button>`
       : plans.anyLeft()
-        ? `<b class="ask">${say.PLANS_TEXT.choose}</b>`
+        ? `<p>${say.PLANS_TEXT.choose}</p>`
         : '',
     rows = BRANCHES.map(({ id, steps }) => {
-      const later = say.PLANS_TEXT.later[id];
-      return `<div class="branch" data-branch="${id}"><h3>${say.PLANS_TEXT.branches[id]}</h3>${steps
-        .map(step => `${planCard(step)}<hr class="${plans.has(step) ? 'on' : ''}">`)
-        .join(
-          '',
-        )}<div class="plan later" title="${escapeHtml(later.name)}"><i aria-hidden="true">${later.symbol}</i><small>${say.PLANS_TEXT.year2}</small></div></div>`;
+      const later = say.PLANS_TEXT.later[id],
+        cards = steps.map(step => `${planCard(step)}<hr class="${plans.has(step) ? 'on' : ''}">`);
+      return `<div class="branch" data-branch="${id}"><h3>${say.PLANS_TEXT.branches[id]}</h3>${cards.join('')}<div class="plan later" title="${escapeHtml(later.name)}"><i aria-hidden="true">${later.symbol}</i><small>${say.PLANS_TEXT.year2}</small></div></div>`;
     });
-  return `<div class="plansTop"><h2>${say.PLANS_TEXT.title}</h2>${help}</div>${rows.join('')}`;
+  return `<section class="tree">${rows.join('')}</section><section class="plansSide"><h2>${say.PLANS_TEXT.title}</h2>${help}</section>`;
 }
+// Buys another cat house; it is paid for once it stands on the map.
+const buyHouseButton = () => {
+  const refused = program.houseRefusal();
+  return `<button class="go" type="button" data-do="buyHouse" ${refused ? 'disabled' : ''}>${refused ? say.HOUSES.refused[refused] : say.HOUSES.buy(dollars(EFFECTS.housePrice))}</button>`;
+};
 // The button in the bar: a ring that fills around the symbol of the plan under
 // way, and a wiggle now and then while there is none.
 function showPlanButton() {
@@ -933,6 +951,9 @@ const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 function choice(action, label, cost, disabled, data = '') {
   return `<button type="button" data-do="${action}" ${data} ${disabled ? 'disabled' : ''}>${escapeHtml(label)} <small>${escapeHtml(cost)}</small></button>`;
 }
+// The same as a square with a picture, for what is chosen often.
+const tile = (action, picture, label, cost, disabled, data = '') =>
+  `<button type="button" class="tile" data-do="${action}" ${data} ${disabled ? 'disabled' : ''}>${icon(picture)}<b>${escapeHtml(label)}</b><small>${escapeHtml(cost)}</small></button>`;
 // Buttons that lower and raise a number, with the number between them.
 const stepper = (action, label, value, who = '') =>
   `<p class="stepper"><span>${escapeHtml(label)}</span><button type="button" data-do="${action}" data-by="-1" ${who} aria-label="${escapeHtml(label)}: less">−</button><b>${escapeHtml(value)}</b><button type="button" data-do="${action}" data-by="1" ${who} aria-label="${escapeHtml(label)}: more">+</button></p>`;
@@ -950,13 +971,13 @@ const knownHtml = ({ known, claim }) =>
 function applicantHtml(applicant, i) {
   const who = `data-applicant="${i}"`,
     { name, age, known } = applicant;
-  return `<div class="person"><h3>${escapeHtml(name)}, ${age}</h3>${knownHtml(applicant)}${choice(
+  return `<section class="person text"><h3>${escapeHtml(name)}, ${age}</h3>${knownHtml(applicant)}</section><section class="buttons">${choice(
     'interview',
     known ? 'Interview again' : 'Interview',
     `${plural(TASK_DAYS.interview, 'day')}${known ? ', to know more exactly' : ''}`,
     program.task,
     who,
-  )}${choice('hire', `Hire ${name}`, dollars(RULES.hireCost), program.loans.collectors || program.money < RULES.hireCost, who)}${choice('dismiss', 'Turn down', 'free', false, who)}</div>`;
+  )}${choice('hire', `Hire ${name}`, dollars(RULES.hireCost), program.loans.collectors || program.money < RULES.hireCost, who)}${choice('dismiss', 'Turn down', 'free', false, who)}</section>`;
 }
 
 // what someone's work has shown
@@ -986,7 +1007,7 @@ function jobsHtml({ jobs }, who) {
     card = (job, rank) =>
       `<li data-card="${job}"><i aria-hidden="true"></i><b></b><span>${say.PANEL.jobs[job]}</span>${rank < 0 ? button('addJob', job, '+', 'start') : `${rank ? button('raise', job, '↑', 'more important') : ''}${button('dropJob', job, '×', 'stop')}`}</li>`,
     others = JOBS.filter(job => !jobs.includes(job));
-  return `<p class="known">${say.PANEL.prioritiesMean}</p><h4>${say.PANEL.jobsTitle}</h4><ol class="jobs" id="jobs" data-empty="${say.PANEL.noJobs}">${jobs.map(card).join('')}</ol><h4>${say.PANEL.notJobs}</h4><ol class="jobs off" data-empty="${say.PANEL.allJobs}">${others.map(job => card(job, -1)).join('')}</ol>`;
+  return `<div class="split"><div><h4>${say.PANEL.jobsTitle}</h4><ol class="jobs" id="jobs" title="${say.PANEL.prioritiesMean}" data-empty="${say.PANEL.noJobs}">${jobs.map(card).join('')}</ol></div><div><h4>${say.PANEL.notJobs}</h4><ol class="jobs off" data-empty="${say.PANEL.allJobs}">${others.map(job => card(job, -1)).join('')}</ol></div></div>`;
 }
 // The card being dragged. It stays in the list as a gap, moving to where it would
 // land, and a copy of it follows the pointer.
@@ -1025,7 +1046,9 @@ addEventListener('pointermove', event => {
   held.copy.style.transform = `translate(${event.clientX - dx}px, ${event.clientY - dy}px)`;
   const lists = [...document.querySelectorAll('.jobs')],
     middle = event.clientY - dy + card.offsetHeight / 2,
-    list = middle < lists[0].getBoundingClientRect().bottom + 14 ? lists[0] : lists[1],
+    // the two lists are side by side
+    across = event.clientX - dx + card.offsetWidth / 2,
+    list = across < lists[1].getBoundingClientRect().left ? lists[0] : lists[1],
     next = [...list.children].find(other => {
       const { top, height } = other.getBoundingClientRect();
       return other !== card && middle < top + height / 2;
@@ -1035,22 +1058,19 @@ addEventListener('pointermove', event => {
 });
 addEventListener('pointerup', () => dropCard(true));
 addEventListener('pointercancel', () => dropCard(false));
-const hoursHtml = ({ name, from, hours }, who) =>
-  `${stepper('from', 'Starts at', say.clock(from), who)}${stepper('hours', `Works until ${say.clock((from + hours) % 24)}`, plural(hours, 'hour'), who)}<p>${dollars(wageFor(from, hours))} a day.</p><p class="known">${say.PANEL.pay}</p>${choice('letGo', `Let ${name} go`, 'free', false, who)}`;
+const hoursHtml = ({ from, hours }, who) =>
+  `<h4>${say.PANEL.workHours}</h4>${stepper('from', 'Starts at', say.clock(from), who)}${stepper('hours', `Works until ${say.clock((from + hours) % 24)}`, plural(hours, 'hour'), who)}<p>${dollars(wageFor(from, hours))} a day.</p><p class="known">${say.PANEL.pay}</p>`;
 function employeeHtml(employee) {
   const i = program.staff.indexOf(employee),
     who = `data-employee="${i}"`,
     { name, age, came, missed, startsDay } = employee;
-  return `<div class="person" data-person="${i}"><div class="name">${faceOf(employee.look)}<div><h2>${escapeHtml(name)}, ${age}</h2><p data-doing></p></div></div>${tabbed(
+  return `<section class="text" data-person="${i}"><div class="name">${faceOf(employee.look)}<div><h2>${escapeHtml(name)}, ${age}</h2><p data-doing></p></div></div><p>${say.PANEL.record(came, missed, startsDay)}</p>${choice('letGo', `Let ${name} go`, 'free', false, who)}</section><section class="person">${jobsHtml(employee, who)}</section><section class="person hours">${hoursHtml(employee, who)}</section><section class="person text">${tabbed(
     'staff',
     {
-      Priorities: () => jobsHtml(employee, who),
-      Hours: () => hoursHtml(employee, who),
-      Work: () =>
-        `<p>${say.PANEL.record(came, missed, startsDay)}</p>${shownHtml(employee)}${historyHtml(employee)}`,
+      Work: () => shownHtml(employee) + historyHtml(employee) || `<p>${say.PANEL.noWorkYet}</p>`,
       About: () => knownHtml(employee),
     },
-  )}</div>`;
+  )}</section>`;
 }
 const doingOf = employee => {
   const cat = employee.doing?.cat;
@@ -1074,10 +1094,10 @@ function staffHtml() {
           `<button type="button" data-ask="${i}" aria-pressed="${i === shown}">${faceOf(look)}${escapeHtml(name)}</button>`,
       )
       .join('');
-  return `<h2>Would like to work here</h2>${program.needsApproval ? `<p>${say.PANEL.approval(program.approvalUntil)}</p>` : ''}${
+  return `<section class="text"><h2>Would like to work here</h2>${program.needsApproval ? `<p>${say.PANEL.approval(program.approvalUntil)}</p>` : ''}${
     applicants.length
-      ? `<div class="faces">${faces}</div>${applicantHtml(applicants[shown], shown)}`
-      : `<p>${say.PANEL.noApplicants}</p>`
+      ? `<div class="faces">${faces}</div></section>${applicantHtml(applicants[shown], shown)}`
+      : `<p>${say.PANEL.noApplicants}</p></section>`
   }`;
 }
 
@@ -1092,33 +1112,33 @@ function foodHtml() {
         program.money < bags * RULES.bagPrice,
         `data-bags="${bags}"`,
       );
-  return `<section><h2>Food</h2><p>${pounds(stock)} in the storeroom.${ordered ? ` ${plural(ordered, 'bag')} coming tomorrow morning.` : ''}</p>${
+  return `<section class="text"><h2>Food</h2><p>${pounds(stock)} in the storeroom.${ordered ? ` ${plural(ordered, 'bag')} coming tomorrow morning.` : ''}</p>${
     foodYesterday?.out
       ? `<p>${say.PANEL.foodYesterday(pounds(foodYesterday.out), foodYesterday.cats, pounds(foodYesterday.stolen))}</p>`
       : ''
-  }${stepper('portion', 'Ask staff for, per cat a day', `${portion} oz`)}${order(1)}${order(5)}<p class="known">${say.PANEL.bag(RULES.bag / 16)}</p></section>`;
+  }</section><section class="buttons">${order(1)}${order(5)}</section><section class="text">${stepper('portion', 'Ask staff for, per cat a day', `${portion} oz`)}<p class="known">${say.PANEL.bag(RULES.bag / 16)}</p></section>`;
 }
 
 function bowlsHtml() {
   const wait = program.bowlWait();
-  return `<section><h2>Bowls</h2><p class="known">${program.bowlMove ? say.STREET.bowlWaiting : wait ? say.STREET.bowlWait(wait) : say.STREET.bowls}</p>${choice('bowl', program.bowlMove ? 'Choose again' : 'Move a bowl', 'free', wait > 0)}</section>`;
+  return `<section class="text"><h2>Bowls</h2><p class="known">${program.bowlMove ? say.STREET.bowlWaiting : wait ? say.STREET.bowlWait(wait) : say.STREET.bowls}</p>${choice('bowl', program.bowlMove ? 'Choose again' : 'Move a bowl', 'free', wait > 0)}</section>`;
 }
 function housesHtml() {
   const rows = program.houses.map(
     ({ id, spot }, i) =>
-      `<p><b>Cat house ${id}.</b> ${spot ? say.HOUSES.inside(colony.catsInHouse(spot)) : say.HOUSES.stored}.</p>${choice('house', spot ? 'Move it' : 'Place it on the map', '', false, `data-house="${i}"`)}`,
+      `<li><p><b>${say.HOUSES.one} ${id}.</b> ${say.HOUSES.inside(colony.catsInHouse(spot))}.</p>${choice('house', 'Move it', 'free', false, `data-house="${i}"`)}</li>`,
   );
-  return `<section><h2>${say.HOUSES.title}</h2>${rows.join('')}</section>`;
+  return `<section class="text"><h2>${say.HOUSES.title}</h2><p class="known">${say.HOUSES.about}</p>${buyHouseButton()}</section>${rows.length ? `<section><ul class="places">${rows.join('')}</ul></section>` : ''}`;
 }
 function trapsHtml() {
   const rows = program.traps.places
     .map((trap, i) => {
       const { id, spot, open } = trap,
         which = `data-trap="${i}"`;
-      return `<p><b>Trap ${id}.</b> ${spot ? `${escapeHtml(say.STREET.trapSign(program.trapState(trap)))}.` : 'In the storeroom.'}</p>${choice('place', spot ? 'Move it' : 'Place it on the map', '', open, which)}${spot ? choice('store', 'Take it in', '', open, which) : ''}`;
+      return `<li><p><b>Trap ${id}.</b> ${spot ? `${escapeHtml(say.STREET.trapSign(program.trapState(trap)))}.` : 'In the storeroom.'}</p>${choice('place', spot ? 'Move it' : 'Place it on the map', '', open, which)}${spot ? choice('store', 'Take it in', '', open, which) : ''}</li>`;
     })
     .join('');
-  return `<section><h2>Traps</h2><p>${say.STREET.neutered(program.neutered, program.tripPrice('neuter'))}</p>${rows}<p class="known">${say.STREET.traps}</p></section>`;
+  return `<section class="text"><h2>Traps</h2><p>${say.STREET.neutered(program.neutered, program.tripPrice('neuter'))}</p><p class="known">${say.STREET.traps}</p></section><section><ul class="places">${rows}</ul></section>`;
 }
 const moodOf = resident =>
   program.neighbors.isClose(resident)
@@ -1130,7 +1150,7 @@ function neighborsHtml() {
   const { residents, isAnnoyed } = program.neighbors;
   if (visited) {
     const { name, look, reason, talkedDay } = visited;
-    return `<button type="button" data-home="all">All neighbors</button><div class="neighbor"><div class="name">${faceOf(look)}<h2>${escapeHtml(name)}</h2></div><p>${moodOf(visited)}. ${reason ? `${say.STREET.said(talkedDay)} ${say.THEY_SAY[reason]}` : isAnnoyed(visited) ? say.STREET.notAsked : ''}</p>${reason && say.HELPS[reason] ? `<p class="known">${say.HELPS[reason]}</p>` : ''}${visited.yardUntil >= colony.today() ? `<p class="known">${say.STREET.yard(visited.yardUntil)}</p>` : ''}${choice('talk', `Talk with ${name}`, plural(TASK_DAYS.talk, 'day'), program.task, `data-resident="${residents.indexOf(visited)}"`)}</div>`;
+    return `<section class="text neighbor"><button type="button" data-home="all">All neighbors</button><div class="name">${faceOf(look)}<h2>${escapeHtml(name)}</h2></div><p>${moodOf(visited)}. ${reason ? `${say.STREET.said(talkedDay)} ${say.THEY_SAY[reason]}` : isAnnoyed(visited) ? say.STREET.notAsked : ''}</p>${reason && say.HELPS[reason] ? `<p class="known">${say.HELPS[reason]}</p>` : ''}${visited.yardUntil >= colony.today() ? `<p class="known">${say.STREET.yard(visited.yardUntil)}</p>` : ''}</section><section class="acts">${tile('talk', 'talk', `Talk with ${name}`, plural(TASK_DAYS.talk, 'day'), program.task, `data-resident="${residents.indexOf(visited)}"`)}</section>`;
   }
   const rows = [...residents]
     .sort((a, b) => isAnnoyed(b) - isAnnoyed(a))
@@ -1138,7 +1158,7 @@ function neighborsHtml() {
       resident =>
         `<li><button type="button" data-home="${residents.indexOf(resident)}">${faceOf(resident.look)}<b>${escapeHtml(resident.name)}</b><small>${moodOf(resident)}</small></button></li>`,
     );
-  return `<h2>Neighbors</h2><ul class="cats">${rows.join('')}</ul>`;
+  return `<section><h2>Neighbors</h2><ul class="cats homes">${rows.join('')}</ul></section>`;
 }
 
 function loansHtml() {
@@ -1152,7 +1172,7 @@ function loansHtml() {
     offers = Object.entries(LENDERS)
       .map(([id, lender]) => {
         const refused = refusal(id, colony.today(), program.confidence);
-        return `<h3>${escapeHtml(say.cap(say.LENDER_NAMES[id]))}</h3><p class="known">${refused ? say.LOANS.refused[refused](lender) : say.LOANS.terms(lender)}</p>${
+        return `<li><h3>${escapeHtml(say.cap(say.LENDER_NAMES[id]))}</h3><p class="known">${refused ? say.LOANS.refused[refused](lender) : say.LOANS.terms(lender)}</p>${
           refused
             ? ''
             : lender.amounts
@@ -1166,63 +1186,90 @@ function loansHtml() {
                   ),
                 )
                 .join('')
-        }`;
+        }</li>`;
       })
       .join('');
-  return `<section>${collectors ? `<h2>Collectors</h2><p>${say.LOANS.collectors(collectors.owed, collectors.until)}</p>` : ''}${owing ? `<h2>Loans</h2>${owing}` : ''}<h2>${say.LOANS.title}</h2>${offers}<details data-known="late" ${opened.has('late') ? 'open' : ''}><summary>${say.LOANS.lateTitle}</summary><p class="known">${say.LOANS.late}</p></details></section>`;
+  return `${collectors ? `<section class="text"><h2>Collectors</h2><p>${say.LOANS.collectors(collectors.owed, collectors.until)}</p></section>` : ''}${owing ? `<section class="text"><h2>Loans</h2>${owing}</section>` : ''}<section><h2>${say.LOANS.title}</h2><ul class="lenders">${offers}</ul><details data-known="late" ${opened.has('late') ? 'open' : ''}><summary>${say.LOANS.lateTitle}</summary><p class="known">${say.LOANS.late}</p></details></section>`;
 }
 
 function yourTimeHtml() {
   const { task } = program,
-    raised = program.fundraiserIsSoon ? RULES.fundraiser / 2 : RULES.fundraiser;
+    raised = program.fundraiserIsSoon ? RULES.fundraiser / 2 : RULES.fundraiser,
+    trapOut = program.traps.places.some(({ spot }) => spot),
+    { listed } = program.homes;
   const now = task
-    ? `<section class="task"><h2>${escapeHtml(say.PANEL.doing[task.kind](task.applicant?.name ?? task.resident?.name))}</h2><p>${plural(program.daysLeft(), 'day')} left</p>${choice('stop', 'Stop', task.kind === 'help' ? say.PANEL.helpKeeps : 'loses the time spent', false)}</section>`
+    ? `<section class="buttons"><h2>${escapeHtml(say.PANEL.doing[task.kind](task.applicant?.name ?? task.resident?.name))}</h2><p>${plural(program.daysLeft(), 'day')} left</p>${choice('stop', 'Stop', task.kind === 'help' ? say.PANEL.helpKeeps : 'loses the time spent', false)}</section>`
     : '';
-  const actions = [
-    choice(
+  const tiles = [
+    tile(
+      'feed',
+      'food',
+      'Fill the bowls',
+      plural(TASK_DAYS.feed, 'day'),
+      task || program.stock < 1,
+    ),
+    tile('watch', 'watch', 'Check on cats', plural(TASK_DAYS.watch, 'day'), task),
+    tile(
+      'trap',
+      'traps',
+      'Trap cats',
+      trapOut ? plural(TASK_DAYS.trap, 'day') : say.STREET.noTrapsOut,
+      task || !trapOut,
+    ),
+    tile(
       'fundraiser',
+      'money',
       'Run a fundraiser',
       `${plural(TASK_DAYS.fundraiser, 'day')}, brings ${dollars(raised)}`,
       task,
     ),
-    choice(
-      'feed',
-      'Fill the bowls yourself',
-      `${plural(TASK_DAYS.feed, 'day')}`,
-      task || program.stock < 1,
-    ),
-    ...(program.plans.current
-      ? [choice('help', 'Help with the plan', `${plural(TASK_DAYS.help, 'day')}, 2× as fast`, task)]
-      : []),
-    choice('watch', 'Check on cats yourself', plural(TASK_DAYS.watch, 'day'), task),
-    choice(
-      'trap',
-      'Trap cats yourself',
-      program.traps.places.some(({ spot }) => spot)
-        ? plural(TASK_DAYS.trap, 'day')
-        : say.STREET.noTrapsOut,
-      task || !program.traps.places.some(({ spot }) => spot),
-    ),
   ];
-  if (program.visitDay === colony.today())
-    actions.unshift(
-      choice('inspector', 'Show the inspector round', plural(TASK_DAYS.inspector, 'day'), task),
+  if (program.plans.current)
+    tiles.push(
+      tile(
+        'help',
+        'help',
+        'Help with the plan',
+        `${plural(TASK_DAYS.help, 'day')}, 2× as fast`,
+        task,
+      ),
     );
-  if (program.homes.listed.length && !program.adoptionWait()) actions.push(adoptionChoice());
-  if (!program.askedCouncil) actions.push(councilHtml());
-  const visit =
-    program.visitDay > colony.today()
-      ? `<p>${say.PROGRAM.inspectorComing(program.visitDay)}</p>`
-      : '';
-  return `${now}<section><h2>${task ? 'Your time after this' : say.PANEL.idle}</h2>${visit}${actions.join('')}</section>`;
+  if (program.visitDay === colony.today())
+    tiles.unshift(
+      tile(
+        'inspector',
+        'city',
+        'Show the inspector round',
+        plural(TASK_DAYS.inspector, 'day'),
+        task,
+      ),
+    );
+  if (listed.length && !program.adoptionWait())
+    tiles.push(
+      tile(
+        'adoption',
+        'homes',
+        'Hold an adoption day',
+        `${plural(TASK_DAYS.adoption, 'day')}, ${plural(listed.length, 'cat')} listed`,
+        task,
+      ),
+    );
+  return `${now}<section><h2>${task ? 'Your time after this' : say.PANEL.idle}</h2>${visitHtml()}<div class="tiles">${tiles.join('')}</div></section>`;
 }
+const visitHtml = () =>
+  program.visitDay > colony.today()
+    ? `<p>${say.PROGRAM.inspectorComing(program.visitDay)}</p>`
+    : '';
+// Asking takes no time, so it is with what the city thinks and not with your day.
 const councilHtml = () =>
-  choice(
-    'council',
-    `Ask the city for ${dollars(RULES.councilMoney)}`,
-    `${say.signed(RULES.councilPrice)} confidence`,
-    false,
-  ) + `<p class="known">${say.PANEL.strings(RULES.councilStrings)}</p>`;
+  program.askedCouncil
+    ? ''
+    : `<section class="buttons">${choice(
+        'council',
+        `Ask the city for ${dollars(RULES.councilMoney)}`,
+        `${say.signed(RULES.councilPrice)} confidence`,
+        false,
+      )}<p class="known">${say.PANEL.strings(RULES.councilStrings)}</p></section>`;
 function ledgerHtml() {
   const { food, wages, clinic, donations, loans, other } = program.yesterday,
     money = [
@@ -1233,11 +1280,11 @@ function ledgerHtml() {
       ['Food', -food],
       ['The clinic', -clinic],
     ].filter(([, amount]) => Math.round(amount));
-  return `<h2>Money yesterday</h2>${
+  return `<section class="sums"><h2>Money yesterday</h2>${
     money.length
       ? `<ul class="ledger">${money.map(([label, amount]) => `<li><span>${label}</span><b>${amount < 0 ? '−' : '+'}${dollars(Math.abs(amount) + 0.5)}</b></li>`).join('')}</ul>`
       : `<p>${say.PANEL.noMoneyYet}</p>`
-  }`;
+  }</section>`;
 }
 function cityHtml() {
   const reasons = program.changes
@@ -1246,7 +1293,7 @@ function cityHtml() {
       ({ day, amount, reason }) =>
         `<li><b>${say.signed(amount)}</b><span>${say.cap(reason)} (day ${day})</span></li>`,
     );
-  return `<h2>What the city noticed</h2>${reasons.length ? `<ul class="changes">${reasons.join('')}</ul>` : `<p>${say.PANEL.nothingNoticed}</p>`}`;
+  return `<section class="text"><h2>What the city noticed</h2>${visitHtml()}${reasons.length ? `<ul class="changes">${reasons.join('')}</ul>` : `<p>${say.PANEL.nothingNoticed}</p>`}</section>${councilHtml()}`;
 }
 
 // what the buttons in the windows do
@@ -1286,6 +1333,7 @@ const actions = {
     picked = null;
   },
   house: ({ house }) => place({ house }),
+  buyHouse,
   vet: ({ life, trip }) => program.sendToVet(life.cat, trip ?? null),
 };
 function press(event) {
@@ -1312,12 +1360,13 @@ function press(event) {
   }
   if (button.id === 'back') {
     viewed = null;
-    return openWindow('cats', 'Cats');
+    return openWindow('cats');
   }
   if (button.id === 'follow') {
     stories.follow(stories.followed === viewed ? null : viewed);
     return showPanels();
   }
+  if (dataset.open) return openWindow(dataset.open);
   if (dataset.plan) {
     picked = picked === dataset.plan ? null : dataset.plan;
     return showPanels();
@@ -1364,65 +1413,66 @@ function press(event) {
 }
 $('content').addEventListener('click', press);
 $('close').onclick = () => openWindow(null);
-// a button that names a window opens it; in the row at the bottom, a second click closes it
+// A button that names a window opens it, and a second click on it closes it.
 document.addEventListener('click', event => {
-  const button = event.target.closest('footer button, header button');
+  const button = event.target.closest('#bar button, #corner button');
   if (!button || placing) return;
   const { window: name, line, dismiss } = button.dataset;
   if (dismiss) return dismissNews();
   if (line) return openNews(newsLines[Number(line)]);
-  if (!name) return;
-  if (button.parentElement === $('dock')) {
-    if (name === open.name) return openWindow(null);
-    if (name === 'staff') chosen = program.applicants.length ? null : program.staff[0];
-    if (name === 'cats') viewed = null;
-    if (name === 'neighbors') visited = null;
-  }
-  openWindow(name);
+  if (name) openCommand(name);
 });
+/** Opens the start of a window, or closes it if that is what it shows already. */
+function openCommand(name) {
+  const inside = (name === 'cats' && viewed) || (name === 'neighbors' && visited);
+  if (name === open.name && !inside) return openWindow(null);
+  if (name === 'staff') chosen = program.applicants.length ? null : program.staff[0];
+  if (name === 'cats') viewed = null;
+  if (name === 'neighbors') visited = null;
+  openWindow(name);
+}
 $('you').onclick = () => openWindow('you');
 $('applicants').onclick = $('officeSign').onclick = () => {
   chosen = null;
   openWindow('staff');
-};
-$('money').onclick = () => openWindow('money', 'Yesterday');
-$('showCity').onclick = () => openWindow('money', 'The city');
-$('count').onclick = () => {
-  viewed = null;
-  openWindow('cats', 'Cats');
 };
 $('staff').addEventListener('click', event => {
   const row = event.target.closest('button');
   if (row) showEmployee(program.staff[Number(row.dataset.employee)]);
 });
 
-// who is working, on the left of the map
+// The job someone is on, as a small picture beside their face.
+const DOING = { feed: 'food', watch: 'watch', guard: 'guard', trap: 'traps', clean: 'clean' };
+// who is working, at the top left of the map
 function showCrew() {
   const { task, staff, applicants } = program;
   $('yourTask').textContent = task
     ? say.PANEL.doing[task.kind](task.applicant?.name ?? task.resident?.name)
     : say.PANEL.idle;
   $('you').classList.toggle('free', !task);
-  $('yourProgress').hidden = !task;
-  if (task) $('progress').style.width = `${program.progress() * 100}%`;
+  $('you').style.setProperty('--share', task ? `${program.progress() * 100}%` : '0%');
   shownStaff = put(
     $('staff'),
     staff
       .map(
         (employee, i) =>
-          `<button type="button" data-employee="${i}" aria-pressed="${employee === chosen && open.name === 'staff'}">${faceOf(employee.look)}<span><b>${escapeHtml(employee.name)}</b><small></small></span></button>`,
+          `<button type="button" class="chip" data-employee="${i}" aria-label="${escapeHtml(employee.name)}" aria-pressed="${employee === chosen && open.name === 'staff'}">${faceOf(employee.look)}${employee.doing ? icon(DOING[employee.doing.job]) : ''}<small class="tip"></small></button>`,
       )
       .join(''),
     shownStaff,
   );
   // what people are doing changes too often to rebuild the list for it
   staff.forEach((employee, i) => {
-    const text = say.staffShort(
-      employee,
-      program.attendance(employee),
-      employee.doing?.cat && stories.nameOf(employee.doing.cat.id),
+    const there = program.attendance(employee),
+      chip = $('staff').children[i],
+      { doing } = employee;
+    if (!chip) return; // the mouse is down on one of them, so the list is not rebuilt yet
+    chip.classList.toggle('off', there !== 'working');
+    chip.classList.toggle('missed', there === 'missed' || there === 'unpaid');
+    setText(
+      chip.querySelector('.tip'),
+      `${employee.name}: ${say.staffShort(employee, there, doing?.cat && stories.nameOf(doing.cat.id))}`,
     );
-    setText($('staff').children[i].querySelector('small'), text);
   });
   $('applicants').hidden = !applicants.length;
   $('waiting').textContent = applicants.length;
@@ -1447,10 +1497,12 @@ function showPanels() {
     cats = colony.livingCats(),
     thin = cats.filter(colony.isThin).length;
   $('confidence').textContent = confidence;
-  $('confidenceBar').setAttribute('aria-valuenow', confidence);
-  $('confidenceBar').firstChild.style.width = `${confidence}%`;
+  $('dial').setAttribute('aria-valuenow', confidence);
+  $('dial').style.setProperty('--share', `${confidence}%`);
   $('money').textContent = dollars(program.money);
-  $('count').textContent = `${plural(cats.length, 'cat')}${thin ? `, ${thin} thin` : ''}`;
+  $('stock').textContent = `${Math.round(program.stock / 16)} lb`;
+  $('cats').textContent = cats.length;
+  $('thin').textContent = thin ? `${thin} thin` : '';
   $('date').textContent =
     `${say.SEASONS[Math.min(3, Math.floor((day - 1) / colony.SEASON_DAYS))]}, day ${day} of ${colony.YEAR_DAYS}`;
   setText($('time'), say.time(colony.hourNow()));
@@ -1546,6 +1598,8 @@ function start() {
   };
 }
 
+for (const place of document.querySelectorAll('[data-icon]'))
+  place.innerHTML = icon(place.dataset.icon);
 $('pause').onclick = () => setRunning(false);
 // one triangle more for each speed
 document.querySelectorAll('[data-speed]').forEach((button, i) => {
@@ -1562,10 +1616,13 @@ addEventListener('keydown', event => {
   if (card.open) return;
   if (event.code === 'Escape' && held) return dropCard(false);
   if (event.code === 'Escape') placing ? place(null) : openWindow(null);
-  if (event.code === 'KeyC' && !(event.ctrlKey || event.metaKey || event.altKey) && !placing) {
-    const listed = open.name === 'cats' && !viewed; // the list is open: close it
-    viewed = null;
-    openWindow(listed ? null : 'cats', 'Cats');
+  if (!(event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || placing)) {
+    // the digits from 1 on, along the row and on the number pad, are the commands in the bar
+    const digit = /^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1],
+      command = digit && $('dock').children[digit - 1]?.dataset.window;
+    if (command) openCommand(command);
+    if (event.code === 'KeyC') openCommand('cats');
+    if (event.code === 'KeyH') openCommand('news');
   }
   if (event.key === '+' || event.key === '=') view.zoomBy(1.2);
   if (event.key === '-') view.zoomBy(1 / 1.2);

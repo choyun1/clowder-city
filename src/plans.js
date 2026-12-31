@@ -13,7 +13,7 @@ const BUILT_STEPS = 1;
 export const PLANS = {
   vet: { days: 8, price: 150 },
   foster: { days: 14, price: 250 },
-  houses: { days: 8, price: 200 },
+  houses: { days: 8, price: 100 },
   lights: { days: 14, price: 250 },
   permit: { days: 8, price: 100 },
   returns: { days: 14, price: 150 },
@@ -34,7 +34,8 @@ export const EFFECTS = {
   recordsLearning: 2, // times as much learned from each check with cat records
   treat: 60, // dollars for a vet to treat a cat
   surgery: 45, // dollars for neutering with the vet partner, also after a trap
-  houses: 2,
+  housePrice: 100, // dollars for each cat house
+  mostHouses: 4,
 };
 
 export function createPlans() {

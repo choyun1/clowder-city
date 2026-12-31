@@ -20,17 +20,40 @@
     <button id="officeSign" type="button">Office</button>
   </div>
 </main>
-<header>
-  <h1 class="unseen">Clowder City</h1>
-  <div class="panel dark status">
-    <button id="showCity" type="button" class="confidence">
-      <span><span id="confidenceLabel">City's confidence</span> <b id="confidence"></b></span>
-      <span class="bar" role="meter" aria-labelledby="confidenceLabel" aria-valuemin="0" aria-valuemax="100" id="confidenceBar"><i></i></span>
-    </button>
-    <button id="money" type="button"></button>
-    <button id="count" type="button"></button>
+<h1 class="unseen">Clowder City</h1>
+<p id="placing" role="status" hidden></p>
+<p id="paused" hidden>Paused</p>
+<section class="crew" id="crew" aria-label="Who is working">
+  <button id="you" type="button" class="chip"><b class="mark">You</b><small class="tip" id="yourTask"></small></button>
+  <div id="staff"></div>
+  <button id="applicants" type="button" class="chip" hidden><b class="mark">+<em id="waiting"></em></b><small class="tip" id="waitingText"></small></button>
+</section>
+<div class="corner" id="corner">
+  <section class="news" aria-label="News"><ol id="news"></ol></section>
+  <div id="notes" role="status"></div>
+</div>
+<section id="window" aria-label="Details" hidden>
+  <button id="close" type="button" aria-label="Close">×</button>
+  <div id="content"></div>
+</section>
+<footer id="bar">
+  <div class="numbers">
+    <button id="showCity" type="button" data-window="city" data-tip="The city's confidence in you"><span class="dial" role="meter" aria-label="The city's confidence in you" aria-valuemin="0" aria-valuemax="100" id="dial"><b id="confidence"></b></span></button>
+    <button type="button" data-window="money" data-tip="Money"><i data-icon="money"></i><b id="money"></b></button>
+    <button type="button" data-window="food" data-tip="Food in the storeroom"><i data-icon="food"></i><b id="stock"></b></button>
+    <button id="count" type="button" data-window="cats" data-tip="Cats on the street"><i data-icon="cats"></i><b id="cats"></b><em id="thin"></em></button>
   </div>
-  <div class="panel dark clock">
+  <nav id="dock" aria-label="Commands">
+    <button type="button" data-window="you" aria-label="Your day"><i data-icon="you"></i><span>Your day</span><kbd>1</kbd></button>
+    <button type="button" data-window="staff" aria-label="Staff"><i data-icon="staff"></i><span>Staff</span><kbd>2</kbd></button>
+    <button type="button" data-window="food" aria-label="Food"><i data-icon="food"></i><span>Food</span><kbd>3</kbd></button>
+    <button type="button" data-window="traps" aria-label="Traps"><i data-icon="traps"></i><span>Traps</span><kbd>4</kbd></button>
+    <button type="button" data-window="cats" aria-label="Cats"><i data-icon="cats"></i><span>Cats</span><kbd>5</kbd></button>
+    <button type="button" data-window="neighbors" aria-label="Neighbors"><i data-icon="neighbors"></i><span>Neighbors</span><kbd>6</kbd></button>
+    <button type="button" data-window="money" aria-label="Money"><i data-icon="money"></i><span>Money</span><kbd>7</kbd></button>
+    <button type="button" data-window="plans" id="plansButton" aria-label="Plans"><span class="ring" aria-hidden="true"><i id="planSymbol"></i></span><span>Plans</span><kbd>8</kbd></button>
+  </nav>
+  <div class="clock">
     <p><b id="time"></b><span id="date"></span></p>
     <div id="sun" aria-hidden="true"><i></i></div>
     <div class="speeds" role="group" aria-label="Speed">
@@ -41,36 +64,10 @@
       <button id="fastest" type="button" data-speed="8" title="Fastest (8×, Shift + &lt; or &gt; to change)" aria-label="Fastest"></button>
     </div>
   </div>
-</header>
-<p id="placing" role="status" hidden></p>
-<p id="paused" hidden>Paused</p>
-<section class="panel crew" id="crew" aria-label="Who is working">
-  <button id="you" type="button"><b>You</b><small id="yourTask"></small><span class="bar" id="yourProgress"><i id="progress"></i></span></button>
-  <div id="staff"></div>
-  <button id="applicants" type="button" hidden><b id="waiting"></b><span id="waitingText"></span></button>
-</section>
-<section id="window" class="panel" aria-label="Details" hidden>
-  <button id="close" type="button" aria-label="Close">×</button>
-  <div id="content"></div>
-</section>
-<footer>
-  <div class="corner" id="corner">
-    <div id="notes" role="status"></div>
-    <section class="panel news" aria-label="News"><ol id="news"></ol></section>
-  </div>
-  <nav class="panel dock" id="dock" aria-label="Windows">
-    <button type="button" data-window="plans" id="plansButton"><span class="ring" aria-hidden="true"><i id="planSymbol"></i></span>Plans</button>
-    <button type="button" data-window="you">Your time</button>
-    <button type="button" data-window="staff">Staff</button>
-    <button type="button" data-window="food">Food</button>
-    <button type="button" data-window="traps">Traps &amp; bowls</button>
-    <button type="button" data-window="neighbors">Neighbors</button>
-    <button type="button" data-window="money">Money</button>
-    <button type="button" data-window="cats" title="Every cat (C)">Cats</button>
-  </nav>
-  <div class="zoom">
-    <button id="closer" type="button" aria-label="Closer">+</button>
-    <button id="farther" type="button" aria-label="Farther">−</button>
+  <div class="more">
+    <button id="closer" type="button" aria-label="Closer" data-tip="Closer (+)">+</button>
+    <button id="farther" type="button" aria-label="Farther" data-tip="Farther (−)">−</button>
+    <button id="history" type="button" data-window="news" aria-label="Everything that happened" data-tip="Everything that happened (H)"><i data-icon="history"></i></button>
   </div>
 </footer>
 <dialog id="card"></dialog>

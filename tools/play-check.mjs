@@ -25,7 +25,7 @@
 // listed; "u" is the same, but fills the list with cats nothing is known about; "d"
 // lists the tamest cats, known or not, which no player could do.
 // "v" works through the first four plans, cat houses first, and helps on free days when
-// no neighbor is annoyed; "p" does the same without helping. Both place the cat houses
+// no neighbor is annoyed; "p" does the same without helping. Both buy two cat houses, place them
 // near the bowls and away from homes, and send trusted cats to be neutered.
 // Adding "f" keeps the portion fixed; otherwise it goes up while more than 12% of the
 // cats are thin.
@@ -148,11 +148,13 @@ function followPlans() {
   for (const id of order) if (plans.has(id)) finished[id] ??= colony.today();
   const next = order.find(id => !plans.has(id));
   if (colony.today() >= 3 && !plans.current && next) program.startPlan(next);
-  houses.forEach((house, i) => {
-    if (!house.spot)
-      program.putHouse(house, quietSpot(colony.bowlsOut()[i % colony.bowlsOut().length]));
-    else inHouses += colony.catsInHouse(house.spot);
-  });
+  // two houses, once there is money to spare
+  if (houses.length < 2 && !program.houseRefusal() && program.money > 500) {
+    const bowls = colony.bowlsOut(),
+      spot = quietSpot(bowls[houses.length % bowls.length]);
+    if (spot) program.buyHouse(spot);
+  }
+  for (const { spot } of houses) inHouses += colony.catsInHouse(spot);
   if (houses.length) looks++;
   if (!plans.has('vet') || program.money < 500) return;
   for (const cat of colony.livingCats())

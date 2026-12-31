@@ -210,6 +210,15 @@ Each part is one pull request that you can play.
 - 7 to 9 cats at a time were in the houses, and staff took 2 to 8 cats a street to the vet.
 - The four plans were tried only together, so this does not say which of them helps.
 
+**2026-12-31, after Cho saw part 1.** Cho: "the plans should unlock options that you still have to pay for right? like the dry beds".
+
+- **You buy each cat house.** The plan now costs $100 instead of $200 and brings no house by itself. Each house costs $100, paid once it stands, and you can own up to 4. All three numbers are guesses. Collectors sell each for $50.
+- The vet already worked this way: $60 or $45 a visit. The feeding permit and cat records change a rule, so there is nothing to buy after them.
+- Later plans that place something, such as night lights, should follow the same pattern.
+- The tree moved into the tray above the new bar ([`command-bar.md`](command-bar.md)), as command 8.
+
+The same 8 streets again, with two houses bought (`results/plans-paid-houses-2026-12-31.jsonl`), against the games without plans above: confidence +15 ± 4, complaints −1.3 ± 0.5, money −$418 ± 159, and 6 of 8 streets at 98 or more. All four plans were done between days 20 and 30. So paying for the houses costs money, but the game is still easier with plans.
+
 ## What this rests on
 
 - **Guesses:** every price, length, and amount in section 3, and the distance of the lights.

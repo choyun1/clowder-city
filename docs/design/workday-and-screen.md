@@ -120,7 +120,7 @@ Cho's message drew three play symbols for four speeds. The fourth, for the faste
   Now people, cats, and other animals except mice are at 50%, food bowls are at 40%, and mice are at 35%. Cho confirmed 50% for cats, and had found the bowls as large as a shed. Traps, cars, roads, and houses keep their size. Only the drawing changed: animals still meet, eat, and hunt at the same distances.
   These sizes are guesses until played. A cat is still large beside a person: about 18 px for each meter, against about 28 for people. At true scale its coat could not be seen.
 
-The larger change, a bar along the bottom instead of windows over the map, gets a note of its own.
+**Replaced later the same day.** The numbers, the buttons, the clock, and the windows described above are now in a bar along the bottom and a tray above it, and your staff are faces at the top left. See `command-bar.md`.
 
 The sketch had "You are free" at the bottom right. It is now in your own row, above the staff.
 
