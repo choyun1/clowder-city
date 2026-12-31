@@ -269,3 +269,44 @@ Seed 1005 ended early with both rules and is left out. Results are in `results/t
 - **The number of cats at the end is not clearly different.**
 - **Far fewer than half are caught again:** 34 catches against 227 cats neutered on these streets. Many are neutered late in the year, and careful cats are both afraid longer and tempted less. Lower numbers would bring more back.
 - The one catch under the old rule, and one under the new, were neutered cats that these traps had not caught before.
+
+## Signs on traps (2026-12-31)
+
+Cho set out a trap, caught nothing for two or three days, and could not tell if that was meant to happen. Cho also asked for less text in the game, and on 2026-12-31 chose to add short signs.
+
+**What was measured.** `tools/trap-spot-check.mjs` has one person open one trap a day on days 2 to 22, on streets 1101 to 1112 (the first two rows) or 1101 to 1108 (the others). Both people always
+turn up unless the table says otherwise. Results are in `results/trap-spot-check-2026-12-31.jsonl`. The share is the mean of the streets ± standard error. The difference is from the first row, on the same streets.
+
+| One change at a time | Traps that caught a cat | Difference |
+|---|---|---|
+| 35 px from a bowl, opened about 10 am | 43 ± 3% | |
+| At a random spot | 16 ± 3% | −27 ± 4 |
+| 400 px or more from any bowl | 4 ± 2% | −39 ± 4 |
+| At the other bowl every second day | 33 ± 4% | −10 ± 6 |
+| Opened about 6 am | 50 ± 6% | +7 ± 4 |
+| Opened about 2 pm | 43 ± 6% | +1 ± 7 |
+| Opened about 2 pm, bowls filled from 11 am to 1 pm | 42 ± 6% | −1 ± 7 |
+| Opened about 7 pm | 52 ± 7% | +9 ± 6 |
+| Opened about 11 pm | 31 ± 2% | −12 ± 4 |
+| Cats forget their fear of traps at once | 41 ± 4% | −2 ± 4 |
+| Nobody fills the bowls for three weeks | 18 ± 5% | −25 ± 5 |
+
+- **Empty days are normal.** Beside a bowl, 14% of all runs of 3 days caught nothing. At a random spot 62% did.
+- **"Trap before the bowls are filled" is not supported.** The bowls were seldom empty when the trap opened, so holding food back for a day was not tested.
+- **Some empty days had no open trap.** With staff who miss days as usual, nobody opened it on 58 of 168 days. If nobody had trapping on their list, the game never said so.
+- **Tempted cats often give up on the way** ([#43](https://github.com/choyun1/clowder-city/issues/43)). That is not changed here.
+
+**What was added**
+
+The first version kept words beside every trap. Cho found that too much and asked for symbols, hints that fade, and news of a losing streak (2026-12-31). So:
+
+- **Placing a trap.** The map shows a good (100 px) and a fair (300 px) circle around each bowl, and the line at the bottom says how good the spot under the pointer is.
+- **Symbols that stay.** A trap is drawn shut, or open with its door up. A sign over it shows a crossed-out person when nobody is there to open it, a crossed-out dollar when there is no money for the clinic or for the person's pay, a crossed-out paw when few cats come there, and a
+  check mark when it caught a cat to neuter that day. The sign is gone when the trap is opened again.
+- **A cat walks in.** A red exclamation mark pops up and fades after 1.4 seconds. Then the trap rattles in short bouts, as if the cat were trying to get out, until it is closed (Cho's idea). It holds still at a pause, and always for players whose computer is set to show less movement.
+- **Words that fade.** When a trap's state changes, a few words appear below it for 4.5 seconds, such as "Empty: few cats here". They are also in the window for as long as they are true.
+- **News.** "Trap 1 has caught nothing 3 times in a row.", with "Few cats come there." if that is so, and "Nobody has opened trap 1 for 3 days." Each comes again after 3 more. They replace the message on every day without a catch.
+- **"Few cats"** means that fewer than 10 came within 200 px while the trap was open, and that it is more than 100 px from every bowl. In the runs above, 160 of 161 empty traps far from any bowl had fewer than 10, and 1 of 144 by a bowl.
+- One line replaces the long text in the window.
+
+The edges of the circles and all the times are guesses. A cat's own fear or hunger is not shown, since traits stay hidden. This section had no adversarial review.
