@@ -14,6 +14,8 @@
   --marmalade: #f0843a;
   --paper: #fff;
   --blush: #fbe6da;
+  --deep: #2b1a2f;
+  --bar: 72px; /* the height of the bar along the bottom */
   --line: #dfc3b4; /* around what can be clicked, and between the rows of a list */
 }
 * {
@@ -72,7 +74,7 @@ button:focus-visible {
 /* ---------- the map, which fills the window ---------- */
 .street {
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--bar);
   overflow: hidden;
   touch-action: none;
 }
@@ -88,7 +90,7 @@ button:focus-visible {
   cursor: grabbing !important;
 }
 
-/* ---------- panels over the map ---------- */
+/* ---------- the bar along the bottom ---------- */
 .unseen {
   position: absolute;
   width: 1px;
@@ -96,91 +98,141 @@ button:focus-visible {
   overflow: hidden;
   clip-path: inset(50%);
 }
-.panel {
-  position: fixed;
-  z-index: 1;
-  border-radius: 14px;
-  background: var(--paper);
-  box-shadow: 0 2px 10px rgb(43 29 46 / 0.3);
+.icon {
+  display: block;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.dark {
+#bar {
+  position: fixed;
+  z-index: 4;
+  inset: auto 0 0;
+  height: var(--bar);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 10px;
   background: var(--plum);
   color: #fff;
+  box-shadow: 0 -2px 10px rgb(43 29 46 / 0.35);
 }
-.dark button {
+#bar button {
+  position: relative;
+  flex: none;
+  padding: 0;
+  border: 1.5px solid #7d5c82;
+  border-radius: 10px;
   background: none;
   color: #fff;
 }
-.dark button:hover {
+#bar button:hover {
   background: #57395c;
 }
-.status {
-  left: 12px;
-  top: 12px;
+#bar button[aria-pressed='true'] {
+  border-color: #ffd0a8;
+}
+.numbers,
+.more {
   display: flex;
   gap: 4px;
-  align-items: center;
-  padding: 4px;
 }
-.status button {
-  padding: 4px 12px;
-}
-.status .confidence {
-  width: 200px;
-  text-align: left;
-}
-.confidence > span:first-child {
+#bar .numbers button {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
+  gap: 6px;
+  height: 52px;
+  padding: 0 9px;
+  font-size: 17px;
 }
-#confidence {
-  font-size: 22px;
+.numbers .icon {
+  width: 21px;
+  height: 21px;
+  color: #e2c9d9;
+}
+.numbers b {
   font-weight: 900;
-  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
-#money {
-  font-size: 20px;
-  font-weight: 900;
+.numbers em {
+  font-size: 13px;
+  font-style: normal;
+  color: #ffb27d;
+  white-space: nowrap;
 }
-.bar {
-  display: block;
-  height: 8px;
-  margin-top: 4px;
-  border-radius: 4px;
-  background: #57395c;
-  overflow: hidden;
+.numbers em:empty {
+  display: none;
 }
-.bar i {
-  display: block;
-  height: 100%;
+#bar #showCity {
+  padding: 0 5px;
+}
+/* a ring that fills with the city's confidence */
+.dial {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background:
+    radial-gradient(var(--plum) 60%, transparent 62%),
+    conic-gradient(var(--marmalade) var(--share), #57395c 0);
+}
+#dock {
+  display: flex;
+  gap: 4px;
+}
+#bar #dock button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  width: 82px;
+  height: 58px;
+  font-size: 13px;
+  line-height: 1.2;
+}
+#bar #dock button[aria-pressed='true'] {
   background: var(--marmalade);
+  color: var(--plum);
+}
+#dock kbd {
+  position: absolute;
+  right: 6px;
+  top: 3px;
+  font: inherit;
+  font-size: 11px;
+  opacity: 0.7;
 }
 .clock {
-  right: 12px;
-  top: 12px;
-  width: 268px;
-  padding: 8px 10px;
+  flex: none;
+  width: 214px;
 }
 .clock p {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  white-space: nowrap;
 }
 #time {
-  font-size: 22px;
+  font-size: 16px;
   font-weight: 900;
   line-height: 1.1;
 }
 #date {
+  font-size: 12px;
   font-weight: 700;
 }
 /* night, day and night again, from midnight to midnight */
 #sun {
   position: relative;
-  height: 10px;
-  margin: 6px 0 8px;
-  border-radius: 5px;
+  height: 6px;
+  margin: 3px 0 5px;
+  border-radius: 3px;
   background: linear-gradient(
     to right,
     #1d1230 calc(var(--dawn) - 3%),
@@ -191,30 +243,31 @@ button:focus-visible {
 }
 #sun i {
   position: absolute;
-  top: -3px;
+  top: -2px;
   width: 4px;
-  height: 16px;
+  height: 10px;
   margin-left: -2px;
   border-radius: 2px;
   background: #fff;
-  box-shadow: 0 0 0 2px var(--plum);
+  box-shadow: 0 0 0 1.5px var(--plum);
 }
 .speeds {
   display: flex;
   gap: 4px;
 }
-.speeds button {
+#bar .speeds button {
   flex: 1 1 auto;
   display: grid;
   place-items: center;
-  min-height: 34px;
-  padding: 0 8px;
+  min-height: 28px;
+  padding: 0 4px;
+  border-radius: 8px;
   background: #57395c;
 }
-.speeds button:hover {
+#bar .speeds button:hover {
   background: #6d4b73;
 }
-.speeds button[aria-pressed='true'] {
+#bar .speeds button[aria-pressed='true'] {
   background: var(--marmalade);
   color: var(--plum);
 }
@@ -223,158 +276,302 @@ button:focus-visible {
   box-shadow: inset 0 0 0 2px var(--marmalade);
 }
 .speeds svg {
-  height: 16px;
+  height: 12px;
   fill: currentColor;
 }
-.crew {
-  left: 12px;
-  top: 84px;
-  width: 236px;
-  max-height: calc(100vh - 300px);
-  overflow-y: auto;
-  padding: 6px;
+#bar .more button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-height: 44px;
+  font-size: 19px;
+  line-height: 1;
 }
-.crew button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 4px 8px;
-  background: none;
-  text-align: left;
-  line-height: 1.2;
+#bar .more #history {
+  width: 42px;
 }
-.crew button:hover,
-.crew button[aria-pressed='true'] {
-  background: var(--blush);
-}
-.crew small {
-  display: block;
+/* what a button without a name means */
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 14px);
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--deep);
+  color: #fff;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
 }
-.crew .face {
-  width: 38px;
-  border-radius: 10px;
+.more [data-tip]::after {
+  left: auto !important;
+  right: 0;
 }
-.crew #you {
-  display: block;
-  padding: 8px;
+
+/* ---------- who is working: a face each, with what they do under the mouse ---------- */
+.crew {
+  position: fixed;
+  z-index: 2;
+  left: 12px;
+  top: 12px;
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
 }
-.crew .bar {
-  background: var(--blush);
+#staff {
+  display: flex;
+  gap: 8px;
 }
-.crew #you.free {
+.chip {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  padding: 4px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--plum);
+  color: #fff;
+  box-shadow: 0 2px 8px rgb(43 29 46 / 0.4);
+  pointer-events: auto;
+}
+.chip:hover {
+  background: var(--plum-soft);
+}
+.chip[aria-pressed='true'] {
   background: var(--marmalade);
+}
+.chip .face {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.chip.off .face {
+  filter: grayscale(0.9) brightness(0.75);
+}
+.chip.missed {
+  background: #d2453a;
+}
+.chip .icon {
+  position: absolute;
+  right: -6px;
+  bottom: -5px;
+  width: 23px;
+  height: 23px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--plum);
+  box-shadow: 0 1px 4px rgb(43 29 46 / 0.4);
+}
+.chip .tip {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: calc(100% + 9px);
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--deep);
+  font-size: 13px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.chip:hover .tip,
+.chip:focus-visible .tip {
+  display: block;
+}
+.mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--plum);
+  font-weight: 900;
+}
+/* the ring around you fills as your task goes on */
+#you {
+  background: conic-gradient(var(--marmalade) var(--share), #57395c 0);
+}
+#you.free,
+#you.free .mark {
+  background: var(--marmalade);
+  color: var(--plum);
+}
+#applicants .mark {
+  font-size: 24px;
 }
 #waiting {
-  flex: none;
-  width: 24px;
-  margin-left: 7px;
-  border-radius: 12px;
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  min-width: 22px;
+  border-radius: 11px;
   background: var(--marmalade);
-  text-align: center;
-  line-height: 24px;
-}
-.crew #applicants {
+  color: var(--plum);
   font-size: 13px;
+  font-style: normal;
+  line-height: 22px;
+  text-align: center;
 }
+
+/* ---------- the tray above the bar ---------- */
 #window {
-  right: 12px;
-  top: 138px;
-  width: 348px;
-  max-height: calc(100vh - 212px);
-  display: flex;
-  flex-direction: column;
+  position: fixed;
+  z-index: 3;
+  left: 50%;
+  bottom: calc(var(--bar) + 8px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  border: 2px solid var(--plum);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 4px 18px rgb(43 29 46 / 0.4);
 }
 #content {
-  overflow-y: auto;
-  padding: 14px 16px 16px;
+  display: flex;
+  max-height: min(276px, 44vh);
+  overflow: auto;
+  padding: 12px 46px 12px 0;
+  font-size: 14px;
+}
+#content > section {
+  flex: none;
+  padding: 0 16px;
+}
+#content > section + section {
+  border-left: 1.5px solid var(--line);
+}
+#content > .text {
+  flex: 0 1 auto;
+  width: 290px;
+}
+#content > .buttons {
+  width: 250px;
+}
+#content > .story {
+  flex: 0 1 auto;
+  width: 320px;
+}
+#content > .wide {
+  width: min(1120px, calc(100vw - 80px));
+}
+#content > .hours {
+  width: 272px;
+}
+#content > .sums {
+  width: 230px;
+}
+#content .acts,
+.tiles {
+  display: flex;
+  gap: 8px;
+}
+.split {
+  display: flex;
+  gap: 14px;
+}
+.split > .text {
+  flex: none;
+  width: 320px;
+}
+.split > :first-child {
+  flex: 1;
+}
+#content .tile {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  width: 124px;
+  min-height: 104px;
+  margin: 0;
+  padding: 6px;
+  text-align: center;
+  line-height: 1.2;
+}
+.tile .icon {
+  width: 28px;
+  height: 28px;
+}
+.tile small {
+  font-size: 12px;
+  font-weight: 500;
+}
+.tile[aria-pressed='true'] {
+  background: var(--marmalade);
+}
+.places,
+.lenders {
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.places li {
+  width: 150px;
+}
+.lenders li {
+  width: 214px;
+}
+.lenders h3 {
+  margin-top: 0;
 }
 #close {
   position: absolute;
   z-index: 1;
   right: 8px;
   top: 8px;
-  width: 34px;
-  min-height: 34px;
+  width: 30px;
+  min-height: 30px;
   padding: 0;
-  font-size: 22px;
+  font-size: 19px;
   line-height: 1;
 }
-#content > h2:first-child,
-#content > section:first-child > h2:first-child,
-#content > .tabs,
-#content > .person > .name {
-  padding-right: 38px;
-}
-.dock {
-  left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 5px;
-  padding: 5px;
-}
-.dock button {
-  padding: 0 12px;
-  background: none;
-  white-space: nowrap;
-}
-.dock button,
 .tabs button,
 .faces button,
 [data-do],
+.tile,
 #close,
 #back,
-#follow {
+[data-home='all'],
+[data-animal='all'] {
   border: 1.5px solid var(--line);
 }
-.crew {
-  border: 0;
-}
-.crew button {
-  border: 1.5px solid var(--line);
-}
-.crew button + button,
-.crew #staff,
-.crew #applicants {
-  margin-top: 5px;
-}
-.dark button {
-  border: 1.5px solid #7d5c82;
-}
-.dock button:hover {
-  background: var(--blush);
-}
-.dock button[aria-pressed='true'] {
-  background: var(--marmalade);
-}
+
+/* ---------- the news, at the top right ---------- */
 .corner {
   position: fixed;
-  left: 12px;
-  bottom: 74px;
-  width: 300px;
+  z-index: 2;
+  right: 12px;
+  top: 12px;
+  width: 264px;
+  display: grid;
+  gap: 6px;
   pointer-events: none;
 }
 .corner button {
   pointer-events: auto;
 }
-.news {
-  position: static;
-  background: none;
-  box-shadow: none;
-}
 .news li {
   display: flex;
+  justify-content: flex-end;
   margin-top: 3px;
 }
 .news button {
   min-height: 0;
   padding: 4px 10px;
+  border: 1px solid var(--line);
   border-radius: 9px;
-  background: rgb(255 255 255 / 0.82);
-  font-size: 13px;
+  background: rgb(255 255 255 / 0.86);
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.25;
   text-align: left;
@@ -393,24 +590,6 @@ button:focus-visible {
   background: var(--paper);
   font-weight: 700;
   box-shadow: inset 4px 0 var(--marmalade);
-}
-.zoom {
-  position: fixed;
-  right: 12px;
-  bottom: 12px;
-  display: flex;
-  gap: 4px;
-}
-.zoom button {
-  width: 40px;
-  min-height: 40px;
-  padding: 0;
-  background: var(--paper);
-  font-size: 22px;
-  box-shadow: 0 2px 10px rgb(43 29 46 / 0.3);
-}
-.away {
-  display: none;
 }
 
 canvas {
@@ -439,7 +618,7 @@ canvas {
   position: fixed;
   z-index: 2;
   left: 50%;
-  bottom: 20px;
+  bottom: calc(var(--bar) + 16px);
   transform: translateX(-50%);
   max-width: calc(100% - 40px);
   pointer-events: none;
@@ -524,9 +703,6 @@ canvas {
 }
 .person .tabs {
   margin-top: 12px;
-}
-#content > section + section {
-  margin-top: 18px;
 }
 .faces {
   display: flex;
@@ -774,7 +950,7 @@ h2 {
 }
 .cats {
   list-style: none;
-  margin: 0 -8px 16px;
+  margin: 0;
   padding: 0;
 }
 .cats button {
@@ -799,9 +975,6 @@ h2 {
 }
 .cats li {
   border-bottom: 1px solid var(--line);
-}
-.many li:nth-child(odd) {
-  border-right: 1px solid var(--line);
 }
 .log li + li,
 .ledger li + li,
@@ -912,10 +1085,15 @@ dialog .log {
 #content [data-do] + p {
   margin-top: 8px;
 }
-/* every cat, in two columns so that most of them fit */
+/* every cat, in as many columns as fit */
 .many {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
+  border-left: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+}
+.many li {
+  border-right: 1px solid var(--line);
 }
 .many button {
   min-height: 30px;
@@ -947,29 +1125,103 @@ dialog .log {
   line-height: 1.2;
 }
 
-/* a small window: the names in the row at the bottom may take two lines */
-@media (max-width: 1180px) {
-  .dock {
-    left: 12px;
-    transform: none;
-    max-width: calc(100% - 116px);
+/* a small window: the pictures stand for the commands, and the numbers get less room */
+@media (max-width: 1340px) {
+  #bar {
+    gap: 6px;
+    padding: 0 6px;
   }
-  .dock button {
-    padding: 0 8px;
-    white-space: normal;
-    line-height: 1.1;
+  #bar #dock button {
+    width: 66px;
+    font-size: 12px;
+  }
+  #bar .numbers button {
+    padding: 0 6px;
+    font-size: 15px;
+  }
+  .numbers em {
+    display: none;
+  }
+  .clock {
+    width: 186px;
   }
 }
-@media (max-width: 760px) {
-  .clock {
-    top: 72px;
-    left: 12px;
+@media (max-width: 1180px) {
+  #bar #dock button {
+    width: 44px;
   }
-  .crew {
-    top: 190px;
-  }
-  .corner {
+  #dock span {
     display: none;
+  }
+  .clock {
+    width: 170px;
+  }
+  #date {
+    font-size: 11px;
+  }
+}
+.homes {
+  display: grid;
+  grid-template-columns: repeat(4, 176px);
+  border-left: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+}
+.homes li {
+  border-right: 1px solid var(--line);
+}
+.thin button,
+.hungry button {
+  box-shadow: inset 3px 0 var(--marmalade);
+}
+.wide .log {
+  columns: 2;
+  column-gap: 32px;
+}
+.wide .log li {
+  break-inside: avoid;
+}
+
+.acts .tile,
+.tiles .tile {
+  flex: none;
+}
+#content > .buttons [data-do] {
+  width: 100%;
+}
+#content > section > :first-child {
+  margin-top: 0;
+}
+#content .tile + p,
+#content p + .tile {
+  margin-top: 0;
+}
+/* what a choice costs may take two lines */
+#content > .buttons [data-do] small,
+.lenders [data-do] small {
+  flex: 0 1 auto;
+  white-space: normal;
+  text-align: right;
+}
+#notes {
+  justify-items: end;
+}
+@media (max-width: 1180px) {
+  #content .tile {
+    width: 108px;
+  }
+  .lenders li {
+    width: 176px;
+  }
+  #content .who h2 {
+    font-size: 20px;
+  }
+  #content > section {
+    padding: 0 12px;
+  }
+  /* somebody's hours and work go below their jobs, since four parts do not fit side by side */
+  #content:has(#jobs) {
+    flex-wrap: wrap;
+    row-gap: 12px;
   }
 }
 </style>
@@ -984,17 +1236,39 @@ dialog .log {
     <button id="officeSign" type="button">Office</button>
   </div>
 </main>
-<header>
-  <h1 class="unseen">Clowder City</h1>
-  <div class="panel dark status">
-    <button id="showCity" type="button" class="confidence">
-      <span><span id="confidenceLabel">City's confidence</span> <b id="confidence"></b></span>
-      <span class="bar" role="meter" aria-labelledby="confidenceLabel" aria-valuemin="0" aria-valuemax="100" id="confidenceBar"><i></i></span>
-    </button>
-    <button id="money" type="button"></button>
-    <button id="count" type="button"></button>
+<h1 class="unseen">Clowder City</h1>
+<p id="placing" role="status" hidden></p>
+<p id="paused" hidden>Paused</p>
+<section class="crew" id="crew" aria-label="Who is working">
+  <button id="you" type="button" class="chip"><b class="mark">You</b><small class="tip" id="yourTask"></small></button>
+  <div id="staff"></div>
+  <button id="applicants" type="button" class="chip" hidden><b class="mark">+<em id="waiting"></em></b><small class="tip" id="waitingText"></small></button>
+</section>
+<div class="corner" id="corner">
+  <section class="news" aria-label="News"><ol id="news"></ol></section>
+  <div id="notes" role="status"></div>
+</div>
+<section id="window" aria-label="Details" hidden>
+  <button id="close" type="button" aria-label="Close">×</button>
+  <div id="content"></div>
+</section>
+<footer id="bar">
+  <div class="numbers">
+    <button id="showCity" type="button" data-window="city" data-tip="The city's confidence in you"><span class="dial" role="meter" aria-label="The city's confidence in you" aria-valuemin="0" aria-valuemax="100" id="dial"><b id="confidence"></b></span></button>
+    <button type="button" data-window="money" data-tip="Money"><i data-icon="money"></i><b id="money"></b></button>
+    <button type="button" data-window="food" data-tip="Food in the storeroom"><i data-icon="food"></i><b id="stock"></b></button>
+    <button id="count" type="button" data-window="cats" data-tip="Cats on the street"><i data-icon="cats"></i><b id="cats"></b><em id="thin"></em></button>
   </div>
-  <div class="panel dark clock">
+  <nav id="dock" aria-label="Commands">
+    <button type="button" data-window="you" aria-label="Your day"><i data-icon="you"></i><span>Your day</span><kbd>1</kbd></button>
+    <button type="button" data-window="staff" aria-label="Staff"><i data-icon="staff"></i><span>Staff</span><kbd>2</kbd></button>
+    <button type="button" data-window="food" aria-label="Food"><i data-icon="food"></i><span>Food</span><kbd>3</kbd></button>
+    <button type="button" data-window="traps" aria-label="Traps"><i data-icon="traps"></i><span>Traps</span><kbd>4</kbd></button>
+    <button type="button" data-window="cats" aria-label="Cats"><i data-icon="cats"></i><span>Cats</span><kbd>5</kbd></button>
+    <button type="button" data-window="neighbors" aria-label="Neighbors"><i data-icon="neighbors"></i><span>Neighbors</span><kbd>6</kbd></button>
+    <button type="button" data-window="money" aria-label="Money"><i data-icon="money"></i><span>Money</span><kbd>7</kbd></button>
+  </nav>
+  <div class="clock">
     <p><b id="time"></b><span id="date"></span></p>
     <div id="sun" aria-hidden="true"><i></i></div>
     <div class="speeds" role="group" aria-label="Speed">
@@ -1005,35 +1279,10 @@ dialog .log {
       <button id="fastest" type="button" data-speed="8" title="Fastest (8×, Shift + &lt; or &gt; to change)" aria-label="Fastest"></button>
     </div>
   </div>
-</header>
-<p id="placing" role="status" hidden></p>
-<p id="paused" hidden>Paused</p>
-<section class="panel crew" id="crew" aria-label="Who is working">
-  <button id="you" type="button"><b>You</b><small id="yourTask"></small><span class="bar" id="yourProgress"><i id="progress"></i></span></button>
-  <div id="staff"></div>
-  <button id="applicants" type="button" hidden><b id="waiting"></b><span id="waitingText"></span></button>
-</section>
-<section id="window" class="panel" aria-label="Details" hidden>
-  <button id="close" type="button" aria-label="Close">×</button>
-  <div id="content"></div>
-</section>
-<footer>
-  <div class="corner" id="corner">
-    <div id="notes" role="status"></div>
-    <section class="panel news" aria-label="News"><ol id="news"></ol></section>
-  </div>
-  <nav class="panel dock" id="dock" aria-label="Windows">
-    <button type="button" data-window="you">Your time</button>
-    <button type="button" data-window="staff">Staff</button>
-    <button type="button" data-window="food">Food</button>
-    <button type="button" data-window="traps">Traps &amp; bowls</button>
-    <button type="button" data-window="neighbors">Neighbors</button>
-    <button type="button" data-window="money">Money</button>
-    <button type="button" data-window="cats" title="Every cat (C)">Cats</button>
-  </nav>
-  <div class="zoom">
-    <button id="closer" type="button" aria-label="Closer">+</button>
-    <button id="farther" type="button" aria-label="Farther">−</button>
+  <div class="more">
+    <button id="closer" type="button" aria-label="Closer" data-tip="Closer (+)">+</button>
+    <button id="farther" type="button" aria-label="Farther" data-tip="Farther (−)">−</button>
+    <button id="history" type="button" data-window="news" aria-label="Everything that happened" data-tip="Everything that happened (H)"><i data-icon="history"></i></button>
   </div>
 </footer>
 <dialog id="card"></dialog>
@@ -12896,6 +13145,8 @@ dialog .log {
     },
     notMet: "You have not talked with them yet.",
     noStaff: "Nobody works for you yet.",
+    noCats: "None right now.",
+    noWorkYet: "They have not worked for you yet.",
     noApplicants: "Nobody right now.",
     /** @param {number} count */
     waiting: (count) => `${count === 1 ? "person asks" : "people ask"} for a job`,
@@ -16180,6 +16431,25 @@ dialog .log {
     const [low, high] = SCALES[trait], share2 = (truth[trait] - low) / (high - low);
     return trait === "missed" || trait === "rain" ? 1 - share2 : share2;
   }
+
+  // src/icons.js
+  var SHAPES = {
+    money: '<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9c-.6-1-1.6-1.4-2.8-1.4-1.6 0-2.7.8-2.7 2.1 0 3 5.6 1.5 5.6 4.5 0 1.4-1.2 2.2-2.9 2.2-1.4 0-2.5-.5-3-1.6M12 5.8v12.4"/>',
+    food: '<path d="M4 13h16l-1.8 6H5.8zM6.5 13c.5-4 3-6 5.5-6s5 2 5.5 6"/>',
+    cats: '<path d="M5 19V6l4 3h6l4-3v13c-2 1.5-12 1.5-14 0zM9 13.5v.5M15 13.5v.5M10.8 16.5h2.4"/>',
+    you: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
+    staff: '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c0-3.5 2.5-5.5 5.5-5.5s5.5 2 5.5 5.5M15.5 6a3 3 0 0 1 0 5.6M17 14c2 .7 3.5 2.5 3.5 5"/>',
+    traps: '<path d="M4 7h16v11H4zM8 7v11M12 7v11M16 7v11M9 7V4.5h6V7"/>',
+    neighbors: '<path d="M4 11.5 12 5l8 6.5M6 10v9h12v-9M10.5 19v-5h3v5"/>',
+    history: '<path d="M6 16.5c1.5-1.5 1.5-3 1.5-6a4.5 4.5 0 0 1 9 0c0 3 0 4.5 1.5 6zM10.5 19.5h3"/>',
+    homes: '<path d="M12 19C5 14.5 4 11 4.5 9c.8-3 5-3.5 7.5 0 2.5-3.5 6.7-3 7.5 0 .5 2-.5 5.5-7.5 10z"/>',
+    city: '<path d="M4 19V9l5-3v13M9 19V11h11v8M12.5 14v.5M16.5 14v.5M3 19h18"/>',
+    clean: '<path d="M18 4l-7 8M8 11.5l5 4.5-3 4.5L4 15z"/>',
+    watch: '<path d="M3 12c3-5 6-6.5 9-6.5s6 1.5 9 6.5c-3 5-6 6.5-9 6.5S6 17 3 12z"/><circle cx="12" cy="12" r="2.5"/>',
+    talk: '<path d="M4 5.5h16v10h-9l-4 4v-4H4z"/>',
+    guard: '<path d="M18.5 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9 9.5z"/>'
+  };
+  var icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${SHAPES[name]}</svg>`;
 
   // src/bowl-sign.js
   var TALL = 42;
@@ -19500,9 +19770,8 @@ dialog .log {
     }
     if (isOffice(x, y)) return openWindow("staff");
     const near2 = ([atX, atY]) => Math.hypot(atX - x, atY - y) < CLICK_RANGE;
-    if (program.traps.places.some(({ spot }) => spot && near2(spot)))
-      return openWindow("traps", "Traps");
-    if (bowlAt(x, y, CLICK_RANGE)) return openWindow("traps", "Bowls");
+    if (program.traps.places.some(({ spot }) => spot && near2(spot))) return openWindow("traps");
+    if (bowlAt(x, y, CLICK_RANGE)) return openWindow("traps");
     let small = null, distance = SMALL_RANGE;
     for (const animal of othersAbout()) {
       const at = spotOf(animal.body), away = Math.hypot(at.x - x, at.y - y);
@@ -19525,29 +19794,30 @@ dialog .log {
     open.name = name;
     if (tab) open.tabs[name] = tab;
     $2("window").hidden = !name || Boolean(placing);
-    $2("content").scrollTop = 0;
-    for (const button of $2("dock").children)
+    $2("content").scrollTop = $2("content").scrollLeft = 0;
+    for (const button of $2("bar").querySelectorAll("[data-window]"))
       button.setAttribute("aria-pressed", String(button.dataset.window === name));
     if (name !== "cats") outlineOnMap(null);
     animals.watch(name === "animal" && inspected?.regular || null);
     showPanels();
   }
-  function tabbed(name, parts2) {
+  function tabbed(name, parts2, counts = {}) {
     const names = Object.keys(parts2), now = names.includes(open.tabs[name]) ? open.tabs[name] : names[0];
     return `<div class="tabs" role="tablist">${names.map(
-      (each) => `<button type="button" role="tab" data-tab="${each}" aria-selected="${each === now}">${each}</button>`
+      (each) => `<button type="button" role="tab" data-tab="${each}" aria-selected="${each === now}">${each}${each in counts ? ` <em>${counts[each]}</em>` : ""}</button>`
     ).join("")}</div>${parts2[now]()}`;
   }
   var windows = {
     you: () => yourTimeHtml(),
     staff: () => staffHtml(),
     food: () => foodHtml(),
-    traps: () => tabbed("traps", { Traps: trapsHtml, Bowls: bowlsHtml }),
+    traps: () => trapsHtml() + bowlsHtml(),
     neighbors: () => neighborsHtml(),
-    money: () => tabbed("money", { Yesterday: ledgerHtml, Loans: loansHtml, "The city": cityHtml }),
-    cats: () => viewed ? catHtml(viewed) : tabbed("cats", { Cats: listHtml, Adoption: adoptionHtml, "Other animals": animalsHtml }),
+    money: () => ledgerHtml() + loansHtml(),
+    city: () => cityHtml(),
+    cats: () => viewed ? catHtml(viewed) : catsHtml(),
     animal: () => animalHtml(),
-    news: () => `<h2>On the street</h2><p class="known">${STREET.seed(seed)}</p>${logHtml(stories.news)}`
+    news: () => `<section class="wide"><h2>On the street</h2><p class="known">${STREET.seed(seed)}</p>${logHtml(stories.news)}</section>`
   };
   function viewCat(life) {
     viewed = life;
@@ -19565,8 +19835,8 @@ dialog .log {
   }
   function animalHtml() {
     const { kind, regular } = inspected, { name, about } = ANIMALS[kind], body = bodyShown(), state = body ? ANIMAL_ACTIVITY[animalActivity(body, kind)] : regular ? NOT_HERE : OUT_OF_SIGHT, rest = `<p class="state">${state}</p><p class="impressions">${about}</p>`;
-    if (!regular) return `<h2>${name}</h2>${rest}`;
-    return `<button type="button" data-animal="all">All animals</button><h2>${escapeHtml(regular.name)}</h2><p>${escapeHtml(regularLooks(regular))} ${timesSeen(regular.days)}</p>${rest}<h3>${escapeHtml(regular.name)}'s story</h3>${logHtml([...regular.story].reverse())}`;
+    if (!regular) return `<section class="text"><h2>${name}</h2>${rest}</section>`;
+    return `<section class="text"><button type="button" data-animal="all">All animals</button><h2>${escapeHtml(regular.name)}</h2><p>${escapeHtml(regularLooks(regular))} ${timesSeen(regular.days)}</p>${rest}</section><section class="story"><h3>${escapeHtml(regular.name)}'s story</h3>${logHtml([...regular.story].reverse())}</section>`;
   }
   function animalsHtml() {
     const known = animals.known().map((regular) => ({ regular, here: animals.bodyOf(regular) }));
@@ -19574,7 +19844,7 @@ dialog .log {
     const rows = known.sort((a, b) => !!b.here - !!a.here || a.regular.name.localeCompare(b.regular.name)).map(
       ({ regular, here }) => `<li><button type="button" data-animal="${regular.id}"><b>${escapeHtml(regular.name)}</b><small>${ANIMALS[regular.kind].name}${here ? ", here now" : ""}</small></button></li>`
     );
-    return `<h2>Other animals</h2><ul class="cats">${rows.join("")}</ul>`;
+    return `<ul class="cats many">${rows.join("")}</ul>`;
   }
   var pressed = null;
   addEventListener("pointerdown", ({ target }) => pressed = target, true);
@@ -19594,59 +19864,67 @@ dialog .log {
   }
   var tie = (label, life) => life ? `<p class="ties">${label} <button type="button" data-cat="${Number(life.id)}">${escapeHtml(life.name)}</button></p>` : "";
   var conditionOf = (cat) => isThin(cat) ? "thin" : isOutOfEnergy(cat) ? "hungry" : "";
-  function listHtml() {
-    const lives = stories.allLives().sort(
+  function catsHtml() {
+    const lives = stories.allLives(), here = lives.filter((life) => !life.to), kinds = {
+      All: here,
+      "Hungry or thin": here.filter(({ cat }) => conditionOf(cat)),
+      Kittens: here.filter(({ cat }) => isKitten(cat)),
+      "Not neutered": here.filter(({ cat }) => !isNeutered(cat) && !isKitten(cat)),
+      "No longer here": lives.filter((life) => life.to)
+    }, parts2 = Object.fromEntries(
+      Object.entries(kinds).map(([kind, some]) => [kind, () => listHtml(some)])
+    ), counts = Object.fromEntries(Object.entries(kinds).map(([kind, some]) => [kind, some.length]));
+    parts2.Adoption = adoptionHtml;
+    counts.Adoption = program.homes.listed.length;
+    parts2["Other animals"] = animalsHtml;
+    counts["Other animals"] = animals.known().length;
+    return `<section class="wide">${tabbed("cats", parts2, counts)}</section>`;
+  }
+  function listHtml(lives) {
+    const rows = [...lives].sort(
       (a, b) => (b === stories.followed) - (a === stories.followed) || a.name.localeCompare(b.name)
-    ), row = (life) => {
-      const note = life.to ? `until day ${life.to}` : conditionOf(life.cat);
-      return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b>${stories.followed === life ? "<i>following</i>" : ""}${!life.to && program.homes.isListed(life.cat) ? "<i>for adoption</i>" : ""}<small>${sexAndAge(isFemale(life.cat), isKitten(life.cat), yearsOf(life.cat))}${note ? `, <em>${note}</em>` : ""}</small></span></button></li>`;
-    }, here = lives.filter((life) => !life.to), gone = lives.filter((life) => life.to);
-    return `<h2>The cats</h2><ul class="cats many">${here.map(row).join("")}</ul>${gone.length ? `<h2>No longer here</h2><ul class="cats many gone">${gone.map(row).join("")}</ul>` : ""}`;
+    ).map((life) => {
+      const state = life.to ? "" : conditionOf(life.cat), note = life.to ? `until day ${life.to}` : state;
+      return `<li class="${state}"><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b>${stories.followed === life ? "<i>following</i>" : ""}<small>${sexAndAge(isFemale(life.cat), isKitten(life.cat), yearsOf(life.cat))}${note ? `, <em>${note}</em>` : ""}</small></span></button></li>`;
+    });
+    return rows.length ? `<ul class="cats many">${rows.join("")}</ul>` : `<p>${PANEL.noCats}</p>`;
   }
   function adoptionHtml() {
     const { listed } = program.homes, rows = listed.map((cat) => {
       const life = stories.lifeOf(cat.id), known = stories.knownFacts(life).includes("people");
       return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b><small>${known ? describeFact("people", characterOf(cat).people) : HOMES_TEXT.notKnown}</small></span></button></li>`;
     });
-    return `<section><h2>${HOMES_TEXT.title}</h2>${rows.length ? `<ul class="cats listed">${rows.join("")}</ul>` : `<p>${HOMES_TEXT.none}</p>`}${adoptionChoice()}<p class="known">${HOMES_TEXT.about(HOMES.visitors, TRAPS.surgery)}</p></section>`;
+    return `<div class="split"><div>${rows.length ? `<ul class="cats many">${rows.join("")}</ul>` : `<p>${HOMES_TEXT.none}</p>`}</div><div class="text">${adoptionChoice()}<p class="known">${HOMES_TEXT.about(HOMES.visitors, TRAPS.surgery)}</p></div></div>`;
   }
   function adoptionChoice() {
     const wait = program.adoptionWait(), count = program.homes.listed.length;
     return `${wait ? `<p>${HOMES_TEXT.wait(wait)}</p>` : ""}${choice("adoption", "Hold an adoption day", `${plural(TASK_DAYS.adoption, "day")}, ${count ? `${plural(count, "cat")} listed` : "no cat listed yet"}`, program.task || wait || !count)}`;
   }
   function catHtml(life) {
-    const { cat } = life, gone = life.to !== null;
-    let html = `<button id="back" type="button">All cats</button><div class="who">${catFace(life)}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div>`;
-    if (gone) html += `<p class="state">${escapeHtml(life.ending)}</p>`;
-    else {
-      const condition = conditionOf(cat);
-      html += `<p class="state">${ACTIVITY[activityOf(cat)]}${condition ? `. Looks ${condition}` : ""}</p>`;
-      if (life.wound) html += `<p class="state">${woundFound(life.wound)}</p>`;
-    }
-    const known = stories.knownFacts(life);
-    html += `<p class="impressions">${escapeHtml(known.length ? `${stories.impressions(life).join(". ")}. ${howMuchKnown(known.length, life.facts.length)}` : NOTHING_KNOWN)}</p>`;
+    const { cat } = life, gone = life.to !== null, condition = gone ? "" : conditionOf(cat), state = gone ? escapeHtml(life.ending) : `${ACTIVITY[activityOf(cat)]}${condition ? `. Looks ${condition}` : ""}`, known = stories.knownFacts(life);
+    let ties = "", acts = "";
     if (!gone) {
-      const rival = rivalOf(cat), friend2 = friendIds(cat).map(stories.lifeOf).find((other) => other && !other.to);
-      if (known.includes("company")) html += tie("Often with", friend2);
+      const rival = rivalOf(cat), friend2 = friendIds(cat).map(stories.lifeOf).find((other) => other && !other.to), { homes } = program, listed = homes.isListed(cat), refused = !listed && homes.refusal(cat);
+      if (known.includes("company")) ties += tie("Often with", friend2);
       if (known.includes("temper"))
-        html += tie("Has been losing to", rival && stories.lifeOf(rival.id));
-      html += `<button id="follow" type="button" aria-pressed="${stories.followed === life}">${stories.followed === life ? "Stop following" : "Follow"} ${escapeHtml(life.name)}</button>`;
-      const { homes } = program, listed = homes.isListed(cat), refused = !listed && homes.refusal(cat);
-      html += choice(
+        ties += tie("Has been losing to", rival && stories.lifeOf(rival.id));
+      acts = `<section class="acts"><button id="follow" type="button" class="tile" aria-pressed="${stories.followed === life}">${icon("watch")}<b>${stories.followed === life ? "Stop following" : "Follow"}</b></button>${tile(
         listed ? "unlist" : "list",
+        "homes",
         listed ? "Take off the adoption list" : "Put up for adoption",
         refused ? HOMES_TEXT.refused[refused] : `${homes.listed.length} of ${HOMES.most} listed`,
         refused,
         `data-life="${Number(life.id)}"`
-      );
+      )}</section>`;
     }
-    return html + `<h3>${escapeHtml(life.name)}'s story</h3>` + logHtml([...life.story].reverse());
+    return `<section class="text"><button id="back" type="button">All cats</button><div class="who">${catFace(life)}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div><p class="state">${state}</p>${life.wound && !gone ? `<p class="state">${woundFound(life.wound)}</p>` : ""}</section><section class="text"><p class="impressions">${escapeHtml(known.length ? `${stories.impressions(life).join(". ")}. ${howMuchKnown(known.length, life.facts.length)}` : NOTHING_KNOWN)}</p>${ties}</section><section class="story"><h3>${escapeHtml(life.name)}'s story</h3>${logHtml([...life.story].reverse())}</section>${acts}`;
   }
   var dollars2 = (amount) => `$${Math.floor(amount).toLocaleString("en-US")}`;
   var plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
   function choice(action, label, cost, disabled, data = "") {
     return `<button type="button" data-do="${action}" ${data} ${disabled ? "disabled" : ""}>${escapeHtml(label)} <small>${escapeHtml(cost)}</small></button>`;
   }
+  var tile = (action, picture, label, cost, disabled, data = "") => `<button type="button" class="tile" data-do="${action}" ${data} ${disabled ? "disabled" : ""}>${icon(picture)}<b>${escapeHtml(label)}</b><small>${escapeHtml(cost)}</small></button>`;
   var stepper = (action, label, value, who = "") => `<p class="stepper"><span>${escapeHtml(label)}</span><button type="button" data-do="${action}" data-by="-1" ${who} aria-label="${escapeHtml(label)}: less">−</button><b>${escapeHtml(value)}</b><button type="button" data-do="${action}" data-by="1" ${who} aria-label="${escapeHtml(label)}: more">+</button></p>`;
   var pounds = (ounces) => `${(ounces / 16).toFixed(1)} lb`;
   var knownHtml = ({ known, claim }) => `<p>${CLAIMS[claim]}</p>` + (known ? TRAITS2.map(
@@ -19654,13 +19932,13 @@ dialog .log {
   ).join("") : `<p class="known">${PANEL.notMet}</p>`);
   function applicantHtml(applicant, i) {
     const who = `data-applicant="${i}"`, { name, age, known } = applicant;
-    return `<div class="person"><h3>${escapeHtml(name)}, ${age}</h3>${knownHtml(applicant)}${choice(
+    return `<section class="person text"><h3>${escapeHtml(name)}, ${age}</h3>${knownHtml(applicant)}</section><section class="buttons">${choice(
       "interview",
       known ? "Interview again" : "Interview",
       `${plural(TASK_DAYS.interview, "day")}${known ? ", to know more exactly" : ""}`,
       program.task,
       who
-    )}${choice("hire", `Hire ${name}`, dollars2(RULES.hireCost), program.loans.collectors || program.money < RULES.hireCost, who)}${choice("dismiss", "Turn down", "free", false, who)}</div>`;
+    )}${choice("hire", `Hire ${name}`, dollars2(RULES.hireCost), program.loans.collectors || program.money < RULES.hireCost, who)}${choice("dismiss", "Turn down", "free", false, who)}</section>`;
   }
   var shownHtml = ({ history }) => history.length ? `<h4>${PANEL.soFar}</h4>${PANEL.shown(history).map((text) => `<p>${text}</p>`).join("")}` : "";
   function historyHtml({ history }) {
@@ -19672,7 +19950,7 @@ dialog .log {
   }
   function jobsHtml({ jobs }, who) {
     const button = (action, job, sign, what) => `<button type="button" data-do="${action}" data-job="${job}" ${who} aria-label="${PANEL.jobs[job]}: ${what}">${sign}</button>`, card2 = (job, rank) => `<li data-card="${job}"><i aria-hidden="true"></i><b></b><span>${PANEL.jobs[job]}</span>${rank < 0 ? button("addJob", job, "+", "start") : `${rank ? button("raise", job, "↑", "more important") : ""}${button("dropJob", job, "×", "stop")}`}</li>`, others = JOBS.filter((job) => !jobs.includes(job));
-    return `<p class="known">${PANEL.prioritiesMean}</p><h4>${PANEL.jobsTitle}</h4><ol class="jobs" id="jobs" data-empty="${PANEL.noJobs}">${jobs.map(card2).join("")}</ol><h4>${PANEL.notJobs}</h4><ol class="jobs off" data-empty="${PANEL.allJobs}">${others.map((job) => card2(job, -1)).join("")}</ol>`;
+    return `<div class="split"><div><h4>${PANEL.jobsTitle}</h4><ol class="jobs" id="jobs" title="${PANEL.prioritiesMean}" data-empty="${PANEL.noJobs}">${jobs.map(card2).join("")}</ol></div><div><h4>${PANEL.notJobs}</h4><ol class="jobs off" data-empty="${PANEL.allJobs}">${others.map((job) => card2(job, -1)).join("")}</ol></div></div>`;
   }
   var held = null;
   function dropCard(keep) {
@@ -19707,7 +19985,7 @@ dialog .log {
       card2.classList.add("gap");
     }
     held.copy.style.transform = `translate(${event.clientX - dx}px, ${event.clientY - dy}px)`;
-    const lists = [...document.querySelectorAll(".jobs")], middle = event.clientY - dy + card2.offsetHeight / 2, list2 = middle < lists[0].getBoundingClientRect().bottom + 14 ? lists[0] : lists[1], next = [...list2.children].find((other) => {
+    const lists = [...document.querySelectorAll(".jobs")], middle = event.clientY - dy + card2.offsetHeight / 2, across = event.clientX - dx + card2.offsetWidth / 2, list2 = across < lists[1].getBoundingClientRect().left ? lists[0] : lists[1], next = [...list2.children].find((other) => {
       const { top, height } = other.getBoundingClientRect();
       return other !== card2 && middle < top + height / 2;
     });
@@ -19716,18 +19994,16 @@ dialog .log {
   });
   addEventListener("pointerup", () => dropCard(true));
   addEventListener("pointercancel", () => dropCard(false));
-  var hoursHtml = ({ name, from, hours }, who) => `${stepper("from", "Starts at", clock(from), who)}${stepper("hours", `Works until ${clock((from + hours) % 24)}`, plural(hours, "hour"), who)}<p>${dollars2(wageFor(from, hours))} a day.</p><p class="known">${PANEL.pay}</p>${choice("letGo", `Let ${name} go`, "free", false, who)}`;
+  var hoursHtml = ({ from, hours }, who) => `<h4>${PANEL.workHours}</h4>${stepper("from", "Starts at", clock(from), who)}${stepper("hours", `Works until ${clock((from + hours) % 24)}`, plural(hours, "hour"), who)}<p>${dollars2(wageFor(from, hours))} a day.</p><p class="known">${PANEL.pay}</p>`;
   function employeeHtml(employee) {
     const i = program.staff.indexOf(employee), who = `data-employee="${i}"`, { name, age, came, missed, startsDay } = employee;
-    return `<div class="person" data-person="${i}"><div class="name">${faceOf(employee.look)}<div><h2>${escapeHtml(name)}, ${age}</h2><p data-doing></p></div></div>${tabbed(
+    return `<section class="text" data-person="${i}"><div class="name">${faceOf(employee.look)}<div><h2>${escapeHtml(name)}, ${age}</h2><p data-doing></p></div></div><p>${PANEL.record(came, missed, startsDay)}</p>${choice("letGo", `Let ${name} go`, "free", false, who)}</section><section class="person">${jobsHtml(employee, who)}</section><section class="person hours">${hoursHtml(employee, who)}</section><section class="person text">${tabbed(
       "staff",
       {
-        Priorities: () => jobsHtml(employee, who),
-        Hours: () => hoursHtml(employee, who),
-        Work: () => `<p>${PANEL.record(came, missed, startsDay)}</p>${shownHtml(employee)}${historyHtml(employee)}`,
+        Work: () => shownHtml(employee) + historyHtml(employee) || `<p>${PANEL.noWorkYet}</p>`,
         About: () => knownHtml(employee)
       }
-    )}</div>`;
+    )}</section>`;
   }
   var doingOf = (employee) => {
     const cat = employee.doing?.cat;
@@ -19744,7 +20020,7 @@ dialog .log {
     const shown = Math.min(asked, applicants.length - 1), faces = applicants.map(
       ({ name, look: look2 }, i) => `<button type="button" data-ask="${i}" aria-pressed="${i === shown}">${faceOf(look2)}${escapeHtml(name)}</button>`
     ).join("");
-    return `<h2>Would like to work here</h2>${program.needsApproval ? `<p>${PANEL.approval(program.approvalUntil)}</p>` : ""}${applicants.length ? `<div class="faces">${faces}</div>${applicantHtml(applicants[shown], shown)}` : `<p>${PANEL.noApplicants}</p>`}`;
+    return `<section class="text"><h2>Would like to work here</h2>${program.needsApproval ? `<p>${PANEL.approval(program.approvalUntil)}</p>` : ""}${applicants.length ? `<div class="faces">${faces}</div></section>${applicantHtml(applicants[shown], shown)}` : `<p>${PANEL.noApplicants}</p></section>`}`;
   }
   function foodHtml() {
     const { stock, ordered, portion, foodYesterday } = program, order = (bags) => choice(
@@ -19754,37 +20030,37 @@ dialog .log {
       program.money < bags * RULES.bagPrice,
       `data-bags="${bags}"`
     );
-    return `<section><h2>Food</h2><p>${pounds(stock)} in the storeroom.${ordered ? ` ${plural(ordered, "bag")} coming tomorrow morning.` : ""}</p>${foodYesterday?.out ? `<p>${PANEL.foodYesterday(pounds(foodYesterday.out), foodYesterday.cats, pounds(foodYesterday.stolen))}</p>` : ""}${stepper("portion", "Ask staff for, per cat a day", `${portion} oz`)}${order(1)}${order(5)}<p class="known">${PANEL.bag(RULES.bag / 16)}</p></section>`;
+    return `<section class="text"><h2>Food</h2><p>${pounds(stock)} in the storeroom.${ordered ? ` ${plural(ordered, "bag")} coming tomorrow morning.` : ""}</p>${foodYesterday?.out ? `<p>${PANEL.foodYesterday(pounds(foodYesterday.out), foodYesterday.cats, pounds(foodYesterday.stolen))}</p>` : ""}</section><section class="buttons">${order(1)}${order(5)}</section><section class="text">${stepper("portion", "Ask staff for, per cat a day", `${portion} oz`)}<p class="known">${PANEL.bag(RULES.bag / 16)}</p></section>`;
   }
   function bowlsHtml() {
     const wait = program.bowlWait();
-    return `<section><h2>Bowls</h2><p class="known">${program.bowlMove ? STREET.bowlWaiting : wait ? STREET.bowlWait(wait) : STREET.bowls}</p>${choice("bowl", program.bowlMove ? "Choose again" : "Move a bowl", "free", wait > 0)}</section>`;
+    return `<section class="text"><h2>Bowls</h2><p class="known">${program.bowlMove ? STREET.bowlWaiting : wait ? STREET.bowlWait(wait) : STREET.bowls}</p>${choice("bowl", program.bowlMove ? "Choose again" : "Move a bowl", "free", wait > 0)}</section>`;
   }
   function trapsHtml() {
     const rows = program.traps.places.map(({ id, spot, open: open2 }, i) => {
       const which = `data-trap="${i}"`;
-      return `<p><b>Trap ${id}.</b> ${open2 ? "Open now." : spot ? "On the street." : "In the storeroom."}</p>${choice("place", spot ? "Move it" : "Place it on the map", "", open2, which)}${spot ? choice("store", "Take it in", "", open2, which) : ""}`;
+      return `<li><p><b>Trap ${id}.</b> ${open2 ? "Open now." : spot ? "On the street." : "In the storeroom."}</p>${choice("place", spot ? "Move it" : "Place it on the map", "", open2, which)}${spot ? choice("store", "Take it in", "", open2, which) : ""}</li>`;
     }).join("");
-    return `<section><h2>Traps</h2><p>${STREET.neutered(program.neutered, TRAPS.surgery)}</p>${rows}<p class="known">${STREET.traps}</p></section>`;
+    return `<section class="text"><h2>Traps</h2><p>${STREET.neutered(program.neutered, TRAPS.surgery)}</p><p class="known">${STREET.traps}</p></section><section><ul class="places">${rows}</ul></section>`;
   }
   var moodOf = (resident) => program.neighbors.isClose(resident) ? STREET.close : program.neighbors.isAnnoyed(resident) ? STREET.annoyed : STREET.isCalm;
   function neighborsHtml() {
     const { residents, isAnnoyed } = program.neighbors;
     if (visited) {
       const { name, look: look2, reason, talkedDay } = visited;
-      return `<button type="button" data-home="all">All neighbors</button><div class="neighbor"><div class="name">${faceOf(look2)}<h2>${escapeHtml(name)}</h2></div><p>${moodOf(visited)}. ${reason ? `${STREET.said(talkedDay)} ${THEY_SAY[reason]}` : isAnnoyed(visited) ? STREET.notAsked : ""}</p>${reason && HELPS[reason] ? `<p class="known">${HELPS[reason]}</p>` : ""}${visited.yardUntil >= today() ? `<p class="known">${STREET.yard(visited.yardUntil)}</p>` : ""}${choice("talk", `Talk with ${name}`, plural(TASK_DAYS.talk, "day"), program.task, `data-resident="${residents.indexOf(visited)}"`)}</div>`;
+      return `<section class="text neighbor"><button type="button" data-home="all">All neighbors</button><div class="name">${faceOf(look2)}<h2>${escapeHtml(name)}</h2></div><p>${moodOf(visited)}. ${reason ? `${STREET.said(talkedDay)} ${THEY_SAY[reason]}` : isAnnoyed(visited) ? STREET.notAsked : ""}</p>${reason && HELPS[reason] ? `<p class="known">${HELPS[reason]}</p>` : ""}${visited.yardUntil >= today() ? `<p class="known">${STREET.yard(visited.yardUntil)}</p>` : ""}</section><section class="acts">${tile("talk", "talk", `Talk with ${name}`, plural(TASK_DAYS.talk, "day"), program.task, `data-resident="${residents.indexOf(visited)}"`)}</section>`;
     }
     const rows = [...residents].sort((a, b) => isAnnoyed(b) - isAnnoyed(a)).map(
       (resident) => `<li><button type="button" data-home="${residents.indexOf(resident)}">${faceOf(resident.look)}<b>${escapeHtml(resident.name)}</b><small>${moodOf(resident)}</small></button></li>`
     );
-    return `<h2>Neighbors</h2><ul class="cats">${rows.join("")}</ul>`;
+    return `<section><h2>Neighbors</h2><ul class="cats homes">${rows.join("")}</ul></section>`;
   }
   function loansHtml() {
     const { open: open2, refusal, collectors } = program.loans, owing = open2.map(
       (loan, i) => `<p><b>${escapeHtml(cap(LENDER_NAMES[loan.lender]))}.</b> ${LOANS.status(loan)}</p>${loan.coming ? "" : choice("repay", "Pay back now", dollars2(Math.ceil(loan.owed)), program.money < loan.owed, `data-loan="${i}"`)}`
     ).join(""), offers = Object.entries(LENDERS).map(([id, lender]) => {
       const refused = refusal(id, today(), program.confidence);
-      return `<h3>${escapeHtml(cap(LENDER_NAMES[id]))}</h3><p class="known">${refused ? LOANS.refused[refused](lender) : LOANS.terms(lender)}</p>${refused ? "" : lender.amounts.map(
+      return `<li><h3>${escapeHtml(cap(LENDER_NAMES[id]))}</h3><p class="known">${refused ? LOANS.refused[refused](lender) : LOANS.terms(lender)}</p>${refused ? "" : lender.amounts.map(
         (amount) => choice(
           "borrow",
           `Borrow ${dollars2(amount)}`,
@@ -19792,49 +20068,66 @@ dialog .log {
           false,
           `data-lender="${id}" data-amount="${amount}"`
         )
-      ).join("")}`;
+      ).join("")}</li>`;
     }).join("");
-    return `<section>${collectors ? `<h2>Collectors</h2><p>${LOANS.collectors(collectors.owed, collectors.until)}</p>` : ""}${owing ? `<h2>Loans</h2>${owing}` : ""}<h2>${LOANS.title}</h2>${offers}<details data-known="late" ${opened.has("late") ? "open" : ""}><summary>${LOANS.lateTitle}</summary><p class="known">${LOANS.late}</p></details></section>`;
+    return `${collectors ? `<section class="text"><h2>Collectors</h2><p>${LOANS.collectors(collectors.owed, collectors.until)}</p></section>` : ""}${owing ? `<section class="text"><h2>Loans</h2>${owing}</section>` : ""}<section><h2>${LOANS.title}</h2><ul class="lenders">${offers}</ul><details data-known="late" ${opened.has("late") ? "open" : ""}><summary>${LOANS.lateTitle}</summary><p class="known">${LOANS.late}</p></details></section>`;
   }
   function yourTimeHtml() {
-    const { task } = program, raised = program.fundraiserIsSoon ? RULES.fundraiser / 2 : RULES.fundraiser;
-    const now = task ? `<section class="task"><h2>${escapeHtml(PANEL.doing[task.kind](task.applicant?.name ?? task.resident?.name))}</h2><p>${plural(program.daysLeft(), "day")} left</p>${choice("stop", "Stop", "loses the time spent", false)}</section>` : "";
-    const actions2 = [
-      choice(
+    const { task } = program, raised = program.fundraiserIsSoon ? RULES.fundraiser / 2 : RULES.fundraiser, trapOut = program.traps.places.some(({ spot }) => spot), { listed } = program.homes;
+    const now = task ? `<section class="buttons"><h2>${escapeHtml(PANEL.doing[task.kind](task.applicant?.name ?? task.resident?.name))}</h2><p>${plural(program.daysLeft(), "day")} left</p>${choice("stop", "Stop", "loses the time spent", false)}</section>` : "";
+    const tiles = [
+      tile(
+        "feed",
+        "food",
+        "Fill the bowls",
+        plural(TASK_DAYS.feed, "day"),
+        task || program.stock < 1
+      ),
+      tile("watch", "watch", "Check on cats", plural(TASK_DAYS.watch, "day"), task),
+      tile(
+        "trap",
+        "traps",
+        "Trap cats",
+        trapOut ? plural(TASK_DAYS.trap, "day") : STREET.noTrapsOut,
+        task || !trapOut
+      ),
+      tile(
         "fundraiser",
+        "money",
         "Run a fundraiser",
         `${plural(TASK_DAYS.fundraiser, "day")}, brings ${dollars2(raised)}`,
         task
-      ),
-      choice(
-        "feed",
-        "Fill the bowls yourself",
-        `${plural(TASK_DAYS.feed, "day")}`,
-        task || program.stock < 1
-      ),
-      choice("watch", "Check on cats yourself", plural(TASK_DAYS.watch, "day"), task),
-      choice(
-        "trap",
-        "Trap cats yourself",
-        program.traps.places.some(({ spot }) => spot) ? plural(TASK_DAYS.trap, "day") : STREET.noTrapsOut,
-        task || !program.traps.places.some(({ spot }) => spot)
       )
     ];
     if (program.visitDay === today())
-      actions2.unshift(
-        choice("inspector", "Show the inspector round", plural(TASK_DAYS.inspector, "day"), task)
+      tiles.unshift(
+        tile(
+          "inspector",
+          "city",
+          "Show the inspector round",
+          plural(TASK_DAYS.inspector, "day"),
+          task
+        )
       );
-    if (program.homes.listed.length && !program.adoptionWait()) actions2.push(adoptionChoice());
-    if (!program.askedCouncil) actions2.push(councilHtml());
-    const visit = program.visitDay > today() ? `<p>${PROGRAM.inspectorComing(program.visitDay)}</p>` : "";
-    return `${now}<section><h2>${task ? "Your time after this" : PANEL.idle}</h2>${visit}${actions2.join("")}</section>`;
+    if (listed.length && !program.adoptionWait())
+      tiles.push(
+        tile(
+          "adoption",
+          "homes",
+          "Hold an adoption day",
+          `${plural(TASK_DAYS.adoption, "day")}, ${plural(listed.length, "cat")} listed`,
+          task
+        )
+      );
+    return `${now}<section><h2>${task ? "Your time after this" : PANEL.idle}</h2>${visitHtml()}<div class="tiles">${tiles.join("")}</div></section>`;
   }
-  var councilHtml = () => choice(
+  var visitHtml = () => program.visitDay > today() ? `<p>${PROGRAM.inspectorComing(program.visitDay)}</p>` : "";
+  var councilHtml = () => program.askedCouncil ? "" : `<section class="buttons">${choice(
     "council",
     `Ask the city for ${dollars2(RULES.councilMoney)}`,
     `${signed(RULES.councilPrice)} confidence`,
     false
-  ) + `<p class="known">${PANEL.strings(RULES.councilStrings)}</p>`;
+  )}<p class="known">${PANEL.strings(RULES.councilStrings)}</p></section>`;
   function ledgerHtml() {
     const { food, wages, clinic, donations, loans, other } = program.yesterday, money = [
       ["Donations", donations],
@@ -19844,13 +20137,13 @@ dialog .log {
       ["Food", -food],
       ["Neutering", -clinic]
     ].filter(([, amount]) => Math.round(amount));
-    return `<h2>Money yesterday</h2>${money.length ? `<ul class="ledger">${money.map(([label, amount]) => `<li><span>${label}</span><b>${amount < 0 ? "−" : "+"}${dollars2(Math.abs(amount) + 0.5)}</b></li>`).join("")}</ul>` : `<p>${PANEL.noMoneyYet}</p>`}`;
+    return `<section class="sums"><h2>Money yesterday</h2>${money.length ? `<ul class="ledger">${money.map(([label, amount]) => `<li><span>${label}</span><b>${amount < 0 ? "−" : "+"}${dollars2(Math.abs(amount) + 0.5)}</b></li>`).join("")}</ul>` : `<p>${PANEL.noMoneyYet}</p>`}</section>`;
   }
   function cityHtml() {
     const reasons = program.changes.slice(0, 8).map(
       ({ day, amount, reason }) => `<li><b>${signed(amount)}</b><span>${cap(reason)} (day ${day})</span></li>`
     );
-    return `<h2>What the city noticed</h2>${reasons.length ? `<ul class="changes">${reasons.join("")}</ul>` : `<p>${PANEL.nothingNoticed}</p>`}`;
+    return `<section class="text"><h2>What the city noticed</h2>${visitHtml()}${reasons.length ? `<ul class="changes">${reasons.join("")}</ul>` : `<p>${PANEL.nothingNoticed}</p>`}</section>${councilHtml()}`;
   }
   var actions = {
     interview: ({ applicant }) => program.begin("interview", applicant),
@@ -19906,7 +20199,7 @@ dialog .log {
     }
     if (button.id === "back") {
       viewed = null;
-      return openWindow("cats", "Cats");
+      return openWindow("cats");
     }
     if (button.id === "follow") {
       stories.follow(stories.followed === viewed ? null : viewed);
@@ -19949,55 +20242,52 @@ dialog .log {
   $2("content").addEventListener("click", press);
   $2("close").onclick = () => openWindow(null);
   document.addEventListener("click", (event) => {
-    const button = event.target.closest("footer button, header button");
+    const button = event.target.closest("#bar button, #corner button");
     if (!button || placing) return;
     const { window: name, line, dismiss } = button.dataset;
     if (dismiss) return dismissNews();
     if (line) return openNews(newsLines[Number(line)]);
-    if (!name) return;
-    if (button.parentElement === $2("dock")) {
-      if (name === open.name) return openWindow(null);
-      if (name === "staff") chosen = program.applicants.length ? null : program.staff[0];
-      if (name === "cats") viewed = null;
-      if (name === "neighbors") visited = null;
-    }
-    openWindow(name);
+    if (name) openCommand(name);
   });
+  function openCommand(name) {
+    const inside = name === "cats" && viewed || name === "neighbors" && visited;
+    if (name === open.name && !inside) return openWindow(null);
+    if (name === "staff") chosen = program.applicants.length ? null : program.staff[0];
+    if (name === "cats") viewed = null;
+    if (name === "neighbors") visited = null;
+    openWindow(name);
+  }
   $2("you").onclick = () => openWindow("you");
   $2("applicants").onclick = $2("officeSign").onclick = () => {
     chosen = null;
     openWindow("staff");
   };
-  $2("money").onclick = () => openWindow("money", "Yesterday");
-  $2("showCity").onclick = () => openWindow("money", "The city");
-  $2("count").onclick = () => {
-    viewed = null;
-    openWindow("cats", "Cats");
-  };
   $2("staff").addEventListener("click", (event) => {
     const row = event.target.closest("button");
     if (row) showEmployee(program.staff[Number(row.dataset.employee)]);
   });
+  var DOING = { feed: "food", watch: "watch", guard: "guard", trap: "traps", clean: "clean" };
   function showCrew() {
     const { task, staff, applicants } = program;
     $2("yourTask").textContent = task ? PANEL.doing[task.kind](task.applicant?.name ?? task.resident?.name) : PANEL.idle;
     $2("you").classList.toggle("free", !task);
-    $2("yourProgress").hidden = !task;
-    if (task) $2("progress").style.width = `${program.progress() * 100}%`;
+    $2("you").style.setProperty("--share", task ? `${program.progress() * 100}%` : "0%");
     shownStaff = put(
       $2("staff"),
       staff.map(
-        (employee, i) => `<button type="button" data-employee="${i}" aria-pressed="${employee === chosen && open.name === "staff"}">${faceOf(employee.look)}<span><b>${escapeHtml(employee.name)}</b><small></small></span></button>`
+        (employee, i) => `<button type="button" class="chip" data-employee="${i}" aria-label="${escapeHtml(employee.name)}" aria-pressed="${employee === chosen && open.name === "staff"}">${faceOf(employee.look)}${employee.doing ? icon(DOING[employee.doing.job]) : ""}<small class="tip"></small></button>`
       ).join(""),
       shownStaff
     );
     staff.forEach((employee, i) => {
-      const text = staffShort(
-        employee,
-        program.attendance(employee),
-        employee.doing?.cat && stories.nameOf(employee.doing.cat.id)
+      const there = program.attendance(employee), chip = $2("staff").children[i], { doing } = employee;
+      if (!chip) return;
+      chip.classList.toggle("off", there !== "working");
+      chip.classList.toggle("missed", there === "missed" || there === "unpaid");
+      setText(
+        chip.querySelector(".tip"),
+        `${employee.name}: ${staffShort(employee, there, doing?.cat && stories.nameOf(doing.cat.id))}`
       );
-      setText($2("staff").children[i].querySelector("small"), text);
     });
     $2("applicants").hidden = !applicants.length;
     $2("waiting").textContent = applicants.length;
@@ -20010,10 +20300,12 @@ dialog .log {
     if (!stories) return;
     const confidence = Math.round(program.confidence), day = Math.min(today(), YEAR_DAYS), cats = livingCats(), thin = cats.filter(isThin).length;
     $2("confidence").textContent = confidence;
-    $2("confidenceBar").setAttribute("aria-valuenow", confidence);
-    $2("confidenceBar").firstChild.style.width = `${confidence}%`;
+    $2("dial").setAttribute("aria-valuenow", confidence);
+    $2("dial").style.setProperty("--share", `${confidence}%`);
     $2("money").textContent = dollars2(program.money);
-    $2("count").textContent = `${plural(cats.length, "cat")}${thin ? `, ${thin} thin` : ""}`;
+    $2("stock").textContent = `${Math.round(program.stock / 16)} lb`;
+    $2("cats").textContent = cats.length;
+    $2("thin").textContent = thin ? `${thin} thin` : "";
     $2("date").textContent = `${SEASONS[Math.min(3, Math.floor((day - 1) / SEASON_DAYS))]}, day ${day} of ${YEAR_DAYS}`;
     setText($2("time"), time(hourNow()));
     const [dawn, dusk] = daylight().map((hour) => hour / 24 * 100);
@@ -20098,6 +20390,8 @@ dialog .log {
       setUp();
     };
   }
+  for (const place2 of document.querySelectorAll("[data-icon]"))
+    place2.innerHTML = icon(place2.dataset.icon);
   $2("pause").onclick = () => setRunning(false);
   document.querySelectorAll("[data-speed]").forEach((button, i) => {
     button.innerHTML = `<svg viewBox="0 0 ${10 + i * 8} 20" aria-hidden="true">${Array.from({ length: i + 1 }, (_, j) => `<path d="M${j * 8} 3l10 7-10 7z"/>`).join("")}</svg>`;
@@ -20113,10 +20407,11 @@ dialog .log {
     if (card.open) return;
     if (event.code === "Escape" && held) return dropCard(false);
     if (event.code === "Escape") placing ? place(null) : openWindow(null);
-    if (event.code === "KeyC" && !(event.ctrlKey || event.metaKey || event.altKey) && !placing) {
-      const listed = open.name === "cats" && !viewed;
-      viewed = null;
-      openWindow(listed ? null : "cats", "Cats");
+    if (!(event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || placing)) {
+      const digit = /^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1], command = digit && $2("dock").children[digit - 1]?.dataset.window;
+      if (command) openCommand(command);
+      if (event.code === "KeyC") openCommand("cats");
+      if (event.code === "KeyH") openCommand("news");
     }
     if (event.key === "+" || event.key === "=") view2.zoomBy(1.2);
     if (event.key === "-") view2.zoomBy(1 / 1.2);
