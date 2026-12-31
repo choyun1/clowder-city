@@ -122,8 +122,20 @@ try {
   const signs = page.locator('#marks .bowlSign');
   assert.equal(await signs.count(), 2);
   assert.equal(await signs.first().getAttribute('data-food'), '0');
+  // it swells and shrinks, and is always less wide than its bowl, about 17 of the map's 1000 px
+  const widths = await page.evaluate(async () => {
+    const seen = [];
+    for (let i = 0; i < 20; i++) {
+      const sign = document.querySelector('#marks .bowlSign').getBoundingClientRect();
+      seen.push((1000 * sign.width) / document.getElementById('map').getBoundingClientRect().width);
+      await new Promise(done => setTimeout(done, 90));
+    }
+    return seen;
+  });
+  assert.ok(Math.max(...widths) < 16.8, `the sign is ${Math.max(...widths)} px wide`);
+  assert.ok(Math.max(...widths) - Math.min(...widths) > 1, 'the sign swells and shrinks');
   const sign = await signs.first().boundingBox();
-  await page.mouse.click(sign.x + sign.width / 2, sign.y + 8);
+  await page.mouse.click(sign.x + sign.width / 2, sign.y + 5);
   assert.equal(await page.locator('[data-do=bowl]').count(), 1);
 
   // an interview takes a day, and the game goes on when it is over
@@ -238,13 +250,16 @@ try {
   assert.equal(await page.locator('[data-do=repay]').count(), 0);
 
   // staff have faces, and a click on them on the map opens their card
-  await page.locator('#fastest').click();
-  // their face lights up at work; a workday is short at this speed, so the page itself pauses then
-  await page.waitForFunction(() => {
-    const atWork = document.querySelector('#staff .chip:not(.off)');
-    if (atWork) document.getElementById('pause').click();
-    return Boolean(atWork);
-  });
+  const pauseAtWork = async () => {
+    await page.locator('#fastest').click();
+    // their face lights up at work; a workday is short at this speed, so the page itself pauses then
+    await page.waitForFunction(() => {
+      const atWork = document.querySelector('#staff .chip:not(.off)');
+      if (atWork) document.getElementById('pause').click();
+      return Boolean(atWork);
+    });
+  };
+  await pauseAtWork();
   // the list says what they are doing
   await page
     .locator('#staff small', { hasNotText: 'Starts at' })
@@ -264,11 +279,20 @@ try {
     if (await page.locator('#window').isVisible()) await page.keyboard.press('Escape');
     await page.mouse.click(...spot);
   };
-  for (const spot of spots) {
-    await clickMap(spot);
-    if (await page.locator('[data-person]').count()) break;
+  const card = page.locator('[data-person]');
+  // they may be going home by now, or stand under the faces, so it plays on and tries again
+  for (let tries = 0; tries < 6 && !(await card.count()); tries++) {
+    if (tries) {
+      await page.locator('#fastest').click();
+      await page.waitForTimeout(400);
+      await pauseAtWork();
+    }
+    for (const spot of spots) {
+      await clickMap(spot);
+      if (await card.count()) break;
+    }
   }
-  assert.ok(await page.locator('[data-person]').isVisible(), 'a click on someone opens their card');
+  assert.ok(await card.isVisible(), 'a click on someone opens their card');
   await page.locator('[data-tab=Work]').click();
   await says(/Their work so far/);
   await shoot('5-staff');
@@ -438,6 +462,11 @@ try {
   await shoot('8-closer');
   assert.deepEqual(errors, []);
   console.log('smoke test passed:', await text('#date'), '|', await text('#count'));
+} catch (error) {
+  // a picture of what went wrong
+  const page = browser.contexts()[0]?.pages()[0];
+  if (shots) await page?.screenshot({ path: join(shots, 'failed.png') });
+  throw error;
 } finally {
   await browser.close();
 }

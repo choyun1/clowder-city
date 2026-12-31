@@ -1,29 +1,25 @@
 // @ts-check
-// The sign over each food bowl. From above, the simulator's blue bowls look
-// like small ponds, so the game points at each with a picture of a bowl seen
-// from the side, which also shows how much food is left in it.
+// The sign over each food bowl: a picture of a bowl seen from the side, which
+// shows how much food is left. It is a bit smaller than the bowl on the map,
+// which is about 17 map px across, and keeps that size beside it at
+// every zoom. Over an empty bowl it swells and shrinks a little, to be noticed.
 
-const TALL = 42, // px on the screen, from the bowl up to the top of the sign
-  RIM = 5; // map px from the middle of the bowl to its far edge, where the sign points
+const WIDE = 14, // map px across, a bit less than the bowl
+  DRAWN_WIDE = 32, // of the picture below, with its outline
+  RIM = 6; // map px from the middle of the bowl to its far edge, where the sign points
+const SWELL = 0.1, // the sign of an empty bowl gets this much larger and smaller
+  SWELL_SECONDS = 1.6; // from one swell to the next
 export const FOOD_STEPS = 4; // the picture changes this many times between empty and full
 
 /**
  * @param {{ x: number, y: number }} bowl
  * @param {number} food 0 to 1, how full it is
- * @param {number} size map px for one px on the screen, so that the sign is as large at every zoom
  */
-export function bowlSign({ x, y }, food, size) {
+export function bowlSign({ x, y }, food) {
   const step = Math.ceil(food * FOOD_STEPS), // a little food never looks like none
     heap = step && 2 + step * 2;
-  return `<g class="bowlSign" data-food="${step}" transform="translate(${x} ${y - RIM}) scale(${size.toFixed(3)})"><path d="M0 0l-6-8h-7a6 6 0 0 1-6-6v-22a6 6 0 0 1 6-6h26a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6h-7z" fill="#fff" stroke="var(--plum)" stroke-width="2"/><ellipse cx="0" cy="-24" rx="12" ry="3.5" fill="#204a7c"/>${heap ? `<path d="M-10-23.5C-7 ${-24 - heap * 1.3} 7 ${-24 - heap * 1.3} 10-23.5C6-21 -6-21 -10-23.5z" fill="#b9824a" stroke="#6b431c" stroke-width="1"/>` : ''}<path d="M-12-24c3 4.5 21 4.5 24 0l3 11h-30z" fill="#3d7cc9"/></g>`;
+  return `<g class="bowlSign" data-food="${step}" transform="translate(${x} ${y - RIM}) scale(${WIDE / DRAWN_WIDE})"><g class="swell"><path d="M0 0l-4-5h-6a5 5 0 0 1-5-5v-13a5 5 0 0 1 5-5h20a5 5 0 0 1 5 5v13a5 5 0 0 1-5 5h-6z" fill="#fff" stroke="var(--plum)" stroke-width="2"/><g transform="translate(0 3.5) scale(0.85)"><ellipse cx="0" cy="-24" rx="12" ry="3.5" fill="#204a7c"/>${heap ? `<path d="M-10-23.5C-7 ${-24 - heap * 0.8} 7 ${-24 - heap * 0.8} 10-23.5C6-21 -6-21 -10-23.5z" fill="#b9824a" stroke="#6b431c" stroke-width="1"/>` : ''}<path d="M-12-24c3 4.5 21 4.5 24 0l3 11h-30z" fill="#3d7cc9"/></g></g></g>`;
 }
 
-/**
- * Whether a spot on the map is on this bowl's sign.
- * @param {{ x: number, y: number }} bowl
- * @param {number} x
- * @param {number} y
- * @param {number} size as for bowlSign
- */
-export const isOnSign = (bowl, x, y, size) =>
-  Math.abs(x - bowl.x) < 19 * size && y < bowl.y && y > bowl.y - RIM - TALL * size;
+/** How large the sign of an empty bowl is now, around 1. @param {number} seconds */
+export const swellAt = seconds => 1 + SWELL * Math.sin((2 * Math.PI * seconds) / SWELL_SECONDS);

@@ -842,6 +842,10 @@ canvas {
   paint-order: stroke;
 }
 /* the words by a trap, which should not stand out more than the trap itself */
+/* the sign of an empty bowl, around the tip that points at the bowl (bowl-sign.js) */
+#marks .bowlSign[data-food='0'] .swell {
+  scale: var(--swell, 1);
+}
 #marks .hint {
   font-weight: 600;
   stroke-width: 0.14em;
