@@ -1,9 +1,11 @@
-// How people get about: round the water, and out of the way of cars. Run with: npm test
+// How people get about: round the water, straight across roads, and out of the way of cars. Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as colony from '../src/colony.js';
 import { createProgram } from '../src/program.js';
 import { S } from '../vendor/cat-colony-sim/src/sim/shared-state.js';
+import { inRoad } from '../vendor/cat-colony-sim/src/sim/routing.js';
+import { createWays } from '../src/ways.js';
 
 // Runs someone's days of checking on cats, and calls look() after each step they are out.
 function checkOnCats(seed, days, who, look) {
@@ -89,3 +91,62 @@ test('cats come up to people at bowls, and not to those who only stop for a mome
   assert.ok(comings.bowl > 0);
   assert.equal(comings.elsewhere, 0);
 });
+
+test('people cross a road straight, and do not walk along it', () => {
+  let crossings = 0,
+    visit = null,
+    last = null;
+  for (const seed of [1001, 1003])
+    checkOnCats(seed, 5, 'you', (person, step) => {
+      const at = person && colony.positionOf(person);
+      if (at && last && inRoad(at.x, at.y)) {
+        visit ??= { from: last, walked: 0 };
+        visit.walked += Math.hypot(at.x - last.x, at.y - last.y);
+      } else if (visit) {
+        // roads are up to 40 px wide; the rest is for a bend, or for stepping back from a car
+        assert.ok(visit.walked < 80, `walked ${visit.walked} px on a road, at step ${step}`);
+        crossings++;
+        visit = null;
+      }
+      last = at;
+    });
+  assert.ok(crossings > 10, `${crossings} crossings`);
+});
+
+// a map of 300 by 200 px, with a road down the middle and a creek with one bridge
+const smallMap = createWays({
+  width: 300,
+  height: 200,
+  square: 10,
+  price: (x, y) => (y > 140 && y < 160 && x > 40 ? Infinity : x > 130 && x < 170 ? 6 : 1),
+});
+test('a planned way goes straight across a road and round the water', () => {
+  assert.deepEqual(smallMap.plan([20, 20], [100, 90]), []); // nothing in between
+  const along = smallMap.plan([125, 10], [175, 130]);
+  assert.ok(along.length > 0);
+  // going straight there would mean 96 px on the road, for a road 40 px wide
+  const stops = [[125, 10], ...along, [175, 130]],
+    price = stops.slice(1).reduce((sum, to, i) => sum + smallMap.priceOfLine(stops[i], to), 0);
+  assert.ok(price < smallMap.priceOfLine([125, 10], [175, 130]) * 0.75);
+  const round = smallMap.plan([250, 100], [250, 190]);
+  assert.ok(round.some(([x]) => x < 40));
+});
+test('there is no planned way to where nobody can get', () => {
+  const island = createWays({
+    width: 100,
+    height: 100,
+    square: 10,
+    price: x => (x > 40 && x < 60 ? Infinity : 1),
+  });
+  assert.equal(island.plan([10, 50], [90, 50]), null);
+});
+
+for (const who of ['you', 'staff'])
+  test(`people walk around buildings (${who})`, () => {
+    for (const seed of [1002, 1004])
+      checkOnCats(seed, 5, who, (person, step) => {
+        if (!person) return;
+        const { x, y } = colony.positionOf(person);
+        assert.ok(!colony.isInBuilding(x, y, -1), `in a building at ${x}, ${y}, step ${step}`);
+      });
+  });

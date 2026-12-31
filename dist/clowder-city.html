@@ -11746,6 +11746,109 @@ dialog .log {
     if (S.tick % RECORD_EVERY === 0) record();
   }
 
+  // src/ways.js
+  var DIAGONAL = Math.SQRT2;
+  function createWays({ width, height, square, price }) {
+    const across = Math.ceil(width / square), down = Math.ceil(height / square), prices = new Float64Array(across * down), middleOf = (cell) => [
+      (cell % across + 0.5) * square,
+      (Math.floor(cell / across) + 0.5) * square
+    ], indexOf = (at, count) => Math.max(0, Math.min(count - 1, Math.floor(at / square))), cellAt = (x, y) => indexOf(y, down) * across + indexOf(x, across);
+    for (let cell = 0; cell < prices.length; cell++) prices[cell] = price(...middleOf(cell));
+    function priceOfLine([x1, y1], [x2, y2]) {
+      const far = Math.hypot(x2 - x1, y2 - y1), steps = Math.ceil(far / 3);
+      let total = far / (steps || 1);
+      for (let i = 1; i < steps; i++)
+        total += prices[cellAt(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps)] * far / steps;
+      return total;
+    }
+    function search(start2, goal) {
+      const cost = new Float64Array(prices.length).fill(Infinity), cameFrom = new Int32Array(prices.length).fill(-1), done = new Uint8Array(prices.length), goalX = goal % across, goalY = Math.floor(goal / across), atLeast = (cell) => {
+        const dx = Math.abs(cell % across - goalX), dy = Math.abs(Math.floor(cell / across) - goalY);
+        return Math.max(dx, dy) + (DIAGONAL - 1) * Math.min(dx, dy);
+      }, waiting = createQueue();
+      cost[start2] = 0;
+      waiting.add(start2, 0);
+      for (let cell = waiting.take(); cell !== void 0; cell = waiting.take()) {
+        if (cell === goal) {
+          const cells = [];
+          for (let at = goal; at !== start2; at = cameFrom[at]) cells.unshift(at);
+          return cells;
+        }
+        if (done[cell]) continue;
+        done[cell] = 1;
+        const x = cell % across, y = Math.floor(cell / across);
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const nextX = x + dx, nextY = y + dy, next = nextY * across + nextX;
+            if (!dx && !dy || nextX < 0 || nextY < 0 || nextX >= across || nextY >= down) continue;
+            if (prices[next] === Infinity && next !== goal) continue;
+            if (dx && dy && (prices[y * across + nextX] === Infinity || prices[nextY * across + x] === Infinity))
+              continue;
+            const total = cost[cell] + (dx && dy ? DIAGONAL : 1) * (next === goal ? 1 : prices[next]);
+            if (total >= cost[next]) continue;
+            cost[next] = total;
+            cameFrom[next] = cell;
+            waiting.add(next, total + atLeast(next));
+          }
+      }
+      return null;
+    }
+    function plan(from, to) {
+      if (priceOfLine(from, to) <= Math.hypot(to[0] - from[0], to[1] - from[1]) + 0.01) return [];
+      const cells = search(cellAt(...from), cellAt(...to));
+      if (!cells) return null;
+      const places = [from, ...cells.slice(0, -1).map(middleOf), to], soFar = [0];
+      for (let i = 1; i < places.length; i++)
+        soFar.push(soFar[i - 1] + priceOfLine(places[i - 1], places[i]));
+      const isPlain = (i) => i === places.length - 1 || prices[cellAt(...places[i])] === 1, turns = [];
+      for (let at = 0; at < places.length - 1; ) {
+        let next = 0;
+        for (let i = places.length - 1; i > at && !next; i--)
+          if (isPlain(i) && priceOfLine(places[at], places[i]) <= (soFar[i] - soFar[at]) * SLACK)
+            next = i;
+        for (let i = at + 1; i < places.length && !next; i++)
+          if (isPlain(i) && priceOfLine(places[at], places[i]) < Infinity) next = i;
+        at = next || at + 1;
+        turns.push(places[at]);
+      }
+      turns.pop();
+      return turns;
+    }
+    return { plan, priceOfLine };
+  }
+  var SLACK = 1.02;
+  function createQueue() {
+    const heap = [];
+    return {
+      /**
+       * @param {number} item
+       * @param {number} rank
+       */
+      add(item, rank) {
+        let at = heap.length;
+        for (let up = at - 1 >> 1; at > 0 && heap[up].rank > rank; up = at - 1 >> 1) {
+          heap[at] = heap[up];
+          at = up;
+        }
+        heap[at] = { item, rank };
+      },
+      /** @returns {number | undefined} */
+      take() {
+        const first = heap[0], last = heap.pop();
+        if (!last || first === last) return first?.item;
+        let at = 0;
+        for (let down = 1; down < heap.length; down = 2 * at + 1) {
+          if (down + 1 < heap.length && heap[down + 1].rank < heap[down].rank) down++;
+          if (heap[down].rank >= last.rank) break;
+          heap[at] = heap[down];
+          at = down;
+        }
+        heap[at] = last;
+        return first.item;
+      }
+    };
+  }
+
   // src/colony.js
   var STEPS_PER_DAY = DAY;
   var STEPS_PER_HOUR = DAY / 24;
@@ -11772,6 +11875,7 @@ dialog .log {
       mc: false
     });
     reset();
+    ways = null;
     empty = S.carers[0];
     vacateHouse(empty, "Moved away");
     empty.noRepl = true;
@@ -11975,8 +12079,9 @@ dialog .log {
   }
   function sendTo(person, [x, y], wait, bowl = null, ounces = 0) {
     Object.assign(person, { age: 0, wait: 0, best: null, bt: 0, pat: wait });
+    const [toX, toY] = placeToSee({ x, y });
     person.route = [
-      [x, y, bowl],
+      [toX, toY, bowl],
       [person.home[0], person.home[1], null]
     ];
     welcoming.delete(person);
@@ -12010,20 +12115,30 @@ dialog .log {
   var WALKS = { times: 1, px: 6 };
   var ARRIVED = 3;
   var STOP_MOVED = 32;
+  var PRICES = { road: 6, curb: 2, building: 100, wall: 6, square: 10 };
+  var ways = null;
+  var waysHere = () => ways ??= createWays({
+    width: W,
+    height: H,
+    square: PRICES.square,
+    price: (x, y) => deepWater(x, y) ? Infinity : isInBuilding(x, y, PRICES.wall) ? PRICES.building : inRoad(x, y) ? PRICES.road : isClearOfRoad(x, y) ? 1 : PRICES.curb
+  });
+  function isBlocked({ x, y }, [toX, toY]) {
+    if (crossesWater(x, y, toX, toY)) return true;
+    const steps = Math.ceil(Math.hypot(toX - x, toY - y) / 4);
+    for (let i = 1; i < steps; i++)
+      if (isInBuilding(x + (toX - x) * i / steps, y + (toY - y) * i / steps)) return true;
+    return false;
+  }
   var waysRound = /* @__PURE__ */ new WeakMap();
   function headFor(person) {
     const [x, y] = person.route[0];
-    if (!crossesWater(person.x, person.y, x, y)) {
-      waysRound.delete(person);
-      return [x, y];
-    }
     let way = waysRound.get(person);
     while (way?.turns.length && isAt(person, way.turns[0])) way.turns.shift();
-    if (!way?.turns.length || Math.hypot(way.x - x, way.y - y) > STOP_MOVED) {
-      const found = route(person.x, person.y, x, y);
-      if (!found) return null;
-      way = { turns: found.pts.filter((turn) => !isAt(person, turn)), x, y };
-      way.turns.pop();
+    if (!way || Math.hypot(way.x - x, way.y - y) > STOP_MOVED || isBlocked(person, way.turns[0] ?? [x, y])) {
+      const turns = waysHere().plan([person.x, person.y], [x, y]);
+      if (!turns) return null;
+      way = { turns, x, y };
       waysRound.set(person, way);
     }
     return way.turns[0] ?? [x, y];
@@ -12112,7 +12227,7 @@ dialog .log {
   var bowlsToFill = () => bowlsNow().filter((bowl) => filledOn.get(bowl) !== dayNumber()).map((bowl) => ({ bowl, place: besideBowl(bowl) }));
   function besideBowl(bowl) {
     const x = bowl.x + 22, y = bowl.y - 6;
-    return water(x, y) || inRoad(x, y) ? nearestDry(x, y) : [x, y];
+    return canStandAt([x, y]) ? [x, y] : placeToStand({ x, y });
   }
   function feedYourself(ounces) {
     const person = yourself();
@@ -12300,7 +12415,15 @@ dialog .log {
   }
   var isNeutered = (cat) => cat.neut;
   var EDGE = 10;
-  var canStandAt = ([x, y]) => x > EDGE && y > EDGE && x < W - EDGE && y < H - EDGE && !water(x, y) && !inRoad(x, y);
+  var HOUSE = { left: 70, up: 44, w: 140, h: 86 };
+  function isInBuilding(x, y, margin = 0) {
+    const [{ house, sheds }] = LY, office = { x: house[0] - HOUSE.left, y: house[1] - HOUSE.up, w: HOUSE.w, h: HOUSE.h };
+    return [office, ...sheds].some(
+      (each) => x > each.x - margin && x < each.x + each.w + margin && y > each.y - margin && y < each.y + each.h + margin
+    );
+  }
+  var placeToSee = ({ x, y }) => isInBuilding(x, y) ? placeToStand({ x, y }) : [x, y];
+  var canStandAt = ([x, y]) => x > EDGE && y > EDGE && x < W - EDGE && y < H - EDGE && !water(x, y) && !inRoad(x, y) && !isInBuilding(x, y);
   function placeToStand({ x, y }) {
     if (canStandAt([x, y]) && isClearOfRoad(x, y)) return [x, y];
     for (let far = 6; far < 120; far += 6)
@@ -12913,7 +13036,7 @@ dialog .log {
     pickBowl: "Click the bowl to move.",
     placeBowl: "Click where the bowl should go, inside the circle. Shaded areas are close to a house.",
     far: "That is too far. Pick a spot inside the circle.",
-    ground: "Pick a spot on dry ground, off the road.",
+    ground: "Pick a spot on dry ground, off the road and outside buildings.",
     noBowl: "There is no bowl there.",
     stop: "Esc to stop",
     bowls: "Cats gather near bowls. Whoever fills it next moves it.",
@@ -15416,9 +15539,9 @@ dialog .log {
           worker.doing = null;
         } else if (isOnTheWay(person)) {
           if (doing.near) return;
-          const at = positionOf(cat2), me = positionOf(person);
-          doing.near = Math.hypot(at.x - me.x, at.y - me.y) < 40;
-          const [x, y] = doing.near ? placeToStand(me) : [at.x, at.y];
+          const at = positionOf(cat2), me = positionOf(person), [toX, toY] = placeToSee(at);
+          doing.near = Math.hypot(at.x - me.x, at.y - me.y) < 40 || Math.hypot(toX - me.x, toY - me.y) < 6;
+          const [x, y] = doing.near ? placeToStand(me) : [toX, toY];
           [person.route[0][0], person.route[0][1]] = [x, y];
           return;
         } else if (!isFree(person)) {
@@ -16113,15 +16236,15 @@ dialog .log {
   var BELOW_PANELS = 130;
   var DRAG = 5;
   var SHAPE = 0.65;
-  var SLACK = { left: 290, top: 110, right: 400, bottom: 100 };
+  var SLACK2 = { left: 290, top: 110, right: 400, bottom: 100 };
   var clamp3 = (value, low, high) => Math.max(low, Math.min(high, value));
   function createMapView(frame2, map3, repaint) {
     let zoom = 1, x = 0, y = 0, drawnWidth = 0, settle = 0, drag = null;
     const filling = () => Math.max(frame2.clientWidth, frame2.clientHeight / SHAPE), width = () => filling() * zoom;
     function show() {
       const across = width(), down = across * SHAPE, within = (at, size, room, before, after) => clamp3(at, Math.min(before, room - size - after), Math.max(before, room - size - after));
-      x = within(x, across, frame2.clientWidth, SLACK.left, SLACK.right);
-      y = within(y, down, frame2.clientHeight, SLACK.top, SLACK.bottom);
+      x = within(x, across, frame2.clientWidth, SLACK2.left, SLACK2.right);
+      y = within(y, down, frame2.clientHeight, SLACK2.top, SLACK2.bottom);
       map3.style.transform = `translate(${x}px, ${y}px) scale(${across / drawnWidth})`;
     }
     function draw2() {

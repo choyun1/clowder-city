@@ -34,5 +34,6 @@ lines of the file were not repeated.
 | `seeds-play-2026-12-31.jsonl` | `tools/play-check.mjs` | `2d7de0c` | Not repeated |
 | `simulator-update-2026-12-31.jsonl` | `tools/play-check.mjs` | `"simulator":"6741610"`: `7bee87c`. `"bcfc1ec"`: `74ef808` | Not repeated |
 | `cats-at-bowls-2026-12-31.jsonl` | `tools/play-check.mjs` | `"version":"before"`: `7405773`. `"bowls only"`: the commit that added this file. For streets 1001 to 1016, the games before the change are the `"bcfc1ec"` lines of `simulator-update-2026-12-31.jsonl` | Not repeated |
+| `roads-and-buildings-2026-12-31.jsonl` | `tools/play-check.mjs` | `"version":"people"`: the commit that added this file. `"people and cats"`: that commit, with the cats' part put into `vendor/` from the cat-colony-sim branch `claude/project-thread-zeggkg`. The games before the change are the `"bowls only"` lines of `cats-at-bowls-2026-12-31.jsonl`, streets 1001 to 1024, plan `2` | Not repeated |
 
 The 14-day runs were probably made with an earlier, unsaved version of the script. That is a guess. Use the repeat instead.
