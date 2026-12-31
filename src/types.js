@@ -303,7 +303,7 @@
 
 // ---------- animals other than cats ----------
 /** @typedef {'dog' | 'raccoon' | 'opossum' | 'skunk' | 'fox' | 'coyote'} RegularKind */
-/** @typedef {RegularKind | 'mouse' | 'rat' | 'rabbit' | 'bird' | 'hawk' | 'owl'} AnimalKind */
+/** @typedef {RegularKind | 'rat' | 'rabbit' | 'bird' | 'hawk' | 'owl'} AnimalKind */
 /** @typedef {'swoop' | 'ground' | 'run' | 'still' | 'forage' | 'home' | 'prowl' | 'chase' | 'rest' | 'wander' | 'eat' | 'hunt'} AnimalActivity */
 /**
  * An animal as the simulator has it. It is a new one for every visit.

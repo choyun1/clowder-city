@@ -303,7 +303,6 @@ export const ANIMALS = {
     name: 'Coyote',
     about: 'Coyotes hunt at night. A cat out in the open, away from the houses, is in danger.',
   },
-  mouse: { name: 'Mouse', about: 'Cats hunt mice. So do foxes, coyotes, hawks, and owls.' },
   rat: { name: 'Rat', about: 'Cats hunt rats, and a grown rat may bite back.' },
   rabbit: {
     name: 'Rabbit',

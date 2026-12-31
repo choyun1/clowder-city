@@ -116,7 +116,9 @@ Cho's message drew three play symbols for four speeds. The fourth, for the faste
 - A click may move by 8 px before it counts as a drag. It was 5. This is a guess.
 - The list of cats shows each one's sex and age (kitten, young, adult, or old), which anyone could see. The C key opens and closes it.
 - Lines separate the cats in the list, and everything that can be clicked in the windows, the bars, and the row at the bottom has an outline.
-- People on the map are drawn at 72% of their size before. This is a guess until played.
+- People, cats, and other animals are smaller, after Cho compared pictures. At first only people shrank, to 72% of their size before, and then the cats looked as large as a person.
+  Now people, cats, and other animals except mice are at 50%, food bowls are at 40%, and mice are at 35%. Cho confirmed 50% for cats, and had found the bowls as large as a shed. Traps, cars, roads, and houses keep their size. Only the drawing changed: animals still meet, eat, and hunt at the same distances.
+  These sizes are guesses until played. A cat is still large beside a person: about 18 px for each meter, against about 28 for people. At true scale its coat could not be seen.
 
 The larger change, a bar along the bottom instead of windows over the map, gets a note of its own.
 

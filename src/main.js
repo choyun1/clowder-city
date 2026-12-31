@@ -37,7 +37,7 @@ const FRAME_MS = 1000 / 60, // the most pictures a second; a car at 1x still mov
   STEP_BUDGET_MS = 26, // time a frame may spend running the colony before it draws
   CLICK_RANGE = 26, // px on the map
   SAME_SPOT = 10, // px on the screen; clicks closer together than this go through a pile
-  SMALL_RANGE = 14, // the same for mice and other small animals, so that they do not get in the way
+  SMALL_RANGE = 14, // the same for rats, birds, and other small animals, so that they do not get in the way
   NEWS_SHOWN = 4, // lines in the corner; the window has all of them
   NEW_MS = 8000, // how long a line of news stands out
   ARRIVED_MS = 3000,
@@ -234,6 +234,10 @@ Object.assign(catView, {
     const life = stories.lifeOf(cat.id);
     return life ? stateOf(life).wear : null;
   },
+  // Against people, whose size is in people-looks.js. Guesses until played.
+  animalSize: 0.5,
+  bowlSize: 0.4,
+  mouseSize: 0.35, // many and small, so they read as a crowd
   collars: false, // they would give away what the player has to find out by watching
   wounds: false, // only a check on the cat finds those
   // Until they are grown: a change at weaning would tell the player that the mother
@@ -265,18 +269,18 @@ function drawToy(pen, person, cat, layers) {
   const from = colony.positionOf(person),
     to = colony.positionOf(cat),
     swing = frames * 0.25,
-    x = to.x + Math.cos(swing) * 9,
-    y = to.y - 6 + Math.sin(swing * 1.7) * 5;
+    x = to.x + Math.cos(swing) * 6,
+    y = to.y - 4 + Math.sin(swing * 1.7) * 3;
   pen.save();
   pen.strokeStyle = throughLayers('#f4ead2', layers);
-  pen.lineWidth = 1.5;
+  pen.lineWidth = 1;
   pen.beginPath();
   pen.moveTo(from.x, from.y);
-  pen.quadraticCurveTo((from.x + x) / 2, Math.min(from.y, y) - 14, x, y);
+  pen.quadraticCurveTo((from.x + x) / 2, Math.min(from.y, y) - 9, x, y);
   pen.stroke();
   pen.fillStyle = throughLayers('#e8503f', layers);
   pen.beginPath();
-  pen.ellipse(x, y, 5, 2.4, swing, 0, 7);
+  pen.ellipse(x, y, 3, 1.5, swing, 0, 7);
   pen.fill();
   pen.restore();
 }
@@ -329,7 +333,7 @@ function showMarks() {
     for (const { x, y } of colony.bowlsOut()) html += circle(x, y, 30, `fill="none" ${line}`);
   if (bowlMove) {
     const { bowl, spot } = bowlMove;
-    html += `<line x1="${bowl.x}" y1="${bowl.y}" x2="${spot[0]}" y2="${spot[1]}" ${line}/>${circle(...spot, 16, `fill="#3d7cc9" fill-opacity="0.6" ${line}`)}`;
+    html += `<line x1="${bowl.x}" y1="${bowl.y}" x2="${spot[0]}" y2="${spot[1]}" ${line}/>${circle(...spot, 9, `fill="#3d7cc9" fill-opacity="0.6" ${line}`)}`;
   }
   for (const { id, spot, open } of program.traps.places)
     if (spot)
@@ -340,14 +344,14 @@ function showMarks() {
   const body = open.name === 'animal' && !placing && bodyShown();
   if (body) {
     const { x, y } = colony.spotOf(body);
-    html += circle(x.toFixed(1), y.toFixed(1), 24, 'fill="none" stroke="#fff" stroke-width="3"');
+    html += circle(x.toFixed(1), y.toFixed(1), 17, 'fill="none" stroke="#fff" stroke-width="3"');
   }
   if (pointedAt) {
     const { x, y } = colony.positionOf(pointedAt);
     html += circle(
       x.toFixed(1),
       y.toFixed(1),
-      21,
+      15,
       'fill="none" stroke="#f0843a" stroke-width="2.5"',
     );
   }

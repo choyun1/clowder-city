@@ -214,7 +214,7 @@ try {
   await page.locator('#pause').click();
   // every other animal has a card too, and those that come back are listed beside the cats
   const animal = page.locator('#content h2', {
-    hasText: /^(Mouse|Rat|Rabbit|Bird|Hawk|Owl)$/,
+    hasText: /^(Rat|Rabbit|Bird|Hawk|Owl)$/,
   });
   const isAnimal = async () =>
     (await animal.count()) || (await page.locator('[data-animal=all]').count());

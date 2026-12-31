@@ -219,22 +219,20 @@ export const regularsAbout = () => [
     .map(body => ({ body, kind: body.kind })),
   ...S.coys.map(body => ({ body, kind: /** @type {const} */ ('coyote') })),
 ];
-// small animals and swooping birds that can be seen, by the same rules as in the simulator's drawing
+// Small animals and swooping birds that can be seen, by the same rules as in the simulator's drawing.
+// Mice are left out: there are many and they are drawn tiny, so they are a crowd without cards.
 /** @returns {{ body: AnimalBody, kind: AnimalKind }[]} */
 export const othersAbout = () => [
   ...S.prey
-    .filter(prey => !prey.gone && !prey.hid && (kindOfPrey(prey) !== 'mouse' || !isTucked(prey)))
+    .filter(prey => !prey.gone && !prey.hid && (prey.bird || prey.rat || prey.rabbit))
     .map(body => ({ body, kind: kindOfPrey(body) })),
   ...S.swoops.map(body => ({ body, kind: /** @type {AnimalKind} */ (body.owl ? 'owl' : 'hawk') })),
 ];
-/** @param {Prey} prey */
-const isTucked = prey => prey.nest && !prey.run;
 /**
  * @param {Prey} prey
  * @returns {AnimalKind}
  */
-const kindOfPrey = prey =>
-  prey.bird ? 'bird' : prey.rat ? 'rat' : prey.rabbit ? 'rabbit' : 'mouse';
+const kindOfPrey = prey => (prey.bird ? 'bird' : prey.rat ? 'rat' : 'rabbit');
 const SWOOP = 45; // steps a hawk or owl is drawn for
 // Where an animal is drawn. A swooping bird crosses the spot it swoops on.
 /** @param {AnimalBody} body */
@@ -269,8 +267,7 @@ export function keepDrive(body, drive) {
 export function animalActivity(body, kind) {
   if (kind === 'hawk' || kind === 'owl') return 'swoop';
   if (kind === 'bird') return 'ground';
-  if (kind === 'mouse' || kind === 'rat' || kind === 'rabbit')
-    return body.run ? 'run' : body.nest ? 'still' : 'forage';
+  if (kind === 'rat' || kind === 'rabbit') return body.run ? 'run' : body.nest ? 'still' : 'forage';
   if (kind === 'coyote')
     return !night() || body.need <= 0 || S.tick > body.until ? 'home' : 'prowl';
   if (kind === 'dog')

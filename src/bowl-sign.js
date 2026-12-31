@@ -4,7 +4,7 @@
 // from the side, which also shows how much food is left in it.
 
 const TALL = 42, // px on the screen, from the bowl up to the top of the sign
-  RIM = 11; // map px from the middle of the bowl to its far edge, where the sign points
+  RIM = 5; // map px from the middle of the bowl to its far edge, where the sign points
 export const FOOD_STEPS = 4; // the picture changes this many times between empty and full
 
 /**

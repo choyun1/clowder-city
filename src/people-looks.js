@@ -766,7 +766,7 @@ export const PLAYER_LOOK = {
 
 // How large people are on the map, against shoulders about 28 map px across. At
 // that size they looked too large beside the cats. A guess until played.
-const PERSON_SIZE = 0.72;
+const PERSON_SIZE = 0.5;
 
 /**
  * Draws someone from above, with their shadow and their name.
