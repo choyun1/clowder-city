@@ -15117,7 +15117,7 @@ dialog .log {
       }
     if (gait || pour)
       for (const side of [-1, 1]) {
-        const between = (walking, pouring2) => walking + (pouring2 - walking) * pour, hand = [side * between(shoulders - 2.2, 4.5), between(7.5 * swing * side, -13)];
+        const between2 = (walking, pouring2) => walking + (pouring2 - walking) * pour, hand = [side * between2(shoulders - 2.2, 4.5), between2(7.5 * swing * side, -13)];
         limb([side * (shoulders - 3.5), -2 * swing * side], hand, 4.4, look2.clothes);
         shape(look2.skin, [[...hand, 2.5, 2.5]]);
       }
