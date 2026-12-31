@@ -27,6 +27,7 @@
  * @property {number} id the simulator's number for the cat
  * @property {Cat} cat
  * @property {string} name
+ * @property {CatLook} look
  * @property {number} from day it was first seen, 1 for those here at the start
  * @property {number | null} to day it left or died, null while it is here
  * @property {string | null} ending how it left or died, in a sentence
@@ -36,9 +37,46 @@
  * @property {Record<string, number>} met wins and losses anyone saw, by opponent, such as "lost12"
  * @property {CatEvent | null} seen the latest event already read
  * @property {number | null} motherId
+ * @property {Scars} scars
+ * @property {() => number} luck random numbers for this cat's scars alone
+ * @property {{ day: number, wound: 'open' | 'deep' | 'infected' } | null} wound what the last check on it found
  */
 
 /** @typedef {LifeRecord & Pronouns} Life */
+/**
+ * What stays the same about a cat for life, in its portrait and on the map
+ * (portrait.js). Lengths are in hundredths of the portrait's width.
+ * @typedef {object} CatLook
+ * @property {{ top: number, cheek: number, jaw: number, chin: number, tall: number }} head half its width at four heights, and its height as a share of the usual one
+ * @property {{ height: number, inner: number, out: number, round: number }} ears
+ * @property {{ color: string, size: number, open: number, tilt: number, pupil: number, sleepy: boolean, apart: number, y: number }} eye
+ * @property {{ color: string, wide: number, y: number, muzzle: number }} nose
+ * @property {number} marks which pattern of stripes, patches, or white, from 0 to 11
+ * @property {boolean} flip whether the pattern is mirrored
+ * @property {{ x: number, y: number, size: number, turn: number }} shift where the patches and the white are
+ * @property {number} fluffy 0 for short hair, up to 1 for the longest
+ * @property {{ long: number, wide: number, tail: number, curl: number }} body on the map, as shares of the usual one; curl is how far the tail bends
+ */
+/**
+ * One shape of a cat's head: a path, its colors, and whether it is a marking,
+ * which is moved by "matrix" and only shows inside the head.
+ * @typedef {{ d: string, fill?: string, stroke?: string, width?: number, opacity?: number, matrix?: number[] }} Shape
+ */
+/**
+ * How a cat is on the map right now.
+ * @typedef {object} CatBody
+ * @property {number} x
+ * @property {number} y
+ * @property {number} facing
+ * @property {'awake' | 'sprawl' | 'loaf' | 'curled'} pose
+ * @property {number} size half its width with the fur, in map px
+ * @property {number} thin 1 when well fed, less when thin
+ * @property {boolean} raised up on something
+ * @property {number} opacity less in high grass and under trees
+ */
+/** @typedef {{ kitten: boolean, female: boolean, neutered: boolean, wear?: Wear }} CatState what its face shows */
+/** @typedef {{ tail: number, nicks: number, whiskers: number | null }} Scars marks of a cat's life (scars.js); whiskers is the day they broke */
+/** @typedef {{ tail: number, nicks: number, broken: boolean, droop: number }} Wear how its scars and age look today */
 
 /**
  * A line of news. ids and names are the cats it is about.
@@ -65,7 +103,7 @@
  * @typedef {{ x: number, y: number, eye: number }} Onlooker
  */
 
-/** @typedef {'interview' | 'feed' | 'watch' | 'fundraiser' | 'inspector' | 'trap' | 'talk'} TaskKind */
+/** @typedef {'interview' | 'feed' | 'watch' | 'fundraiser' | 'inspector' | 'trap' | 'talk' | 'adoption'} TaskKind */
 /** @typedef {'feed' | 'watch' | 'guard' | 'trap' | 'clean'} Job */
 /** @typedef {'missed' | 'rain' | 'food' | 'eye' | 'likes'} Trait */
 /** @typedef {[number, number]} Span */
@@ -84,14 +122,66 @@
  * @property {number} interviews
  */
 
-/** @typedef {'short' | 'curly' | 'long' | 'bun' | 'cropped'} HairStyle */
+/** @typedef {'woman' | 'man'} Gender */
+/** @typedef {'straight' | 'wavy' | 'coily'} Texture */
+/** @typedef {'sidePart' | 'swept' | 'crop' | 'buzz' | 'spiky' | 'fringeCut' | 'curls' | 'fade' | 'shortAfro' | 'pixie' | 'sideSwept' | 'bob' | 'lob' | 'shoulder' | 'long' | 'fringe' | 'waves' | 'ringlets' | 'ponytail' | 'bun' | 'topKnot' | 'afro' | 'puff' | 'twoPuffs' | 'braids' | 'cornrows' | 'locs' | 'receding' | 'balding' | 'bald'} HairStyle */
+/** @typedef {'none' | 'stubble' | 'shortBeard' | 'fullBeard' | 'chinBeard' | 'goatee' | 'mustache'} FacialHair */
+/**
+ * Where a name comes from, and the range of looks that goes with it (people-names.js).
+ * Names are listed with the ages from and to which they are used.
+ * @typedef {object} Background
+ * @property {number} share
+ * @property {[number, number]} skin
+ * @property {Record<string, number>} hair
+ * @property {[number, number, number]} texture
+ * @property {Record<string, number>} eyes
+ * @property {[number, number, string][]} women
+ * @property {[number, number, string][]} men
+ */
+/**
+ * The proportions of a face, in the 100 by 100 units of its drawing. Those
+ * that end in Y are heights from the top; cheek, jaw, temple, and chin are half widths.
+ * @typedef {object} FaceShape
+ * @property {number} eyeY
+ * @property {number} noseY
+ * @property {number} mouthY
+ * @property {number} chinY
+ * @property {number} jawY
+ * @property {number} cheek
+ * @property {number} jaw
+ * @property {number} temple
+ * @property {number} chin
+ * @property {number} crown height of the top of the head
+ * @property {number} bone how far the cheekbones are below the eyes
+ * @property {number} dome how broad the top of the head is, as a share of the temples
+ */
 /**
  * What someone looks like, in the office and on the map (people-looks.js).
+ * Colors are #rrggbb.
  * @typedef {object} PersonLook
- * @property {string} skin colors are #rrggbb
+ * @property {Gender} gender
+ * @property {string} skin
  * @property {string} hair
+ * @property {string} beardColor
  * @property {HairStyle} style
- * @property {boolean} glasses
+ * @property {FacialHair} beard
+ * @property {FaceShape} face
+ * @property {number} full how heavy they are, from -0.8 to 2
+ * @property {number} shoulders half their width
+ * @property {{ color: string, width: number, height: number, tilt: number, apart: number, crease: number, lashes: boolean }} eyes
+ * @property {{ weight: number, lift: number, arch: number, slope: number }} brows
+ * @property {{ width: number, bridge: number, tip: number, side: number }} nose
+ * @property {{ width: number, upper: number, lower: number, smile: number, open: boolean, painted: boolean }} mouth
+ * @property {{ size: number, out: number }} ears
+ * @property {number} wear how lined the skin is, from 0
+ * @property {[number, number][]} moles
+ * @property {boolean} freckles
+ * @property {[number, number][]} ageSpots
+ * @property {boolean} dimple in the chin
+ * @property {boolean} rosy
+ * @property {boolean} earrings
+ * @property {'round' | 'square' | 'wide' | 'thin' | null} glasses
+ * @property {'crew' | 'v' | 'shirt' | 'hood'} collar
  * @property {string} clothes
  */
 /** @typedef {[number, number, number, number]} Layer red, green, and blue from 0 to 255, opacity from 0 to 1 */
@@ -174,7 +264,7 @@
  * News from the program. place is what a click on it should open.
  * arrived is set when it only says that this person came to work, which happens
  * too often to be kept in the list of news.
- * @typedef {{ text: string, place: 'you' | 'staff' | 'food' | 'traps' | 'neighbors' | 'money', arrived?: Employee, about?: Employee | Applicant }} Notice
+ * @typedef {{ text: string, place: 'you' | 'staff' | 'food' | 'traps' | 'neighbors' | 'money' | 'cats', arrived?: Employee, about?: Employee | Applicant }} Notice
  */
 /** @typedef {'fund' | 'bank' | 'quick'} LenderId */
 /**
@@ -217,6 +307,7 @@
  * @typedef {object} Resident
  * @property {Neighbor} neighbor the simulator's record
  * @property {string} name
+ * @property {PersonLook} look
  * @property {Annoyance | null} reason what they said when the player last talked to them
  * @property {number} talkedDay 0 if never
  * @property {number} yardUntil the last day staff clean their yard, 0 if never
@@ -233,9 +324,9 @@
  * @property {number} openedDay the last day it was opened
  */
 /**
- * What became of the cat in a trap: neutered, already neutered before, a
- * nursing mother let go, or a kitten that found a home.
- * @typedef {'empty' | 'neutered' | 'before' | 'nursing' | 'home'} Catch
+ * What became of the cat in a trap: neutered, already neutered before, or
+ * a nursing mother let go.
+ * @typedef {'empty' | 'neutered' | 'before' | 'nursing'} Catch
  */
 
 // ---------- animals other than cats ----------

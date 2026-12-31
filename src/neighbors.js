@@ -4,6 +4,7 @@
 // The rules are from docs/design/traps-and-neighbors.md. Every number is a guess,
 // except those that say they are the simulator's.
 import * as colony from './colony.js';
+import { makePersona } from './people-looks.js';
 
 export const NEIGHBORS = {
   hears: 110, // px around a house where cats annoy the people in it; the simulator's distance for a suburb
@@ -17,18 +18,31 @@ export const NEIGHBORS = {
   yardCleaned: 1 / 3, // share of the mess that one visit takes away
 };
 
-export function createNeighbors() {
+/** @param {number} seed the street; the same people always live there */
+export function createNeighbors(seed) {
   /** @type {Resident[]} */
-  const residents = colony.neighbors().map(neighbor => ({
-    neighbor,
-    name: neighbor.name,
-    reason: null,
-    talkedDay: 0,
-    yardUntil: 0,
-    yardDay: 0,
-    lastComplaint: -Infinity,
-    warned: false,
-  }));
+  const residents = [];
+  colony.neighbors().forEach((neighbor, i) => {
+    const random = colony.randomFrom(colony.scatter(seed * 103 + i)),
+      age = 25 + Math.floor(random() * 56), // to 80; only their name and look tell it
+      { name, look } = makePersona(
+        random,
+        age,
+        residents.map(({ name }) => name), // two people on one street with one name would be confusing
+      );
+    colony.rename(neighbor, name);
+    residents.push({
+      neighbor,
+      name,
+      look,
+      reason: null,
+      talkedDay: 0,
+      yardUntil: 0,
+      yardDay: 0,
+      lastComplaint: -Infinity,
+      warned: false,
+    });
+  });
   let lastOne = -Infinity, // the day of the latest complaint by anyone
     lastControl = -Infinity;
   /** @param {Resident} resident */

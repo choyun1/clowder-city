@@ -102,8 +102,17 @@ test('talking to a neighbor takes a day, shows what bothers them, and calms them
 test('neighbors on a street all have different names', () => {
   for (const seed of [1001, 1002, 1003, 1004]) {
     colony.startColony(seed);
-    const names = colony.neighbors().map(({ name }) => name);
+    const { neighbors, applicants } = createProgram(seed),
+      names = neighbors.residents.map(({ name }) => name);
     assert.equal(new Set(names).size, names.length);
+    // the map writes the simulator's name for them
+    assert.deepEqual(
+      colony.neighbors().map(({ name }) => name),
+      names,
+    );
+    assert.ok(
+      applicants.every(({ name, person }) => person.name === name && !names.includes(name)),
+    );
   }
 });
 

@@ -537,6 +537,9 @@ canvas {
   gap: 14px;
   align-items: center;
 }
+.neighbor .name {
+  margin-top: 12px;
+}
 .name + p {
   margin-top: 8px;
 }
@@ -763,6 +766,9 @@ h2 {
   margin-left: auto;
   font-size: 14px;
   color: var(--plum-soft);
+}
+.cats.listed small {
+  display: block;
 }
 .mine {
   font-weight: 900;

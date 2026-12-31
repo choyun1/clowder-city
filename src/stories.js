@@ -5,6 +5,9 @@
 // fourth defeat by the same cat), and passes on what is worth telling as news.
 // Only what somebody saw, heard, or found out later gets into a story.
 import * as colony from './colony.js';
+import { nameFits, MORE_CAT_NAMES } from './cat-names.js';
+import { firstScars, scarFrom } from './scars.js';
+import { makeCatLook } from './portrait.js';
 import * as say from './messages.js';
 
 // How the player gets to know a cat. All guesses. Someone notices an event
@@ -36,11 +39,18 @@ function randomFrom(seed) {
 /** @param {number} seed */
 export function createStories(seed) {
   const random = randomFrom(seed + 1),
-    names = [...colony.CAT_NAMES];
+    names = [...colony.CAT_NAMES],
+    /** @type {Map<string, number>} */
+    timesUsed = new Map();
   for (let i = names.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [names[i], names[j]] = [names[j], names[i]];
   }
+  // The game's own names go anywhere between them, with random numbers of their
+  // own, so that a longer list changes nothing but the names.
+  const place = colony.randomFrom(colony.scatter(seed * 113));
+  for (const name of MORE_CAT_NAMES)
+    names.splice(Math.floor(place() * (names.length + 1)), 0, name);
   /** @type {Map<number, Life>} */
   const lives = new Map(); // by cat id
   /** @type {Life | null} */
@@ -49,13 +59,17 @@ export function createStories(seed) {
   const news = []; // newest first
   /** @type {Encounter[]} */
   let encounters = []; // with other animals, since the last step (animals.js)
-  let named = 0,
-    begun = false; // false while the cats already here are being entered
+  let begun = false; // false while the cats already here are being entered
 
-  function nextName() {
-    const round = Math.floor(named / names.length),
-      name = names[named++ % names.length];
-    return round ? `${name} ${round + 1}` : name; // only after every name is used
+  // the first name on the shuffled list that suits the cat and is used least
+  /** @param {Cat} cat */
+  function nameFor(cat) {
+    const fitting = names.filter(name => nameFits(name, colony.isFemale(cat), colony.coatOf(cat))),
+      uses = (/** @type {string} */ name) => timesUsed.get(name) ?? 0,
+      least = Math.min(...fitting.map(uses)),
+      name = /** @type {string} */ (fitting.find(name => uses(name) === least));
+    timesUsed.set(name, least + 1);
+    return least ? `${name} ${least + 1}` : name; // a number only after every fitting name is used
   }
 
   function shuffledFacts() {
@@ -102,11 +116,16 @@ export function createStories(seed) {
   /** @param {Cat} cat */
   function enter(cat) {
     const mother = colony.motherOf(cat),
+      luck = colony.randomFrom(colony.scatter(seed * 127 + cat.id)),
       pronouns = colony.isFemale(cat) ? say.PRONOUNS.female : say.PRONOUNS.male,
       life = {
         id: cat.id,
         cat,
-        name: nextName(),
+        name: nameFor(cat),
+        look: makeCatLook(
+          colony.randomFrom(colony.scatter(seed * 107 + cat.id)),
+          colony.coatOf(cat),
+        ),
         ...pronouns,
         from: colony.today(),
         to: null,
@@ -117,6 +136,9 @@ export function createStories(seed) {
         met: {},
         seen: null,
         motherId: mother ? mother.id : null,
+        luck,
+        scars: firstScars(luck, colony.yearsOf(cat), colony.isFemale(cat)),
+        wound: null,
       };
     lives.set(cat.id, life);
     if (mother) remember(life, say.born(life, nameOf(mother.id)));
@@ -178,6 +200,17 @@ export function createStories(seed) {
     if (!rule || (event.k === 'raptor' && event.text.startsWith('Lost'))) return;
     const seen = rule.known || wasSeen(life, onlookers);
     meet(life, event, seen);
+    const scar = scarFrom(life.scars, event.k, colony.today(), life.luck);
+    tellEvent(life, event, rule, seen);
+    if (scar) add(life, say.NEW_SCAR[scar](life, seen), rule);
+  }
+  /**
+   * @param {Life} life
+   * @param {CatEvent} event
+   * @param {EventRule} rule
+   * @param {boolean} seen
+   */
+  function tellEvent(life, event, rule, seen) {
     if (!seen) {
       const found =
         rule.noisy && random() < HEARD ? rule.noisy : rule.trace ? rule.trace(life) : null;
@@ -186,6 +219,11 @@ export function createStories(seed) {
     }
     if (!rule.known) life.attention += EVENT_SEEN;
     let text = rule.text ? rule.text(life) : say.plainWords(withNames(event.text), life);
+    // the clinic noticed, so the player may want to find it a home
+    if (event.k === 'tnr' && colony.isFriendlyKitten(life.cat)) {
+      text += say.friendly(life);
+      if (learnNext(life, 'people')) life.attention += FACT_COST;
+    }
     if (!/[.!?]$/.test(text)) text += '.';
     if (rule.versus) {
       const opponents = [...event.text.matchAll(colony.SIMULATOR_NAME)].map(match =>
@@ -289,6 +327,19 @@ export function createStories(seed) {
    */
   const knownFacts = life => life.facts.slice(0, Math.floor(life.attention / FACT_COST + 1e-6));
 
+  // Makes this the next thing to be learned about the cat. False if it is known already.
+  /**
+   * @param {Life} life
+   * @param {Fact} fact
+   */
+  function learnNext(life, fact) {
+    const known = knownFacts(life).length,
+      place = life.facts.indexOf(fact);
+    if (place < known) return false;
+    life.facts.splice(known, 0, ...life.facts.splice(place, 1));
+    return true;
+  }
+
   return {
     news,
     // what happened between cats and other animals in the last step
@@ -329,7 +380,10 @@ export function createStories(seed) {
      */
     checkedOn(cat, eye) {
       const life = lives.get(cat.id);
-      if (life) life.attention += CHECKED * eye;
+      if (!life) return;
+      life.attention += CHECKED * eye;
+      const wound = colony.woundOf(cat);
+      life.wound = wound && { day: colony.today(), wound };
     },
     // Someone has played with the cat. The first thing that shows is how playful it is.
     /**
@@ -340,9 +394,7 @@ export function createStories(seed) {
     playedWith(cat, eye, name) {
       const life = lives.get(cat.id);
       if (!life) return;
-      const known = knownFacts(life).length,
-        place = life.facts.indexOf('play');
-      if (place >= known) life.facts.splice(known, 0, ...life.facts.splice(place, 1));
+      learnNext(life, 'play');
       life.attention += PLAYED * eye;
       const key = `played${name}`,
         times = (life.met[key] = (life.met[key] || 0) + 1);
@@ -351,6 +403,17 @@ export function createStories(seed) {
         remember(life, say.playedOften(name, life));
         tell(life, `${life.name} ${say.playsOften(name)}`);
       }
+    },
+    // A letter from the family that took a cat in, about something it does.
+    /** @param {Cat} cat */
+    letterAbout(cat) {
+      const life = lives.get(cat.id);
+      if (!life) return;
+      const character = colony.characterOf(cat),
+        fitting = say.LETTERS.filter(({ fits }) => !fits || fits(character)),
+        text = fitting[Math.floor(random() * fitting.length)].text(life);
+      remember(life, say.letterStory(text));
+      tell(life, say.letterNews(life.name, text));
     },
     // Someone has buried a cat, which ends its story.
     /**

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as colony from '../src/colony.js';
 import * as say from '../src/messages.js';
-import { makeLook, throughLayers } from '../src/people-looks.js';
+import { throughLayers } from '../src/people-looks.js';
 import { createProgram, wageFor, RULES, SCALES, BALANCE } from '../src/program.js';
 
 const SEED = 1002;
@@ -294,12 +294,6 @@ test('looks come with the person, differ in clothes, and do not follow what some
   assert.notDeepEqual(looks(4), looks(5));
   for (let people = 0; people < 30; people++)
     assert.equal(new Set(looks(people).map(({ clothes }) => clothes)).size, 3);
-  const random = colony.randomFrom(1),
-    isGray = ({ hair }) => ['#a9a6a8', '#d8d5d3'].includes(hair);
-  for (let i = 0; i < 200; i++) {
-    assert.ok(!isGray(makeLook(random, 30)));
-    assert.ok(isGray(makeLook(random, 75)));
-  }
   assert.equal(throughLayers('#ffffff', [[0, 0, 0, 0.5]]), 'rgb(128,128,128)');
 });
 

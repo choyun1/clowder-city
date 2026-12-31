@@ -546,6 +546,9 @@ canvas {
   gap: 14px;
   align-items: center;
 }
+.neighbor .name {
+  margin-top: 12px;
+}
 .name + p {
   margin-top: 8px;
 }
@@ -772,6 +775,9 @@ h2 {
   margin-left: auto;
   font-size: 14px;
   color: var(--plum-soft);
+}
+.cats.listed small {
+  display: block;
 }
 .mine {
   font-weight: 900;
@@ -11695,6 +11701,8 @@ dialog .log {
       land: "Suburban edge",
       season0: "Spring",
       adopt: false,
+      kitadopt: false,
+      // a tame kitten in a trap is neutered like the others
       tnrMode: "Off",
       tnr: 0,
       life: false,
@@ -11720,6 +11728,12 @@ dialog .log {
     lureRandom = mulberry(seed2 + 9);
   }
   var randomFrom = mulberry;
+  function scatter(n) {
+    let mixed = n | 0;
+    mixed = Math.imul(mixed ^ mixed >>> 16, 2246822507);
+    mixed = Math.imul(mixed ^ mixed >>> 13, 3266489909);
+    return (mixed ^ mixed >>> 16) >>> 0;
+  }
   var empty;
   var you = null;
   var daysWorked = 0;
@@ -11888,7 +11902,9 @@ dialog .log {
       clk: 0,
       treats: 25,
       seenToday: /* @__PURE__ */ new Set(),
-      seen2: /* @__PURE__ */ new Set()
+      seen2: /* @__PURE__ */ new Set(),
+      rehomeT: Infinity
+      // they give no cats away; the player finds homes (homes.js)
     });
     standStill(person, 1);
     if (!isOut(person)) S.hum.push(person);
@@ -12067,6 +12083,37 @@ dialog .log {
     drawAll();
     for (const [mover, values] of real) Object.assign(mover, values);
   }
+  function drawWithout(cats, drawMap) {
+    const marked = cats.filter((cat) => !cat.mc);
+    const wounds = marked.map((cat) => cat.wound);
+    for (const cat of marked) {
+      cat.mc = /** @type {any} */
+      {};
+      cat.wound = 0;
+    }
+    drawMap();
+    marked.forEach((cat, i) => {
+      cat.mc = null;
+      cat.wound = wounds[i];
+    });
+  }
+  function coverAt(x, y) {
+    if (inPile(x, y) || inHedge(x, y) || inShed(x, y)) return 1;
+    if (inWoods(x, y)) return woodsCoverNow();
+    return inMeadow(x, y) ? seasonValue([0.85, 1, 0.45, 0], 0.85) / 2 : inCrop(x, y) && !S.harvested ? 0.5 : 0;
+  }
+  function bodyOf(cat) {
+    const isRaised = !!cat.perchOn && !cat.moving;
+    return {
+      ...{ x: cat.x, y: cat.y, facing: cat.head },
+      pose: !cat.sleep ? "awake" : cat.pose === "sprawl" || cat.pose === "loaf" ? cat.pose : "curled",
+      size: isKitten(cat) ? 5.5 : cat.fem ? 8 : 8.64,
+      thin: 0.6 + 0.4 * (cat.bc ?? 1),
+      raised: isRaised,
+      opacity: cat === SEL || cat.perchOn ? 1 : 1 - 0.45 * coverAt(cat.x, cat.y)
+    };
+  }
+  var catsOnMap = () => S.cats;
   var outlineOnMap = (cat) => setSEL(cat);
   function layersOverMap() {
     const share2 = S.tick % DAY / DAY, dusk = nightStart() - 0.07, dark = share2 < 0.92 ? (share2 - dusk) / 0.1 : 1 - (share2 - 0.92) / 0.08, layers = [[8, 14, 40, 0.5 * Math.max(0, Math.min(1, dark))]];
@@ -12076,14 +12123,10 @@ dialog .log {
   var isWet = () => wetNow() > 0.05;
   var facingOf = (person) => person.h || 0;
   function meetNeighbors() {
-    const taken = /* @__PURE__ */ new Set();
-    for (const neighbor of S.nbrs) {
-      neighbor.lastC = Infinity;
-      let i = HUMAN_NAMES.indexOf(neighbor.name);
-      while (taken.has(HUMAN_NAMES[i])) i = (i + 1) % HUMAN_NAMES.length;
-      neighbor.name = HUMAN_NAMES[i];
-      taken.add(neighbor.name);
-    }
+    for (const neighbor of S.nbrs) neighbor.lastC = Infinity;
+  }
+  function rename(person, name) {
+    person.name = name;
   }
   var neighbors = () => S.nbrs;
   var annoyanceOf = (neighbor) => annoyanceTotal(neighbor) / complaintThreshold(neighbor);
@@ -12196,7 +12239,7 @@ dialog .log {
     if (!done) return null;
     if (!caught) return "empty";
     if (caught.held) return "neutered";
-    if (caught.dead) return caught.dead === "Adopted" ? "home" : "empty";
+    if (caught.dead) return "empty";
     return caught.neut ? "before" : "nursing";
   }
   var isNeutered = (cat) => cat.neut;
@@ -12251,6 +12294,8 @@ dialog .log {
   var SIMULATOR_NAME = new RegExp(`\\b(?:${TY.map((type) => type.k).join("|")}) #(\\d+)`, "g");
   var isFemale = (cat) => cat.fem;
   var isKitten = (cat) => cat.age < ADULT;
+  var yearsOf = (cat) => cat.age / YEAR;
+  var woundOf = (cat) => cat.wound <= 0.15 ? null : cat.abscess ? "infected" : cat.wound > 0.5 ? "deep" : "open";
   var isThin = (cat) => cat.bc < THIN;
   var isOutOfEnergy = (cat) => !!cat.starving;
   var howGone = (cat) => cat.dead;
@@ -12278,6 +12323,17 @@ dialog .log {
     return true;
   }
   var kittensInNest = (cat) => litterOf(cat).filter((kitten) => kitten.age < WEAN_A && !kitten.dead).length;
+  var isUnweaned = (cat) => cat.age < WEAN_A;
+  var tamenessToStrangers = (cat) => share(tameTo(cat, null));
+  var FRIENDLY = 0.45;
+  var isFriendlyKitten = (cat) => isKitten(cat) && cat.tr.tame > FRIENDLY;
+  function findHome(cat) {
+    if (!cat.neut) {
+      cat.neut = true;
+      S.neutered[cat.t]++;
+    }
+    cat.dead = "Adopted";
+  }
   var hasUnweaned = (cat) => kittensInNest(cat) > 0;
   var latestEvents = (cat) => cat.lg || [];
   var friendIds = (cat) => [...cat.fr].filter(([, strength]) => strength > 0.15).sort((a, b) => b[1] - a[1]).map(([id]) => id);
@@ -12433,6 +12489,21 @@ dialog .log {
     ally: {},
     ganged: { noisy: NOISY, trace: () => SCRATCHED }
   };
+  var NEW_SCAR = {
+    tail: (who, seen) => `${cap(who.hers)} tail is crooked now.${seen ? "" : " Nobody saw how it happened."}`,
+    ear: (who, seen) => `${cap(who.hers)} right ear has a new nick.${seen ? "" : " Nobody saw how it happened."}`
+  };
+  function scarsSeen({ tail, nicks, broken }) {
+    const seen = [
+      ...tail ? ["a crooked tail"] : [],
+      ...nicks ? [nicks > 1 ? "nicks in the right ear" : "a nick in the right ear"] : [],
+      ...broken ? ["broken whiskers"] : []
+    ];
+    const last = seen.pop();
+    return !last ? "" : seen.length ? `${seen.join(", ")}${seen.length > 1 ? "," : ""} and ${last}` : last;
+  }
+  var WOUNDS = { open: "an open wound", deep: "a deep wound", infected: "an infected wound" };
+  var woundFound = ({ day, wound }) => `Had ${WOUNDS[wound]} when checked on day ${day}.`;
   var plainWords = (text, who) => text.replace("over a queen", "over a female").replace(/\bits\b/g, who.hers).replace(/\bit\b/g, who.her);
   var FACTS = {
     people: ["Keeps away from people", "Puts up with people", "Likes people"],
@@ -12665,6 +12736,8 @@ dialog .log {
     askedNeighbors: (annoyed, calm2) => `The city asked your neighbors about the cats. ${annoyed} of ${annoyed + calm2} ${annoyed === 1 ? "was" : "were"} annoyed.`,
     /** @param {Resident} resident */
     talked: ({ name, reason }) => `You talked with ${name}. ${THEY_SAY[reason ?? "nothing"]}`,
+    /** @param {number} homes */
+    adoptionDay: (homes) => homes ? `${homes === 1 ? "One cat" : `${homes} cats`} found a home on the adoption day.` : "The adoption day is over. No cat found a home this time.",
     trapped: "You spent the day with the traps.",
     nothingCaught: "The traps are closed. No cat went in today.",
     outOfFood: "The storeroom is out of food.",
@@ -12691,6 +12764,7 @@ dialog .log {
       fundraiser: () => "Running a fundraiser",
       inspector: () => "Showing the inspector round",
       trap: () => "Trapping cats",
+      adoption: () => "Holding an adoption day",
       talk: (name) => `Talking with ${name}`
     },
     notMet: "You have not talked with them yet.",
@@ -12800,6 +12874,49 @@ dialog .log {
     yard: (day) => `Staff with “Clean up” on their list clean this yard until day ${day}, while it still bothers them.`,
     notAsked: "You do not know why. Talk to them to find out."
   };
+  var HOMES_TEXT = {
+    title: "Find homes",
+    /**
+     * @param {number} visitors
+     * @param {number} price dollars
+     */
+    about: (visitors, price) => `${visitors} people come to an adoption day, and each looks at one cat. The more a cat likes people, the likelier it is to be taken. Kittens get more visitors. A cat that is not neutered goes to the clinic first, for ${dollars(price)}.`,
+    none: "No cat is up for adoption. Open a cat’s card to put it on the list.",
+    notKnown: "You do not know yet how it is with people",
+    /** @param {number} days */
+    wait: (days) => `The next adoption day can start in ${days} ${days === 1 ? "day" : "days"}.`,
+    /** @type {Record<'young' | 'nursing' | 'full', string>} */
+    refused: {
+      young: "too young to leave its mother",
+      nursing: "has kittens to nurse",
+      full: "the list is full"
+    }
+  };
+  var friendly = ({ she }) => ` ${cap(she)} was friendly at the clinic, and might do well in a home.`;
+  var LETTERS = [
+    { text: ({ name }) => `${name} sleeps on the windowsill.` },
+    { text: ({ name, hers }) => `${name} has a chair of ${hers} own now.` },
+    { text: ({ name, she }) => `${name} waits by the kitchen door, and ${she} is always on time.` },
+    { text: ({ name }) => `${name} watches the birds from the back door.` },
+    {
+      fits: ({ people }) => people > 2 / 3,
+      text: ({ name }) => `${name} follows them from room to room.`
+    },
+    {
+      fits: ({ people }) => people < 1 / 3,
+      text: ({ name, she }) => `${name} lives under the bed, and ${she} comes out at night to eat.`
+    },
+    {
+      fits: ({ play: play2 }) => play2 > 2 / 3,
+      text: ({ name }) => `${name} has carried off three socks.`
+    },
+    {
+      fits: ({ company }) => company > 2 / 3,
+      text: ({ name }) => `${name} sleeps beside their old cat.`
+    }
+  ];
+  var letterStory = (text) => `A letter came. ${text}`;
+  var letterNews = (name, text) => `A letter came about ${name}. ${text}`;
   var LOANS = {
     title: "Borrow money",
     /** @param {Lender} lender */
@@ -12865,6 +12982,8 @@ dialog .log {
     catsTaken: (cats) => `animal control took ${cats === 1 ? "a cat" : `${cats} cats`}`,
     /** @param {number} cats */
     neutered: (cats) => `${cats} cats have been neutered`,
+    /** @param {number} homes */
+    homes: (homes) => `${homes === 1 ? "a cat" : `${homes} cats`} found a home`,
     quietSeason: "a season without complaints",
     askedNeighbors: "what the neighbors told the city",
     council: "you asked for emergency money",
@@ -12910,6 +13029,1553 @@ dialog .log {
     return `${names[0]}, ${names[1]}, and ${names.length - 2} others`;
   }
 
+  // src/cat-names.js
+  var words = (text) => text.split(",").map((name) => name.trim());
+  var MORE_CAT_NAMES = words(
+    `Pickle, Martini, Milton, Zoro, Pepe, Asher, Bones, Stewie, Khaleesi, Pippin, Sissy, Priscilla,
+  Tama, Maru, Tater Tot, Tiddles, Tobermory, Simpkin, Hodge, Palmerston, Gladstone, Nelson, Orlando,
+  Jorts, KitKat, Cheeto, Morris, Dewey, Homer, Towser, Pangur, Creme Puff, Bub, Sprite, Snacks,
+  Trixie, Roxie, Tessa, Dinah, Toulouse, Berlioz, Figaro, Rufus, Peppo, Buttercup, Tonto, Binx,
+  Snowbell, Crookshanks, Hagrid, Dobby, Draco, Fawkes, Minerva, Nero, Inky, Jet, Licorice, Peaches,
+  Coral, Marmalade, Checkers, Ace, Sundae, Panda, Tuxedo, Puffin, Dottie, Orca, Silver,
+  Dusk, Alabaster, Milky, Snowy, Ivory, Lumi, Frosty, Sugar, Opal, Button, Munchkin, Taffy, Dipsy,
+  Pixie, Candy, Romeo, Fish Sticks, Wahoo, Porgy, Baguette, Mousse, Quince, Pisco, Gelato, Figgy,
+  Clawdia, Moose, Mack, Fitz, Zeke, Sapphire, Indigo, Khaki, Cheerio, Clove, Couscous, Dollop,
+  Eclair, Jelly, Kiwi, Marinara, Panini, Pasta, Quinoa, Soup, Spinach, Tomato, Tzatziki, Zoodles,
+  Caribou, Chicken, Finch, Flamingo, Gopher, Hedgehog, Inchworm, Jellyfish, Llama, Manatee, Marmoset,
+  Parrot, Quokka, Starling, Toucan, Fanta, Goldfish, Nemo, Persimmon, Sweet Potato, Cotton, Eggshell,
+  Halo, Mozzarella, Oats, Polar, Puff, Rice Cake, Beetle, Hocus Pocus, Morticia, Peppercorn, Pencil,
+  Pewter, Quarter, Squirrel, Twister, Everything Bagel, Marble, Tiramisu, Toaster`.replaceAll(
+      "\n",
+      " "
+    )
+  );
+  var ALL = [...CAT_NAMES, ...MORE_CAT_NAMES];
+  var FEMALE = words(
+    "Princess, Duchess, Bella, Chloe, Missy, Nala, Cleo, Tabitha, Lady Whisker, Lady Marmalade, Countess Claw, Queenie, Empress, Contessa, Josephine, Cleopatra, Nefertiti, Ophelia, Zelda, Willow, Marigold, Daisy, Poppy, Petunia, Luna, Bonnie, Clementine, Olive, Ginger, Juniper, Brie, Khaleesi, Sissy, Priscilla, Trixie, Roxie, Tessa, Dinah, Buttercup, Minerva, Dottie, Opal, Clawdia, Morticia"
+  );
+  var MALE = words(
+    "Tigger, Simba, Felix, Tom, Sylvester, Buddy, Max, Milo, Oliver, Leo, Loki, Garfield, Casper, Buster, Kevin, Gary, Steve, Dave, Carl, Sir Pounce, Lord Fluff, Baron von Purr, Count Purrcy, Chairman Meow, Duke, Marquis, Winston, Reginald, Archibald, Bartholomew, Cornelius, Mortimer, Montgomery, Percival, Algernon, Humphrey, Thaddeus, Wellington, Napoleon, Caesar, Octavian, Hannibal, Socrates, Plato, Aristotle, Galileo, Copernicus, Newton, Darwin, Mozart, Beethoven, Chopin, Shakespeare, Hamlet, Macbeth, Sherlock, Watson, Moriarty, Gatsby, Orion, Ringo, Capone, Clyde, Houdini, Zorro, Blackbeard, Milton, Zoro, Pepe, Asher, Stewie, Tobermory, Palmerston, Gladstone, Nelson, Orlando, Morris, Dewey, Homer, Towser, Toulouse, Berlioz, Figaro, Rufus, Peppo, Hagrid, Dobby, Draco, Fawkes, Nero, Romeo, Mack, Fitz, Zeke, Tuxedo"
+  );
+  var has = (pattern) => (coat) => pattern.test(coat.name);
+  var isDark = (coat) => coat.name.startsWith("solid black") && coat.white < 2;
+  var isGray = has(/blue/);
+  var isOrange = has(/orange|cream/);
+  var isBrown = has(/brown|torbie/);
+  var isPatched = has(/tortie|torbie|calico/);
+  var isStriped = (coat) => coat.stripe !== null && coat.white < 2;
+  var isMostlyWhite = (coat) => coat.white === 2;
+  var hasWhite = (coat) => coat.white > 0;
+  var isBlackAndWhite = (coat) => coat.name.startsWith("solid black") && coat.white > 0;
+  var COATS = [
+    [
+      isDark,
+      words(
+        "Midnight, Shadow, Sooty, Soot, Salem, Jinx, Panther, Raven, Onyx, Obsidian, Eclipse, Ninja, Blackbeard, Binx, Nero, Inky, Jet, Licorice, Dusk"
+      )
+    ],
+    [
+      isGray,
+      words(
+        "Smokey, Misty, Ash, Cobalt, Flint, Stormy, Gravel, Thunder, Silver, Asher, Pewter, Indigo, Sapphire, Starling"
+      )
+    ],
+    [
+      isOrange,
+      words(
+        "Ginger, Rusty, Pumpkin, Garfield, Tigger, Simba, Cheddar, Paprika, Saffron, Cayenne, Turmeric, Mango, Apricot, Papaya, Kumquat, Lady Marmalade, Clementine, Butterscotch, Caramel, Ember, Blaze, Marigold, Butters, Custard, Queso, Fox, Puma, Peaches, Coral, Marmalade, Cheeto, Fanta, Goldfish, Nemo, Persimmon, Sweet Potato, Crookshanks, Tater Tot, Morris, Marinara, Tomato"
+      )
+    ],
+    [
+      isBrown,
+      words(
+        "Cinnamon, Nutmeg, Mocha, Cocoa, Brownie, Chestnut, Hazelnut, Pecan, Almond, Acorn, Pinecone, Espresso, Fudge, Truffle, Bear, Moose, Squirrel, Hedgehog, Caribou, Clove, Tiramisu, Khaki, Figgy, Baguette"
+      )
+    ],
+    [isPatched, words("Patches, Patch, Marble")],
+    [isStriped, words("Tiger, Tabitha, Lynx, Ocelot")],
+    [
+      isMostlyWhite,
+      words(
+        "Snowball, Casper, Ghost, Frost, Blizzard, Icicle, Marshmallow, Feta, Tofu, Snowbell, Alabaster, Milky, Snowy, Ivory, Lumi, Frosty, Sugar, Cotton, Eggshell, Mozzarella, Polar, Rice Cake, Creme Puff, Halo"
+      )
+    ],
+    [hasWhite, words("Socks, Mittens, Boots, Slippers, Major Mittens")],
+    [
+      isBlackAndWhite,
+      words("Oreo, Sylvester, Magpie, Badger, Checkers, Panda, Tuxedo, Puffin, Orca")
+    ],
+    [(coat) => !isOrange(coat) && !isMostlyWhite(coat), words("Pepper, Cinder")]
+  ];
+  var coatFor = new Map(COATS.flatMap(([fits, names]) => names.map((name) => [name, fits])));
+  var nameFits = (name, female, coat) => !(female ? MALE : FEMALE).includes(name) && (coatFor.get(name)?.(coat) ?? true);
+
+  // src/outline.js
+  var clamp2 = (x, low, high) => Math.max(low, Math.min(high, x));
+  function outline(half) {
+    const points = [
+      ...half,
+      ...half.slice(1, -1).reverse().map(([x, y]) => [100 - x, y])
+    ], at = (i) => points[(i + points.length) % points.length];
+    let path = `M${half[0].join(" ")}`;
+    for (let i = 0; i < points.length; i++) {
+      const [before, from, to, after] = [at(i - 1), at(i), at(i + 1), at(i + 2)], near2 = from.map((x, axis) => x + (to[axis] - before[axis]) / 6), far = to.map((x, axis) => x - (after[axis] - from[axis]) / 6);
+      path += `C${[...near2, ...far, ...to].map((x) => x.toFixed(1)).join(" ")}`;
+    }
+    return path + "z";
+  }
+
+  // src/scars.js
+  var CROOKED_AT_BIRTH = 0.02;
+  var A_YEAR = { male: 0.13, female: 0.05 };
+  var WHISKERS_GROW_BACK = 14;
+  var FIGHT = { lasting: 4e-3, whiskers: 0.02, tail: 0.25 };
+  var BITTEN = { lasting: 0.015, whiskers: 0.05, tail: 0.3 };
+  var LEAVES = {
+    ...{ fl: FIGHT, tomloss: FIGHT, ganged: FIGHT, fw: FIGHT, tomwin: FIGHT },
+    ...{ raccoon: BITTEN, dog: BITTEN },
+    carhurt: { lasting: 0.4, whiskers: 0, tail: 0.9 }
+  };
+  var bend = (random) => (random() < 0.5 ? -1 : 1) * (0.8 + random() * 0.7);
+  function firstScars(random, years, female) {
+    const scars = { tail: random() < CROOKED_AT_BIRTH ? bend(random) : 0, nicks: 0, whiskers: null };
+    if (years < 0.45) return scars;
+    const none = Math.exp(-A_YEAR[female ? "female" : "male"] * years);
+    if (random() > none) leave(scars, random, FIGHT.tail);
+    if (random() < 0.06) scars.whiskers = 1;
+    return scars;
+  }
+  function leave(scars, random, tail) {
+    if (random() < tail) {
+      if (scars.tail) return null;
+      scars.tail = bend(random);
+      return "tail";
+    }
+    if (scars.nicks === 2) return null;
+    scars.nicks++;
+    return "ear";
+  }
+  function scarFrom(scars, event, day, random) {
+    const chances = LEAVES[event];
+    if (!chances) return null;
+    if (random() < chances.whiskers) scars.whiskers = day;
+    return random() < chances.lasting ? leave(scars, random, chances.tail) : null;
+  }
+  var wearOf = ({ tail, nicks, whiskers }, day, years) => ({
+    tail,
+    nicks,
+    broken: whiskers !== null && day - whiskers < WHISKERS_GROW_BACK,
+    droop: clamp2((years - 3) / 3, 0, 1)
+    // whiskers of older cats bend; a cat here is at most about 6
+  });
+
+  // src/people-names.js
+  var COMMON_WOMEN = [
+    [
+      68,
+      99,
+      "Barbara Judith Betty Carolyn Shirley Judy Dorothy Janice Joan Virginia Marilyn Beverly Phyllis Peggy Doris Lois Connie"
+    ],
+    [
+      50,
+      80,
+      "Linda Susan Karen Donna Deborah Debra Cheryl Diane Pamela Brenda Cynthia Janet Kathy Cindy Sharon Rhonda Denise Teresa Lori Robin Carol"
+    ],
+    [
+      40,
+      64,
+      "Lisa Kimberly Michelle Tammy Tina Dawn Tracy Wendy Stacy Tonya Carrie Heather Shannon Monica Tara Julie Amy Angela Christine Kelly"
+    ],
+    [
+      28,
+      48,
+      "Jennifer Jessica Amanda Ashley Stephanie Melissa Nicole Tiffany Amber Megan Crystal Danielle Erin April Lindsey Courtney Vanessa Alicia Kristen Erica"
+    ],
+    [
+      20,
+      36,
+      "Emily Samantha Taylor Hannah Kayla Alexis Alyssa Brianna Morgan Madison Kelsey Abigail Haley Olivia"
+    ],
+    [20, 99, "Mary Elizabeth Sarah Laura Rachel Katherine Anna"]
+  ];
+  var COMMON_MEN = [
+    [
+      66,
+      99,
+      "Donald Larry Gerald Harold Lawrence Walter Arthur Henry Eugene Albert Roy Ralph Willie Johnny Jimmy Bobby"
+    ],
+    [
+      50,
+      85,
+      "Dennis Roger Bruce Terry Randy Jerry Douglas Ronald Wayne Kenneth Raymond Rodney Frank George Craig"
+    ],
+    [38, 66, "Jeffrey Todd Scott Keith Gregory Timothy Chad Shawn Bryan Brian Sean Mark Steven"],
+    [
+      28,
+      48,
+      "Jason Joshua Justin Brandon Ryan Jeremy Travis Dustin Derek Kyle Nathan Adam Aaron Jesse Jonathan Nicholas"
+    ],
+    [20, 36, "Tyler Jacob Zachary Austin Cody Jordan Dylan Cameron Christian Alexander"],
+    [
+      20,
+      99,
+      "Michael David James John Robert William Joseph Charles Thomas Daniel Matthew Christopher Anthony Andrew Eric Edward Richard Stephen Paul Peter Patrick Benjamin Samuel"
+    ]
+  ];
+  var BACKGROUNDS = [
+    {
+      share: 20,
+      skin: [3, 9],
+      hair: { "#1f191b": 5, "#2a2023": 4, "#4a3022": 1 },
+      texture: [0.03, 0.12, 0.85],
+      eyes: { "#3a2418": 6, "#4c2f1c": 4 },
+      women: [
+        ...COMMON_WOMEN,
+        [48, 99, "Earnestine Bernice Ernestine Lucille Odessa Vernell Willa"],
+        [
+          35,
+          60,
+          "Lashonda Latasha Yolanda Chantal Keisha Shameka Tamara Rochelle Yvette Nichelle Sheila"
+        ],
+        [20, 40, "Shanae Ashanti Kiara Tiana Deja Sade Aniyah Shardae Latrice"],
+        [20, 99, "Angela Charlene Regina Vivian Alicia Celeste Delphine"],
+        [68, 99, "Hattie Pearl Thelma Mabel Ruth"],
+        [48, 80, "Gloria Brenda Delores Laverne Lorraine Bernadette Joyce Wanda Rhoda Gladys"],
+        [30, 60, "Latoya Tamika Ebony Tanisha Monique Ramona Patrice"],
+        [20, 40, "Jasmine Imani Shanice Nia Octavia Zora"],
+        [20, 32, "Aaliyah"],
+        [20, 99, "Simone Naomi Jocelyn Sandra"]
+      ],
+      men: [
+        ...COMMON_MEN,
+        [62, 99, "Booker Roosevelt Cleveland Alonzo Lonnie"],
+        [35, 70, "Andre Antoine Maurice Darryl Carlton Byron Wendell Clifton"],
+        [
+          20,
+          48,
+          "DeAndre Tyrell Terrell Jermaine Deshawn Kendrick Marquise Antwan DaShawn Rayvon Trevon Isaiah Elijah"
+        ],
+        [62, 99, "Clarence Otis Earl Virgil Percy Moses"],
+        [48, 85, "Vernon Curtis Leonard Franklin Marvin Ronnie Ray"],
+        [35, 70, "Tyrone Jerome Terrence Dwayne Cedric"],
+        [20, 52, "Jamal Darnell Lamar Demetrius Malik"],
+        [20, 38, "Xavier"],
+        [20, 99, "Marcus Isaac Quentin Desmond"]
+      ]
+    },
+    {
+      share: 5,
+      skin: [5, 9],
+      hair: { "#1f191b": 7, "#2a2023": 3 },
+      texture: [0, 0.03, 0.97],
+      eyes: { "#3a2418": 8, "#4c2f1c": 2 },
+      women: [
+        [
+          20,
+          99,
+          "Blessing Grace Joy Patience Aminata Mariama Awa Khady Coumba Hawa Amina Halima Habiba Abena Akosua Chioma Folake"
+        ],
+        [25, 99, "Marie Esther Comfort Mercy Beatrice"],
+        [20, 45, "Zuri Amara"],
+        [20, 99, "Adaeze Esi Fatou Ifeoma Ngozi Yetunde Khadija"]
+      ],
+      men: [
+        [
+          20,
+          99,
+          "Emmanuel Samuel Solomon Moussa Oumar Souleymane Ousmane Cheikh Amadou Abdoulaye Musa Usman Sunday Kwabena Tunde Segun Obinna Abdi"
+        ],
+        [20, 99, "Chidi Emeka Kofi Kwame Mamadou Olu Ibrahim Ismail"]
+      ]
+    },
+    {
+      // Britain, Ireland, Germany, and the Nordic countries
+      share: 25,
+      skin: [0, 3],
+      hair: { "#4a3022": 6, "#6b4327": 7, "#8d5c33": 4, "#cfa55c": 3, "#a34a26": 1 },
+      texture: [0.5, 0.44, 0.06],
+      eyes: { "#5b86a8": 4, "#6b4a2c": 3, "#6f8a4e": 2, "#7d95a3": 2 },
+      women: [
+        ...COMMON_WOMEN,
+        [20, 42, "Isla Millie Elsa Emma Lily Sophie Maeve"],
+        [45, 90, "Noreen Deirdre Gretchen Ursula Gudrun"],
+        [
+          20,
+          99,
+          "Margaret Kathleen Eleanor Clara Nora Louise Hanna Johanna Frida Hedda Moira Sheila"
+        ],
+        [
+          70,
+          99,
+          "Ethel Mildred Edith Winifred Muriel Agnes Ida Doris Dot Betty Wilma Norma Henrietta Mabel Florence"
+        ],
+        [50, 85, "Barb Sharon Maureen Eileen Marlene Joyce Sandra Helga Birgit Sigrid Ilse Karin"],
+        [20, 42, "Freya Saoirse Orla Wren"],
+        [20, 34, "Florence Violet Ida"],
+        [
+          20,
+          99,
+          "Alice Fiona Ingrid Astrid Heidi Gwen Irene Rebecca Ruth June Bea Nuala Siobhán Fern Rosalind Greta Bridget Solveig Sadie"
+        ]
+      ],
+      men: [
+        ...COMMON_MEN,
+        [45, 90, "Klaus Dieter Jürgen Heinz Rolf"],
+        [20, 42, "Finn Liam Owen Ethan Connor Lukas Logan"],
+        [20, 99, "Ian Graham Declan Brendan Kieran Stefan Magnus Henrik Simon Alasdair"],
+        [68, 99, "Walt Bert Percy Stanley Virgil Earl Hank Otis"],
+        [50, 90, "Howard Clive Leonard Gunnar Vernon Ray Franklin Hal"],
+        [20, 42, "Noah Theo Arlo Gus Otis"],
+        [20, 99, "Neil Vincent Erik Anders Lars Nils Gareth Björn Oscar Cal Eero"]
+      ]
+    },
+    {
+      share: 7,
+      skin: [0, 4],
+      hair: { "#4a3022": 7, "#6b4327": 6, "#8d5c33": 3, "#cfa55c": 2 },
+      texture: [0.55, 0.42, 0.03],
+      eyes: { "#5b86a8": 4, "#6b4a2c": 4, "#7a8460": 3 },
+      women: [
+        [20, 45, "Zofia Maja Zuzanna Polina Kateryna Alisa Daria Yulia"],
+        [45, 99, "Galina Larisa Lyudmila Halina Jadwiga Zdenka"],
+        [20, 99, "Anna Maria Anastasia Aleksandra Viktoria Hanna Julia Alicja Ioana Sofia Barbara"],
+        [52, 99, "Ludmila Svetlana Irma"],
+        [20, 45, "Dominika Anya Emilia"],
+        [
+          20,
+          99,
+          "Olga Tatiana Ekaterina Oksana Marta Petra Nina Nadia Katarzyna Magda Lena Vera Esther Miriam"
+        ]
+      ],
+      men: [
+        [20, 45, "Artem Maksym Danylo Kacper Filip"],
+        [45, 99, "Gennady Vladimir Stanislav Zbigniew"],
+        [
+          20,
+          99,
+          "Oleksandr Bohdan Dmytro Mikhail Alexei Tomasz Marek Piotr Jakub Milan Viktor Andrei Peter"
+        ],
+        [52, 99, "Boris Bogdan Laszlo"],
+        [70, 99, "Abe"],
+        [20, 99, "Ivan Pavel Sergei Dmitri Andrzej Nikolai Igor Zoltán"]
+      ]
+    },
+    {
+      // Italy, Greece, France, and Portugal
+      share: 7,
+      skin: [1, 5],
+      hair: { "#2a2023": 5, "#4a3022": 7, "#6b4327": 4, "#8d5c33": 1 },
+      texture: [0.35, 0.57, 0.08],
+      eyes: { "#6b4a2c": 6, "#4c2f1c": 4, "#7a8460": 2, "#5b86a8": 1 },
+      women: [
+        [20, 45, "Aurora Ginevra Chiara Matilde Leonor Ambre Camille"],
+        [45, 99, "Concetta Antoinette Lucia Vasiliki Filomena Jacqueline Carmela"],
+        [
+          20,
+          99,
+          "Maria Anna Ioanna Konstantina Dimitra Anastasia Louise Rose Alice Carolina Marie Nathalie Beatrice Elena Paola Teresa"
+        ],
+        [52, 99, "Rosa Claudette Bernadette"],
+        [20, 45, "Giulia Clémence Anouk Valentina"],
+        [20, 99, "Francesca Eleni Beatriz Alma Simone Sofia Ana Cecilia"]
+      ],
+      men: [
+        [20, 45, "Luca Matteo Hugo Gabriel Tiago"],
+        [45, 99, "Salvatore Vito Carmine Rocco Gérard Spiros"],
+        [
+          20,
+          99,
+          "Marco Giovanni Paolo Nikos Kostas Dimitris Yannis Pierre Louis João Rui Vincent Anthony Joseph Dominic Frank Michel"
+        ],
+        [58, 99, "Umberto Sal Augusto Jacques Benny"],
+        [20, 40, "Theo"],
+        [20, 99, "Bruno Enzo Lorenzo Giorgos Stavros Nuno Antonio"]
+      ]
+    },
+    {
+      share: 22,
+      skin: [1, 7],
+      hair: { "#1f191b": 4, "#2a2023": 6, "#4a3022": 5, "#6b4327": 1 },
+      texture: [0.4, 0.45, 0.15],
+      eyes: { "#4c2f1c": 6, "#6b4a2c": 4, "#3a2418": 4, "#7a8460": 1 },
+      women: [
+        [
+          20,
+          40,
+          "Valeria Renata Julieta Daniela Fernanda Andrea Natalia Mariana Isabella Vanessa Jessica"
+        ],
+        [45, 99, "Caridad Odalys Socorro Teresa Rosario Mirta Leticia Silvia Yolanda"],
+        [
+          20,
+          99,
+          "María Isabel Elena Catalina Luciana Martina Victoria Tania Yadira Milagros Maritza Veronica Adriana Claudia Patricia Sandra Monica Diana Laura Angela"
+        ],
+        [
+          52,
+          99,
+          "Consuelo Dolores Irma Esperanza Soledad Mercedes Juanita Graciela Margarita Bonita Norma Rosa Ramona Yolanda"
+        ],
+        [20, 36, "Ximena Camila Valentina"],
+        [20, 58, "Gabriela Marisol Paloma Alejandra"],
+        [
+          20,
+          99,
+          "Ana Carmen Lucía Pilar Blanca Cecilia Roxana Beatriz Ines Sofia Guadalupe Lupe Alma"
+        ]
+      ],
+      men: [
+        [20, 42, "Sebastián Nicolás Emiliano Gael Leonardo Alexis Brian Christian Cristian"],
+        [45, 99, "Gilberto Rodolfo Ernesto Ramón Alfredo Armando Rigoberto Efraín"],
+        [
+          20,
+          99,
+          "Roberto Alejandro Felipe Julián Gabriel Daniel Vicente Juan Francisco Andrés Marco Sergio César Víctor Julio Enrique Mario David Samuel Ángel Adrián Iván"
+        ],
+        [52, 99, "Osvaldo Ricardo Arturo Augusto Hector Ruben"],
+        [20, 40, "Mateo Santiago Joaquín"],
+        [
+          20,
+          99,
+          "Luis Jorge José Rafael Javier Carlos Diego Eduardo Fernando Manuel Miguel Pedro Raúl Jesús Tomás Antonio Oscar"
+        ]
+      ]
+    },
+    {
+      // Turkey, Iran, the Arab countries, and Israel
+      share: 4,
+      skin: [1, 6],
+      hair: { "#1f191b": 5, "#2a2023": 6, "#4a3022": 3 },
+      texture: [0.3, 0.55, 0.15],
+      eyes: { "#4c2f1c": 6, "#3a2418": 4, "#6b4a2c": 3, "#7a8460": 1 },
+      women: [
+        [
+          20,
+          99,
+          "Karima Samira Huda Layla Reem Maha Sahar Farida Mona Rana Zahra Fatemeh Zeynep Emine Hatice Meryem Ayşe Yael Tamar Noa Amal Maryam"
+        ],
+        [45, 99, "Nasrin"],
+        [20, 48, "Yasmin Elif Yara"],
+        [
+          20,
+          99,
+          "Leila Rania Mariam Parisa Fatima Noor Salma Shirin Dalia Zainab Nadia Khadija Aisha Miriam"
+        ]
+      ],
+      men: [
+        [
+          20,
+          99,
+          "Mahmoud Mustafa Khaled Hamza Rachid Ali Hossein Ariel David Uri Osman Hasan Ahmet Elie George Charbel Navid Farhad Murad Ayoub Karim"
+        ],
+        [42, 99, "Hussein Babak"],
+        [20, 45, "Eitan Bilal"],
+        [
+          20,
+          99,
+          "Hassan Omar Reza Khalid Mehmet Yusuf Tariq Ahmed Amir Farid Ibrahim Ismail Kareem Mohammed Rashid Samir Youssef Yosef"
+        ]
+      ]
+    },
+    {
+      share: 4,
+      skin: [3, 8],
+      hair: { "#1f191b": 7, "#2a2023": 4 },
+      texture: [0.52, 0.45, 0.03],
+      eyes: { "#3a2418": 6, "#4c2f1c": 5 },
+      women: [
+        [20, 45, "Aditi Kiara Neha Pooja Shreya Divya Anjali"],
+        [45, 99, "Usha Sushila Shanti Meena Rekha"],
+        [20, 99, "Fatima Farzana Farah Zainab Sana Lata Nisha Radha Meera Rukhsana Shabnam"],
+        [48, 99, "Geeta Indira Kamala Lakshmi Padma"],
+        [20, 48, "Priya"],
+        [20, 99, "Kavita Deepa Asha Ayesha Sunita Uma Anita Kiran"]
+      ],
+      men: [
+        [20, 45, "Dhruv Kabir Rahul Farhan Varun Aditya"],
+        [45, 99, "Ashok Suresh Ramesh Mahesh Anil"],
+        [
+          20,
+          99,
+          "Arif Asif Salman Imran Krishna Rahim Omar Bilal Usman Ali Ravi Amit Sunil Manoj Zahid Nasir Prakash"
+        ],
+        [45, 99, "Rajesh"],
+        [20, 48, "Rohan Arjun Nikhil"],
+        [20, 28, "Aarav"],
+        [20, 99, "Vikram Dev Kiran Samir Sanjay"]
+      ]
+    },
+    {
+      // China, Korea, Japan, Vietnam, and Hawaii
+      share: 6,
+      skin: [0, 4],
+      hair: { "#1f191b": 7, "#2a2023": 4 },
+      texture: [0.85, 0.14, 0.01],
+      eyes: { "#2f1e16": 5, "#3a2418": 5, "#4c2f1c": 1 },
+      women: [
+        [20, 45, "Grace Tiffany Vivian Jenny Michelle Ji-woo Seo-yeon Mio Aoi Sakura Hina"],
+        [45, 99, "Shu-fen Mei-ling Shu-hui Yoshiko Kazuko Young-ja Kyung-sook"],
+        [
+          20,
+          99,
+          "Ya-ting Li-hua Hui Trang Thao Ngoc Lan Thuy Nguyet Min-ji Soo-jin Mi-kyung Jing Yan Ling Amy Christine Helen Kalani"
+        ],
+        [52, 99, "Fumiko Keiko Chiyo"],
+        [20, 55, "Eun-ji Hye-jin Ayumi Aiko Hana Yuki"],
+        [20, 99, "Mei Lin Xiu Zhen Linh Hoa Phuong Anh Leilani Naomi"]
+      ],
+      men: [
+        [20, 42, "Ren Sora Minato Ji-ho Do-yoon Seo-jun Jason Brandon"],
+        [45, 99, "Chih-ming Wen-hsiung Young-soo Noboru Sung-ho"],
+        [
+          20,
+          99,
+          "Tuan Hung Nam Huy Long Hai Hieu Son Hoang Duy Minh Chih-wei Chia-hao Ming Hao Feng Takeshi Daisuke Sang-woo Hyun-woo Daniel David Andrew Keoni"
+        ],
+        [50, 99, "Hiroshi Tadashi Dae-jung"],
+        [20, 32, "Haruto Min-jun"],
+        [20, 99, "Kenji Akira Jun Wei Chao Jin Seung Duc Thanh Anh"]
+      ]
+    }
+  ];
+  var namesFor = (background, gender, age) => [
+    ...new Set(
+      // a name in two lists is no more common for it
+      background[gender === "woman" ? "women" : "men"].filter(([from, to]) => age >= from && age <= to).flatMap(([, , names]) => names.split(" "))
+    )
+  ];
+  var ALL_NAMES = new Set(
+    BACKGROUNDS.flatMap(({ women, men }) => [...women, ...men]).flatMap(
+      ([, , names]) => names.split(" ")
+    )
+  );
+
+  // src/people-looks.js
+  var SKIN = [
+    ...["#f8dcc6", "#f0c9a8", "#e4b48c", "#d49e72", "#c0875a"],
+    ...["#a87148", "#8d5a38", "#74472b", "#5c3822", "#482b1b"]
+  ];
+  var GRAY = "#d3d0ce";
+  var CLOTHES = [
+    "#e2703a",
+    "#3f78c4",
+    "#c9405e",
+    "#e9b83b",
+    "#8557b8",
+    "#38a7ad",
+    "#e58bb0",
+    "#f1ece2"
+  ];
+  var INK = "#2b1d2e";
+  var STYLES = {
+    woman: {
+      straight: { long: 5, fringe: 3, bob: 4, lob: 4, ponytail: 3, bun: 2, pixie: 2, sideSwept: 2 },
+      wavy: { waves: 5, lob: 3, bob: 2, ringlets: 3, ponytail: 2, bun: 2, pixie: 2, sideSwept: 3 },
+      coily: {
+        afro: 3,
+        shortAfro: 2,
+        puff: 2,
+        twoPuffs: 1,
+        braids: 4,
+        cornrows: 2,
+        bun: 2,
+        crop: 1,
+        bob: 2,
+        locs: 1
+      }
+    },
+    man: {
+      straight: {
+        sidePart: 5,
+        swept: 3,
+        crop: 4,
+        buzz: 2,
+        spiky: 2,
+        fringeCut: 2,
+        shoulder: 1,
+        topKnot: 1
+      },
+      wavy: { sidePart: 4, swept: 3, curls: 4, crop: 4, buzz: 1, shoulder: 1, topKnot: 1 },
+      coily: { crop: 5, buzz: 4, fade: 4, shortAfro: 2, locs: 2, cornrows: 1 }
+    }
+  };
+  var LONG = [
+    "long",
+    "fringe",
+    "waves",
+    "ringlets",
+    "ponytail",
+    "braids",
+    "locs",
+    "twoPuffs",
+    "shoulder",
+    "topKnot"
+  ];
+  var parts = (color) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  var mix = (from, to, share2) => "#" + parts(from).map(
+    (part, i) => Math.round(part + (parts(to)[i] - part) * share2).toString(16).padStart(2, "0")
+  ).join("");
+  var HEADS = [
+    { share: 5, cheek: 23.5, temple: 0.93, jaw: 0.76, chin: 0.42, longer: 0, low: 0 },
+    // oval
+    { share: 4, cheek: 26.5, temple: 0.9, jaw: 0.87, chin: 0.52, longer: -5, low: 0 },
+    // round
+    { share: 3, cheek: 24.5, temple: 0.98, jaw: 0.96, chin: 0.6, longer: -1, low: 2.5 },
+    // square
+    { share: 3, cheek: 20.8, temple: 0.98, jaw: 0.86, chin: 0.5, longer: 7, low: 1.5 },
+    // long
+    { share: 3, cheek: 24.2, temple: 1.05, jaw: 0.62, chin: 0.3, longer: 0, low: -1 },
+    // heart
+    { share: 2, cheek: 25, temple: 0.79, jaw: 0.68, chin: 0.34, longer: 2, low: -0.5 },
+    // diamond
+    { share: 2, cheek: 23.5, temple: 0.82, jaw: 1.03, chin: 0.56, longer: 0, low: 1 }
+    // pear
+  ];
+  function makePersona(random, age, taken = [], worn = []) {
+    const between = (low, high) => low + random() * (high - low), bell = (middle, spread) => middle + spread * Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random()), chance = (share2) => random() < share2, pick = (list2) => list2[Math.floor(random() * list2.length)], weighed = (list2) => {
+      const shares = (
+        /** @type {Record<string, number>} */
+        { ...list2 }
+      );
+      let left = random() * Object.values(shares).reduce((sum, share2) => sum + share2, 0);
+      return Object.keys(shares).find((key) => (left -= shares[key]) < 0) ?? Object.keys(shares)[0];
+    };
+    const background = BACKGROUNDS[Number(weighed(BACKGROUNDS.map(({ share: share2 }) => share2)))], gender = chance(0.5) ? "woman" : "man", isMan = gender === "man", names = namesFor(background, gender, age), free = names.filter((name2) => !taken.includes(name2)), name = pick(free.length ? free : names), tone = Math.round(between(background.skin[0], background.skin[1])), isFair = tone <= 2;
+    const texture = (
+      /** @type {Texture} */
+      ["straight", "wavy", "coily"][Number(weighed(background.texture))]
+    ), natural = weighed(background.hair), isRed = natural === "#a34a26", grayest = clamp2((age - bell(48, 10)) * 0.03, 0, 1), gray = !isMan && chance(0.4) ? 0 : grayest, isLosing = isMan && chance(clamp2(0.16 + (age - 25) * 0.0185, 0.1, 0.65));
+    let style = (
+      /** @type {any} */
+      weighed(STYLES[gender][texture])
+    );
+    if (LONG.includes(style) && chance((age - 45) / 40))
+      style = isMan ? "crop" : texture === "coily" ? "shortAfro" : pick(["bob", "pixie", "sideSwept"]);
+    if (isLosing)
+      style = chance(0.25) ? "bald" : chance(clamp2((age - 32) / 45, 0, 0.75)) ? "balding" : "receding";
+    const beard = !isMan ? "none" : (
+      /** @type {any} */
+      weighed(
+        age < 40 ? {
+          none: 31,
+          shortBeard: 24,
+          fullBeard: 10,
+          goatee: 8,
+          stubble: 18,
+          chinBeard: 5,
+          mustache: 4
+        } : {
+          none: 52,
+          shortBeard: 15,
+          fullBeard: 9,
+          goatee: 7,
+          stubble: 11,
+          chinBeard: 3,
+          mustache: 3
+        }
+      )
+    );
+    const z = bell(0, 1), bmi = 28.3 * (age >= 40 && age < 60 ? 1.04 : 0.98) * Math.exp(z * (z < 0 ? 0.21 : isMan ? 0.23 : 0.29)), full = clamp2((bmi - 26) / 9, -0.8, 2);
+    const kind = HEADS[Number(weighed(HEADS.map(({ share: share2 }) => share2)))], longer = kind.longer + bell(0, 1.6), eyeY = between(45, 50), noseLength = bell(12, 1.9) + longer * 0.3 + (isMan ? 0.5 : -0.4) + Math.max(0, age - 50) * 0.03, noseY = eyeY + clamp2(noseLength, 7.5, 17.5), mouthY = noseY + clamp2(bell(6.7, 1) + longer * 0.12, 4.8, 9), chinY = Math.min(
+      86,
+      mouthY + clamp2(bell(10, 1.7) + longer * 0.35 + (isMan ? 0.8 : -0.3), 6.5, 16)
+    ), cheek = clamp2(kind.cheek + bell(0, 1.1), 18.5, 28.5) + full * 1.7, jaw = clamp2(
+      cheek * (kind.jaw + bell(isMan ? 0.02 : -0.03, 0.045)) + full * 1.5,
+      11.5,
+      cheek * 1.08
+    );
+    const face = {
+      eyeY,
+      noseY,
+      mouthY,
+      chinY,
+      cheek,
+      jaw,
+      temple: clamp2(cheek * (kind.temple + bell(0, 0.03)) - full * 0.8, 17.5, 28),
+      jawY: Math.min(chinY - 8, mouthY + kind.low + between(-2.5, 2.5)),
+      chin: clamp2(jaw * (kind.chin + between(-0.08, 0.08)), 4, 17),
+      crown: clamp2(between(17, 22) - longer * 0.3, 14.5, 24),
+      bone: between(1, 7),
+      dome: between(0.62, 0.84)
+    };
+    const wear = clamp2((age - 36) / 34, 0, 1.2) * between(0.6, 1.25), spots = (count) => (
+      // on the cheeks, chin, and brow, clear of the eyes and the mouth
+      Array.from({ length: count }, () => {
+        const side = chance(0.5) ? 1 : -1;
+        return (
+          /** @type {[number, number]} */
+          pick([
+            [50 + side * between(0.5, 0.75) * cheek, between(eyeY + 7, mouthY - 1)],
+            [50 + side * between(0.33, 0.45) * cheek, between(mouthY - 3, mouthY + 4)],
+            [50 + side * between(0.1, 0.5) * cheek, eyeY - between(11, 13)]
+          ])
+        );
+      })
+    );
+    const eyeWidth = clamp2(bell(6, 0.75), 4.6, Math.min(7.6, cheek * 0.33));
+    const freeClothes = CLOTHES.filter((color) => !worn.includes(color));
+    return {
+      name,
+      look: {
+        gender,
+        skin: SKIN[tone],
+        hair: mix(natural, GRAY, gray),
+        beardColor: mix(natural, GRAY, clamp2(grayest * 1.4, 0, 1)),
+        // beards go gray sooner; a guess
+        style,
+        beard,
+        face,
+        full,
+        shoulders: (isMan ? between(40, 46) : between(34, 40)) + full * 3.6,
+        eyes: {
+          color: weighed(background.eyes),
+          width: eyeWidth,
+          height: clamp2(bell(3.9, 0.8), 2.2, 5.7),
+          tilt: bell(0.4, 1.3),
+          apart: clamp2(cheek * between(0.39, 0.5), eyeWidth + 2.6, 14),
+          crease: between(0, 1),
+          lashes: !isMan && chance(0.7)
+          // made up; a guess
+        },
+        brows: {
+          weight: isMan ? between(1.7, 3.6) : between(1, 2.5),
+          lift: between(-1.4, 2.4),
+          arch: between(0.8, 4.2),
+          slope: between(-0.4, 1.2)
+        },
+        nose: {
+          width: clamp2(bell(isMan ? 5 : 4.4, 1.15), 2.5, 8.2),
+          bridge: between(-1.4, 3),
+          // how much it bends outward
+          tip: between(-1.2, 2.2),
+          // how far it hangs down
+          side: chance(0.5) ? 1 : -1
+        },
+        mouth: {
+          width: Math.min(between(5, 10.8), jaw * 0.62),
+          upper: clamp2(bell(1.5, 0.7), 0.3, 3.4),
+          lower: clamp2(bell(2.3, 0.85), 0.7, 4.6),
+          smile: between(0.5, 2.8),
+          open: chance(0.2),
+          painted: !isMan && chance(0.3)
+          // lipstick; a guess
+        },
+        ears: { size: between(4.2, 8), out: between(1, 5) },
+        wear,
+        // Nearly everyone has a few small moles on the face, too small to draw. This
+        // is for one big enough to notice at this size; the shares are guesses.
+        moles: spots(chance(0.1) ? chance(0.2) ? 2 : 1 : 0),
+        freckles: chance(isRed ? 0.75 : isFair ? 0.12 : tone <= 5 ? 0.02 : 5e-3),
+        ageSpots: age >= 60 && tone <= 4 && chance(0.35) ? spots(3) : [],
+        dimple: chance(0.12),
+        rosy: isFair && chance(0.35),
+        earrings: chance(isMan ? 0.06 : 0.45),
+        // 64% of American adults have glasses, though not all wear them all day
+        glasses: chance(clamp2(0.28 + (age - 25) * 9e-3, 0.25, 0.65)) ? pick(["round", "square", "wide", "thin"]) : null,
+        collar: pick(["crew", "v", "shirt", "hood"]),
+        clothes: pick(freeClothes.length ? freeClothes : CLOTHES)
+      }
+    };
+  }
+  var SLICK = "M24 49C19 10 81 10 76 49 74 37 66 29 50 28 34 29 26 37 24 49z";
+  var strands = (xs, ends, dashes = "") => `<g fill="none" stroke-width="6.5" stroke-linecap="round" ${dashes}>${xs.map((x, i) => `<path d="M${x} 38V${ends[i % ends.length]}"/>`).join("")}</g>`;
+  var bumps = (circles) => circles.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join("");
+  var HAIR = {
+    // short
+    sidePart: {
+      front: "M23.5 49C19 15 44 10 57 12 76 13 81 30 76.500 49 75 42 73 37 70 33 58 36 45 34 37 28 33 34 27 40 23.500 49z"
+    },
+    swept: {
+      front: "M23.500 48C15 20 32 5 52 8 70 5 84 20 76.500 48 75 40 73 36 70 32 62 32 56 30 52 27 46 32 36 34 30 33 26 39 25 43 23.500 48z"
+    },
+    crop: {
+      front: "M23.500 46C18 9 82 9 76.500 46 75 37 72 32 65 30 55 28 45 28 35 30 28 32 25 37 23.500 46z"
+    },
+    buzz: {
+      front: "M24 44C19 13 81 13 76 44 75 36 72 31 65 29 55 27 45 27 35 29 28 31 25 36 24 44z",
+      thin: true
+    },
+    spiky: {
+      front: "M23.500 48C20 36 20 26 24 20L30 21 32 11 40 16 46 6 52 14 60 7 63 16 71 13 71 21 78 24C81 32 79 40 76.500 48 75 40 73 36 70 32L62 35 57 30 50 35 44 30 37 35 31 32C27 38 25 42 23.500 48z"
+    },
+    fringeCut: {
+      front: "M23.500 50C17 10 83 10 76.500 50 75 44 74 41 72 38 66 41 60 38 54 41 48 38 40 41 28 38 26 41 25 44 23.500 50z"
+    },
+    curls: {
+      front: "M23 47C15 38 18 28 25 26 24 16 35 11 41 14 46 7 57 7 61 13 69 10 78 17 76 26 84 30 83 40 77 47 76 39 72 37 69 33 63 37 58 33 54 32 48 36 42 35 38 31 33 37 26 38 23 47z"
+    },
+    fade: {
+      front: "M26 34C24 22 27 13 34 11 44 8 56 8 66 11 73 13 76 22 74 34 71 31 66 30 62 29 54 28 46 28 38 29 34 30 29 31 26 34z"
+    },
+    shortAfro: {
+      behind: '<ellipse cx="50" cy="34" rx="30" ry="24"/>',
+      front: "M23.500 47C17 12 83 12 76.500 47 75 35 66 30 50 30 34 30 25 35 23.500 47z"
+    },
+    pixie: {
+      front: "M23.500 52C17 13 46 6 60 11 77 14 81 32 76.500 52 75 43 72 38 69 33 60 40 42 40 32 32 28 37 25.500 44 23.500 52z"
+    },
+    sideSwept: {
+      behind: '<path d="M22 44C18 10 82 10 78 44L78 60C74 62 70 60 68 56H32C30 60 26 62 22 60z"/>',
+      front: "M23 56C16 24 30 9 52 10 72 9 83 24 77 56 75 46 72 39 66 34 56 33 44 30 36 22 38 34 30 42 23 56z"
+    },
+    // middle
+    bob: {
+      behind: '<path d="M21 44C14 7 86 7 79 44L81 67C76 72 68 72 65 68H35C32 72 24 72 19 67z"/>',
+      front: "M23 51C18 10 82 10 77 51 75.500 44 74 40 72 36 60 40 40 40 28 36 26 40 24.500 44 23 51z"
+    },
+    lob: {
+      behind: '<path d="M21 44C14 6 86 6 79 44L83 74C78 80 70 79 66 74H34C30 79 22 80 17 74z"/>',
+      front: "M23 56C16 10 42 8 58 10 78 11 83 32 77 56 75 42 70 34 60 22 50 34 30 38 23 56z"
+    },
+    shoulder: {
+      behind: '<path d="M22 44C16 8 84 8 78 44L81 72C76 76 70 76 66 72H34C30 76 24 76 19 72z"/>',
+      front: "M23.500 56C18 11 82 11 76.500 56 75 42 66 32 50 22 34 32 25 42 23.500 56z"
+    },
+    // long
+    long: {
+      behind: '<path d="M21 44C14 5 86 5 79 44L82 88C74 92 66 90 64 80H36C34 90 26 92 18 88z"/>',
+      front: "M23 56C17 9 83 9 77 56 74.500 41 63 35 52 21 40 35 25.500 41 23 56z"
+    },
+    fringe: {
+      behind: '<path d="M21 44C14 5 86 5 79 44L82 86C74 90 66 88 64 78H36C34 88 26 90 18 86z"/>',
+      front: "M22.500 60C16 9 84 9 77.500 60 76 50 75 44 73 39 62 43 38 43 27 39 25 44 24 50 22.500 60z"
+    },
+    waves: {
+      behind: '<path d="M21 42C14 6 86 6 79 42 86 50 80 56 84 64 88 74 82 84 76 84 68 84 66 78 64 74H36C34 78 32 84 24 84 18 84 12 74 16 64 20 56 14 50 21 42z"/>',
+      front: "M22.500 55C14 30 24 10 44 11 66 6 87 20 77.500 55 76 43 71 40 68 34 58 37 46 33 40 24 38 35 25 38 22.500 55z"
+    },
+    ringlets: {
+      behind: bumps([
+        ...[28, 40, 52, 64, 74].map((y, i) => [21 - i % 2 * 3, y, 9]),
+        ...[28, 40, 52, 64, 74].map((y, i) => [79 + i % 2 * 3, y, 9]),
+        [50, 32, 26]
+      ]),
+      front: "M22.500 50C14 38 20 26 27 23 28 13 40 10 45 13 52 7 62 10 65 15 75 15 82 26 78 34 82 40 80 46 77.500 50 75 42 70 40 67 35 60 38 53 34 50 27 47 34 40 38 33 35 30 40 25 42 22.500 50z"
+    },
+    // tied
+    ponytail: {
+      behind: '<path d="M58 12C86 4 97 32 88 56 86 66 88 72 91 78 78 78 73 66 76 54 79 40 76 28 62 24z"/>',
+      front: SLICK
+    },
+    bun: { behind: '<circle cx="50" cy="10" r="9.500"/>', front: SLICK },
+    topKnot: { behind: '<ellipse cx="50" cy="10" rx="7" ry="6.500"/>', front: SLICK },
+    // coily
+    afro: {
+      behind: '<ellipse cx="50" cy="38" rx="37" ry="33"/>',
+      front: "M22.500 50C14 10 86 10 77.500 50 75 37 66 31 50 31 34 31 25 37 22.500 50z"
+    },
+    puff: { behind: '<ellipse cx="50" cy="12" rx="18" ry="13"/>', front: SLICK },
+    twoPuffs: {
+      behind: bumps([
+        [22, 19, 13],
+        [78, 19, 13]
+      ]),
+      front: SLICK,
+      lines: "M50 20v8"
+    },
+    braids: {
+      behind: strands([21, 28, 72, 79], [86], 'stroke-dasharray="3 5.500"') + '<path d="M21 48C15 8 85 8 79 48V66H21z"/>',
+      front: SLICK,
+      lines: "M50 20v8M41 21l-1.5 8M59 21l1.5 8M33 24l-2 8M67 24l2 8"
+    },
+    cornrows: {
+      behind: strands([25, 75], [66], 'stroke-dasharray="3 5.500"'),
+      front: SLICK,
+      lines: "M50 20v8M43.500 20.500l-1 8M56.500 20.500l1 8M37 22.500l-2 8M63 22.500l2 8M31 26l-2 8M69 26l2 8"
+    },
+    locs: {
+      behind: '<path d="M22 46C15 6 85 6 78 46V60H22z"/>' + strands([21, 27, 73, 79], [68, 74, 72, 66]),
+      front: "M22.500 50C16 9 84 9 77.500 50 76 41 74 37 70 35 66 34 63 32 60 30 54 32 46 32 40 30 37 32 34 34 30 35 26 37 24 41 22.500 50z"
+    },
+    // hair loss
+    receding: {
+      front: "M23.500 47C18 9 82 9 76.500 47 76 41 75 36 72 31 69 26 64 23 60 23 57 28 53 30 50 30 47 30 43 28 40 23 36 23 31 26 28 31 25 36 24 41 23.500 47z"
+    },
+    balding: {
+      front: "M23.500 54C18 46 19 36 25 31 29 33 28 45 26.500 54zM76.500 54C82 46 81 36 75 31 71 33 72 45 73.500 54z"
+    },
+    bald: {}
+  };
+  function faceOf(look2) {
+    const { skin, hair, beardColor, face, full, eyes, brows, nose, mouth, ears, wear } = look2, { eyeY, noseY, mouthY, chinY, cheek, jaw, temple, jawY, chin, crown, bone, dome } = face, { behind = "", front = "", lines = "", thin = false } = HAIR[look2.style], n = (x) => Number(x.toFixed(1)), line = (d, width = 1, opacity = 1, color = INK) => `<path d="${d}" stroke="${color}" stroke-width="${n(width)}" stroke-opacity="${n(opacity * 10) / 10}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`, tall = (eyeY - crown) / 25.5, fitTo = (half, height) => `transform="translate(50 ${n(eyeY)}) scale(${(half / 24.4).toFixed(3)} ${height.toFixed(3)}) translate(-50 -48)"`, onHead = fitTo(temple + 1.4, tall), around = fitTo(Math.max(cheek, temple + 1), Math.min(1.12, tall)), head = outline([
+      [50, crown],
+      [50 + temple * dome, crown + 5.5],
+      [50 + temple, eyeY - 13],
+      [50 + cheek, eyeY + bone],
+      [50 + jaw, jawY],
+      [50 + jaw * 0.52 + chin * 0.46, jawY + (chinY - jawY) * 0.65],
+      [50 + chin * 0.92, chinY - 1.9],
+      [50, chinY]
+    ]), shade = mix(skin, "#3a1420", 0.32), neck = clamp2((look2.gender === "man" ? 11 : 8.8) + full * 2.6, 7.5, 17), wide = look2.shoulders;
+    const eye = (side) => {
+      const x = 50 + side * eyes.apart, inner = x - side * eyes.width, outer = x + side * (eyes.width + 0.4), up = eyes.height * (1 - 0.12 * Math.min(1, wear)), down = eyes.height * 0.82, lid = `M${n(inner)} ${n(eyeY + 0.9)}C${n(x - side * 3)} ${n(eyeY - up * 1.2)} ${n(x + side * 3.5)} ${n(eyeY - up * 1.25)} ${n(outer)} ${n(eyeY - eyes.tilt)}`, iris = Math.min(3.4, eyes.height * 0.92), brow = eyeY - 8.2 - brows.lift;
+      return `<path d="${lid}C${n(x + side * 3)} ${n(eyeY + down)} ${n(x - side * 3)} ${n(eyeY + down)} ${n(inner)} ${n(eyeY + 0.9)}z" fill="#fffdf9"/><circle cx="${n(x)}" cy="${n(eyeY - 0.3)}" r="${n(iris)}" fill="${eyes.color}"/><circle cx="${n(x)}" cy="${n(eyeY - 0.3)}" r="${n(iris * 0.5)}" fill="#120c10"/><circle cx="${n(x + 1.1)}" cy="${n(eyeY - 1.5)}" r="0.9" fill="#fff"/>` + line(lid, eyes.lashes ? 2 : 1.5) + (eyes.lashes ? line(`M${n(outer)} ${n(eyeY - eyes.tilt)}l${side * 1.9} -1.5`, 1.4) : "") + (eyes.crease > 0.4 ? line(
+        `M${n(inner + side)} ${n(eyeY - up - 0.4)}Q${n(x + side)} ${n(eyeY - up - 2.6)} ${n(outer)} ${n(eyeY - eyes.tilt - 2.2)}`,
+        0.9,
+        0.8,
+        shade
+      ) : "") + (wear > 0.35 ? line(
+        `M${n(inner + side * 0.5)} ${n(eyeY + down + 1.6)}Q${n(x)} ${n(eyeY + down + 3.4)} ${n(outer - side * 1.5)} ${n(eyeY + down + 1.2)}`,
+        1,
+        Math.min(0.9, wear),
+        shade
+      ) : "") + (wear > 0.6 ? line(
+        `M${n(outer + side * 2.4)} ${n(eyeY - 1.2)}l${side * 2.6} -1.3M${n(outer + side * 2.4)} ${n(eyeY + 1)}l${side * 2.8} 0.8`,
+        0.9,
+        Math.min(0.9, wear),
+        shade
+      ) : "") + line(
+        `M${n(x - side * (eyes.width - 0.6))} ${n(brow + 1 - brows.slope)}Q${n(x + side * 1.5)} ${n(brow - brows.arch)} ${n(x + side * (eyes.width + 1.4))} ${n(brow + 1 + brows.slope)}`,
+        brows.weight,
+        0.95,
+        mix(["bald", "balding"].includes(look2.style) ? beardColor : hair, INK, 0.25)
+      );
+    };
+    const w = nose.width, s = nose.side, noseDrawn = `<path d="M${n(50 + s * 1.6)} ${n(eyeY + 0.5)}C${n(50 + s * (1.8 + nose.bridge))} ${n((eyeY + noseY) / 2)} ${n(50 + s * w * 0.75)} ${n(noseY - 4)} ${n(50 + s * w)} ${n(noseY - 0.6)}L50 ${n(noseY + nose.tip * 0.6)}C${n(50 + s * 0.4)} ${n(noseY - 4)} ${n(50 + s * 0.3)} ${n(eyeY + 5)} ${n(50 + s * 1.6)} ${n(eyeY + 0.5)}z" fill="${shade}" opacity="0.35"/>` + line(
+      `M${n(50 - w)} ${n(noseY - 2)}Q${n(50 - w - 0.7)} ${n(noseY + 0.6)} ${n(50 - w * 0.5)} ${n(noseY + 0.3)}Q50 ${n(noseY + 1 + nose.tip)} ${n(50 + w * 0.5)} ${n(noseY + 0.3)}Q${n(50 + w + 0.7)} ${n(noseY + 0.6)} ${n(50 + w)} ${n(noseY - 2)}`,
+      1.5,
+      0.95,
+      mix(shade, INK, 0.3)
+    );
+    const m = mouth.width, corner = mouthY - mouth.smile * 0.85, middle = mouthY + mouth.smile * 0.75, lips = mouth.painted ? "#b03048" : mix(skin, "#8c2f3c", 0.45), between = `${n(50 + m * 0.5)} ${n(middle)} ${n(50 - m * 0.5)} ${n(middle)} ${n(50 - m)} ${n(corner)}`, mouthDrawn = `<path d="M${n(50 - m)} ${n(corner)}Q${n(50 - m * 0.45)} ${n(mouthY - mouth.upper - 0.6)} 50 ${n(mouthY - mouth.upper * 0.6)}Q${n(50 + m * 0.45)} ${n(mouthY - mouth.upper - 0.6)} ${n(50 + m)} ${n(corner)}C${between}z" fill="${lips}"/><path d="M${n(50 - m)} ${n(corner)}C${n(50 - m * 0.5)} ${n(middle + mouth.lower * 1.4 + (mouth.open ? 2 : 0))} ${n(50 + m * 0.5)} ${n(middle + mouth.lower * 1.4 + (mouth.open ? 2 : 0))} ${n(50 + m)} ${n(corner)}C${between}z" fill="${mix(lips, "#ffffff", 0.08)}"/>` + (mouth.open ? `<path d="M${n(50 - m * 0.86)} ${n(corner + 0.3)}Q50 ${n(middle + 3.6)} ${n(50 + m * 0.86)} ${n(corner + 0.3)}Q50 ${n(middle - 0.2)} ${n(50 - m * 0.86)} ${n(corner + 0.3)}z" fill="#fff"/>` : "") + line(
+      `M${n(50 - m)} ${n(corner)}C${n(50 - m * 0.5)} ${n(middle)} ${n(50 + m * 0.5)} ${n(middle)} ${n(50 + m)} ${n(corner)}`,
+      1.2,
+      0.9,
+      mix(lips, INK, 0.6)
+    );
+    const hole = `M${n(50 - m - 0.6)} ${n(corner - 0.4)}Q50 ${n(mouthY - mouth.upper - 1.8)} ${n(50 + m + 0.6)} ${n(corner - 0.4)}Q50 ${n(middle + mouth.lower * 1.5 + (mouth.open ? 3.5 : 1.5))} ${n(50 - m - 0.6)} ${n(corner - 0.4)}z`, onJaw = (out, down, top2) => `M${n(50 - cheek * 0.985)} ${n(eyeY + 4)}C${n(50 - cheek - out * 0.4)} ${n(eyeY + 12)} ${n(50 - jaw - out)} ${n(jawY - 2)} ${n(50 - jaw - out * 0.6)} ${n(jawY + 1)}C${n(50 - jaw * 0.85)} ${n(chinY - 1)} ${n(50 - chin)} ${n(chinY + down)} 50 ${n(chinY + down)}C${n(50 + chin)} ${n(chinY + down)} ${n(50 + jaw * 0.85)} ${n(chinY - 1)} ${n(50 + jaw + out * 0.6)} ${n(jawY + 1)}C${n(50 + jaw + out)} ${n(jawY - 2)} ${n(50 + cheek + out * 0.4)} ${n(eyeY + 12)} ${n(50 + cheek * 0.985)} ${n(eyeY + 4)}C${n(50 + cheek * 0.8)} ${n(noseY + 2)} ${n(50 + m + 4)} ${n(top2)} 50 ${n(top2)}C${n(50 - m - 4)} ${n(top2)} ${n(50 - cheek * 0.8)} ${n(noseY + 2)} ${n(50 - cheek * 0.985)} ${n(eyeY + 4)}z`, hairy = (d, opacity = 1) => `<path d="${d}" fill="${beardColor}" fill-rule="evenodd" opacity="${opacity}"/>`, lipHair = `M50 ${n(noseY + 2.2)}C${n(50 - m * 0.6)} ${n(noseY + 1.4)} ${n(50 - m)} ${n(noseY + 3.4)} ${n(50 - m - 1.8)} ${n(corner + 1.4)}Q${n(50 - m * 0.5)} ${n(mouthY - mouth.upper)} 50 ${n(mouthY - mouth.upper - 0.6)}Q${n(50 + m * 0.5)} ${n(mouthY - mouth.upper)} ${n(50 + m + 1.8)} ${n(corner + 1.4)}C${n(50 + m)} ${n(noseY + 3.4)} ${n(50 + m * 0.6)} ${n(noseY + 1.4)} 50 ${n(noseY + 2.2)}z`, beard = {
+      none: () => "",
+      stubble: () => hairy(onJaw(-0.6, 0, noseY + 2.4), 0.2),
+      shortBeard: () => hairy(onJaw(0.4, 1.4, noseY + 2.4) + hole, 0.88),
+      fullBeard: () => hairy(onJaw(2, 7, noseY + 2.4) + hole),
+      chinBeard: () => hairy(onJaw(0.3, 2.6, middle + mouth.lower * 1.4 + (mouth.open ? 3.5 : 2)), 0.95),
+      goatee: () => hairy(
+        `M50 ${n(noseY + 2.2)}C${n(50 - m)} ${n(noseY + 1.6)} ${n(50 - m - 2.6)} ${n(mouthY - 1)} ${n(50 - m - 2)} ${n(mouthY + 3)}C${n(50 - m)} ${n(chinY)} ${n(50 - chin * 0.7)} ${n(chinY + 3)} 50 ${n(chinY + 3)}C${n(50 + chin * 0.7)} ${n(chinY + 3)} ${n(50 + m)} ${n(chinY)} ${n(50 + m + 2)} ${n(mouthY + 3)}C${n(50 + m + 2.6)} ${n(mouthY - 1)} ${n(50 + m)} ${n(noseY + 1.6)} 50 ${n(noseY + 2.2)}z${hole}`
+      ),
+      mustache: () => hairy(lipHair)
+    }[look2.beard]();
+    const fold = Math.max(wear, full > 1.2 ? 0.45 : 0), skinDrawn = (look2.rosy ? `<g fill="#d9524e" opacity="0.18"><ellipse cx="${n(50 - cheek * 0.62)}" cy="${n(noseY - 1)}" rx="5" ry="3.4"/><ellipse cx="${n(50 + cheek * 0.62)}" cy="${n(noseY - 1)}" rx="5" ry="3.4"/></g>` : "") + (look2.freckles ? `<g fill="${mix(skin, "#8a3d17", 0.55)}">${[-15, -12.5, -10, -7.5, -3, 0.5, 3.5, 7.5, 10.5, 12.5, 15.5].map((x, i) => `<circle cx="${50 + x}" cy="${n(noseY - 3 + i * 7 % 5)}" r="0.7"/>`).join("")}</g>` : "") + look2.ageSpots.map(
+      ([x, y], i) => `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${1.3 + i * 0.3}" ry="1.1" fill="${shade}" opacity="0.4"/>`
+    ).join("") + (fold > 0.4 ? line(
+      `M${n(50 - w - 1.6)} ${n(noseY)}Q${n(50 - m - 2.6)} ${n(noseY + 3)} ${n(50 - m - 2.4)} ${n(mouthY + 0.5)}M${n(50 + w + 1.6)} ${n(noseY)}Q${n(50 + m + 2.6)} ${n(noseY + 3)} ${n(50 + m + 2.4)} ${n(mouthY + 0.5)}`,
+      1.1,
+      Math.min(0.9, fold),
+      shade
+    ) : "") + (wear > 0.5 ? line(
+      `M${n(50 - temple * 0.42)} ${n(eyeY - 14.6)}q${n(temple * 0.42)} -1.6 ${n(temple * 0.84)} 0`,
+      1,
+      Math.min(0.8, wear),
+      shade
+    ) : "") + (wear > 0.75 ? line(
+      `M${n(50 - temple * 0.36)} ${n(eyeY - 11.8)}q${n(temple * 0.36)} -1.4 ${n(temple * 0.72)} 0M48.600 ${n(eyeY - 7)}v2.600M51.400 ${n(eyeY - 7)}v2.600`,
+      0.9,
+      Math.min(0.8, wear),
+      shade
+    ) : "") + (wear > 0.9 ? line(
+      `M${n(50 - m - 1)} ${n(mouthY + 2.5)}l-1.300 3.600M${n(50 + m + 1)} ${n(mouthY + 2.5)}l1.300 3.600`,
+      1,
+      0.7,
+      shade
+    ) : "") + (look2.dimple ? line(`M50 ${n(chinY - 4.2)}v2`, 1.1, 0.7, shade) : ""), moles = look2.moles.map(
+      ([x, y]) => `<circle cx="${n(x)}" cy="${n(y)}" r="1.05" fill="${mix(skin, "#24100c", 0.72)}"/>`
+    ).join("");
+    const ear = (side) => {
+      const x = 50 + side * (cheek - 1.6 + ears.out * 0.5);
+      return `<ellipse cx="${n(x)}" cy="${n(eyeY + 3)}" rx="${n(ears.out)}" ry="${n(ears.size)}" fill="${skin}"/>` + line(
+        `M${n(x + side * ears.out * 0.3)} ${n(eyeY + 3 - ears.size * 0.5)}q${n(side * ears.out * 0.4)} ${n(ears.size * 0.5)} ${n(-side * ears.out * 0.2)} ${n(ears.size)}`,
+        0.9,
+        0.8,
+        shade
+      );
+    }, stud = (side) => `<circle cx="${n(50 + side * (cheek + ears.out * 0.3))}" cy="${n(eyeY + 3 + ears.size)}" r="1.7" fill="#e9b83b"/>`, frame2 = {
+      round: { rx: 8.4, ry: 8.4, corner: 8.4, line: 1.8 },
+      square: { rx: 8.6, ry: 6.6, corner: 2.6, line: 2.2 },
+      wide: { rx: 9.4, ry: 5.8, corner: 4.5, line: 1.7 },
+      thin: { rx: 8.4, ry: 6.2, corner: 5.5, line: 1 }
+    }[look2.glasses ?? "round"], lensX = clamp2(eyes.apart, frame2.rx + 0.8, 14), lens = (side) => `<rect x="${n(50 + side * lensX - frame2.rx)}" y="${n(eyeY + 0.6 - frame2.ry)}" width="${n(frame2.rx * 2)}" height="${n(frame2.ry * 2)}" rx="${frame2.corner}"/>`, glasses = look2.glasses ? `<g fill="#fff" fill-opacity="0.12" stroke="${INK}" stroke-width="${frame2.line}">${lens(-1)}${lens(1)}<path d="M${n(50 - lensX + frame2.rx)} ${n(eyeY - 0.8)}Q50 ${n(eyeY - 2.4)} ${n(50 + lensX - frame2.rx)} ${n(eyeY - 0.8)}M${n(50 - lensX - frame2.rx)} ${n(eyeY - 1)}L${n(50 - cheek)} ${n(eyeY - 1.6)}M${n(50 + lensX + frame2.rx)} ${n(eyeY - 1)}L${n(50 + cheek)} ${n(eyeY - 1.6)}" fill="none"/></g>` : "";
+    const top = 82 - Math.max(0, full) * 1.5, body = `M${n(50 - wide)} 112C${n(50 - wide)} ${n(top + 9 - full)} ${n(50 - wide * 0.82)} ${n(top + 3.5)} ${n(50 - neck - 3)} ${n(top - 2.5)}Q50 ${n(top + 9)} ${n(50 + neck + 3)} ${n(top - 2.5)}C${n(50 + wide * 0.82)} ${n(top + 3.5)} ${n(50 + wide)} ${n(top + 9 - full)} ${n(50 + wide)} 112z`, collar2 = {
+      crew: line(
+        `M${n(50 - neck - 2.4)} ${n(top - 1.6)}Q50 ${n(top + 10.5)} ${n(50 + neck + 2.4)} ${n(top - 1.6)}`,
+        2.2,
+        0.25
+      ),
+      v: `<path d="M${n(50 - neck - 1.5)} ${n(top - 1.5)}L50 ${n(top + 15)} ${n(50 + neck + 1.5)} ${n(top - 1.5)}Q50 ${n(top + 8)} ${n(50 - neck - 1.5)} ${n(top - 1.5)}z" fill="${skin}"/>`,
+      shirt: `<path d="M${n(50 - neck - 2)} ${n(top - 3)}L50 ${n(top + 6)} ${n(50 - neck)} ${n(top + 14)} ${n(50 - neck - 7)} ${n(top + 1)}zM${n(50 + neck + 2)} ${n(top - 3)}L50 ${n(top + 6)} ${n(50 + neck)} ${n(top + 14)} ${n(50 + neck + 7)} ${n(top + 1)}z" fill="#fff" fill-opacity="0.55"/>`,
+      hood: `<path d="M${n(50 - neck - 9)} ${n(top + 1)}Q50 ${n(top + 23)} ${n(50 + neck + 9)} ${n(top + 1)}Q${n(50 + neck + 5)} ${n(top - 4)} ${n(50 + neck + 1)} ${n(top - 2)}Q50 ${n(top + 11)} ${n(50 - neck - 1)} ${n(top - 2)}Q${n(50 - neck - 5)} ${n(top - 4)} ${n(50 - neck - 9)} ${n(top + 1)}z" fill="#000" fill-opacity="0.16"/>`
+    }[look2.collar], under = full > 0.75 ? `<ellipse cx="50" cy="${n(chinY - 1.5)}" rx="${n(jaw * 0.74)}" ry="${n(3 + full * 1.9)}" fill="${mix(skin, shade, 0.2)}"/>` : "";
+    return `<svg class="face" viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(50 100) scale(0.93) translate(-50 -99)"><g fill="${hair}" ${around}>${behind.replaceAll('fill="none"', `fill="none" stroke="${hair}"`)}</g><path d="M${n(50 - neck)} ${n(jawY)}V${n(top + 4)}Q50 ${n(top + 14)} ${n(50 + neck)} ${n(top + 4)}V${n(jawY)}z" fill="${mix(skin, shade, 0.4)}"/><path d="${body}" fill="${look2.clothes}"/>${collar2}${under}${ear(-1)}${ear(1)}<g ${onHead}>${front && !behind ? `<path d="M24.3 47C19.5 10.5 80.5 10.5 75.7 47z" fill="${skin}"/>` : ""}</g><path d="${head}" fill="${skin}"/>${skinDrawn}${look2.beard === "stubble" ? beard : ""}${noseDrawn}${mouthDrawn}${look2.beard === "stubble" ? "" : beard}${moles}${eye(-1)}${eye(1)}<g ${onHead}>${front ? `<path d="${front}" fill="${hair}" ${thin ? 'opacity="0.72"' : ""}/>` : ""}${lines ? line(lines, 1.2, 0.5, "#000") : ""}</g>${look2.earrings ? stud(-1) + stud(1) : ""}${glasses}</g></svg>`;
+  }
+  function throughLayers(color, layers) {
+    let mixed = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+    for (const [r, g, b, opacity] of layers)
+      mixed = mixed.map((part, i) => part + ([r, g, b][i] - part) * opacity);
+    return `rgb(${mixed.map(Math.round).join(",")})`;
+  }
+  var SHORT = [[0, 2.5, 5, 4.6]];
+  var FULL = [[0, 2.5, 5.6, 4.9]];
+  var HANGING = [[0, 6, 5.8, 6]];
+  var FROM_ABOVE = {
+    ...{ sidePart: { top: SHORT }, swept: { top: FULL }, spiky: { top: SHORT } },
+    ...{ fringeCut: { top: FULL }, pixie: { top: FULL }, sideSwept: { top: FULL } },
+    ...{ crop: { top: [[0, 3, 4.5, 4.5]] }, buzz: { top: [[0, 3, 4.5, 4.5]] } },
+    ...{ fade: { top: [[0, 2, 3.8, 4.4]] }, cornrows: { top: SHORT } },
+    ...{ curls: { top: [[0, 2.5, 6.4, 5.4]] }, shortAfro: { top: [[0, 2.5, 6.6, 5.8]] } },
+    afro: { top: [[0, 2.5, 8, 7]] },
+    ...{ bob: { back: [[0, 4, 6.8, 5.5]], top: FULL }, lob: { back: HANGING, top: FULL } },
+    ...{ shoulder: { back: HANGING, top: SHORT }, long: { back: [[0, 7, 5.5, 7]], top: FULL } },
+    ...{
+      fringe: { back: [[0, 7, 5.5, 7]], top: FULL },
+      waves: { back: [[0, 6.5, 7, 7]], top: FULL }
+    },
+    ringlets: { back: [[0, 6, 7.6, 7]], top: [[0, 2.5, 6.4, 5.2]] },
+    braids: {
+      back: [
+        [-4, 7, 2, 6],
+        [4, 7, 2, 6],
+        [0, 8, 2, 6]
+      ],
+      top: SHORT
+    },
+    locs: {
+      back: [
+        [-4, 6, 2.2, 5],
+        [4, 6, 2.2, 5],
+        [0, 7, 2.2, 5]
+      ],
+      top: FULL
+    },
+    ponytail: { back: [[0, 10, 2.2, 5]], top: SHORT },
+    bun: { top: [...SHORT, [0, 8, 2.8, 2.8]] },
+    topKnot: { top: [...SHORT, [0, 3, 2.2, 2.2]] },
+    puff: { top: [...SHORT, [0, 7, 4.2, 3.6]] },
+    twoPuffs: { top: [...SHORT, [-5, 5, 3, 3], [5, 5, 3, 3]] },
+    receding: { top: [[0, 4, 4.6, 3.6]] },
+    balding: { back: [[0, 3.6, 6.6, 4.6]], top: [] },
+    bald: { top: [] }
+  };
+  function drawFromAbove(g, { x, y, facing }, look2, layers, chosen2) {
+    const shape = (color, ellipses) => {
+      g.fillStyle = throughLayers(color, layers);
+      for (const [cx, cy, rx, ry] of ellipses) {
+        g.beginPath();
+        g.ellipse(cx, cy, rx, ry, 0, 0, 7);
+        g.fill();
+        g.stroke();
+      }
+    };
+    g.save();
+    g.translate(x, y);
+    if (chosen2) {
+      g.strokeStyle = "#fff";
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(0, 0, 21, 0, 7);
+      g.stroke();
+    }
+    g.rotate(facing + Math.PI / 2);
+    g.strokeStyle = throughLayers("#14110e", layers);
+    g.lineWidth = 1.4;
+    const heavy = Math.max(0, look2.full), { cheek, jaw, crown, chinY } = look2.face, broad = cheek / 25, long = clamp2((chinY - crown) / 58, 0.85, 1.2), onHead = (ellipses) => ellipses.map(([cx, cy, rx, ry]) => [cx * broad, cy * long, rx * broad, ry * long]);
+    shape(look2.clothes, [[0, 0, 14 + (look2.shoulders - 34) * 0.12 + heavy * 1.1, 8 + heavy * 2]]);
+    const { back = [], top } = FROM_ABOVE[look2.style];
+    g.lineWidth = 1;
+    if (look2.collar === "hood") shape(mix(look2.clothes, "#000000", 0.16), [[0, 5.5, 6.5, 4]]);
+    if (back.length) shape(look2.hair, onHead(back));
+    shape(look2.skin, [
+      [-5.9 * broad, 1, 1 + look2.ears.out * 0.2, 1.8],
+      [5.9 * broad, 1, 1 + look2.ears.out * 0.2, 1.8]
+    ]);
+    const chin = -4.2 * long;
+    if (["shortBeard", "fullBeard", "chinBeard", "goatee"].includes(look2.beard))
+      shape(look2.beardColor, [
+        [
+          0,
+          chin,
+          look2.beard === "goatee" ? 2.6 : 4.4 * jaw / 20,
+          look2.beard === "fullBeard" ? 4 : 2.8
+        ]
+      ]);
+    shape(look2.skin, [[0, 1, 6 * broad, 6 * long]]);
+    g.lineWidth = 0.7;
+    shape(look2.skin, [[0, 1 - 5.9 * long, 0.7 + look2.nose.width * 0.12, 1.3]]);
+    if (look2.glasses) {
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(-5 * broad, 1 - 3.6 * long);
+      g.quadraticCurveTo(0, 1 - 5.6 * long, 5 * broad, 1 - 3.6 * long);
+      g.stroke();
+    }
+    g.lineWidth = 0.8;
+    if (top.length) shape(look2.hair, onHead(top));
+    g.restore();
+  }
+
+  // src/portrait.js
+  var INK2 = "#2b1d2e";
+  var WHITE = "#f7f2ea";
+  var EYES = ["#a9bf4a", "#7fae5e", "#e0bb3f", "#d98b2b", "#c9a94a"];
+  var KITTEN_EYES = "#7fb0d0";
+  var BLUE_EYES = "#7fb6dc";
+  var HEADS2 = [
+    { share: 4, top: 26, cheek: 36, jaw: 28, chin: 12, tall: 1 },
+    // usual
+    { share: 3, top: 28.5, cheek: 38, jaw: 32.5, chin: 16, tall: 0.94 },
+    // round
+    { share: 3, top: 27, cheek: 33.5, jaw: 20.5, chin: 8, tall: 1.03 },
+    // wedge
+    { share: 2, top: 29, cheek: 35, jaw: 33, chin: 19, tall: 1 },
+    // square
+    { share: 2, top: 26, cheek: 39.5, jaw: 32, chin: 14, tall: 0.88 },
+    // broad
+    { share: 2, top: 23.5, cheek: 30.5, jaw: 23.5, chin: 11, tall: 1.1 }
+    // long
+  ];
+  function makeCatLook(random, coat) {
+    const pick = (list2) => list2[Math.floor(random() * list2.length)], between = (low, high) => low + random() * (high - low), head = pick(HEADS2.flatMap((kind) => Array(kind.share).fill(kind))), cheek = head.cheek + between(-1.5, 1.5), size = between(0.86, 1.2);
+    return {
+      head: {
+        top: head.top + between(-1.5, 1.5),
+        cheek,
+        jaw: head.jaw + between(-2, 2),
+        chin: head.chin + between(-2, 2),
+        tall: head.tall + between(-0.035, 0.035)
+      },
+      ears: {
+        height: between(11, 22),
+        // above the head
+        inner: between(6, 13),
+        // from the middle to where they start
+        out: between(23, 38),
+        // from the middle to the tip
+        round: between(1.5, 7)
+      },
+      eye: {
+        color: coat.white === 2 && random() < 0.2 ? BLUE_EYES : pick(EYES),
+        size,
+        open: between(0.78, 1.18),
+        // from narrow to round
+        tilt: between(-1, 15),
+        pupil: between(1.7, 5),
+        sleepy: random() < 0.25,
+        apart: clamp2(cheek * between(0.4, 0.5), size * 8.5 + 3.5, 19),
+        y: between(50.5, 57)
+      },
+      nose: {
+        color: pick(["#d9807a", "#c56a68", coat.white ? "#e79a94" : "#4a3338"]),
+        wide: between(0.75, 1.4),
+        y: between(64, 69.5),
+        muzzle: between(0.8, 1.35)
+      },
+      marks: Math.floor(random() * 12),
+      flip: random() < 0.5,
+      shift: {
+        x: between(-6, 6),
+        y: between(-4, 5),
+        size: between(0.82, 1.22),
+        turn: between(-0.24, 0.24)
+      },
+      fluffy: random() < 0.3 ? between(0.4, 1) : 0,
+      // The width varies less, since a narrow cat should mean a thin one.
+      body: {
+        long: between(0.88, 1.16),
+        wide: between(0.93, 1.1),
+        tail: random() < 0.03 ? 0.3 : between(0.75, 1.2),
+        // a few have a short stump
+        curl: between(0.3, 1.5)
+      }
+    };
+  }
+  var FOREHEADS = [
+    "M50 22v15M43 23l2 14M57 23l-2 14M36 26l3 10M64 26l-3 10",
+    "M50 22v10M36 38l3-8 5.5 9L50 33l5.5 6 5.5-9 3 8",
+    "M46 22v17M54 22v17M38 25l2.5 11M62 25l-2.5 11",
+    "M50 22v19M42 23c0 9 3 10 3 15M58 23c0 9-3 10-3 15M34 28l4 8M66 28l-4 8"
+  ];
+  var PATCHES = [
+    "M50-20H120V55C78 62 66 56 62 46 59 38 52 34 50-20zM-20 62C24 64 32 70 34 82L30 120H-20z",
+    "M50-20H-20V120H56C44 74 55 62 47 50 42 42 53 34 50-20z",
+    "M30 28C36 22 44 20 52 18 50 34 42 46 28 44zM120 58C80 74 72 82 62 120 58 76 70 62 120 58zM60-20C64 28 68 34 76 36L120 30V-20z",
+    "M50 50C62 40 78 42 120 46V120H60C52 76 46 62 50 50zM-20 48C20 40 28 34 34-20L-20-20z",
+    "M36 34C42 30 48 34 46 40 42 46 34 42 36 34zM60 24C68 26 72 34 66 38 58 38 54 28 60 24zM68 56C76 54 84 60 78 68 70 70 62 62 68 56zM24 60C32 58 36 66 30 74 22 76 18 66 24 60zM54 76C60 72 68 78 62 88 54 90 50 82 54 76zM16 36C24 38 28 46 20 50L8 46z",
+    "M-20-20H120V40C84 36 74 50 62 44 54 38 48 50 40 44 28 38 20 52-20 50zM40 80C50 76 58 84 56 120H30z"
+  ];
+  var SOME_WHITE = [
+    "M50 40C53 52 61 58 67 66 72 82 66 110 50 110 34 110 28 82 33 66 39 58 47 52 50 40z",
+    "M50 60C60 60 67 67 66 78 64 100 57 110 50 110 43 110 36 100 34 78 33 67 40 60 50 60z",
+    "M47-20C48 40 46 50 34 62 22 80 30 120 50 120 70 120 78 80 66 62 54 50 53 40 54-20z",
+    "M50 50C58 54 76 58 90 62V120H34C30 84 34 76 36 70 38 60 44 52 50 50z",
+    "M50 76C56 75 61 79 62 85L64 120H36L38 85C39 79 44 75 50 76z",
+    "M44 26C50 34 47 50 42 60 30 66 28 84 34 120H62C72 90 70 70 58 62 52 50 56 36 50 24z"
+  ];
+  var MOSTLY_WHITE = [
+    "M50 34C54 50 70 60 120 60V120H-20V60C30 60 46 50 50 34z",
+    "M-20-20H44C52 40 62 56 120 62V120H-20z",
+    "M36-20H64C60 44 74 56 120 54V120H-20V54C26 56 40 44 36-20z",
+    "M-20 34L22 38C32 44 60 46 120 48V120H-20z",
+    "M-20-20H120V120H-20zM58 22C70 20 82 30 78 42 68 46 56 36 58 22z",
+    "M-20-20H120V120H-20zM30 24C38 20 46 26 42 34 34 40 26 34 30 24zM66 28C74 28 78 38 72 42 64 40 62 32 66 28z"
+  ];
+  var UNWORN = { tail: 0, nicks: 0, broken: false, droop: 0 };
+  var nicked = (from, to, inside, nicks) => {
+    const along = (part, deep) => from.map((v, axis) => {
+      const edge = v + (to[axis] - v) * part;
+      return (edge + (inside[axis] - edge) * deep).toFixed(1);
+    }).join(" ");
+    return [0.52, 0.24].slice(0, nicks).reverse().map((at) => `L${along(at - 0.09, 0)}L${along(at + 0.02, 0.5)}L${along(at + 0.1, 0)}`).join("");
+  };
+  function headOf(coat, look2, { kitten, female, neutered, wear = UNWORN }) {
+    const isTom2 = !kitten && !female && !neutered, tall = 33 * look2.head.tall * (kitten ? 0.9 : 1), half = (width, tom = 1) => width * (kitten ? 0.88 : isTom2 ? tom : 1), cheek = half(look2.head.cheek, 1.07), crown = 56 - tall, n = (x2) => Number(x2.toFixed(1)), head = outline([
+      [50, crown],
+      [50 + half(look2.head.top) * 0.6, crown + tall * 0.1],
+      [50 + half(look2.head.top) * 1.08, crown + tall * 0.42],
+      [50 + cheek * 0.975, 51],
+      [50 + cheek * 0.985, 61],
+      [50 + half(look2.head.jaw, 1.12), 56 + tall * 0.6],
+      [50 + half(look2.head.chin), 56 + tall * 0.95],
+      [50, 56 + tall]
+    ]), furColor = coat.white === 2 ? WHITE : coat.base, ears = [], ruff = [], marks = [];
+    for (const side of [-1, 1]) {
+      const { height, inner, out, round } = look2.ears, x2 = (v) => 50 + side * v, outer = [x2(half(look2.head.top) * 1.12), crown + tall * 0.6], tip = [x2(half(Math.min(out, look2.head.top + 9))), Math.max(3, crown - height)], start2 = [x2(half(inner)), crown + 5], toward = (from2, to, part) => from2.map((v, axis) => n(v + (to[axis] - v) * part)).join(" "), color = coat.patch && side < 0 === (look2.marks % 2 === 1 !== look2.flip) ? coat.patch : coat.base, isTipped = neutered && side > 0, cut = isTipped ? 0.17 : round / 30, top = `${toward(tip, outer, cut)}${isTipped ? "L" : `Q${toward(tip, tip, 0)} `}${toward(tip, start2, cut * 1.2)}`, middle = [(outer[0] + start2[0]) / 2, (outer[1] + start2[1]) / 2 - 3], low = [outer, start2].map((end) => end.map((v, axis) => v + (middle[axis] - v) * 0.42)), inside = tip.map((v, axis) => v + (middle[axis] - v) * (isTipped ? 0.32 : 0.24));
+      ears.push(
+        {
+          d: `M${outer.map(n).join(" ")}${side < 0 ? nicked(outer, tip, middle, wear.nicks) : ""}L${top}L${start2.map(n).join(" ")}z`,
+          fill: color
+        },
+        {
+          d: `M${low[0].map(n).join(" ")}L${inside.map(n).join(" ")}L${low[1].map(n).join(" ")}z`,
+          fill: "#e8a7a0"
+        }
+      );
+      if (look2.fluffy > 0.5)
+        ears.push({
+          d: `M${n(start2[0] + side * 2)} ${n(start2[1])}L${toward(start2, inside, 0.75)}M${n(start2[0] + side * 5)} ${n(start2[1])}L${toward(middle, inside, 0.55)}`,
+          stroke: coat.white ? WHITE : "#efe2d2",
+          width: 1.8
+        });
+    }
+    if (look2.fluffy) {
+      const tufts = [
+        [-5, 44],
+        [9, 67],
+        [1, 68],
+        [6, 79],
+        [-3, 78],
+        [-1, 89],
+        [-11, 84]
+      ].map(([out, y2], i) => [cheek + (i % 2 ? out * look2.fluffy : Math.min(out, 0) - 1), y2]);
+      for (const side of [-1, 1])
+        ruff.push({
+          d: `M50 40L${tufts.map(([x2, y2]) => `${n(50 + side * x2)} ${n(y2)}`).join("L")}L50 84z`,
+          fill: furColor
+        });
+    }
+    const wide = cheek / 36 * (look2.flip ? -1 : 1), high = tall / 33, fit = [wide, 0, 0, high, 50 - 50 * wide, 56 - 56 * high], { x, y, size, turn } = look2.shift, [cos, sin] = [Math.cos(turn) * size, Math.sin(turn) * size], moved = [
+      ...[cos * wide, sin * high, -sin * wide, cos * high],
+      50 + (x - 50 * cos + 56 * sin) * wide,
+      56 + (y - 50 * sin - 56 * cos) * high
+    ], from = (list2) => list2[look2.marks % list2.length];
+    if (coat.patch) marks.push({ d: from(PATCHES), fill: coat.patch, matrix: moved });
+    if (coat.stripe) {
+      const stroke = coat.stripe;
+      if (coat.mack)
+        marks.push({
+          d: `${from(FOREHEADS)}M12 55l15 3.5M88 55l-15 3.5M12 64l16 .5M88 64l-16 .5M14 73l16-3M86 73l-16-3`,
+          ...{ stroke, width: 2.1 + look2.marks % 3 * 0.6, matrix: fit }
+        });
+      else
+        marks.push(
+          {
+            d: "M39 37C38 29 43 28 45 34L50 40 55 34C57 28 62 29 61 37",
+            ...{ stroke, width: 3.4 + look2.marks % 3 * 0.7, matrix: fit }
+          },
+          {
+            d: "M12 58C23 57 27 62 24 71M88 58C77 57 73 62 76 71",
+            ...{ stroke, width: 4 + look2.marks % 2, matrix: fit }
+          }
+        );
+    }
+    if (coat.white)
+      marks.push({
+        d: from(coat.white === 2 ? MOSTLY_WHITE : SOME_WHITE),
+        fill: WHITE,
+        matrix: moved
+      });
+    return {
+      ears,
+      ruff,
+      head,
+      marks,
+      crown,
+      tall,
+      top: half(look2.head.top),
+      cheek,
+      jaw: half(look2.head.jaw, 1.12),
+      chin: half(look2.head.chin)
+    };
+  }
+  function portrait(coat, look2, state) {
+    const { eye, nose } = look2, { kitten } = state, { ears, ruff, head, marks } = headOf(coat, look2, state), n = (x) => Number(x.toFixed(2)), isDark2 = coat.base === "#2b2623", isMostlyWhite2 = coat.white === 2, drawn = ({ d, fill, stroke, width, opacity, matrix }) => `<path d="${d}" fill="${fill ?? "none"}"${fill ? ' fill-rule="evenodd"' : ""}${stroke ? ` stroke="${stroke}" stroke-width="${n(width ?? 1)}" stroke-linecap="round"` : ""}${opacity ? ` opacity="${opacity}"` : ""}${matrix ? ` transform="matrix(${matrix.map(n).join(" ")})"` : ""}/>`, line = (d, width, stroke, opacity = 1) => drawn({ d, width, stroke, opacity }), clip = `cat${[...head].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0) >>> 0, 7)}`, rim = isDark2 || coat.patch ? "#0f0b0d" : INK2, grown = kitten ? 0.92 : 1, eyeAt = (side) => `<g transform="translate(${n(50 + side * eye.apart * grown)} ${n(eye.y + (kitten ? 2.5 : 0))}) rotate(${n(-side * eye.tilt)}) scale(${n(eye.size * (kitten ? 1.1 : 1))} ${n(eye.size * eye.open * (kitten ? 1.15 : 1))})"><path d="M-8.5 1C-5-7.5 5-7.5 8.5-.5 5 7.5-5 7.5-8.5 1z" fill="${kitten ? KITTEN_EYES : eye.color}" stroke="${rim}" stroke-width="1.8"/><path d="M-6 3.5C-3 6 3 6 6 3.2 3 4.6-3 4.6-6 3.5z" fill="#fff" opacity="0.3"/><ellipse rx="${n(eye.pupil + (kitten ? 0.6 : 0))}" ry="5.2" fill="#120c10"/><circle cx="2" cy="-2.4" r="1.6" fill="#fff"/>` + (eye.sleepy && !kitten ? `<path d="M-9 0C-5.5-8.5 5.5-8.5 9-.5 5-3.8-5-3.8-9 0z" fill="${rim}"/>` : "") + "</g>", isDarkMuzzle = isDark2 && !coat.white, y = nose.y, w = n(4.5 * nose.wide * grown), m = n(8.5 * nose.muzzle * grown), at = (x, down) => `${n(50 + x)} ${n(y + down)}`, { broken, droop } = state.wear ?? UNWORN, whiskers = [-1, 1].flatMap(
+      (side) => [
+        [4, 1, 20],
+        [7.5, 10, 19]
+      ].map(([from, to, long], i) => {
+        const part = broken && side < 0 ? [0.3, 0.55][i] : 1, start2 = side * m * 2, end = from + (to - from) * part;
+        return `M${at(start2, from)}Q${at(start2 + side * long * part * 0.6, (from + end) / 2 - droop * 2)} ${at(start2 + side * long * part, end + droop * 7)}`;
+      })
+    ).join("");
+    return `<svg viewBox="0 0 100 100" aria-hidden="true"><clipPath id="${clip}"><path d="${head}"/></clipPath>${[...ears, ...ruff].map(drawn).join("")}<path d="${head}" fill="${coat.base}"${isMostlyWhite2 ? ' transform="translate(.75 .84) scale(.985)"' : ""}/><g clip-path="url(#${clip})">${marks.map(drawn).join("")}</g>` + (coat.white ? "" : `<ellipse cx="50" cy="${n(y + 7)}" rx="${n(m * 1.65)}" ry="${n(8 + nose.muzzle * 1.5)}" fill="#fff" opacity="${isDarkMuzzle ? 0.08 : 0.2}"/>`) + `${eyeAt(-1)}${eyeAt(1)}<path d="M${at(-w, 0)}C${at(-w * 0.45, -1)} ${at(w * 0.45, -1)} ${at(w, 0)} ${at(w * 0.9, 3)} ${at(w * 0.3, 5)} ${at(0, 5)} ${at(-w * 0.3, 5)} ${at(-w * 0.9, 3)} ${at(-w, 0)}z" fill="${nose.color}"/>` + line(
+      `M${at(0, 5)}v2.5C${at(-1, 11.5)} ${at(-m * 0.7, 12)} ${at(-m, 9.5)}M${at(0, 7.5)}C${at(1, 11.5)} ${at(m * 0.7, 12)} ${at(m, 9.5)}`,
+      1.8,
+      isDarkMuzzle ? "#0f0b0d" : INK2
+    ) + line(whiskers, 0.9, isDark2 && !isMostlyWhite2 ? "#d8d2cc" : "#fff", 0.8) + "</svg>";
+  }
+  var BODY_PATCHES = [
+    [[-0.4, -0.3, 0.45, 0.5], [0.4, 0.45, 0.4, 0.4]],
+    // prettier-ignore
+    [[0.55, 0, 0.6, 1.1]],
+    // prettier-ignore
+    [[-0.35, 0.5, 0.5, 0.4], [0.35, -0.35, 0.35, 0.3], [0.45, 0.75, 0.25, 0.25]],
+    // prettier-ignore
+    [[0, -0.6, 0.8, 0.4], [-0.3, 0.65, 0.35, 0.35]],
+    // prettier-ignore
+    [[-0.3, -0.5, 0.2, 0.2], [0.3, -0.15, 0.24, 0.2], [-0.25, 0.2, 0.22, 0.26], [0.25, 0.6, 0.2, 0.24], [-0.3, 0.8, 0.18, 0.15]],
+    // prettier-ignore
+    [[0, 0.65, 0.8, 0.5], [-0.4, -0.4, 0.3, 0.25]]
+    // prettier-ignore
+  ];
+  var BODY_WHITE = [
+    [[0, -0.85, 0.42, 0.3]],
+    [[0, -0.95, 0.3, 0.24]],
+    [[0, -0.75, 0.62, 0.42], [0.6, 0.5, 0.25, 0.4]],
+    // prettier-ignore
+    [[0.35, -0.7, 0.5, 0.42]],
+    [[0, -1, 0.22, 0.2]],
+    [[-0.3, -0.7, 0.45, 0.4], [-0.6, 0.3, 0.25, 0.4]]
+    // prettier-ignore
+  ];
+  var BODY_COLOR = [
+    [[0, 0.75, 0.5, 0.4]],
+    [[-0.45, 0.35, 0.4, 0.5]],
+    [[0.25, 0.6, 0.45, 0.4], [-0.4, -0.3, 0.25, 0.25]],
+    // prettier-ignore
+    [[0, 0.3, 0.42, 0.6]],
+    [[0, 1, 0.35, 0.2]],
+    [[0.4, 0.2, 0.28, 0.25], [-0.2, 0.95, 0.3, 0.25]]
+    // prettier-ignore
+  ];
+  var LINE = "#14110e";
+  var HEAD_SCALE = 0.0178;
+  var kept = /* @__PURE__ */ new WeakMap();
+  function pathsOf(look2, coat, state) {
+    const nicks = state.wear?.nicks ?? 0, key = `${state.kitten}${state.female}${state.neutered}${nicks}`, before = kept.get(look2);
+    if (before?.key === key) return before;
+    const { ears, ruff, marks, crown, tall, top, cheek, jaw, chin } = headOf(coat, look2, state), withPath = (shape) => ({ ...shape, path: new Path2D(shape.d) }), above = outline([
+      [50, crown],
+      [50 + top * 0.7, crown + tall * 0.14],
+      [50 + cheek * 0.94, crown + tall * 0.62],
+      [50 + cheek * 0.92, 57],
+      [50 + jaw * 0.76, 56 + tall * 0.52],
+      [50 + 5 + chin * 0.5, 56 + tall * 0.98],
+      [50, 56 + tall * 1.14]
+    ]), earsAbove = [-1, 1].map((side) => {
+      const x = (v) => 50 + side * v, rear = [x(cheek * 0.5), crown + tall * 0.22], ahead = [x(cheek * 0.88), crown + tall * 1.08], tip = [x(cheek * 0.88 + look2.ears.height * 0.98), crown + tall * 0.92], between = (from, to, part) => from.map((v, axis) => v + (to[axis] - v) * part).join(" "), cut = state.neutered && side > 0 ? 0.24 : 0.06;
+      return {
+        color: ears.find(({ d }) => side * (parseFloat(d.slice(1)) - 50) > 0)?.fill ?? coat.base,
+        outer: new Path2D(
+          `M${rear.join(" ")}${side < 0 ? nicked(rear, tip, ahead, nicks) : ""}L${between(tip, rear, cut)}L${between(tip, ahead, cut)}L${ahead.join(" ")}z`
+        ),
+        inner: new Path2D(
+          `M${between(ahead, rear, 0.14)}L${between(tip, ahead, cut + 0.16)}L${between(ahead, rear, 0.5)}z`
+        )
+      };
+    }), paths = { key, head: new Path2D(above), ears: earsAbove, ruff: ruff.map(withPath), marks: marks.map(withPath) };
+    kept.set(look2, paths);
+    return paths;
+  }
+  function drawCatFromAbove(g, body, coat, look2, state, layers) {
+    const { pose, size: s, thin } = body, { long, wide } = look2.body, wear = state.wear ?? UNWORN, { curl } = look2.body, end = 1.2 + (long - 1) * 2, paths = pathsOf(look2, coat, state), color = (from) => throughLayers(from, layers), pattern = (list2) => list2[look2.marks % list2.length], side = look2.flip ? -1 : 1, build = thin * wide * (0.88 + 0.12 * (look2.head.cheek / 36)) * (1 + 0.12 * look2.fluffy), tailColor = coat.patch && look2.marks % 2 ? coat.patch : coat.base, ellipse = ([x, y, rx, ry]) => {
+      g.beginPath();
+      g.ellipse(x, y, rx, ry, 0, 0, 7);
+    }, limb = ([x, y, bendX, bendY, toX, toY], width, fur, then = null) => {
+      g.lineCap = g.lineJoin = "round";
+      g.beginPath();
+      g.moveTo(x * s, y * s);
+      g.quadraticCurveTo(bendX * s, bendY * s, toX * s, toY * s);
+      if (then) g.lineTo(then[0] * s, then[1] * s);
+      g.strokeStyle = color(LINE);
+      g.lineWidth = width * s + 2;
+      g.stroke();
+      g.strokeStyle = color(fur);
+      g.lineWidth = width * s;
+      g.stroke();
+    }, trunk = ([x, y, rx, ry]) => {
+      g.save();
+      g.translate(x * s, y * s);
+      g.scale(rx * s, ry * s);
+      ellipse([0, 0, 1, 1]);
+      g.fillStyle = color(coat.base);
+      g.fill();
+      g.save();
+      g.clip();
+      g.scale(1.43 * side, 1);
+      const spots = (list2, fur) => {
+        g.fillStyle = color(fur);
+        for (const spot of list2) {
+          ellipse(spot);
+          g.fill();
+        }
+      };
+      if (coat.patch) spots(pattern(BODY_PATCHES), coat.patch);
+      if (coat.stripe) {
+        g.strokeStyle = color(coat.stripe);
+        g.lineWidth = 0.13 + look2.marks % 3 * 0.025;
+        g.beginPath();
+        if (coat.mack) {
+          const apart = 0.34 + look2.marks % 4 * 0.035;
+          for (let at = -0.7; at < 1; at += apart) {
+            g.moveTo(-0.8, at + 0.12);
+            g.quadraticCurveTo(0, at - 0.1, 0.8, at + 0.12);
+          }
+          g.moveTo(0, -1);
+          g.lineTo(0, 1);
+        } else {
+          g.ellipse(-0.36, 0.1, 0.17, 0.36, 0, 0, 7);
+          g.moveTo(0.53, 0.1);
+          g.ellipse(0.36, 0.1, 0.17, 0.36, 0, 0, 7);
+          g.moveTo(0, -1);
+          g.lineTo(0, 1);
+        }
+        g.stroke();
+      }
+      if (coat.white === 2) {
+        g.beginPath();
+        g.rect(-2, -2, 4, 4);
+        for (const [cx, cy, a, b] of pattern(BODY_COLOR)) {
+          g.moveTo(cx + a, cy);
+          g.ellipse(cx, cy, a, b, 0, 0, 2 * Math.PI);
+        }
+        g.fillStyle = color(WHITE);
+        g.fill("evenodd");
+      } else if (coat.white) spots(pattern(BODY_WHITE), WHITE);
+      g.restore();
+      ellipse([0, 0, 1, 1]);
+      g.restore();
+      g.strokeStyle = color(LINE);
+      g.lineWidth = 1.2;
+      g.stroke();
+    }, head = (x, y, turn = 0) => {
+      g.save();
+      g.translate(x * s, y * s);
+      g.rotate(turn + Math.PI);
+      g.scale(HEAD_SCALE * s, HEAD_SCALE * s * 0.96);
+      g.translate(-50, -56);
+      g.lineJoin = "round";
+      g.strokeStyle = color(LINE);
+      g.lineWidth = 2.4 / (HEAD_SCALE * s);
+      g.save();
+      g.transform(1, 0, 0, -1, 0, 108);
+      for (const { path } of paths.ruff) g.stroke(path);
+      for (const { path, fill } of paths.ruff) {
+        g.fillStyle = color(fill ?? coat.base);
+        g.fill(path);
+      }
+      g.restore();
+      g.stroke(paths.head);
+      g.fillStyle = color(coat.base);
+      g.fill(paths.head);
+      g.save();
+      g.clip(paths.head);
+      for (const { path, fill, stroke, width, matrix } of paths.marks) {
+        g.save();
+        if (matrix)
+          g.transform(.../** @type {[number, number, number, number, number, number]} */
+          matrix);
+        if (fill) {
+          g.fillStyle = color(fill);
+          g.fill(path, "evenodd");
+        } else {
+          g.strokeStyle = color(stroke ?? LINE);
+          g.lineWidth = (width ?? 1) * 1.7;
+          g.stroke(path);
+        }
+        g.restore();
+      }
+      g.restore();
+      g.lineWidth = 1.1 / (HEAD_SCALE * s);
+      for (const { color: fur, outer, inner } of paths.ears) {
+        g.fillStyle = color(fur);
+        g.fill(outer);
+        g.stroke(outer);
+        g.fillStyle = color("#e8a7a0");
+        g.fill(inner);
+      }
+      const front = 54 + 37 * look2.head.tall * (state.kitten ? 0.9 : 1);
+      g.strokeStyle = color(WHITE);
+      g.lineWidth = 1.8;
+      g.beginPath();
+      for (const at of [-1, 1])
+        for (const lean of [2, 9]) {
+          const long2 = wear.broken && at < 0 ? 8 : 21;
+          g.moveTo(50 + at * 13, front - 9);
+          g.quadraticCurveTo(
+            ...[50 + at * (13 + long2 * 0.6), front - 9 + lean * long2 / 40],
+            50 + at * (13 + long2),
+            front - 9 + lean * long2 / 21 - wear.droop * 9
+          );
+        }
+      g.stroke();
+      ellipse([50, front - 1.5, 5 * look2.nose.wide, 3.6]);
+      g.fillStyle = color(look2.nose.color);
+      g.fill();
+      g.restore();
+    }, tail = ([x, y, bendX, bendY, toX, toY]) => {
+      const length = look2.body.tail * (state.kitten ? 0.85 : 1), reach = (from, to) => from + (to - from) * length, [bx, by, tx, ty] = [reach(x, bendX), reach(y, bendY), reach(x, toX), reach(y, toY)], width = 0.24 + 0.24 * look2.fluffy;
+      if (!wear.tail) return limb([x, y, bx, by, tx, ty], width, tailColor);
+      const [kx, ky] = [0.3 * x + 0.3 * bx + 0.4 * tx, 0.3 * y + 0.3 * by + 0.4 * ty], left = Math.max(0.45, Math.hypot(tx - kx, ty - ky)), turn = Math.atan2(ky - y, kx - x) + wear.tail;
+      limb([x, y, (x + kx) / 2, (y + ky) / 2, kx, ky], width, tailColor, [
+        kx + Math.cos(turn) * left,
+        ky + Math.sin(turn) * left
+      ]);
+    };
+    g.save();
+    g.globalAlpha = body.opacity;
+    g.translate(body.x, body.y);
+    g.fillStyle = "rgba(0,0,0,.28)";
+    if (body.raised) {
+      ellipse([1.5, s * 0.55, s * 0.8, s * 0.28]);
+      g.fill();
+      g.translate(0, -s * 0.55);
+    }
+    g.rotate(body.facing + Math.PI / 2);
+    ellipse([1.5, 2, s * 0.85 * thin, s * 1.15]);
+    g.fill();
+    if (pose === "sprawl") {
+      const paw = coat.white ? WHITE : coat.base;
+      for (const leg of [
+        [-0.3, -0.5, -0.7, -0.7, -0.9, -1.05],
+        [0.3, -0.5, 0.6, -0.8, 0.8, -1.15],
+        [-0.3, 0.7, -0.6, 1, -0.8, 1.4],
+        [0.3, 0.7, 0.6, 1, 0.75, 1.45]
+      ])
+        limb(leg, 0.24, paw);
+      tail([0, end - 0.1, side * 0.15, end + 0.7, side * 0.8 * curl, end + 0.9]);
+      trunk([0, 0.25 + (long - 1), 0.52 * build, 1.05 * long]);
+      head(0, -0.95);
+    } else if (pose === "loaf") {
+      tail([0, 0.9, side * 0.9, 1.1, side * 0.8, 0.3]);
+      trunk([0, 0.25, 0.74 * build, 0.82]);
+      head(0, -0.45);
+    } else if (pose === "curled") {
+      trunk([0, 0.05, 0.9, 0.86]);
+      tail([side * 0.8, 0.35, side * 0.1, 1.15, -side * 0.6, 0.35]);
+      head(-side * 0.3, -0.3, -side * 0.7);
+    } else {
+      tail([0, end, side * 0.1, end + 0.7, side * 0.65 * curl, end + 0.85]);
+      trunk([0, 0.35 + (long - 1), 0.66 * build, long]);
+      head(0, -0.72);
+    }
+    g.restore();
+  }
+
   // src/stories.js
   var SIGHT = 160;
   var LEAST_SEEN = 0.4;
@@ -12928,19 +14594,26 @@ dialog .log {
     };
   }
   function createStories(seed2) {
-    const random = randomFrom2(seed2 + 1), names = [...CAT_NAMES];
+    const random = randomFrom2(seed2 + 1), names = [...CAT_NAMES], timesUsed = /* @__PURE__ */ new Map();
     for (let i = names.length - 1; i > 0; i--) {
       const j = Math.floor(random() * (i + 1));
       [names[i], names[j]] = [names[j], names[i]];
     }
+    const place2 = randomFrom(scatter(seed2 * 113));
+    for (const name of MORE_CAT_NAMES)
+      names.splice(Math.floor(place2() * (names.length + 1)), 0, name);
     const lives = /* @__PURE__ */ new Map();
     let followed = null;
     const news = [];
     let encounters = [];
-    let named = 0, begun = false;
-    function nextName() {
-      const round = Math.floor(named / names.length), name = names[named++ % names.length];
-      return round ? `${name} ${round + 1}` : name;
+    let begun = false;
+    function nameFor(cat) {
+      const fitting = names.filter((name2) => nameFits(name2, isFemale(cat), coatOf2(cat))), uses = (name2) => timesUsed.get(name2) ?? 0, least = Math.min(...fitting.map(uses)), name = (
+        /** @type {string} */
+        fitting.find((name2) => uses(name2) === least)
+      );
+      timesUsed.set(name, least + 1);
+      return least ? `${name} ${least + 1}` : name;
     }
     function shuffledFacts() {
       const facts = (
@@ -12971,10 +14644,14 @@ dialog .log {
     }
     const remember = (life, text) => life.story.push({ day: today(), text });
     function enter(cat) {
-      const mother = motherOf(cat), pronouns = isFemale(cat) ? PRONOUNS.female : PRONOUNS.male, life = {
+      const mother = motherOf(cat), luck = randomFrom(scatter(seed2 * 127 + cat.id)), pronouns = isFemale(cat) ? PRONOUNS.female : PRONOUNS.male, life = {
         id: cat.id,
         cat,
-        name: nextName(),
+        name: nameFor(cat),
+        look: makeCatLook(
+          randomFrom(scatter(seed2 * 107 + cat.id)),
+          coatOf2(cat)
+        ),
         ...pronouns,
         from: today(),
         to: null,
@@ -12984,7 +14661,10 @@ dialog .log {
         facts: shuffledFacts(),
         met: {},
         seen: null,
-        motherId: mother ? mother.id : null
+        motherId: mother ? mother.id : null,
+        luck,
+        scars: firstScars(luck, yearsOf(cat), isFemale(cat)),
+        wound: null
       };
       lives.set(cat.id, life);
       if (mother) remember(life, born(life, nameOf(mother.id)));
@@ -13020,6 +14700,11 @@ dialog .log {
       if (!rule || event.k === "raptor" && event.text.startsWith("Lost")) return;
       const seen = rule.known || wasSeen(life, onlookers);
       meet(life, event, seen);
+      const scar = scarFrom(life.scars, event.k, today(), life.luck);
+      tellEvent(life, event, rule, seen);
+      if (scar) add(life, NEW_SCAR[scar](life, seen), rule);
+    }
+    function tellEvent(life, event, rule, seen) {
       if (!seen) {
         const found = rule.noisy && random() < HEARD ? rule.noisy : rule.trace ? rule.trace(life) : null;
         if (found) add(life, found, rule);
@@ -13027,6 +14712,10 @@ dialog .log {
       }
       if (!rule.known) life.attention += EVENT_SEEN;
       let text = rule.text ? rule.text(life) : plainWords(withNames(event.text), life);
+      if (event.k === "tnr" && isFriendlyKitten(life.cat)) {
+        text += friendly(life);
+        if (learnNext(life, "people")) life.attention += FACT_COST;
+      }
       if (!/[.!?]$/.test(text)) text += ".";
       if (rule.versus) {
         const opponents = [...event.text.matchAll(SIMULATOR_NAME)].map(
@@ -13097,6 +14786,12 @@ dialog .log {
     look2();
     begun = true;
     const knownFacts = (life) => life.facts.slice(0, Math.floor(life.attention / FACT_COST + 1e-6));
+    function learnNext(life, fact) {
+      const known = knownFacts(life).length, place3 = life.facts.indexOf(fact);
+      if (place3 < known) return false;
+      life.facts.splice(known, 0, ...life.facts.splice(place3, 1));
+      return true;
+    }
     return {
       news,
       // what happened between cats and other animals in the last step
@@ -13117,14 +14812,14 @@ dialog .log {
        * @param {string} place the window it is about
        * @param {Employee | Applicant} [about] and whose card
        */
-      announce(text, place2, about) {
+      announce(text, place3, about) {
         news.unshift({
           day: today(),
           text,
           kind: "program",
           ids: [],
           names: [],
-          place: place2,
+          place: place3,
           about
         });
         if (news.length > 80) news.pop();
@@ -13137,7 +14832,10 @@ dialog .log {
        */
       checkedOn(cat, eye) {
         const life = lives.get(cat.id);
-        if (life) life.attention += CHECKED * eye;
+        if (!life) return;
+        life.attention += CHECKED * eye;
+        const wound = woundOf(cat);
+        life.wound = wound && { day: today(), wound };
       },
       // Someone has played with the cat. The first thing that shows is how playful it is.
       /**
@@ -13148,8 +14846,7 @@ dialog .log {
       playedWith(cat, eye, name) {
         const life = lives.get(cat.id);
         if (!life) return;
-        const known = knownFacts(life).length, place2 = life.facts.indexOf("play");
-        if (place2 >= known) life.facts.splice(known, 0, ...life.facts.splice(place2, 1));
+        learnNext(life, "play");
         life.attention += PLAYED * eye;
         const key = `played${name}`, times = life.met[key] = (life.met[key] || 0) + 1;
         if (times === 1) remember(life, playedFirst(name));
@@ -13157,6 +14854,15 @@ dialog .log {
           remember(life, playedOften(name, life));
           tell(life, `${life.name} ${playsOften(name)}`);
         }
+      },
+      // A letter from the family that took a cat in, about something it does.
+      /** @param {Cat} cat */
+      letterAbout(cat) {
+        const life = lives.get(cat.id);
+        if (!life) return;
+        const character = characterOf(cat), fitting = LETTERS.filter(({ fits }) => !fits || fits(character)), text = fitting[Math.floor(random() * fitting.length)].text(life);
+        remember(life, letterStory(text));
+        tell(life, letterNews(life.name, text));
       },
       // Someone has buried a cat, which ends its story.
       /**
@@ -13320,96 +15026,6 @@ dialog .log {
       /** @param {number} id */
       byId: (id) => regulars[id] ?? null
     };
-  }
-
-  // src/people-looks.js
-  var SKIN = ["#f3d3b8", "#e6b98f", "#cf9a6b", "#ad7748", "#84552f", "#5b3a22"];
-  var HAIR = ["#2a2023", "#4a3022", "#7a4a28", "#b5772f", "#d9b25f", "#9c4326"];
-  var GRAY = ["#a9a6a8", "#d8d5d3"];
-  var CLOTHES = [
-    "#e2703a",
-    "#3f78c4",
-    "#c9405e",
-    "#e9b83b",
-    "#8557b8",
-    "#38a7ad",
-    "#e58bb0",
-    "#f1ece2"
-  ];
-  var STYLES = ["short", "curly", "long", "bun", "cropped"];
-  var INK = "#2b1d2e";
-  function makeLook(random, age, worn = []) {
-    const pick = (list2) => list2[Math.floor(random() * list2.length)], free = CLOTHES.filter((color) => !worn.includes(color)), grayChance = Math.max(0, Math.min(1, (age - 40) / 30));
-    return {
-      skin: pick(SKIN),
-      hair: random() < grayChance ? pick(GRAY) : pick(HAIR),
-      style: pick(STYLES),
-      glasses: random() < 0.35,
-      clothes: pick(free.length ? free : CLOTHES)
-    };
-  }
-  function faceOf({ skin, hair, style, glasses, clothes }) {
-    const behind = {
-      short: "",
-      cropped: "",
-      curly: `<circle cx="24" cy="42" r="12" fill="${hair}"/><circle cx="76" cy="42" r="12" fill="${hair}"/>`,
-      long: `<path d="M20 44C18 6 82 6 80 44L84 82H16z" fill="${hair}"/>`,
-      bun: `<circle cx="50" cy="12" r="11" fill="${hair}"/>`
-    }[style], top = {
-      short: "M24 46C20 12 80 12 76 46 70 34 60 30 44 32 34 33 27 38 24 46z",
-      cropped: "M26 40C26 14 74 14 74 40 68 27 32 27 26 40z",
-      curly: "M22 44C12 34 20 22 28 23 30 11 44 9 50 15 58 8 72 12 73 23 82 23 88 36 78 44 74 32 64 34 58 31 46 36 30 32 22 44z",
-      long: "M24 50C20 8 80 8 76 50 74 36 62 32 52 24 44 34 28 36 24 50z",
-      bun: "M25 44C22 12 78 12 75 44 68 28 32 28 25 44z"
-    }[style], eye = (x) => `<circle cx="${x}" cy="50" r="3.2" fill="${INK}"/>`, frames2 = glasses ? `<g fill="#fff" fill-opacity="0.35" stroke="${INK}" stroke-width="2.4"><circle cx="39" cy="50" r="8.5"/><circle cx="61" cy="50" r="8.5"/><path d="M47.5 49h5" fill="none"/></g>` : "";
-    return `<svg class="face" viewBox="0 0 100 100" aria-hidden="true">${behind}<path d="M12 100c2-20 18-25 38-25s36 5 38 25z" fill="${clothes}"/><path d="M42 66h16v12c0 8-16 8-16 0z" fill="${skin}"/><path d="M42 72c5 5 11 5 16 0v4c-5 5-11 5-16 0z" fill="${INK}" fill-opacity="0.18"/><ellipse cx="50" cy="48" rx="25" ry="27" fill="${skin}"/><path d="${top}" fill="${hair}"/>${frames2}${eye(39)}${eye(61)}<path d="M50 53c-3 5-2 7 1 7M43 65c4 4 10 4 14 0" stroke="${INK}" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>`;
-  }
-  function throughLayers(color, layers) {
-    let mixed = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
-    for (const [r, g, b, opacity] of layers)
-      mixed = mixed.map((part, i) => part + ([r, g, b][i] - part) * opacity);
-    return `rgb(${mixed.map(Math.round).join(",")})`;
-  }
-  function drawFromAbove(g, { x, y, facing }, look2, layers, chosen2) {
-    const shape = (color, ellipses) => {
-      g.fillStyle = throughLayers(color, layers);
-      for (const [cx, cy, rx, ry] of ellipses) {
-        g.beginPath();
-        g.ellipse(cx, cy, rx, ry, 0, 0, 7);
-        g.fill();
-        g.stroke();
-      }
-    };
-    g.save();
-    g.translate(x, y);
-    if (chosen2) {
-      g.strokeStyle = "#fff";
-      g.lineWidth = 3;
-      g.beginPath();
-      g.arc(0, 0, 21, 0, 7);
-      g.stroke();
-    }
-    g.rotate(facing + Math.PI / 2);
-    g.strokeStyle = throughLayers("#14110e", layers);
-    g.lineWidth = 1.4;
-    shape(look2.clothes, [[0, 0, 14, 8]]);
-    if (look2.style === "long") shape(look2.hair, [[0, 6, 5.5, 6]]);
-    shape(look2.skin, [[0, 1, 6, 6]]);
-    g.lineWidth = 0.8;
-    shape(
-      look2.hair,
-      {
-        short: [[0, 2.5, 5, 4.6]],
-        cropped: [[0, 3, 4.5, 4.5]],
-        curly: [[0, 2.5, 6.4, 5.4]],
-        long: [[0, 2.5, 5.4, 4.8]],
-        bun: [
-          [0, 2.5, 5, 4.6],
-          [0, 8, 2.8, 2.8]
-        ]
-      }[look2.style]
-    );
-    g.restore();
   }
 
   // src/loans.js
@@ -13591,6 +15207,76 @@ dialog .log {
     };
   }
 
+  // src/homes.js
+  var HOMES = {
+    most: 6,
+    // cats that can be up for adoption at once
+    // People who come to an adoption day, each to look at one cat. With 4, a cat that likes
+    // people waits about 47 days on a full list. In 31 American shelters such cats waited
+    // 37 days on average, and those that hide 119 (avsab.org, "Does Behavior Affect How
+    // Long Cats Stay in Shelters?"). It is a guess that fewer people come to see street cats.
+    visitors: 4,
+    rest: 14,
+    // days from one adoption day to the next, at least
+    takes: 0.59,
+    // chance that a visitor takes a fully tame cat; the simulator's (ADOPTER_TAKES)
+    kitten: 2,
+    // how much likelier a visitor is to look at a kitten than at a grown cat
+    confidence: 1,
+    // for each cat that finds a home
+    letter: [3, 10]
+    // days until its new family writes, at random
+  };
+  function createHomes() {
+    let listed = [];
+    const current = () => listed = listed.filter((cat) => !howGone(cat));
+    return {
+      get listed() {
+        return [...current()];
+      },
+      /** @param {Cat} cat */
+      isListed: (cat) => current().includes(cat),
+      // Why a cat cannot be put up for adoption, or null if it can.
+      /**
+       * @param {Cat} cat
+       * @returns {'young' | 'nursing' | 'full' | null}
+       */
+      refusal(cat) {
+        if (isUnweaned(cat)) return "young";
+        if (kittensInNest(cat)) return "nursing";
+        return current().length >= HOMES.most ? "full" : null;
+      },
+      /** @param {Cat} cat */
+      list(cat) {
+        if (!howGone(cat) && !this.isListed(cat) && !this.refusal(cat)) listed.push(cat);
+      },
+      /** @param {Cat} cat */
+      unlist(cat) {
+        listed = listed.filter((other) => other !== cat);
+      },
+      // The visitors come one after another. Each looks at one of the cats that are
+      // left, and the tamer it is, the likelier they take it. `canGo` says if a cat
+      // could leave today. Calls `leaves` for each cat that is taken.
+      /**
+       * @param {() => number} random
+       * @param {(cat: Cat) => boolean} canGo
+       * @param {(cat: Cat) => void} leaves
+       */
+      holdDay(random, canGo, leaves) {
+        for (let visitor = 0; visitor < HOMES.visitors; visitor++) {
+          const cats = current().filter(
+            (cat2) => !cat2.held && !cat2.inTrap && !kittensInNest(cat2) && canGo(cat2)
+          ), weights = cats.map((cat2) => isKitten(cat2) ? HOMES.kitten : 1);
+          let pick = random() * weights.reduce((sum, weight) => sum + weight, 0);
+          const cat = cats.find((_, i) => (pick -= weights[i]) < 0), chance = random();
+          if (!cat || chance >= HOMES.takes * tamenessToStrangers(cat)) continue;
+          this.unlist(cat);
+          leaves(cat);
+        }
+      }
+    };
+  }
+
   // src/neighbors.js
   var NEIGHBORS = {
     hears: 110,
@@ -13611,17 +15297,28 @@ dialog .log {
     yardCleaned: 1 / 3
     // share of the mess that one visit takes away
   };
-  function createNeighbors() {
-    const residents = neighbors().map((neighbor) => ({
-      neighbor,
-      name: neighbor.name,
-      reason: null,
-      talkedDay: 0,
-      yardUntil: 0,
-      yardDay: 0,
-      lastComplaint: -Infinity,
-      warned: false
-    }));
+  function createNeighbors(seed2) {
+    const residents = [];
+    neighbors().forEach((neighbor, i) => {
+      const random = randomFrom(scatter(seed2 * 103 + i)), age = 25 + Math.floor(random() * 56), { name, look: look2 } = makePersona(
+        random,
+        age,
+        residents.map(({ name: name2 }) => name2)
+        // two people on one street with one name would be confusing
+      );
+      rename(neighbor, name);
+      residents.push({
+        neighbor,
+        name,
+        look: look2,
+        reason: null,
+        talkedDay: 0,
+        yardUntil: 0,
+        yardDay: 0,
+        lastComplaint: -Infinity,
+        warned: false
+      });
+    });
     let lastOne = -Infinity, lastControl = -Infinity;
     const mood = (resident) => annoyanceOf(resident.neighbor);
     return {
@@ -13875,7 +15572,8 @@ dialog .log {
     fundraiser: 3,
     inspector: 1,
     trap: 1,
-    talk: 1
+    talk: 1,
+    adoption: 2
   };
   var JOBS = ["feed", "watch", "guard", "trap", "clean"];
   var LOOK_AT = Math.round(STEPS_PER_DAY * 0.3) + 2;
@@ -13915,9 +15613,12 @@ dialog .log {
     const buried2 = [];
     const playRandom = randomFrom(seed2 * 31 + people);
     const lastChecked = /* @__PURE__ */ new Map();
-    const loans = createLoans(), neighbors2 = createNeighbors(), traps = createTraps();
+    const loans = createLoans(), neighbors2 = createNeighbors(seed2), traps = createTraps(), homes = createHomes();
+    const homeRandom = randomFrom(seed2 * 37 + people);
+    let letters = [];
+    const lettersCame = [];
     const caught = [];
-    let money = RULES.money, confidence = RULES.confidence, steps = 0, peopleSeen = people * 1e3, nextApplicantDay = 0, stock = RULES.bag * RULES.bags, ordered = 0, portion = RULES.portion, outToday = 0, emptyDays = 0, fundraiserDay = -Infinity, outDay = 0, approvalUntil = 0, visitDay = 0, lastVisit = -Infinity, askedCouncil = false, ruined = false, worried = false, complaints = 0, askedNeighbors = false, neutered = 0, caughtToday = 0, taken = 0, bowlDay = -Infinity;
+    let money = RULES.money, confidence = RULES.confidence, steps = 0, peopleSeen = people * 1e3, nextApplicantDay = 0, stock = RULES.bag * RULES.bags, ordered = 0, portion = RULES.portion, outToday = 0, emptyDays = 0, fundraiserDay = -Infinity, outDay = 0, approvalUntil = 0, visitDay = 0, lastVisit = -Infinity, askedCouncil = false, ruined = false, worried = false, complaints = 0, askedNeighbors = false, neutered = 0, caughtToday = 0, taken = 0, adoptionDay = -Infinity, bowlDay = -Infinity;
     let controlAt = null;
     let bowlMove = null;
     let task = null;
@@ -13928,12 +15629,14 @@ dialog .log {
     const bowlful = (share2) => portion * catsCounted() * share2 / bowlCount();
     const tell = (text, place2 = "you", about) => news.push({ text, place: place2, about });
     const between = (low, high) => low + random() * (high - low);
+    const firstNames = /* @__PURE__ */ new WeakMap();
     function findApplicant(isBalanced = false) {
       let person;
-      const taken2 = [...applicants, ...staff].map(({ name }) => name);
+      const others = [...applicants, ...staff], taken2 = others.map(({ person: person2 }) => firstNames.get(person2));
       do
         person = makePerson(++peopleSeen, RULES.leastReliable);
       while (taken2.includes(person.name) && peopleSeen % 50);
+      firstNames.set(person, person.name);
       const eye = isBalanced ? shareOutPoints(person) : random();
       const { reliability, hardiness, generosity } = traitsOf(person), truth = {
         missed: (1 - reliability) * 10,
@@ -13943,16 +15646,18 @@ dialog .log {
         likes: between(-1, 1)
       };
       const claims = CLAIMED, best = claims.reduce((a, b) => goodness(truth, b) > goodness(truth, a) ? b : a), claim = random() < 2 / 3 ? best : claims[Math.floor(random() * claims.length)];
+      const { name, look: look2 } = makePersona(
+        randomFrom(scatter(seed2 * 101 + peopleSeen)),
+        person.age0,
+        [...others, ...neighbors2.residents].map(({ name: name2 }) => name2),
+        others.map(({ look: look3 }) => look3.clothes)
+      );
+      rename(person, name);
       applicants.push({
         person,
-        name: person.name,
+        name,
         age: person.age0,
-        // random numbers of their own, so that looks change nothing else in the game
-        look: makeLook(
-          randomFrom(seed2 * 101 + peopleSeen),
-          person.age0,
-          [...applicants, ...staff].map(({ look: look2 }) => look2.clothes)
-        ),
+        look: look2,
         claim,
         truth,
         known: null,
@@ -14286,12 +15991,7 @@ dialog .log {
         if (!cat || what === "empty") continue;
         caughtToday++;
         caught.push({ cat, what });
-        if (what !== "neutered") continue;
-        const price = Math.min(money, TRAPS.surgery);
-        money -= price;
-        ledger.clinic += price;
-        if (++neutered % RULES.neuteredEach === 0)
-          changeConfidence(RULES.neutered, REASONS.neutered(neutered));
+        if (what === "neutered") payForNeutering();
       }
       if (traps.anyOpen()) return;
       if (!caughtToday) tell(PROGRAM.nothingCaught, "traps");
@@ -14335,6 +16035,31 @@ dialog .log {
         REASONS.askedNeighbors
       );
     }
+    function holdAdoptionDay() {
+      let found = 0;
+      homes.holdDay(
+        homeRandom,
+        (cat) => isNeutered(cat) || money >= TRAPS.surgery,
+        (cat) => {
+          if (!isNeutered(cat)) payForNeutering();
+          findHome(cat);
+          found++;
+          const [soonest, latest] = HOMES.letter, wait = soonest + Math.floor(homeRandom() * (latest - soonest + 1));
+          letters.push({ cat, day: today() + wait });
+        }
+      );
+      adoptionDay = today();
+      tell(PROGRAM.adoptionDay(found), "cats");
+      if (found) changeConfidence(found * HOMES.confidence, REASONS.homes(found));
+    }
+    function payForNeutering() {
+      const price = Math.min(money, TRAPS.surgery);
+      money -= price;
+      ledger.clinic += price;
+      if (++neutered % RULES.neuteredEach === 0)
+        changeConfidence(RULES.neutered, REASONS.neutered(neutered));
+    }
+    const adoptionWait = () => Math.max(0, adoptionDay + HOMES.rest - today());
     function receive(amount, kind) {
       const claimed = loans.claim(amount);
       money += amount - claimed;
@@ -14422,6 +16147,8 @@ dialog .log {
           tell(PROGRAM.grant(grant), "money");
         }
       }
+      lettersCame.push(...letters.filter((letter) => letter.day <= day + 1).map(({ cat }) => cat));
+      letters = letters.filter((letter) => letter.day > day + 1);
       settleLoans(day);
       if (day === YEAR_DAYS) endLoans();
       countBowls();
@@ -14470,7 +16197,8 @@ dialog .log {
           pleased ? RULES.inspectorPleased : RULES.inspectorDispleased,
           pleased ? REASONS.inspectorPleased : REASONS.inspectorDispleased
         );
-      } else if (done.kind === "talk" && done.resident) {
+      } else if (done.kind === "adoption") holdAdoptionDay();
+      else if (done.kind === "talk" && done.resident) {
         neighbors2.talk(done.resident, today());
         tell(PROGRAM.talked(done.resident), "neighbors");
       } else {
@@ -14510,6 +16238,7 @@ dialog .log {
     }
     function begin(kind, applicant, resident) {
       if (task || kind === "inspector" && visitDay !== today()) return;
+      if (kind === "adoption" && (adoptionWait() || !homes.listed.length)) return;
       task = {
         kind,
         began: steps,
@@ -14584,6 +16313,8 @@ dialog .log {
       collectPlayed: () => played.splice(0),
       // dead cats someone has buried since the last call
       collectBuried: () => buried2.splice(0),
+      // cats whose new family has written since the last call
+      collectLetters: () => lettersCame.splice(0),
       // what the traps caught since the last call
       collectCaught: () => caught.splice(0),
       // everyone who is out on the street and could see something happen
@@ -14710,6 +16441,9 @@ dialog .log {
       setJobs,
       neighbors: neighbors2,
       traps,
+      homes,
+      // days until another adoption day can begin
+      adoptionWait,
       get neutered() {
         return neutered;
       },
@@ -14773,12 +16507,6 @@ dialog .log {
     return trait === "missed" || trait === "rain" ? 1 - share2 : share2;
   }
 
-  // src/portrait.js
-  function portrait(coat) {
-    const ink = "#2b1d2e", stripes = coat.stripe ? `<path d="M50 24v15M39 27l3 12M61 27l-3 12M17 58l12 2M83 58l-12 2M19 69l11-1M81 69l-11-1" stroke="${coat.stripe}" stroke-width="4" stroke-linecap="round" fill="none"/>` : "", patch = coat.patch ? `<path d="M50 21C70 20 86 34 85 55c-8 6-20 2-24-8-3-8-10-13-11-26z" fill="${coat.patch}"/>` : "", white = coat.white ? `<path d="${coat.white === 2 ? "M50 24c5 14 13 22 26 30 6 22-10 35-26 35S18 76 24 54c13-8 21-16 26-30z" : "M50 46c4 8 11 10 17 16 2 17-7 27-17 27s-19-10-17-27c6-6 13-8 17-16z"}" fill="#f7f2ea"/>` : "";
-    return `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M17 45 15 10l24 14zM83 45l2-35-24 14z" fill="${coat.base}"/><path d="M22 32l-1-13 11 8zM78 32l1-13-11 8z" fill="#e8a7a0"/><ellipse cx="50" cy="56" rx="36" ry="33" fill="${coat.base}"/>${patch}${stripes}${white}<ellipse cx="35" cy="54" rx="6.5" ry="7.5" fill="#d9c65a"/><ellipse cx="65" cy="54" rx="6.5" ry="7.5" fill="#d9c65a"/><ellipse cx="35" cy="54" rx="2.4" ry="6" fill="${ink}"/><ellipse cx="65" cy="54" rx="2.4" ry="6" fill="${ink}"/><path d="M46 66h8l-4 5z" fill="#d9807a"/><path d="M50 71c-1 5-7 5-9 2M50 71c1 5 7 5 9 2" stroke="${ink}" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
-  }
-
   // src/bowl-sign.js
   var TALL = 42;
   var RIM = 11;
@@ -14799,12 +16527,12 @@ dialog .log {
   var DRAG = 5;
   var SHAPE = 0.65;
   var SLACK = { left: 290, top: 110, right: 400, bottom: 100 };
-  var clamp2 = (value, low, high) => Math.max(low, Math.min(high, value));
+  var clamp3 = (value, low, high) => Math.max(low, Math.min(high, value));
   function createMapView(frame2, map3, repaint) {
     let zoom = 1, x = 0, y = 0, drawnWidth = 0, settle = 0, drag = null;
     const filling = () => Math.max(frame2.clientWidth, frame2.clientHeight / SHAPE), width = () => filling() * zoom;
     function show() {
-      const across = width(), down = across * SHAPE, within = (at, size, room, before, after) => clamp2(at, Math.min(before, room - size - after), Math.max(before, room - size - after));
+      const across = width(), down = across * SHAPE, within = (at, size, room, before, after) => clamp3(at, Math.min(before, room - size - after), Math.max(before, room - size - after));
       x = within(x, across, frame2.clientWidth, SLACK.left, SLACK.right);
       y = within(y, down, frame2.clientHeight, SLACK.top, SLACK.bottom);
       map3.style.transform = `translate(${x}px, ${y}px) scale(${across / drawnWidth})`;
@@ -14820,7 +16548,7 @@ dialog .log {
     }
     function zoomTo(next, atX = frame2.clientWidth / 2, atY = frame2.clientHeight / 2) {
       const before = width();
-      zoom = clamp2(next, FARTHEST, CLOSEST);
+      zoom = clamp3(next, FARTHEST, CLOSEST);
       const grown = width() / before;
       x = atX - (atX - x) * grown;
       y = atY - (atY - y) * grown;
@@ -16140,14 +17868,14 @@ dialog .log {
     const cover = mouse.z === 0 ? meadowCover() : mouse.z === 1 ? mouse.hedge ? 1 : woodsCoverNow() : mouse.z === 3 && !S.harvested ? 1 : 0;
     return 1 - SMALL_FADE * cover;
   }
-  function coverAt(x, y, large) {
+  function coverAt2(x, y, large) {
     if (inPile(x, y) || inHedge(x, y) || inShed(x, y)) return 1;
     if (inWoods(x, y)) return woodsCoverNow();
     const growth = inMeadow(x, y) ? meadowCover() : inCrop(x, y) && !S.harvested ? 1 : 0;
     return large ? growth / 2 : growth;
   }
-  var smallOpacity = (animal) => animal.run ? 1 : 1 - SMALL_FADE * coverAt(animal.x, animal.y, false);
-  var largeOpacity = (animal) => 1 - LARGE_FADE * coverAt(animal.x, animal.y, true);
+  var smallOpacity = (animal) => animal.run ? 1 : 1 - SMALL_FADE * coverAt2(animal.x, animal.y, false);
+  var largeOpacity = (animal) => 1 - LARGE_FADE * coverAt2(animal.x, animal.y, true);
   var catOpacity = (cat) => cat.mc || cat === SEL || cat.perchOn ? 1 : largeOpacity(cat);
   function drawFadedDots(g, list2, color, radius, opacityOf) {
     const byOpacity = /* @__PURE__ */ new Map();
@@ -17151,13 +18879,13 @@ dialog .log {
           drawDog(g, a);
           continue;
         }
-        const look2 = WILD[a.kind], k = a.kind, size = VISITOR_SIZE[k], noseY = k === "fox" || k === "opossum" ? -16 : -14, z = size.body * PX_PER_CM / (13 - noseY), halfWidth = size.halfWidth, tailEnd = 13 + size.tail * PX_PER_CM / z, outline = 1.1 / z;
+        const look2 = WILD[a.kind], k = a.kind, size = VISITOR_SIZE[k], noseY = k === "fox" || k === "opossum" ? -16 : -14, z = size.body * PX_PER_CM / (13 - noseY), halfWidth = size.halfWidth, tailEnd = 13 + size.tail * PX_PER_CM / z, outline2 = 1.1 / z;
         g.save();
         g.translate(a.x, a.y);
         g.rotate((a.h || 0) + Math.PI / 2);
         g.scale(z, z);
         g.strokeStyle = "#1a1612";
-        g.lineWidth = outline;
+        g.lineWidth = outline2;
         g.lineCap = "round";
         g.strokeStyle = k === "opossum" ? "#d9a3a0" : k === "skunk" ? "#1c1c1e" : k === "fox" ? "#c8642a" : look2.col;
         g.lineWidth = k === "skunk" || k === "fox" ? 6 : k === "opossum" ? 2 : 4.5;
@@ -17183,7 +18911,7 @@ dialog .log {
         }
         g.lineCap = "butt";
         g.strokeStyle = "#1a1612";
-        g.lineWidth = outline;
+        g.lineWidth = outline2;
         g.fillStyle = "rgba(0,0,0,.3)";
         g.beginPath();
         g.ellipse(1.5, 4, halfWidth + 0.5, 11, 0, 0, 7);
@@ -17306,9 +19034,16 @@ dialog .log {
   var frames = 0;
   var escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   var logHtml = (entries) => `<ol class="log">${entries.map(({ day, text, ids }) => `<li${ids && ids.some((id) => stories.followed && stories.followed.id === id) ? ' class="mine"' : ""}><span>Day ${day}</span>${escapeHtml(text)}</li>`).join("")}</ol>`;
+  var stateOf = ({ cat, scars }) => ({
+    wear: wearOf(scars, today(), yearsOf(cat)),
+    kitten: isKitten(cat),
+    female: isFemale(cat),
+    neutered: isNeutered(cat)
+  });
+  var catFace = (life) => portrait(coatOf2(life.cat), life.look, stateOf(life));
   var looksOf = (life) => {
-    const kind = isKitten(life.cat) ? "kitten" : isFemale(life.cat) ? "female" : "male";
-    return `${cap(coatOf2(life.cat).name)}, ${kind}${isNeutered(life.cat) ? ", neutered" : ""}`;
+    const { kitten, female, wear } = stateOf(life), scars = scarsSeen(wear);
+    return `${cap(coatOf2(life.cat).name)}, ${female ? "female" : "male"}${kitten ? " kitten" : ""}${isNeutered(life.cat) ? ", neutered" : ""}${scars ? `, with ${scars}` : ""}`;
   };
   function setRunning(value) {
     running = value && !over;
@@ -17348,6 +19083,7 @@ dialog .log {
       for (const { cat, eye } of program.collectChecked()) stories.checkedOn(cat, eye);
       for (const { cat, eye, name } of program.collectPlayed()) stories.playedWith(cat, eye, name);
       for (const { id, name } of program.collectBuried()) stories.buriedBy(id, name);
+      for (const cat of program.collectLetters()) stories.letterAbout(cat);
       tellNews();
       stepsOwed--;
       if (program.dismissed) return finish(CLOSING.dismissed);
@@ -17413,7 +19149,12 @@ dialog .log {
     lastFrame = now;
     if (running) advance(elapsed);
     drawBetween(Math.min(1, stepsOwed), () => {
-      draw();
+      const lives = catsOnMap().map((cat) => stories.lifeOf(cat.id)).filter((life) => life && !life.to);
+      drawWithout(
+        lives.map(({ cat }) => cat),
+        draw
+      );
+      drawCats(lives);
       drawStaff();
       placeTags();
       showMarks();
@@ -17421,6 +19162,13 @@ dialog .log {
     if (++frames % 16 === 0) {
       seasonRepaint();
       showPanels();
+    }
+  }
+  function drawCats(lives) {
+    const layers = layersOverMap(), pen = map2.getContext("2d");
+    for (const life of lives) {
+      const { cat, look: look2 } = life;
+      drawCatFromAbove(pen, bodyOf(cat), coatOf2(cat), look2, stateOf(life), layers);
     }
   }
   function drawStaff() {
@@ -17579,11 +19327,11 @@ dialog .log {
     animals.watch(name === "animal" && inspected?.regular || null);
     showPanels();
   }
-  function tabbed(name, parts) {
-    const names = Object.keys(parts), now = names.includes(open.tabs[name]) ? open.tabs[name] : names[0];
+  function tabbed(name, parts2) {
+    const names = Object.keys(parts2), now = names.includes(open.tabs[name]) ? open.tabs[name] : names[0];
     return `<div class="tabs" role="tablist">${names.map(
       (each) => `<button type="button" role="tab" data-tab="${each}" aria-selected="${each === now}">${each}</button>`
-    ).join("")}</div>${parts[now]()}`;
+    ).join("")}</div>${parts2[now]()}`;
   }
   var windows = {
     you: () => yourTimeHtml(),
@@ -17592,7 +19340,7 @@ dialog .log {
     traps: () => tabbed("traps", { Traps: trapsHtml, Bowls: bowlsHtml }),
     neighbors: () => neighborsHtml(),
     money: () => tabbed("money", { Yesterday: ledgerHtml, Loans: loansHtml, "The city": cityHtml }),
-    cats: () => viewed ? catHtml(viewed) : tabbed("cats", { Cats: listHtml, "Other animals": animalsHtml }),
+    cats: () => viewed ? catHtml(viewed) : tabbed("cats", { Cats: listHtml, Adoption: adoptionHtml, "Other animals": animalsHtml }),
     animal: () => animalHtml(),
     news: () => `<h2>On the street</h2><p class="known">${STREET.seed(seed)}</p>${logHtml(stories.news)}`
   };
@@ -17640,17 +19388,29 @@ dialog .log {
       (a, b) => (b === stories.followed) - (a === stories.followed) || a.name.localeCompare(b.name)
     ), row = (life) => {
       const note = life.to ? `until day ${life.to}` : conditionOf(life.cat);
-      return `<li><button type="button" data-cat="${Number(life.id)}">${portrait(coatOf2(life.cat))}<b>${escapeHtml(life.name)}</b>${stories.followed === life ? "<i>following</i>" : ""}<small>${note}</small></button></li>`;
+      return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<b>${escapeHtml(life.name)}</b>${stories.followed === life ? "<i>following</i>" : ""}${!life.to && program.homes.isListed(life.cat) ? "<i>for adoption</i>" : ""}<small>${note}</small></button></li>`;
     }, here = lives.filter((life) => !life.to), gone = lives.filter((life) => life.to);
     return `<h2>The cats</h2><ul class="cats many">${here.map(row).join("")}</ul>${gone.length ? `<h2>No longer here</h2><ul class="cats">${gone.map(row).join("")}</ul>` : ""}`;
   }
+  function adoptionHtml() {
+    const { listed } = program.homes, rows = listed.map((cat) => {
+      const life = stories.lifeOf(cat.id), known = stories.knownFacts(life).includes("people");
+      return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b><small>${known ? describeFact("people", characterOf(cat).people) : HOMES_TEXT.notKnown}</small></span></button></li>`;
+    });
+    return `<section><h2>${HOMES_TEXT.title}</h2>${rows.length ? `<ul class="cats listed">${rows.join("")}</ul>` : `<p>${HOMES_TEXT.none}</p>`}${adoptionChoice()}<p class="known">${HOMES_TEXT.about(HOMES.visitors, TRAPS.surgery)}</p></section>`;
+  }
+  function adoptionChoice() {
+    const wait = program.adoptionWait(), count = program.homes.listed.length;
+    return `${wait ? `<p>${HOMES_TEXT.wait(wait)}</p>` : ""}${choice("adoption", "Hold an adoption day", `${plural(TASK_DAYS.adoption, "day")}, ${count ? `${plural(count, "cat")} listed` : "no cat listed yet"}`, program.task || wait || !count)}`;
+  }
   function catHtml(life) {
     const { cat } = life, gone = life.to !== null;
-    let html = `<button id="back" type="button">All cats</button><div class="who">${portrait(coatOf2(cat))}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div>`;
+    let html = `<button id="back" type="button">All cats</button><div class="who">${catFace(life)}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div>`;
     if (gone) html += `<p class="state">${escapeHtml(life.ending)}</p>`;
     else {
       const condition = conditionOf(cat);
       html += `<p class="state">${ACTIVITY[activityOf(cat)]}${condition ? `. Looks ${condition}` : ""}</p>`;
+      if (life.wound) html += `<p class="state">${woundFound(life.wound)}</p>`;
     }
     const known = stories.knownFacts(life);
     html += `<p class="impressions">${escapeHtml(known.length ? `${stories.impressions(life).join(". ")}. ${howMuchKnown(known.length, life.facts.length)}` : NOTHING_KNOWN)}</p>`;
@@ -17660,6 +19420,14 @@ dialog .log {
       if (known.includes("temper"))
         html += tie("Has been losing to", rival && stories.lifeOf(rival.id));
       html += `<button id="follow" type="button" aria-pressed="${stories.followed === life}">${stories.followed === life ? "Stop following" : "Follow"} ${escapeHtml(life.name)}</button>`;
+      const { homes } = program, listed = homes.isListed(cat), refused = !listed && homes.refusal(cat);
+      html += choice(
+        listed ? "unlist" : "list",
+        listed ? "Take off the adoption list" : "Put up for adoption",
+        refused ? HOMES_TEXT.refused[refused] : `${homes.listed.length} of ${HOMES.most} listed`,
+        refused,
+        `data-life="${Number(life.id)}"`
+      );
     }
     return html + `<h3>${escapeHtml(life.name)}'s story</h3>` + logHtml([...life.story].reverse());
   }
@@ -17791,11 +19559,11 @@ dialog .log {
   function neighborsHtml() {
     const { residents, isAnnoyed } = program.neighbors;
     if (visited) {
-      const { name, reason, talkedDay } = visited;
-      return `<button type="button" data-home="all">All neighbors</button><div class="neighbor"><h2>${escapeHtml(name)}</h2><p>${moodOf(visited)}. ${reason ? `${STREET.said(talkedDay)} ${THEY_SAY[reason]}` : isAnnoyed(visited) ? STREET.notAsked : ""}</p>${reason && HELPS[reason] ? `<p class="known">${HELPS[reason]}</p>` : ""}${visited.yardUntil >= today() ? `<p class="known">${STREET.yard(visited.yardUntil)}</p>` : ""}${choice("talk", `Talk with ${name}`, plural(TASK_DAYS.talk, "day"), program.task, `data-resident="${residents.indexOf(visited)}"`)}</div>`;
+      const { name, look: look2, reason, talkedDay } = visited;
+      return `<button type="button" data-home="all">All neighbors</button><div class="neighbor"><div class="name">${faceOf(look2)}<h2>${escapeHtml(name)}</h2></div><p>${moodOf(visited)}. ${reason ? `${STREET.said(talkedDay)} ${THEY_SAY[reason]}` : isAnnoyed(visited) ? STREET.notAsked : ""}</p>${reason && HELPS[reason] ? `<p class="known">${HELPS[reason]}</p>` : ""}${visited.yardUntil >= today() ? `<p class="known">${STREET.yard(visited.yardUntil)}</p>` : ""}${choice("talk", `Talk with ${name}`, plural(TASK_DAYS.talk, "day"), program.task, `data-resident="${residents.indexOf(visited)}"`)}</div>`;
     }
     const rows = [...residents].sort((a, b) => isAnnoyed(b) - isAnnoyed(a)).map(
-      (resident) => `<li><button type="button" data-home="${residents.indexOf(resident)}"><b>${escapeHtml(resident.name)}</b><small>${moodOf(resident)}</small></button></li>`
+      (resident) => `<li><button type="button" data-home="${residents.indexOf(resident)}">${faceOf(resident.look)}<b>${escapeHtml(resident.name)}</b><small>${moodOf(resident)}</small></button></li>`
     );
     return `<h2>Neighbors</h2><ul class="cats">${rows.join("")}</ul>`;
   }
@@ -17844,6 +19612,7 @@ dialog .log {
       actions2.unshift(
         choice("inspector", "Show the inspector round", plural(TASK_DAYS.inspector, "day"), task)
       );
+    if (program.homes.listed.length && !program.adoptionWait()) actions2.push(adoptionChoice());
     if (!program.askedCouncil) actions2.push(councilHtml());
     const visit = program.visitDay > today() ? `<p>${PROGRAM.inspectorComing(program.visitDay)}</p>` : "";
     return `${now}<section><h2>${task ? "Your time after this" : PANEL.idle}</h2>${visit}${actions2.join("")}</section>`;
@@ -17889,6 +19658,8 @@ dialog .log {
       employee.jobs.filter((other) => other !== job)
     ),
     talk: ({ resident }) => program.begin("talk", void 0, resident),
+    list: ({ life }) => program.homes.list(life.cat),
+    unlist: ({ life }) => program.homes.unlist(life.cat),
     place: ({ trap }) => place({ trap }),
     store: ({ trap }) => program.traps.put(trap, null),
     bowl: () => place({ bowl: null }),
@@ -17941,7 +19712,8 @@ dialog .log {
       lender,
       amount,
       trap,
-      resident
+      resident,
+      life
     } = dataset;
     if (actions[action])
       actions[action]({
@@ -17952,6 +19724,7 @@ dialog .log {
         loan: program.loans.open[Number(loan)],
         trap: program.traps.places[Number(trap)],
         resident: program.neighbors.residents[Number(resident)],
+        life: stories.lifeOf(Number(life)),
         lender,
         amount: Number(amount),
         job

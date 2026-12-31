@@ -6,8 +6,9 @@
 // be tuned by playing, unless it says otherwise.
 import * as colony from './colony.js';
 import * as say from './messages.js';
-import { makeLook } from './people-looks.js';
+import { makePersona } from './people-looks.js';
 import { createLoans, LATE, COLLECTORS } from './loans.js';
+import { createHomes, HOMES } from './homes.js';
 import { createNeighbors } from './neighbors.js';
 import { createTraps, TRAPS } from './traps.js';
 
@@ -100,6 +101,7 @@ export const TASK_DAYS = {
   inspector: 1,
   trap: 1,
   talk: 1,
+  adoption: 2,
 };
 // every job there is; someone new does the first three, until the player changes it
 /** @type {Job[]} */
@@ -180,8 +182,15 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   /** @type {Map<number, number>} */
   const lastChecked = new Map(); // by cat id, the step it was last checked on
   const loans = createLoans(),
-    neighbors = createNeighbors(),
-    traps = createTraps();
+    neighbors = createNeighbors(seed),
+    traps = createTraps(),
+    homes = createHomes();
+  // of its own, so that an adoption day changes nothing else that is left to chance
+  const homeRandom = colony.randomFrom(seed * 37 + people);
+  /** @type {{ cat: Cat, day: number }[]} */
+  let letters = []; // from new families, and the day each comes
+  /** @type {Cat[]} */
+  const lettersCame = []; // cats a letter has come about, not collected yet
   /** @type {{ cat: Cat, what: Catch }[]} */
   const caught = []; // cats that were in the player's traps, not collected yet
   let money = RULES.money,
@@ -207,6 +216,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     neutered = 0, // cats, by the player's traps
     caughtToday = 0, // by the traps that are still open or have just closed
     taken = 0, // cats animal control has taken so far
+    adoptionDay = -Infinity, // when the last one ended
     bowlDay = -Infinity; // when the last bowl was picked to be moved
   /** @type {Resident | null} */
   let controlAt = null; // the house animal control comes to tomorrow
@@ -236,12 +246,19 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     low + random() * (high - low);
 
   // ---------- applicants ----------
+  // The simulator gives everyone a name of its own. The game skips people whose
+  // simulator name is taken, as it did before it chose names itself, so that a
+  // street still gets the same people.
+  /** @type {WeakMap<Caretaker, string>} */
+  const firstNames = new WeakMap();
   /** @param {boolean} [isBalanced] */
   function findApplicant(isBalanced = false) {
     let person;
-    const taken = [...applicants, ...staff].map(({ name }) => name);
+    const others = [...applicants, ...staff],
+      taken = others.map(({ person }) => firstNames.get(person));
     do person = colony.makePerson(++peopleSeen, RULES.leastReliable);
     while (taken.includes(person.name) && peopleSeen % 50); // give up when names run out
+    firstNames.set(person, person.name);
     const eye = isBalanced ? shareOutPoints(person) : random();
     const { reliability, hardiness, generosity } = colony.traitsOf(person),
       /** @type {Record<Trait, number>} */
@@ -256,16 +273,19 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     const claims = say.CLAIMED,
       best = claims.reduce((a, b) => (goodness(truth, b) > goodness(truth, a) ? b : a)),
       claim = random() < 2 / 3 ? best : claims[Math.floor(random() * claims.length)];
+    // random numbers of their own, so that names and looks change nothing else in the game
+    const { name, look } = makePersona(
+      colony.randomFrom(colony.scatter(seed * 101 + peopleSeen)),
+      person.age0,
+      [...others, ...neighbors.residents].map(({ name }) => name),
+      others.map(({ look }) => look.clothes),
+    );
+    colony.rename(person, name);
     applicants.push({
       person,
-      name: person.name,
+      name,
       age: person.age0,
-      // random numbers of their own, so that looks change nothing else in the game
-      look: makeLook(
-        colony.randomFrom(seed * 101 + peopleSeen),
-        person.age0,
-        [...applicants, ...staff].map(({ look }) => look.clothes),
-      ),
+      look,
       claim,
       truth,
       known: null,
@@ -750,12 +770,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       if (!cat || what === 'empty') continue;
       caughtToday++;
       caught.push({ cat, what });
-      if (what !== 'neutered') continue;
-      const price = Math.min(money, TRAPS.surgery);
-      money -= price;
-      ledger.clinic += price;
-      if (++neutered % RULES.neuteredEach === 0)
-        changeConfidence(RULES.neutered, say.REASONS.neutered(neutered));
+      if (what === 'neutered') payForNeutering();
     }
     if (traps.anyOpen()) return;
     if (!caughtToday) tell(say.PROGRAM.nothingCaught, 'traps');
@@ -804,6 +819,35 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       say.REASONS.askedNeighbors,
     );
   }
+
+  // ---------- finding homes ----------
+  // A cat that is not neutered yet goes to the clinic before it leaves, if there is money.
+  function holdAdoptionDay() {
+    let found = 0;
+    homes.holdDay(
+      homeRandom,
+      cat => colony.isNeutered(cat) || money >= TRAPS.surgery,
+      cat => {
+        if (!colony.isNeutered(cat)) payForNeutering();
+        colony.findHome(cat);
+        found++;
+        const [soonest, latest] = HOMES.letter,
+          wait = soonest + Math.floor(homeRandom() * (latest - soonest + 1));
+        letters.push({ cat, day: colony.today() + wait });
+      },
+    );
+    adoptionDay = colony.today();
+    tell(say.PROGRAM.adoptionDay(found), 'cats');
+    if (found) changeConfidence(found * HOMES.confidence, say.REASONS.homes(found));
+  }
+  function payForNeutering() {
+    const price = Math.min(money, TRAPS.surgery);
+    money -= price;
+    ledger.clinic += price;
+    if (++neutered % RULES.neuteredEach === 0)
+      changeConfidence(RULES.neutered, say.REASONS.neutered(neutered));
+  }
+  const adoptionWait = () => Math.max(0, adoptionDay + HOMES.rest - colony.today());
 
   // ---------- loans ----------
   // Donations or a grant. A lender who has waited too long takes part of it.
@@ -911,6 +955,8 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
         tell(say.PROGRAM.grant(grant), 'money');
       }
     }
+    lettersCame.push(...letters.filter(letter => letter.day <= day + 1).map(({ cat }) => cat));
+    letters = letters.filter(letter => letter.day > day + 1);
     settleLoans(day);
     if (day === colony.YEAR_DAYS) endLoans();
     colony.countBowls();
@@ -968,7 +1014,8 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
         pleased ? RULES.inspectorPleased : RULES.inspectorDispleased,
         pleased ? say.REASONS.inspectorPleased : say.REASONS.inspectorDispleased,
       );
-    } else if (done.kind === 'talk' && done.resident) {
+    } else if (done.kind === 'adoption') holdAdoptionDay();
+    else if (done.kind === 'talk' && done.resident) {
       neighbors.talk(done.resident, colony.today());
       tell(say.PROGRAM.talked(done.resident), 'neighbors');
     } else {
@@ -1021,6 +1068,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
    */
   function begin(kind, applicant, resident) {
     if (task || (kind === 'inspector' && visitDay !== colony.today())) return;
+    if (kind === 'adoption' && (adoptionWait() || !homes.listed.length)) return;
     task = {
       kind,
       began: steps,
@@ -1097,6 +1145,8 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     collectPlayed: () => played.splice(0),
     // dead cats someone has buried since the last call
     collectBuried: () => buried.splice(0),
+    // cats whose new family has written since the last call
+    collectLetters: () => lettersCame.splice(0),
     // what the traps caught since the last call
     collectCaught: () => caught.splice(0),
     // everyone who is out on the street and could see something happen
@@ -1225,6 +1275,9 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     setJobs,
     neighbors,
     traps,
+    homes,
+    // days until another adoption day can begin
+    adoptionWait,
     get neutered() {
       return neutered;
     },
