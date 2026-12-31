@@ -34,5 +34,6 @@ lines of the file were not repeated.
 | `seeds-play-2026-12-31.jsonl` | `tools/play-check.mjs` | `2d7de0c` | Not repeated |
 | `simulator-update-2026-12-31.jsonl` | `tools/play-check.mjs` | `"simulator":"6741610"`: `7bee87c`. `"bcfc1ec"`: `74ef808` | Not repeated |
 | `cats-at-bowls-2026-12-31.jsonl` | `tools/play-check.mjs` | `"version":"before"`: `7405773`. `"bowls only"`: the commit that added this file. For streets 1001 to 1016, the games before the change are the `"bcfc1ec"` lines of `simulator-update-2026-12-31.jsonl` | Not repeated |
+| `plans-trials-2026-12-31.jsonl` | `tools/play-check.mjs`, plan `2+tmac` | `915caef` with `plans-trials-2026-12-31.patch` applied. Set `TRIAL` to the line's `trial`, `FROM` to its `from` (10 if missing), and `YEARS` to its `years` (1 if missing) | Same: 3 of 102, on 2026-12-31, and 1 more with the final patch |
 
 The 14-day runs were probably made with an earlier, unsaved version of the script. That is a guess. Use the repeat instead.
