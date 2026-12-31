@@ -14,8 +14,26 @@ on:
 permissions:
   contents: read
 
+# The tests and the page are checked at the same time on separate machines,
+# because one after another they took about 4 minutes.
 jobs:
-  check:
+  tests:
+    name: tests (${{ matrix.part }} of 3)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false # when one part fails, the others still say what they found
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      # each part runs every third test file, so a new file is included by itself
+      - run: npm test -- --test-shard=${{ matrix.part }}/3
+
+  page:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,7 +44,6 @@ jobs:
       - run: npm run build
       - run: npm run format:check
       - run: npm run types:check
-      - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run smoke
       # The site is the built page alone, under the name that a web address opens.
@@ -38,7 +55,7 @@ jobs:
           path: site
 
   publish:
-    needs: check
+    needs: [tests, page]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
