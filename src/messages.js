@@ -732,7 +732,7 @@ export const STREET = {
   placeBowl:
     'Click where the bowl should go, inside the circle. Shaded areas are close to a house.',
   far: 'That is too far. Pick a spot inside the circle.',
-  ground: 'Pick a spot on dry ground, off the road.',
+  ground: 'Pick a spot on dry ground, off the road and outside buildings.',
   noBowl: 'There is no bowl there.',
   stop: 'Esc to stop',
   bowls: 'Cats gather near bowls. Whoever fills it next moves it.',

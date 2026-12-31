@@ -566,10 +566,13 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       } else if (colony.isOnTheWay(person)) {
         if (doing.near) return;
         const at = colony.positionOf(cat),
-          me = colony.positionOf(person);
-        // close enough to see it: stop here rather than walk into it, but never in the road
-        doing.near = Math.hypot(at.x - me.x, at.y - me.y) < 40;
-        const [x, y] = doing.near ? colony.placeToStand(me) : [at.x, at.y];
+          me = colony.positionOf(person),
+          [toX, toY] = colony.placeToSee(at);
+        // close enough to see it, or as close as one can get to a cat in a shed: stop
+        // here rather than walk into it, but never in the road
+        doing.near =
+          Math.hypot(at.x - me.x, at.y - me.y) < 40 || Math.hypot(toX - me.x, toY - me.y) < 6;
+        const [x, y] = doing.near ? colony.placeToStand(me) : [toX, toY];
         [person.route[0][0], person.route[0][1]] = [x, y];
         return;
       } else if (!colony.isFree(person)) {
