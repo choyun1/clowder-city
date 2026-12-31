@@ -9,6 +9,7 @@ import { createProgram, wageFor, JOBS, RULES, TASK_DAYS } from './program.js';
 import { LENDERS, toPayBack } from './loans.js';
 import { NEIGHBORS } from './neighbors.js';
 import { TRAPS } from './traps.js';
+import { wearOf } from './scars.js';
 import { portrait, drawCatFromAbove } from './portrait.js';
 import { faceOf, drawFromAbove, throughLayers } from './people-looks.js';
 import { bowlSign, isOnSign } from './bowl-sign.js';
@@ -59,15 +60,17 @@ let stories,
 const escapeHtml = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const logHtml = entries =>
   `<ol class="log">${entries.map(({ day, text, ids }) => `<li${ids && ids.some(id => stories.followed && stories.followed.id === id) ? ' class="mine"' : ''}><span>Day ${day}</span>${escapeHtml(text)}</li>`).join('')}</ol>`;
-const stateOf = cat => ({
+const stateOf = ({ cat, scars }) => ({
+  wear: wearOf(scars, colony.today(), colony.yearsOf(cat)),
   kitten: colony.isKitten(cat),
   female: colony.isFemale(cat),
   neutered: colony.isNeutered(cat),
 });
-const catFace = ({ cat, look }) => portrait(colony.coatOf(cat), look, stateOf(cat));
+const catFace = life => portrait(colony.coatOf(life.cat), life.look, stateOf(life));
 const looksOf = life => {
-  const { kitten, female } = stateOf(life.cat);
-  return `${say.cap(colony.coatOf(life.cat).name)}, ${female ? 'female' : 'male'}${kitten ? ' kitten' : ''}${colony.isNeutered(life.cat) ? ', neutered' : ''}`;
+  const { kitten, female, wear } = stateOf(life),
+    scars = say.scarsSeen(wear);
+  return `${say.cap(colony.coatOf(life.cat).name)}, ${female ? 'female' : 'male'}${kitten ? ' kitten' : ''}${colony.isNeutered(life.cat) ? ', neutered' : ''}${scars ? `, with ${scars}` : ''}`;
 };
 
 // ---------- the clock ----------
@@ -216,8 +219,10 @@ function frame(now) {
 function drawCats(lives) {
   const layers = colony.layersOverMap(),
     pen = map.getContext('2d');
-  for (const { cat, look } of lives)
-    drawCatFromAbove(pen, colony.bodyOf(cat), colony.coatOf(cat), look, stateOf(cat), layers);
+  for (const life of lives) {
+    const { cat, look } = life;
+    drawCatFromAbove(pen, colony.bodyOf(cat), colony.coatOf(cat), look, stateOf(life), layers);
+  }
 }
 function drawStaff() {
   const layers = colony.layersOverMap(),
@@ -532,6 +537,7 @@ function catHtml(life) {
   else {
     const condition = conditionOf(cat);
     html += `<p class="state">${say.ACTIVITY[colony.activityOf(cat)]}${condition ? `. Looks ${condition}` : ''}</p>`;
+    if (life.wound) html += `<p class="state">${say.woundFound(life.wound)}</p>`;
   }
   const known = stories.knownFacts(life);
   html += `<p class="impressions">${escapeHtml(known.length ? `${stories.impressions(life).join('. ')}. ${say.howMuchKnown(known.length, life.facts.length)}` : say.NOTHING_KNOWN)}</p>`;

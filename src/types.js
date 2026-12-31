@@ -37,6 +37,9 @@
  * @property {Record<string, number>} met wins and losses anyone saw, by opponent, such as "lost12"
  * @property {CatEvent | null} seen the latest event already read
  * @property {number | null} motherId
+ * @property {Scars} scars
+ * @property {() => number} luck random numbers for this cat's scars alone
+ * @property {{ day: number, wound: 'open' | 'deep' | 'infected' } | null} wound what the last check on it found
  */
 
 /** @typedef {LifeRecord & Pronouns} Life */
@@ -52,6 +55,7 @@
  * @property {boolean} flip whether the pattern is mirrored
  * @property {{ x: number, y: number, size: number, turn: number }} shift where the patches and the white are
  * @property {number} fluffy 0 for short hair, up to 1 for the longest
+ * @property {{ long: number, wide: number, tail: number, curl: number }} body on the map, as shares of the usual one; curl is how far the tail bends
  */
 /**
  * One shape of a cat's head: a path, its colors, and whether it is a marking,
@@ -69,9 +73,10 @@
  * @property {number} thin 1 when well fed, less when thin
  * @property {boolean} raised up on something
  * @property {number} opacity less in high grass and under trees
- * @property {{ size: number, infected: boolean } | null} wound
  */
-/** @typedef {{ kitten: boolean, female: boolean, neutered: boolean }} CatState what its face shows */
+/** @typedef {{ kitten: boolean, female: boolean, neutered: boolean, wear?: Wear }} CatState what its face shows */
+/** @typedef {{ tail: number, nicks: number, whiskers: number | null }} Scars marks of a cat's life (scars.js); whiskers is the day they broke */
+/** @typedef {{ tail: number, nicks: number, broken: boolean, droop: number }} Wear how its scars and age look today */
 
 /**
  * A line of news. ids and names are the cats it is about.

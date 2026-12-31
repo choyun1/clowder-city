@@ -42,6 +42,7 @@ import {
 import { nearestDry } from '../vendor/cat-colony-sim/src/sim/movement.js';
 import {
   ADULT,
+  YEAR,
   WEAN_A,
   litterOf,
 } from '../vendor/cat-colony-sim/src/sim/disease-and-life-cycle.js';
@@ -690,15 +691,23 @@ export function drawBetween(share, drawAll) {
  * Draws the map without these cats, for a page that draws them itself. The
  * simulator leaves out a cat with "mc", which it draws in another way as one of
  * its followed cats. The game has none of those. Marks around a cat, such as a
- * heart or a speech bubble, are still drawn.
+ * heart or a speech bubble, are still drawn, but not its wounds: only a check on the
+ * cat finds those.
  * @param {Cat[]} cats
  * @param {() => void} drawMap
  */
 export function drawWithout(cats, drawMap) {
   const marked = cats.filter(cat => !cat.mc);
-  for (const cat of marked) cat.mc = /** @type {any} */ ({});
+  const wounds = marked.map(cat => cat.wound);
+  for (const cat of marked) {
+    cat.mc = /** @type {any} */ ({});
+    cat.wound = 0;
+  }
   drawMap();
-  for (const cat of marked) cat.mc = null;
+  marked.forEach((cat, i) => {
+    cat.mc = null;
+    cat.wound = wounds[i];
+  });
 }
 /** @param {number} x @param {number} y */
 function coverAt(x, y) {
@@ -722,7 +731,6 @@ export function bodyOf(cat) {
     thin: 0.6 + 0.4 * (cat.bc ?? 1),
     raised: isRaised,
     opacity: cat === SEL || cat.perchOn ? 1 : 1 - 0.45 * coverAt(cat.x, cat.y),
-    wound: cat.wound > 0.15 ? { size: cat.wound, infected: !!cat.abscess } : null,
   };
 }
 /** @returns {Cat[]} those on the map */
@@ -976,6 +984,11 @@ export const SIMULATOR_NAME = new RegExp(`\\b(?:${TY.map(type => type.k).join('|
 export const isFemale = cat => cat.fem;
 /** @param {Cat} cat */
 export const isKitten = cat => cat.age < ADULT;
+/** @param {Cat} cat */
+export const yearsOf = cat => cat.age / YEAR;
+/** @param {Cat} cat @returns {'open' | 'deep' | 'infected' | null} */
+export const woundOf = cat =>
+  cat.wound <= 0.15 ? null : cat.abscess ? 'infected' : cat.wound > 0.5 ? 'deep' : 'open';
 /** @param {Cat} cat */
 export const isThin = cat => cat.bc < THIN;
 /** @param {Cat} cat */

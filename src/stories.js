@@ -6,6 +6,7 @@
 // Only what somebody saw, heard, or found out later gets into a story.
 import * as colony from './colony.js';
 import { nameFits, MORE_CAT_NAMES } from './cat-names.js';
+import { firstScars, scarFrom } from './scars.js';
 import { makeCatLook } from './portrait.js';
 import * as say from './messages.js';
 
@@ -115,6 +116,7 @@ export function createStories(seed) {
   /** @param {Cat} cat */
   function enter(cat) {
     const mother = colony.motherOf(cat),
+      luck = colony.randomFrom(colony.scatter(seed * 127 + cat.id)),
       pronouns = colony.isFemale(cat) ? say.PRONOUNS.female : say.PRONOUNS.male,
       life = {
         id: cat.id,
@@ -134,6 +136,9 @@ export function createStories(seed) {
         met: {},
         seen: null,
         motherId: mother ? mother.id : null,
+        luck,
+        scars: firstScars(luck, colony.yearsOf(cat), colony.isFemale(cat)),
+        wound: null,
       };
     lives.set(cat.id, life);
     if (mother) remember(life, say.born(life, nameOf(mother.id)));
@@ -195,6 +200,17 @@ export function createStories(seed) {
     if (!rule || (event.k === 'raptor' && event.text.startsWith('Lost'))) return;
     const seen = rule.known || wasSeen(life, onlookers);
     meet(life, event, seen);
+    const scar = scarFrom(life.scars, event.k, colony.today(), life.luck);
+    tellEvent(life, event, rule, seen);
+    if (scar) add(life, say.NEW_SCAR[scar](life, seen), rule);
+  }
+  /**
+   * @param {Life} life
+   * @param {CatEvent} event
+   * @param {EventRule} rule
+   * @param {boolean} seen
+   */
+  function tellEvent(life, event, rule, seen) {
     if (!seen) {
       const found =
         rule.noisy && random() < HEARD ? rule.noisy : rule.trace ? rule.trace(life) : null;
@@ -346,7 +362,10 @@ export function createStories(seed) {
      */
     checkedOn(cat, eye) {
       const life = lives.get(cat.id);
-      if (life) life.attention += CHECKED * eye;
+      if (!life) return;
+      life.attention += CHECKED * eye;
+      const wound = colony.woundOf(cat);
+      life.wound = wound && { day: colony.today(), wound };
     },
     // Someone has played with the cat. The first thing that shows is how playful it is.
     /**

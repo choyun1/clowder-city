@@ -76,6 +76,13 @@ export function makeCatLook(random, coat) {
       turn: between(-0.24, 0.24),
     },
     fluffy: random() < 0.3 ? between(0.4, 1) : 0,
+    // The width varies less, since a narrow cat should mean a thin one.
+    body: {
+      long: between(0.88, 1.16),
+      wide: between(0.93, 1.1),
+      tail: random() < 0.03 ? 0.3 : between(0.75, 1.2), // a few have a short stump
+      curl: between(0.3, 1.5),
+    },
   };
 }
 
@@ -114,6 +121,29 @@ const FOREHEADS = [
     'M-20-20H120V120H-20zM30 24C38 20 46 26 42 34 34 40 26 34 30 24zM66 28C74 28 78 38 72 42 64 40 62 32 66 28z',
   ];
 
+const UNWORN = { tail: 0, nicks: 0, broken: false, droop: 0 };
+/**
+ * The edge of an ear from one corner to another, with small notches in it.
+ * @param {number[]} from
+ * @param {number[]} to
+ * @param {number[]} inside a point in the ear
+ * @param {number} nicks
+ */
+const nicked = (from, to, inside, nicks) => {
+  const along = (/** @type {number} */ part, /** @type {number} */ deep) =>
+    from
+      .map((v, axis) => {
+        const edge = v + (to[axis] - v) * part;
+        return (edge + (inside[axis] - edge) * deep).toFixed(1);
+      })
+      .join(' ');
+  return [0.52, 0.24]
+    .slice(0, nicks)
+    .reverse()
+    .map(at => `L${along(at - 0.09, 0)}L${along(at + 0.02, 0.5)}L${along(at + 0.1, 0)}`)
+    .join('');
+};
+
 /**
  * The parts of the head that the portrait and the map share, back to front.
  * @param {Coat} coat
@@ -121,7 +151,7 @@ const FOREHEADS = [
  * @param {CatState} state
  * @returns {{ ears: Shape[], ruff: Shape[], head: string, marks: Shape[], crown: number, tall: number, top: number, cheek: number, jaw: number, chin: number }}
  */
-function headOf(coat, look, { kitten, female, neutered }) {
+function headOf(coat, look, { kitten, female, neutered, wear = UNWORN }) {
   // a grown tom has full cheeks, a kitten a small head
   const isTom = !kitten && !female && !neutered,
     tall = 33 * look.head.tall * (kitten ? 0.9 : 1),
@@ -170,7 +200,10 @@ function headOf(coat, look, { kitten, female, neutered }) {
       low = [outer, start].map(end => end.map((v, axis) => v + (middle[axis] - v) * 0.42)),
       inside = tip.map((v, axis) => v + (middle[axis] - v) * (isTipped ? 0.32 : 0.24));
     ears.push(
-      { d: `M${outer.map(n).join(' ')}L${top}L${start.map(n).join(' ')}z`, fill: color },
+      {
+        d: `M${outer.map(n).join(' ')}${side < 0 ? nicked(outer, tip, middle, wear.nicks) : ''}L${top}L${start.map(n).join(' ')}z`,
+        fill: color,
+      },
       {
         d: `M${low[0].map(n).join(' ')}L${inside.map(n).join(' ')}L${low[1].map(n).join(' ')}z`,
         fill: '#e8a7a0',
@@ -291,7 +324,22 @@ export function portrait(coat, look, state) {
     // half the width of the nose and of the mouth
     w = n(4.5 * nose.wide * grown),
     m = n(8.5 * nose.muzzle * grown),
-    at = (/** @type {number} */ x, /** @type {number} */ down) => `${n(50 + x)} ${n(y + down)}`;
+    at = (/** @type {number} */ x, /** @type {number} */ down) => `${n(50 + x)} ${n(y + down)}`,
+    { broken, droop } = state.wear ?? UNWORN,
+    whiskers = [-1, 1]
+      .flatMap(side =>
+        [
+          [4, 1, 20],
+          [7.5, 10, 19],
+        ].map(([from, to, long], i) => {
+          // broken on the right side of the cat, the upper one most
+          const part = broken && side < 0 ? [0.3, 0.55][i] : 1,
+            start = side * m * 2,
+            end = from + (to - from) * part;
+          return `M${at(start, from)}Q${at(start + side * long * part * 0.6, (from + end) / 2 - droop * 2)} ${at(start + side * long * part, end + droop * 7)}`;
+        }),
+      )
+      .join('');
   // Under white, the color of the coat would show as a thin rim. It is drawn a
   // little smaller there.
   return (
@@ -306,12 +354,7 @@ export function portrait(coat, look, state) {
       1.8,
       isDarkMuzzle ? '#0f0b0d' : INK,
     ) +
-    line(
-      `M${at(-m * 2, 4)}L${at(-m * 2 - 20, 1)}M${at(-m * 2, 7.5)}L${at(-m * 2 - 19, 10)}M${at(m * 2, 4)}L${at(m * 2 + 20, 1)}M${at(m * 2, 7.5)}L${at(m * 2 + 19, 10)}`,
-      0.9,
-      isDark && !isMostlyWhite ? '#d8d2cc' : '#fff',
-      0.8,
-    ) +
+    line(whiskers, 0.9, isDark && !isMostlyWhite ? '#d8d2cc' : '#fff', 0.8) +
     '</svg>'
   );
 }
@@ -353,7 +396,8 @@ const BODY_PATCHES = [
 const kept = new WeakMap();
 /** @param {CatLook} look @param {Coat} coat @param {CatState} state */
 function pathsOf(look, coat, state) {
-  const key = `${state.kitten}${state.female}${state.neutered}`,
+  const nicks = state.wear?.nicks ?? 0,
+    key = `${state.kitten}${state.female}${state.neutered}${nicks}`,
     before = kept.get(look);
   if (before?.key === key) return before;
   const { ears, ruff, marks, crown, tall, top, cheek, jaw, chin } = headOf(coat, look, state),
@@ -383,7 +427,7 @@ function pathsOf(look, coat, state) {
       return {
         color: ears.find(({ d }) => side * (parseFloat(d.slice(1)) - 50) > 0)?.fill ?? coat.base,
         outer: new Path2D(
-          `M${rear.join(' ')}L${between(tip, rear, cut)}L${between(tip, ahead, cut)}L${ahead.join(' ')}z`,
+          `M${rear.join(' ')}${side < 0 ? nicked(rear, tip, ahead, nicks) : ''}L${between(tip, rear, cut)}L${between(tip, ahead, cut)}L${ahead.join(' ')}z`,
         ),
         inner: new Path2D(
           `M${between(ahead, rear, 0.14)}L${between(tip, ahead, cut + 0.16)}L${between(ahead, rear, 0.5)}z`,
@@ -406,12 +450,16 @@ function pathsOf(look, coat, state) {
  */
 export function drawCatFromAbove(g, body, coat, look, state, layers) {
   const { pose, size: s, thin } = body,
+    { long, wide } = look.body,
+    wear = state.wear ?? UNWORN,
+    { curl } = look.body,
+    end = 1.2 + (long - 1) * 2, // where the tail starts
     paths = pathsOf(look, coat, state),
     color = (/** @type {string} */ from) => throughLayers(from, layers),
     pattern = (/** @type {number[][][]} */ list) => list[look.marks % list.length],
     side = look.flip ? -1 : 1,
     // heavier heads sit on broader bodies
-    build = thin * (0.88 + 0.12 * (look.head.cheek / 36)) * (1 + 0.12 * look.fluffy),
+    build = thin * wide * (0.88 + 0.12 * (look.head.cheek / 36)) * (1 + 0.12 * look.fluffy),
     tailColor = coat.patch && look.marks % 2 ? coat.patch : coat.base,
     ellipse = (/** @type {number[]} */ [x, y, rx, ry]) => {
       g.beginPath();
@@ -422,11 +470,13 @@ export function drawCatFromAbove(g, body, coat, look, state, layers) {
       /** @type {number[]} */ [x, y, bendX, bendY, toX, toY],
       /** @type {number} */ width,
       /** @type {string} */ fur,
+      /** @type {number[] | null} */ then = null,
     ) => {
-      g.lineCap = 'round';
+      g.lineCap = g.lineJoin = 'round';
       g.beginPath();
       g.moveTo(x * s, y * s);
       g.quadraticCurveTo(bendX * s, bendY * s, toX * s, toY * s);
+      if (then) g.lineTo(then[0] * s, then[1] * s);
       g.strokeStyle = color(LINE);
       g.lineWidth = width * s + 2;
       g.stroke();
@@ -549,8 +599,13 @@ export function drawCatFromAbove(g, body, coat, look, state, layers) {
       g.beginPath();
       for (const at of [-1, 1])
         for (const lean of [2, 9]) {
+          const long = wear.broken && at < 0 ? 8 : 21;
           g.moveTo(50 + at * 13, front - 9);
-          g.lineTo(50 + at * 34, front - 9 + lean);
+          g.quadraticCurveTo(
+            ...[50 + at * (13 + long * 0.6), front - 9 + (lean * long) / 40],
+            50 + at * (13 + long),
+            front - 9 + (lean * long) / 21 - wear.droop * 9,
+          );
         }
       g.stroke();
       ellipse([50, front - 1.5, 5 * look.nose.wide, 3.6]);
@@ -558,7 +613,23 @@ export function drawCatFromAbove(g, body, coat, look, state, layers) {
       g.fill();
       g.restore();
     },
-    tail = 0.24 + 0.24 * look.fluffy;
+    /** the tail, which may have a kink near its end */
+    tail = (/** @type {number[]} */ [x, y, bendX, bendY, toX, toY]) => {
+      const length = look.body.tail * (state.kitten ? 0.85 : 1),
+        reach = (/** @type {number} */ from, /** @type {number} */ to) =>
+          from + (to - from) * length,
+        [bx, by, tx, ty] = [reach(x, bendX), reach(y, bendY), reach(x, toX), reach(y, toY)],
+        width = 0.24 + 0.24 * look.fluffy;
+      if (!wear.tail) return limb([x, y, bx, by, tx, ty], width, tailColor);
+      // straight on to the kink, and then off to one side
+      const [kx, ky] = [0.3 * x + 0.3 * bx + 0.4 * tx, 0.3 * y + 0.3 * by + 0.4 * ty],
+        left = Math.max(0.45, Math.hypot(tx - kx, ty - ky)),
+        turn = Math.atan2(ky - y, kx - x) + wear.tail;
+      limb([x, y, (x + kx) / 2, (y + ky) / 2, kx, ky], width, tailColor, [
+        kx + Math.cos(turn) * left,
+        ky + Math.sin(turn) * left,
+      ]);
+    };
 
   g.save();
   g.globalAlpha = body.opacity;
@@ -581,26 +652,21 @@ export function drawCatFromAbove(g, body, coat, look, state, layers) {
       [0.3, 0.7, 0.6, 1, 0.75, 1.45],
     ])
       limb(leg, 0.24, paw);
-    limb([0, 1.1, side * 0.15, 1.9, side * 0.8, 2.1], tail, tailColor);
-    trunk([0, 0.25, 0.52 * build, 1.05]);
+    tail([0, end - 0.1, side * 0.15, end + 0.7, side * 0.8 * curl, end + 0.9]);
+    trunk([0, 0.25 + (long - 1), 0.52 * build, 1.05 * long]);
     head(0, -0.95);
   } else if (pose === 'loaf') {
-    limb([0, 0.9, side * 0.9, 1.1, side * 0.8, 0.3], tail, tailColor);
+    tail([0, 0.9, side * 0.9, 1.1, side * 0.8, 0.3]);
     trunk([0, 0.25, 0.74 * build, 0.82]);
     head(0, -0.45);
   } else if (pose === 'curled') {
     trunk([0, 0.05, 0.9, 0.86]);
-    limb([side * 0.8, 0.35, side * 0.1, 1.15, -side * 0.6, 0.35], tail, tailColor);
+    tail([side * 0.8, 0.35, side * 0.1, 1.15, -side * 0.6, 0.35]);
     head(-side * 0.3, -0.3, -side * 0.7);
   } else {
-    limb([0, 1.2, side * 0.1, 1.9, side * 0.65, 2.05], tail, tailColor);
-    trunk([0, 0.35, 0.66 * build, 1]);
+    tail([0, end, side * 0.1, end + 0.7, side * 0.65 * curl, end + 0.85]);
+    trunk([0, 0.35 + (long - 1), 0.66 * build, long]);
     head(0, -0.72);
-  }
-  if (body.wound && pose === 'awake') {
-    g.fillStyle = color(body.wound.infected ? '#e0a23a' : '#d0342c');
-    ellipse([s * 0.5, s * 0.2, 1.8 + 1.6 * body.wound.size, 1.8 + 1.6 * body.wound.size]);
-    g.fill();
   }
   g.restore();
 }

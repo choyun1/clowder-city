@@ -7,6 +7,8 @@ import { makePersona, faceOf } from '../src/people-looks.js';
 import { nameFits, strayNames } from '../src/cat-names.js';
 import { makeCatLook, portrait } from '../src/portrait.js';
 import { createStories } from '../src/stories.js';
+import { firstScars, scarFrom, wearOf } from '../src/scars.js';
+import * as say from '../src/messages.js';
 
 const people = Array.from({ length: 4000 }, (_, i) => {
     const random = colony.randomFrom(colony.scatter(i)),
@@ -148,9 +150,49 @@ test('the map is drawn without the cats that the game draws itself', () => {
   colony.drawWithout(cats, () => (hidden = colony.catsOnMap().filter(cat => cat.mc).length));
   assert.equal(hidden, 5);
   assert.ok(colony.catsOnMap().every(cat => cat.mc === null)); // nothing is left behind
+  // nor does the map show a wound, which stays as it was
+  cats[0].wound = 0.6;
+  colony.drawWithout(cats, () => assert.equal(cats[0].wound, 0));
+  assert.equal(cats[0].wound, 0.6);
   for (const cat of colony.catsOnMap()) {
     const { pose, size, opacity } = colony.bodyOf(cat);
     assert.ok(['awake', 'sprawl', 'loaf', 'curled'].includes(pose));
     assert.ok(size > 5 && opacity >= 0.55 && opacity <= 1);
   }
+});
+
+test('some cats have lasting marks, older males most often, and only real events add more', () => {
+  const random = colony.randomFrom(5),
+    marked = (years, female) =>
+      Array.from({ length: 2000 }, () => firstScars(random, years, female)).filter(
+        ({ tail, nicks }) => tail || nicks,
+      ).length / 2000;
+  assert.ok(marked(0.2, false) < 0.04); // a kitten can only be born with a crooked tail
+  assert.ok(marked(4, true) > marked(1, true) && marked(4, false) > marked(4, true));
+  assert.ok(marked(4, false) < 0.55);
+
+  const scars = { tail: 0, nicks: 0, whiskers: null };
+  for (let i = 0; i < 5000; i++) assert.equal(scarFrom(scars, 'groom', 3, random), null);
+  assert.deepEqual(scars, { tail: 0, nicks: 0, whiskers: null });
+  for (let i = 0; i < 5000; i++) scarFrom(scars, 'fl', 3, random);
+  assert.ok(scars.tail && scars.nicks === 2 && scars.whiskers === 3);
+  assert.equal(
+    say.scarsSeen(wearOf(scars, 5, 2)),
+    'a crooked tail, nicks in the right ear, and broken whiskers',
+  );
+  assert.equal(wearOf(scars, 17, 2).broken, false); // whiskers grow back
+});
+
+test('a wound is on the card only after a check', () => {
+  colony.startColony(1002);
+  const stories = createStories(1002),
+    [life] = stories.allLives();
+  life.cat.wound = 0.6;
+  stories.look();
+  assert.equal(life.wound, null);
+  stories.checkedOn(life.cat, 1);
+  assert.equal(say.woundFound(life.wound), 'Had a deep wound when checked on day 1.');
+  life.cat.wound = 0;
+  stories.checkedOn(life.cat, 1);
+  assert.equal(life.wound, null);
 });

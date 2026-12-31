@@ -12075,10 +12075,17 @@ dialog .log {
   }
   function drawWithout(cats, drawMap) {
     const marked = cats.filter((cat) => !cat.mc);
-    for (const cat of marked) cat.mc = /** @type {any} */
-    {};
+    const wounds = marked.map((cat) => cat.wound);
+    for (const cat of marked) {
+      cat.mc = /** @type {any} */
+      {};
+      cat.wound = 0;
+    }
     drawMap();
-    for (const cat of marked) cat.mc = null;
+    marked.forEach((cat, i) => {
+      cat.mc = null;
+      cat.wound = wounds[i];
+    });
   }
   function coverAt(x, y) {
     if (inPile(x, y) || inHedge(x, y) || inShed(x, y)) return 1;
@@ -12093,8 +12100,7 @@ dialog .log {
       size: isKitten(cat) ? 5.5 : cat.fem ? 8 : 8.64,
       thin: 0.6 + 0.4 * (cat.bc ?? 1),
       raised: isRaised,
-      opacity: cat === SEL || cat.perchOn ? 1 : 1 - 0.45 * coverAt(cat.x, cat.y),
-      wound: cat.wound > 0.15 ? { size: cat.wound, infected: !!cat.abscess } : null
+      opacity: cat === SEL || cat.perchOn ? 1 : 1 - 0.45 * coverAt(cat.x, cat.y)
     };
   }
   var catsOnMap = () => S.cats;
@@ -12240,6 +12246,8 @@ dialog .log {
   var SIMULATOR_NAME = new RegExp(`\\b(?:${TY.map((type) => type.k).join("|")}) #(\\d+)`, "g");
   var isFemale = (cat) => cat.fem;
   var isKitten = (cat) => cat.age < ADULT;
+  var yearsOf = (cat) => cat.age / YEAR;
+  var woundOf = (cat) => cat.wound <= 0.15 ? null : cat.abscess ? "infected" : cat.wound > 0.5 ? "deep" : "open";
   var isThin = (cat) => cat.bc < THIN;
   var isOutOfEnergy = (cat) => !!cat.starving;
   var howGone = (cat) => cat.dead;
@@ -12421,6 +12429,21 @@ dialog .log {
     ally: {},
     ganged: { noisy: NOISY, trace: () => SCRATCHED }
   };
+  var NEW_SCAR = {
+    tail: (who, seen) => `${cap(who.hers)} tail is crooked now.${seen ? "" : " Nobody saw how it happened."}`,
+    ear: (who, seen) => `${cap(who.hers)} right ear has a new nick.${seen ? "" : " Nobody saw how it happened."}`
+  };
+  function scarsSeen({ tail, nicks, broken }) {
+    const seen = [
+      ...tail ? ["a crooked tail"] : [],
+      ...nicks ? [nicks > 1 ? "nicks in the right ear" : "a nick in the right ear"] : [],
+      ...broken ? ["broken whiskers"] : []
+    ];
+    const last = seen.pop();
+    return !last ? "" : seen.length ? `${seen.join(", ")}${seen.length > 1 ? "," : ""} and ${last}` : last;
+  }
+  var WOUNDS = { open: "an open wound", deep: "a deep wound", infected: "an infected wound" };
+  var woundFound = ({ day, wound }) => `Had ${WOUNDS[wound]} when checked on day ${day}.`;
   var plainWords = (text, who) => text.replace("over a queen", "over a female").replace(/\bits\b/g, who.hers).replace(/\bit\b/g, who.her);
   var FACTS = {
     people: ["Keeps away from people", "Puts up with people", "Likes people"],
@@ -12987,6 +13010,50 @@ dialog .log {
     }
     return path + "z";
   }
+
+  // src/scars.js
+  var CROOKED_AT_BIRTH = 0.02;
+  var A_YEAR = { male: 0.13, female: 0.05 };
+  var WHISKERS_GROW_BACK = 14;
+  var FIGHT = { lasting: 4e-3, whiskers: 0.02, tail: 0.25 };
+  var BITTEN = { lasting: 0.015, whiskers: 0.05, tail: 0.3 };
+  var LEAVES = {
+    ...{ fl: FIGHT, tomloss: FIGHT, ganged: FIGHT, fw: FIGHT, tomwin: FIGHT },
+    ...{ raccoon: BITTEN, dog: BITTEN },
+    carhurt: { lasting: 0.4, whiskers: 0, tail: 0.9 }
+  };
+  var bend = (random) => (random() < 0.5 ? -1 : 1) * (0.8 + random() * 0.7);
+  function firstScars(random, years, female) {
+    const scars = { tail: random() < CROOKED_AT_BIRTH ? bend(random) : 0, nicks: 0, whiskers: null };
+    if (years < 0.45) return scars;
+    const none = Math.exp(-A_YEAR[female ? "female" : "male"] * years);
+    if (random() > none) leave(scars, random, FIGHT.tail);
+    if (random() < 0.06) scars.whiskers = 1;
+    return scars;
+  }
+  function leave(scars, random, tail) {
+    if (random() < tail) {
+      if (scars.tail) return null;
+      scars.tail = bend(random);
+      return "tail";
+    }
+    if (scars.nicks === 2) return null;
+    scars.nicks++;
+    return "ear";
+  }
+  function scarFrom(scars, event, day, random) {
+    const chances = LEAVES[event];
+    if (!chances) return null;
+    if (random() < chances.whiskers) scars.whiskers = day;
+    return random() < chances.lasting ? leave(scars, random, chances.tail) : null;
+  }
+  var wearOf = ({ tail, nicks, whiskers }, day, years) => ({
+    tail,
+    nicks,
+    broken: whiskers !== null && day - whiskers < WHISKERS_GROW_BACK,
+    droop: clamp2((years - 3) / 3, 0, 1)
+    // whiskers of older cats bend; a cat here is at most about 6
+  });
 
   // src/people-names.js
   var COMMON_WOMEN = [
@@ -13992,7 +14059,15 @@ dialog .log {
         size: between(0.82, 1.22),
         turn: between(-0.24, 0.24)
       },
-      fluffy: random() < 0.3 ? between(0.4, 1) : 0
+      fluffy: random() < 0.3 ? between(0.4, 1) : 0,
+      // The width varies less, since a narrow cat should mean a thin one.
+      body: {
+        long: between(0.88, 1.16),
+        wide: between(0.93, 1.1),
+        tail: random() < 0.03 ? 0.3 : between(0.75, 1.2),
+        // a few have a short stump
+        curl: between(0.3, 1.5)
+      }
     };
   }
   var FOREHEADS = [
@@ -14025,7 +14100,15 @@ dialog .log {
     "M-20-20H120V120H-20zM58 22C70 20 82 30 78 42 68 46 56 36 58 22z",
     "M-20-20H120V120H-20zM30 24C38 20 46 26 42 34 34 40 26 34 30 24zM66 28C74 28 78 38 72 42 64 40 62 32 66 28z"
   ];
-  function headOf(coat, look2, { kitten, female, neutered }) {
+  var UNWORN = { tail: 0, nicks: 0, broken: false, droop: 0 };
+  var nicked = (from, to, inside, nicks) => {
+    const along = (part, deep) => from.map((v, axis) => {
+      const edge = v + (to[axis] - v) * part;
+      return (edge + (inside[axis] - edge) * deep).toFixed(1);
+    }).join(" ");
+    return [0.52, 0.24].slice(0, nicks).reverse().map((at) => `L${along(at - 0.09, 0)}L${along(at + 0.02, 0.5)}L${along(at + 0.1, 0)}`).join("");
+  };
+  function headOf(coat, look2, { kitten, female, neutered, wear = UNWORN }) {
     const isTom2 = !kitten && !female && !neutered, tall = 33 * look2.head.tall * (kitten ? 0.9 : 1), half = (width, tom = 1) => width * (kitten ? 0.88 : isTom2 ? tom : 1), cheek = half(look2.head.cheek, 1.07), crown = 56 - tall, n = (x2) => Number(x2.toFixed(1)), head = outline([
       [50, crown],
       [50 + half(look2.head.top) * 0.6, crown + tall * 0.1],
@@ -14039,7 +14122,10 @@ dialog .log {
     for (const side of [-1, 1]) {
       const { height, inner, out, round } = look2.ears, x2 = (v) => 50 + side * v, outer = [x2(half(look2.head.top) * 1.12), crown + tall * 0.6], tip = [x2(half(Math.min(out, look2.head.top + 9))), Math.max(3, crown - height)], start2 = [x2(half(inner)), crown + 5], toward = (from2, to, part) => from2.map((v, axis) => n(v + (to[axis] - v) * part)).join(" "), color = coat.patch && side < 0 === (look2.marks % 2 === 1 !== look2.flip) ? coat.patch : coat.base, isTipped = neutered && side > 0, cut = isTipped ? 0.17 : round / 30, top = `${toward(tip, outer, cut)}${isTipped ? "L" : `Q${toward(tip, tip, 0)} `}${toward(tip, start2, cut * 1.2)}`, middle = [(outer[0] + start2[0]) / 2, (outer[1] + start2[1]) / 2 - 3], low = [outer, start2].map((end) => end.map((v, axis) => v + (middle[axis] - v) * 0.42)), inside = tip.map((v, axis) => v + (middle[axis] - v) * (isTipped ? 0.32 : 0.24));
       ears.push(
-        { d: `M${outer.map(n).join(" ")}L${top}L${start2.map(n).join(" ")}z`, fill: color },
+        {
+          d: `M${outer.map(n).join(" ")}${side < 0 ? nicked(outer, tip, middle, wear.nicks) : ""}L${top}L${start2.map(n).join(" ")}z`,
+          fill: color
+        },
         {
           d: `M${low[0].map(n).join(" ")}L${inside.map(n).join(" ")}L${low[1].map(n).join(" ")}z`,
           fill: "#e8a7a0"
@@ -14113,17 +14199,20 @@ dialog .log {
     };
   }
   function portrait(coat, look2, state) {
-    const { eye, nose } = look2, { kitten } = state, { ears, ruff, head, marks } = headOf(coat, look2, state), n = (x) => Number(x.toFixed(2)), isDark2 = coat.base === "#2b2623", isMostlyWhite2 = coat.white === 2, drawn = ({ d, fill, stroke, width, opacity, matrix }) => `<path d="${d}" fill="${fill ?? "none"}"${fill ? ' fill-rule="evenodd"' : ""}${stroke ? ` stroke="${stroke}" stroke-width="${n(width ?? 1)}" stroke-linecap="round"` : ""}${opacity ? ` opacity="${opacity}"` : ""}${matrix ? ` transform="matrix(${matrix.map(n).join(" ")})"` : ""}/>`, line = (d, width, stroke, opacity = 1) => drawn({ d, width, stroke, opacity }), clip = `cat${[...head].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0) >>> 0, 7)}`, rim = isDark2 || coat.patch ? "#0f0b0d" : INK2, grown = kitten ? 0.92 : 1, eyeAt = (side) => `<g transform="translate(${n(50 + side * eye.apart * grown)} ${n(eye.y + (kitten ? 2.5 : 0))}) rotate(${n(-side * eye.tilt)}) scale(${n(eye.size * (kitten ? 1.1 : 1))} ${n(eye.size * eye.open * (kitten ? 1.15 : 1))})"><path d="M-8.5 1C-5-7.5 5-7.5 8.5-.5 5 7.5-5 7.5-8.5 1z" fill="${kitten ? KITTEN_EYES : eye.color}" stroke="${rim}" stroke-width="1.8"/><path d="M-6 3.5C-3 6 3 6 6 3.2 3 4.6-3 4.6-6 3.5z" fill="#fff" opacity="0.3"/><ellipse rx="${n(eye.pupil + (kitten ? 0.6 : 0))}" ry="5.2" fill="#120c10"/><circle cx="2" cy="-2.4" r="1.6" fill="#fff"/>` + (eye.sleepy && !kitten ? `<path d="M-9 0C-5.5-8.5 5.5-8.5 9-.5 5-3.8-5-3.8-9 0z" fill="${rim}"/>` : "") + "</g>", isDarkMuzzle = isDark2 && !coat.white, y = nose.y, w = n(4.5 * nose.wide * grown), m = n(8.5 * nose.muzzle * grown), at = (x, down) => `${n(50 + x)} ${n(y + down)}`;
+    const { eye, nose } = look2, { kitten } = state, { ears, ruff, head, marks } = headOf(coat, look2, state), n = (x) => Number(x.toFixed(2)), isDark2 = coat.base === "#2b2623", isMostlyWhite2 = coat.white === 2, drawn = ({ d, fill, stroke, width, opacity, matrix }) => `<path d="${d}" fill="${fill ?? "none"}"${fill ? ' fill-rule="evenodd"' : ""}${stroke ? ` stroke="${stroke}" stroke-width="${n(width ?? 1)}" stroke-linecap="round"` : ""}${opacity ? ` opacity="${opacity}"` : ""}${matrix ? ` transform="matrix(${matrix.map(n).join(" ")})"` : ""}/>`, line = (d, width, stroke, opacity = 1) => drawn({ d, width, stroke, opacity }), clip = `cat${[...head].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0) >>> 0, 7)}`, rim = isDark2 || coat.patch ? "#0f0b0d" : INK2, grown = kitten ? 0.92 : 1, eyeAt = (side) => `<g transform="translate(${n(50 + side * eye.apart * grown)} ${n(eye.y + (kitten ? 2.5 : 0))}) rotate(${n(-side * eye.tilt)}) scale(${n(eye.size * (kitten ? 1.1 : 1))} ${n(eye.size * eye.open * (kitten ? 1.15 : 1))})"><path d="M-8.5 1C-5-7.5 5-7.5 8.5-.5 5 7.5-5 7.5-8.5 1z" fill="${kitten ? KITTEN_EYES : eye.color}" stroke="${rim}" stroke-width="1.8"/><path d="M-6 3.5C-3 6 3 6 6 3.2 3 4.6-3 4.6-6 3.5z" fill="#fff" opacity="0.3"/><ellipse rx="${n(eye.pupil + (kitten ? 0.6 : 0))}" ry="5.2" fill="#120c10"/><circle cx="2" cy="-2.4" r="1.6" fill="#fff"/>` + (eye.sleepy && !kitten ? `<path d="M-9 0C-5.5-8.5 5.5-8.5 9-.5 5-3.8-5-3.8-9 0z" fill="${rim}"/>` : "") + "</g>", isDarkMuzzle = isDark2 && !coat.white, y = nose.y, w = n(4.5 * nose.wide * grown), m = n(8.5 * nose.muzzle * grown), at = (x, down) => `${n(50 + x)} ${n(y + down)}`, { broken, droop } = state.wear ?? UNWORN, whiskers = [-1, 1].flatMap(
+      (side) => [
+        [4, 1, 20],
+        [7.5, 10, 19]
+      ].map(([from, to, long], i) => {
+        const part = broken && side < 0 ? [0.3, 0.55][i] : 1, start2 = side * m * 2, end = from + (to - from) * part;
+        return `M${at(start2, from)}Q${at(start2 + side * long * part * 0.6, (from + end) / 2 - droop * 2)} ${at(start2 + side * long * part, end + droop * 7)}`;
+      })
+    ).join("");
     return `<svg viewBox="0 0 100 100" aria-hidden="true"><clipPath id="${clip}"><path d="${head}"/></clipPath>${[...ears, ...ruff].map(drawn).join("")}<path d="${head}" fill="${coat.base}"${isMostlyWhite2 ? ' transform="translate(.75 .84) scale(.985)"' : ""}/><g clip-path="url(#${clip})">${marks.map(drawn).join("")}</g>` + (coat.white ? "" : `<ellipse cx="50" cy="${n(y + 7)}" rx="${n(m * 1.65)}" ry="${n(8 + nose.muzzle * 1.5)}" fill="#fff" opacity="${isDarkMuzzle ? 0.08 : 0.2}"/>`) + `${eyeAt(-1)}${eyeAt(1)}<path d="M${at(-w, 0)}C${at(-w * 0.45, -1)} ${at(w * 0.45, -1)} ${at(w, 0)} ${at(w * 0.9, 3)} ${at(w * 0.3, 5)} ${at(0, 5)} ${at(-w * 0.3, 5)} ${at(-w * 0.9, 3)} ${at(-w, 0)}z" fill="${nose.color}"/>` + line(
       `M${at(0, 5)}v2.5C${at(-1, 11.5)} ${at(-m * 0.7, 12)} ${at(-m, 9.5)}M${at(0, 7.5)}C${at(1, 11.5)} ${at(m * 0.7, 12)} ${at(m, 9.5)}`,
       1.8,
       isDarkMuzzle ? "#0f0b0d" : INK2
-    ) + line(
-      `M${at(-m * 2, 4)}L${at(-m * 2 - 20, 1)}M${at(-m * 2, 7.5)}L${at(-m * 2 - 19, 10)}M${at(m * 2, 4)}L${at(m * 2 + 20, 1)}M${at(m * 2, 7.5)}L${at(m * 2 + 19, 10)}`,
-      0.9,
-      isDark2 && !isMostlyWhite2 ? "#d8d2cc" : "#fff",
-      0.8
-    ) + "</svg>";
+    ) + line(whiskers, 0.9, isDark2 && !isMostlyWhite2 ? "#d8d2cc" : "#fff", 0.8) + "</svg>";
   }
   var BODY_PATCHES = [
     [[-0.4, -0.3, 0.45, 0.5], [0.4, 0.45, 0.4, 0.4]],
@@ -14163,7 +14252,7 @@ dialog .log {
   var HEAD_SCALE = 0.0178;
   var kept = /* @__PURE__ */ new WeakMap();
   function pathsOf(look2, coat, state) {
-    const key = `${state.kitten}${state.female}${state.neutered}`, before = kept.get(look2);
+    const nicks = state.wear?.nicks ?? 0, key = `${state.kitten}${state.female}${state.neutered}${nicks}`, before = kept.get(look2);
     if (before?.key === key) return before;
     const { ears, ruff, marks, crown, tall, top, cheek, jaw, chin } = headOf(coat, look2, state), withPath = (shape) => ({ ...shape, path: new Path2D(shape.d) }), above = outline([
       [50, crown],
@@ -14178,7 +14267,7 @@ dialog .log {
       return {
         color: ears.find(({ d }) => side * (parseFloat(d.slice(1)) - 50) > 0)?.fill ?? coat.base,
         outer: new Path2D(
-          `M${rear.join(" ")}L${between(tip, rear, cut)}L${between(tip, ahead, cut)}L${ahead.join(" ")}z`
+          `M${rear.join(" ")}${side < 0 ? nicked(rear, tip, ahead, nicks) : ""}L${between(tip, rear, cut)}L${between(tip, ahead, cut)}L${ahead.join(" ")}z`
         ),
         inner: new Path2D(
           `M${between(ahead, rear, 0.14)}L${between(tip, ahead, cut + 0.16)}L${between(ahead, rear, 0.5)}z`
@@ -14189,14 +14278,15 @@ dialog .log {
     return paths;
   }
   function drawCatFromAbove(g, body, coat, look2, state, layers) {
-    const { pose, size: s, thin } = body, paths = pathsOf(look2, coat, state), color = (from) => throughLayers(from, layers), pattern = (list2) => list2[look2.marks % list2.length], side = look2.flip ? -1 : 1, build = thin * (0.88 + 0.12 * (look2.head.cheek / 36)) * (1 + 0.12 * look2.fluffy), tailColor = coat.patch && look2.marks % 2 ? coat.patch : coat.base, ellipse = ([x, y, rx, ry]) => {
+    const { pose, size: s, thin } = body, { long, wide } = look2.body, wear = state.wear ?? UNWORN, { curl } = look2.body, end = 1.2 + (long - 1) * 2, paths = pathsOf(look2, coat, state), color = (from) => throughLayers(from, layers), pattern = (list2) => list2[look2.marks % list2.length], side = look2.flip ? -1 : 1, build = thin * wide * (0.88 + 0.12 * (look2.head.cheek / 36)) * (1 + 0.12 * look2.fluffy), tailColor = coat.patch && look2.marks % 2 ? coat.patch : coat.base, ellipse = ([x, y, rx, ry]) => {
       g.beginPath();
       g.ellipse(x, y, rx, ry, 0, 0, 7);
-    }, limb = ([x, y, bendX, bendY, toX, toY], width, fur) => {
-      g.lineCap = "round";
+    }, limb = ([x, y, bendX, bendY, toX, toY], width, fur, then = null) => {
+      g.lineCap = g.lineJoin = "round";
       g.beginPath();
       g.moveTo(x * s, y * s);
       g.quadraticCurveTo(bendX * s, bendY * s, toX * s, toY * s);
+      if (then) g.lineTo(then[0] * s, then[1] * s);
       g.strokeStyle = color(LINE);
       g.lineWidth = width * s + 2;
       g.stroke();
@@ -14310,15 +14400,28 @@ dialog .log {
       g.beginPath();
       for (const at of [-1, 1])
         for (const lean of [2, 9]) {
+          const long2 = wear.broken && at < 0 ? 8 : 21;
           g.moveTo(50 + at * 13, front - 9);
-          g.lineTo(50 + at * 34, front - 9 + lean);
+          g.quadraticCurveTo(
+            ...[50 + at * (13 + long2 * 0.6), front - 9 + lean * long2 / 40],
+            50 + at * (13 + long2),
+            front - 9 + lean * long2 / 21 - wear.droop * 9
+          );
         }
       g.stroke();
       ellipse([50, front - 1.5, 5 * look2.nose.wide, 3.6]);
       g.fillStyle = color(look2.nose.color);
       g.fill();
       g.restore();
-    }, tail = 0.24 + 0.24 * look2.fluffy;
+    }, tail = ([x, y, bendX, bendY, toX, toY]) => {
+      const length = look2.body.tail * (state.kitten ? 0.85 : 1), reach = (from, to) => from + (to - from) * length, [bx, by, tx, ty] = [reach(x, bendX), reach(y, bendY), reach(x, toX), reach(y, toY)], width = 0.24 + 0.24 * look2.fluffy;
+      if (!wear.tail) return limb([x, y, bx, by, tx, ty], width, tailColor);
+      const [kx, ky] = [0.3 * x + 0.3 * bx + 0.4 * tx, 0.3 * y + 0.3 * by + 0.4 * ty], left = Math.max(0.45, Math.hypot(tx - kx, ty - ky)), turn = Math.atan2(ky - y, kx - x) + wear.tail;
+      limb([x, y, (x + kx) / 2, (y + ky) / 2, kx, ky], width, tailColor, [
+        kx + Math.cos(turn) * left,
+        ky + Math.sin(turn) * left
+      ]);
+    };
     g.save();
     g.globalAlpha = body.opacity;
     g.translate(body.x, body.y);
@@ -14340,26 +14443,21 @@ dialog .log {
         [0.3, 0.7, 0.6, 1, 0.75, 1.45]
       ])
         limb(leg, 0.24, paw);
-      limb([0, 1.1, side * 0.15, 1.9, side * 0.8, 2.1], tail, tailColor);
-      trunk([0, 0.25, 0.52 * build, 1.05]);
+      tail([0, end - 0.1, side * 0.15, end + 0.7, side * 0.8 * curl, end + 0.9]);
+      trunk([0, 0.25 + (long - 1), 0.52 * build, 1.05 * long]);
       head(0, -0.95);
     } else if (pose === "loaf") {
-      limb([0, 0.9, side * 0.9, 1.1, side * 0.8, 0.3], tail, tailColor);
+      tail([0, 0.9, side * 0.9, 1.1, side * 0.8, 0.3]);
       trunk([0, 0.25, 0.74 * build, 0.82]);
       head(0, -0.45);
     } else if (pose === "curled") {
       trunk([0, 0.05, 0.9, 0.86]);
-      limb([side * 0.8, 0.35, side * 0.1, 1.15, -side * 0.6, 0.35], tail, tailColor);
+      tail([side * 0.8, 0.35, side * 0.1, 1.15, -side * 0.6, 0.35]);
       head(-side * 0.3, -0.3, -side * 0.7);
     } else {
-      limb([0, 1.2, side * 0.1, 1.9, side * 0.65, 2.05], tail, tailColor);
-      trunk([0, 0.35, 0.66 * build, 1]);
+      tail([0, end, side * 0.1, end + 0.7, side * 0.65 * curl, end + 0.85]);
+      trunk([0, 0.35 + (long - 1), 0.66 * build, long]);
       head(0, -0.72);
-    }
-    if (body.wound && pose === "awake") {
-      g.fillStyle = color(body.wound.infected ? "#e0a23a" : "#d0342c");
-      ellipse([s * 0.5, s * 0.2, 1.8 + 1.6 * body.wound.size, 1.8 + 1.6 * body.wound.size]);
-      g.fill();
     }
     g.restore();
   }
@@ -14432,7 +14530,7 @@ dialog .log {
     }
     const remember = (life, text) => life.story.push({ day: today(), text });
     function enter(cat) {
-      const mother = motherOf(cat), pronouns = isFemale(cat) ? PRONOUNS.female : PRONOUNS.male, life = {
+      const mother = motherOf(cat), luck = randomFrom(scatter(seed2 * 127 + cat.id)), pronouns = isFemale(cat) ? PRONOUNS.female : PRONOUNS.male, life = {
         id: cat.id,
         cat,
         name: nameFor(cat),
@@ -14449,7 +14547,10 @@ dialog .log {
         facts: shuffledFacts(),
         met: {},
         seen: null,
-        motherId: mother ? mother.id : null
+        motherId: mother ? mother.id : null,
+        luck,
+        scars: firstScars(luck, yearsOf(cat), isFemale(cat)),
+        wound: null
       };
       lives.set(cat.id, life);
       if (mother) remember(life, born(life, nameOf(mother.id)));
@@ -14485,6 +14586,11 @@ dialog .log {
       if (!rule || event.k === "raptor" && event.text.startsWith("Lost")) return;
       const seen = rule.known || wasSeen(life, onlookers);
       meet(life, event, seen);
+      const scar = scarFrom(life.scars, event.k, today(), life.luck);
+      tellEvent(life, event, rule, seen);
+      if (scar) add(life, NEW_SCAR[scar](life, seen), rule);
+    }
+    function tellEvent(life, event, rule, seen) {
       if (!seen) {
         const found = rule.noisy && random() < HEARD ? rule.noisy : rule.trace ? rule.trace(life) : null;
         if (found) add(life, found, rule);
@@ -14602,7 +14708,10 @@ dialog .log {
        */
       checkedOn(cat, eye) {
         const life = lives.get(cat.id);
-        if (life) life.attention += CHECKED * eye;
+        if (!life) return;
+        life.attention += CHECKED * eye;
+        const wound = woundOf(cat);
+        life.wound = wound && { day: today(), wound };
       },
       // Someone has played with the cat. The first thing that shows is how playful it is.
       /**
@@ -18620,15 +18729,16 @@ dialog .log {
   var frames = 0;
   var escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   var logHtml = (entries) => `<ol class="log">${entries.map(({ day, text, ids }) => `<li${ids && ids.some((id) => stories.followed && stories.followed.id === id) ? ' class="mine"' : ""}><span>Day ${day}</span>${escapeHtml(text)}</li>`).join("")}</ol>`;
-  var stateOf = (cat) => ({
+  var stateOf = ({ cat, scars }) => ({
+    wear: wearOf(scars, today(), yearsOf(cat)),
     kitten: isKitten(cat),
     female: isFemale(cat),
     neutered: isNeutered(cat)
   });
-  var catFace = ({ cat, look: look2 }) => portrait(coatOf2(cat), look2, stateOf(cat));
+  var catFace = (life) => portrait(coatOf2(life.cat), life.look, stateOf(life));
   var looksOf = (life) => {
-    const { kitten, female } = stateOf(life.cat);
-    return `${cap(coatOf2(life.cat).name)}, ${female ? "female" : "male"}${kitten ? " kitten" : ""}${isNeutered(life.cat) ? ", neutered" : ""}`;
+    const { kitten, female, wear } = stateOf(life), scars = scarsSeen(wear);
+    return `${cap(coatOf2(life.cat).name)}, ${female ? "female" : "male"}${kitten ? " kitten" : ""}${isNeutered(life.cat) ? ", neutered" : ""}${scars ? `, with ${scars}` : ""}`;
   };
   function setRunning(value) {
     running = value && !over;
@@ -18749,8 +18859,10 @@ dialog .log {
   }
   function drawCats(lives) {
     const layers = layersOverMap(), pen = map2.getContext("2d");
-    for (const { cat, look: look2 } of lives)
-      drawCatFromAbove(pen, bodyOf(cat), coatOf2(cat), look2, stateOf(cat), layers);
+    for (const life of lives) {
+      const { cat, look: look2 } = life;
+      drawCatFromAbove(pen, bodyOf(cat), coatOf2(cat), look2, stateOf(life), layers);
+    }
   }
   function drawStaff() {
     const layers = layersOverMap(), pen = map2.getContext("2d");
@@ -18980,6 +19092,7 @@ dialog .log {
     else {
       const condition = conditionOf(cat);
       html += `<p class="state">${ACTIVITY[activityOf(cat)]}${condition ? `. Looks ${condition}` : ""}</p>`;
+      if (life.wound) html += `<p class="state">${woundFound(life.wound)}</p>`;
     }
     const known = stories.knownFacts(life);
     html += `<p class="impressions">${escapeHtml(known.length ? `${stories.impressions(life).join(". ")}. ${howMuchKnown(known.length, life.facts.length)}` : NOTHING_KNOWN)}</p>`;

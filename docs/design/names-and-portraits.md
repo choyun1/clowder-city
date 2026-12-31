@@ -100,11 +100,23 @@ At 26 px, the size in the list of all cats, two black cats still look much alike
 
 **On the map**, the game now draws the cats itself, since the simulator draws one figure for each coat. The head is seen from above, with the nose ahead and the ears at the sides. It has the width, jaw, ear size, nose color, and markings of the portrait, so a white muzzle or a patch on the forehead can be found there. The eyes look ahead, so they do not show. The first version drew the portrait's face on top of the head, and Cho said that the heads looked turned backward. The body has patches, stripes, and white that go with the face, and a tail. Cats that are awake, curled up, sitting with their paws tucked in, or stretched out differ as before. The figures have the simulator's sizes, and fade in high grass and under trees as before.
 
-The game draws cats after the simulator has drawn everything else. So a cat now covers a car, a passer-by, or the dust cloud of a fight, where it used to be under them. A wound is drawn again on top.
+The game draws cats after the simulator has drawn everything else. So a cat now covers a car, a passer-by, or the dust cloud of a fight, where it used to be under them.
+
+**Builds.** Cats' bodies differ a little in length and width, and their tails in length and in how they curl. A few have a short stump. Width varies least, so that a narrow cat still means a thin one.
+
+**Marks of a cat's life** (`src/scars.js`). Cho asked for crooked tails and whiskers from age and fighting.
+
+- A crooked tail and nicks in the right ear last. The left ear is kept for the ear tip, so that the two are not confused. About 1 in 5 of the cats that a street starts with have one, older males most often.
+- After that, new ones come only from fights and accidents that really happen in the game. The cat's story gets a line, such as "His tail is crooked now. Nobody saw how it happened." If someone saw it, the line before tells how.
+- Whiskers can break in a fight, and grow back in 14 days. Those of cats older than 3 years start to bend.
+- The card lists the marks that a cat has. A nick is hard to see on the map unless you zoom in.
+- They have no effect on the cat, and all chances are guesses.
+
+**Fresh wounds** are no longer drawn on the map, which showed them even when nobody had looked. The card now says what the last check found, such as "Had a deep wound when checked on day 5." Cho agreed to this split on 2026-12-31. Showing a badly hurt cat by a limp is an idea for later.
 
 ## 6. What stays the same
 
-New names and looks use random numbers of their own. The simulator's name for an applicant still decides whether that applicant is skipped as a namesake, so the same people with the same traits come in the same order. The name the player sees is the new one everywhere, also in the stories of animals that someone scared off, which use the simulator's name today. No animal may share a name with anybody in the new table. I played two games of 12 days with the code before and after (seeds 1002 and 1003, with two people hired and traps out), and compared the cats' places and energy, staff, applicants' traits, money, confidence, neighbors' moods, and the number of story entries every 200 steps. All were identical.
+New names and looks use random numbers of their own. The simulator's name for an applicant still decides whether that applicant is skipped as a namesake, so the same people with the same traits come in the same order. The name the player sees is the new one everywhere, also in the stories of animals that someone scared off, which use the simulator's name today. No animal may share a name with anybody in the new table. I played two games of 12 days with the code before and after (seeds 1002 and 1003, with two people hired and traps out), and compared the cats' places and energy, staff, applicants' traits, money, confidence, neighbors' moods, and the number of story entries every 200 steps. All were identical. After the marks were added, I compared one of them again without the story entries, since a new mark adds a line there.
 
 Dogs and other animals have no portraits. They are left as they are.
 

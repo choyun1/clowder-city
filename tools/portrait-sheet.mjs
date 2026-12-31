@@ -14,7 +14,7 @@ h1{font-size:21px;margin:0 0 14px}h2{font-size:16px;margin:18px 0 8px}
 .row{display:grid;grid-template-columns:repeat(8,1fr);gap:12px}figure{margin:0;text-align:center}
 svg{background:#fbe7d8}figure svg{width:100%;border-radius:14px;display:block}
 figcaption{margin-top:4px;font-size:13.5px;line-height:1.25}
-figure canvas{width:62px;border-radius:9px;margin-top:5px}
+figure canvas{width:84px;border-radius:9px;margin-top:5px}
 .small{display:flex;flex-wrap:wrap;gap:8px}.small svg{width:34px;border-radius:8px}.cats svg{width:26px}`,
   // the same one as on the map
   corners = [],
@@ -30,6 +30,17 @@ figure canvas{width:62px;border-radius:9px;margin-top:5px}
     return { age, ...makePersona(random, age) };
   });
 
+// marks as in scars.js, chosen by hand to show each
+const MARKS = [
+  { tail: 1.2, nicks: 0, broken: false, droop: 0 },
+  { tail: -1, nicks: 0, broken: false, droop: 0 },
+  { tail: 0, nicks: 1, broken: false, droop: 0 },
+  { tail: 0, nicks: 2, broken: false, droop: 0 },
+  { tail: 0, nicks: 0, broken: true, droop: 0 },
+  { tail: 0, nicks: 0, broken: false, droop: 1 },
+  { tail: 1.4, nicks: 1, broken: true, droop: 0 },
+  { tail: -1.3, nicks: 2, broken: false, droop: 0.6 },
+];
 // the cats a street starts with, and kittens and neutered cats made from them
 colony.startColony(1002);
 const cats = createStories(1002)
@@ -45,7 +56,7 @@ const cats = createStories(1002)
   };
 
 const sheets = {
-  cats: `<h1>Portraits of cats</h1><p>These are the 36 cats that a street starts with, each with its figure on the map under the portrait.</p>${row(cats.map(cat => catFigure(cat)))}<h2>Eight of them as neutered cats, with the tip of the left ear cut</h2>${row(cats.slice(0, 8).map(cat => catFigure(cat, { neutered: true })))}<h2>The same eight as kittens</h2>${row(cats.slice(0, 8).map(cat => catFigure(cat, { kitten: true })))}<h2>Eight of them asleep on the map</h2>${row(cats.slice(8, 16).map((cat, i) => catFigure(cat, {}, ['loaf', 'curled', 'sprawl'][i % 3])))}<h2>All of them at 26 px, the smallest size in the game</h2><div class="small cats">${cats.map(({ look, coat, female }) => portrait(coat, look, { kitten: false, female, neutered: false })).join('')}</div>`,
+  cats: `<h1>Portraits of cats</h1><p>These are the 36 cats that a street starts with, each with its figure on the map under the portrait.</p>${row(cats.map(cat => catFigure(cat)))}<h2>Eight of them as neutered cats, with the tip of the left ear cut</h2>${row(cats.slice(0, 8).map(cat => catFigure(cat, { neutered: true })))}<h2>The same eight as kittens</h2>${row(cats.slice(0, 8).map(cat => catFigure(cat, { kitten: true })))}<h2>Eight of them with marks: crooked tails, nicked ears, broken whiskers, and the bent whiskers of an older cat</h2>${row(cats.slice(16, 24).map((cat, i) => catFigure(cat, { wear: MARKS[i] })))}<h2>Eight of them asleep on the map</h2>${row(cats.slice(8, 16).map((cat, i) => catFigure(cat, {}, ['loaf', 'curled', 'sprawl'][i % 3])))}<h2>All of them at 26 px, the smallest size in the game</h2><div class="small cats">${cats.map(({ look, coat, female }) => portrait(coat, look, { kitten: false, female, neutered: false })).join('')}</div>`,
   people: `<h1>Portraits of people</h1><p>These are the first 40 people that the game draws, aged 25 to 65 like applicants. None were picked by hand. The figure of each on the map is under the portrait.</p>${row(people.map(({ name, age, look }) => figure(faceOf(look), `<b>${name}</b>, ${age}`, { person: look })))}<h2>The same people at 34 px, the smallest size in the game</h2><div class="small">${people.map(({ look }) => faceOf(look)).join('')}</div>`,
 };
 
