@@ -1493,9 +1493,9 @@ addEventListener('keydown', event => {
     const digit = /^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1],
       command = digit && $('dock').children[digit - 1]?.dataset.window;
     if (command) openCommand(command);
+    if (event.code === 'KeyX') dismissNews();
     if (event.code === 'KeyC') openCommand('cats');
     if (event.code === 'KeyH') openCommand('news');
-    if (event.code === 'KeyX') dismissNews();
   }
   if (event.key === '+' || event.key === '=') view.zoomBy(1.2);
   if (event.key === '-') view.zoomBy(1 / 1.2);

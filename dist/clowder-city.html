@@ -21361,9 +21361,9 @@ dialog .log {
     if (!(event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || placing)) {
       const digit = /^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1], command = digit && $2("dock").children[digit - 1]?.dataset.window;
       if (command) openCommand(command);
+      if (event.code === "KeyX") dismissNews();
       if (event.code === "KeyC") openCommand("cats");
       if (event.code === "KeyH") openCommand("news");
-      if (event.code === "KeyX") dismissNews();
     }
     if (event.key === "+" || event.key === "=") view2.zoomBy(1.2);
     if (event.key === "-") view2.zoomBy(1 / 1.2);
