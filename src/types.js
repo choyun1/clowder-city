@@ -66,7 +66,7 @@
  */
 
 /** @typedef {'interview' | 'feed' | 'watch' | 'fundraiser' | 'inspector' | 'trap' | 'talk'} TaskKind */
-/** @typedef {'feed' | 'watch' | 'guard' | 'trap'} Job */
+/** @typedef {'feed' | 'watch' | 'guard' | 'trap' | 'clean'} Job */
 /** @typedef {'missed' | 'rain' | 'food' | 'eye' | 'likes'} Trait */
 /** @typedef {[number, number]} Span */
 
@@ -120,6 +120,8 @@
  * @property {Bowl | null} guards the bowl they are guarding
  * @property {TrapPlace | null} opens the trap they are about to open
  * @property {Bowl | null} fills the bowl they are filling
+ * @property {Remains | null} [buries] the dead cat they are on their way to
+ * @property {Resident | null} [yard] whose yard they are cleaning
  * @property {number} began
  * @property {number} until the step at which they give up on getting there
  * @property {'near' | 'likes' | 'nothing' | null} why
@@ -153,6 +155,8 @@
  * @property {number} play times they played with a cat
  * @property {number} guard hours beside a bowl
  * @property {number} trap traps opened
+ * @property {number} bury dead cats buried
+ * @property {number} yards yards cleaned
  */
 /** @typedef {Applicant & Helper & Employment} Employee */
 
@@ -215,6 +219,8 @@
  * @property {string} name
  * @property {Annoyance | null} reason what they said when the player last talked to them
  * @property {number} talkedDay 0 if never
+ * @property {number} yardUntil the last day staff clean their yard, 0 if never
+ * @property {number} yardDay the last day it was cleaned
  * @property {number} lastComplaint day
  * @property {boolean} warned the player has been told that they are close to complaining
  */

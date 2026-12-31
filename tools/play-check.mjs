@@ -19,12 +19,9 @@
 // Adding "t" has the first person hired trap cats before anything else on days
 // 2 to 20, with a trap beside each of the 2 bowls. "m" moves the bowl nearest to an annoyed
 // neighbor away from the houses, and "a" talks to whoever is close to complaining.
-// More trials of things the game does not have (tools/bodies-and-homes.mjs): "c" keeps
-// dead cats from annoying anyone, "h" has them annoy little by little while they lie there, "j" adds
-// someone who takes them away from 9 to 5; "H" and "J" are the same, but the annoyance
-// lasts as long as they lie there and nobody buries them in passing, and "K" is "J" from 6 to 2; "y" takes away a third of the mess (spraying, digging) near every
-// annoyed neighbor once a day, and "d" finds homes for up to 4 of the tamest
-// cats on days 12, 24, 36, and 48.
+// "c" has the last person hired clean up before anything else, and with "s" as well
+// they start at 6 in the morning. "d" is a trial of something the game does not have: it
+// finds homes for up to 4 of the tamest cats on days 12, 24, 36, and 48.
 // Adding "f" keeps the portion fixed; otherwise
 // it goes up while more than 12% of the cats are thin.
 // Prints one JSON line. Money is in dollars.
@@ -43,12 +40,7 @@ const program = createProgram(Number(seed), {
     balanced: who.endsWith('b'),
   }),
   stories = createStories(Number(seed)),
-  tally = createTally(program, {
-    harmless: planName.includes('c'),
-    slow: /[hjHJK]/.test(planName),
-    cleaner: /[jJ]/.test(planName) ? 9 : planName.includes('K') ? 6 : null,
-    lasting: /[HJK]/.test(planName),
-  }),
+  tally = createTally(program),
   totals = { food: 0, wages: 0, clinic: 0, donations: 0, loans: 0, other: 0 },
   seasons = [];
 let fundraisers = 0,
@@ -65,7 +57,7 @@ let fundraisers = 0,
   portionSum = 0,
   brokeDays = 0,
   visits = 0,
-  jobs = { feed: 0, watch: 0, guard: 0, trap: 0 },
+  jobs = { feed: 0, watch: 0, guard: 0, trap: 0, clean: 0 },
   plays = 0, // times someone played with a cat
   jumped = 0; // jobs that were not the first on someone's list
 
@@ -94,6 +86,11 @@ function decide() {
       program.setHours(last, 14, RULES.hours);
       program.raiseJob(last, 'guard');
       program.raiseJob(last, 'guard');
+    }
+    if (planName.includes('c')) {
+      const last = program.staff.at(-1);
+      program.setJobs(last, ['clean', ...last.jobs]);
+      if (planName.includes('s')) program.setHours(last, 6, RULES.hours);
     }
     if (planName.includes('n')) {
       const last = program.staff.at(-1);
@@ -160,7 +157,6 @@ for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruin
     if (step % 100 === 0) decide();
     if (planName.includes('d') && step === 300 && day % 12 === 0 && day < 50)
       driven.push(tally.drive(4, 0.5));
-    if (planName.includes('y') && step === 300) tally.cleanYards(program.neighbors);
     const complained = program.neighbors.residents.map(({ lastComplaint }) => lastComplaint);
     tally.beforeStep();
     program.step();
@@ -176,6 +172,7 @@ for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruin
       stories.playedWith(cat, eye, name);
       plays++;
     }
+    for (const { id, name } of program.collectBuried()) stories.buriedBy(id, name);
     for (const { name, doing: now } of program.staff) {
       if (now && now !== doing.get(name)) {
         jobs[now.job]++;

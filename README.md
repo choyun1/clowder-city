@@ -5,7 +5,7 @@ Clowder City is a game in which you run a neighborhood's cat program. It is buil
 
 To play, open <https://choyun1.github.io/clowder-city/> in a desktop browser. The page is updated after each merge to
 `main`. The game is still being built, and three of its five planned steps are done. You can hire and direct staff, buy
-food, trap and neuter cats, and talk to the neighbors. The city's confidence in you is the score, and the game ends
+food, trap and neuter cats, clean up, and talk to the neighbors. The city's confidence in you is the score, and the game ends
 early if it runs out.
 
 The game, its tests, and its notes are made with help from an AI assistant, Claude. Cho decides the design, and reviews and

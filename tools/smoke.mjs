@@ -117,6 +117,10 @@ try {
   await page.locator('[data-do=addJob][data-job=feed]').click();
   await page.locator('[data-do=raise][data-job=feed]').click();
   assert.deepEqual(await jobs(), ['watch', 'feed', 'trap']);
+  // cleaning up would never be reached at the end of the list, so it starts at the top
+  await page.locator('[data-do=addJob][data-job=clean]').click();
+  assert.deepEqual(await jobs(), ['clean', 'watch', 'feed', 'trap']);
+  await shoot('4-jobs');
   // food: order a bag and ask for more a cat
   await openWindow('food');
   await page.locator('[data-do=order]').first().click();
