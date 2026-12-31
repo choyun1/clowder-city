@@ -352,6 +352,17 @@ export function createStories(seed) {
         tell(life, `${life.name} ${say.playsOften(name)}`);
       }
     },
+    // Someone has buried a cat, which ends its story.
+    /**
+     * @param {number} id
+     * @param {string} by
+     */
+    buriedBy(id, by) {
+      const life = lives.get(id);
+      if (!life) return;
+      remember(life, say.buried(by, life.her));
+      tell(life, say.buried(by, life.name));
+    },
     nameOf,
     lifeOf: (/** @type {number} */ id) => lives.get(id),
     allLives: () => [...lives.values()],

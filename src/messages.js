@@ -73,6 +73,11 @@ const ENDINGS = {
  */
 export const ending = (cause, who) =>
   (ENDINGS[cause] || (() => `${who.name} has passed away.`))(who);
+/**
+ * @param {string} by who did it
+ * @param {string} whom the cat's name, or "her" or "him"
+ */
+export const buried = (by, whom) => `${by} buried ${whom}.`;
 /** @param {Life} who */
 export const leftHungry = who => `${who.name} left to look for food somewhere else.`;
 /** @param {Life} who */
@@ -433,9 +438,9 @@ export const THEY_SAY = {
 /** @type {Record<Annoyance, string>} */
 export const HELPS = {
   noise: 'Females in heat and fighting males make the noise. Neutering helps.',
-  mess: 'Mostly males that are not neutered, and raccoons. Neutering helps, and so does guarding the bowls at night.',
+  mess: 'Mostly males that are not neutered, and raccoons. Neutering helps, and so does guarding the bowls at night. Staff with “Clean up” on their list also clean the yard for two weeks after such a talk.',
   crowd: 'Many cats live near this house. Moving a bowl can draw them elsewhere.',
-  body: 'Fewer cats die where there is enough food.',
+  body: 'A dead cat bothers people for as long as it lies there. Staff with “Clean up” on their list bury it. Fewer cats die where there is enough food.',
   nothing: '',
 };
 export const PROGRAM = {
@@ -552,6 +557,7 @@ export const PANEL = {
     watch: 'Check on cats',
     guard: 'Guard the bowls at night',
     trap: 'Trap cats',
+    clean: 'Clean up',
   },
   jobsTitle: 'Does these jobs',
   notJobs: 'Does not do these',
@@ -565,7 +571,7 @@ export const PANEL = {
    * What someone did on a day, from the jobs they finished.
    * @param {WorkDay} workDay
    */
-  workDay({ came, wet, feed, watch, play, guard, trap }) {
+  workDay({ came, wet, feed, watch, play, guard, trap, bury, yards }) {
     if (!came) return wet ? 'Did not come. It was wet out.' : 'Did not come.';
     const count = (/** @type {number} */ number, /** @type {string} */ word) =>
         `${number} ${word}${number === 1 ? '' : 's'}`,
@@ -575,6 +581,8 @@ export const PANEL = {
         play && `played with cats ${play === 1 ? 'once' : `${play} times`}`,
         guard && `guarded bowls for ${count(guard, 'hour')}`,
         trap && `opened ${count(trap, 'trap')}`,
+        bury && `buried ${count(bury, 'cat')}`,
+        yards && `cleaned ${count(yards, 'yard')}`,
       ].filter(Boolean),
       last = done.pop();
     if (!last) return 'Came, but finished nothing.';
@@ -657,6 +665,9 @@ export const STREET = {
   isCalm: 'Calm',
   /** @param {number} day */
   said: day => `On day ${day} they said:`,
+  /** @param {number} day */
+  yard: day =>
+    `Staff with “Clean up” on their list clean this yard until day ${day}, while it still bothers them.`,
   notAsked: 'You do not know why. Talk to them to find out.',
 };
 // What the player reads about borrowing.
@@ -708,6 +719,7 @@ const jobNow = (doing, catName) =>
     watch: `${doing.play ? 'Playing with' : 'Checking on'} ${catName}`,
     guard: 'Guarding a bowl',
     trap: doing.opens ? 'Going to open a trap' : 'Waiting near the traps',
+    clean: doing.yard ? `Cleaning ${doing.yard.name}’s yard` : 'Going to bury a cat',
   })[doing.job];
 // the time to 10 minutes, as in "2:40 pm"
 /** @param {number} hour 0 to 24 */

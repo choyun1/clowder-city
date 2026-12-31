@@ -86,6 +86,8 @@ export function startColony(seed) {
   caughtAt = new Map();
   stolen = 0;
   scaredBy = new WeakMap();
+  lying = new Map();
+  collectRandom = mulberry(seed + 11);
   lureRandom = mulberry(seed + 9);
 }
 
@@ -149,6 +151,7 @@ export function runStep(stock = Infinity) {
       }
     }
   }
+  tendBodies();
   letRaidersEat();
   scareRaiders();
   forgetTraps();
@@ -737,6 +740,63 @@ export function complain(neighbor) {
 export const sendAnimalControl = ({ x, y }) => S.acDue.push({ ti: 0, x, y });
 // cats animal control has taken since the start
 export const catsTaken = () => S.acRemoved;
+
+// ---------- dead cats and dirty yards ----------
+// In the simulator a dead cat in the open annoys the neighbors once, at the moment
+// it dies, and a caretaker who walks past buries it. Here it annoys them for as long
+// as it lies in daylight, and only someone with the job cleans up, so that being
+// quick matters (docs/design/cleanup-and-adoption.md, section 2).
+const DEATH = {
+  grown: 30, // what the simulator adds to the annoyance of each neighbor in reach (leaveBody)
+  kitten: 18,
+  reach: 110 * 1.3, // px, for a suburb
+  hours: 6, // of daylight until a body has annoyed them that much. A guess.
+  collected: { road: 0.7, yard: 0.4 }, // chance a day that the city takes it, as in the simulator
+};
+/** @type {Map<Remains, { annoys: Neighbor[], each: number, spot: 'road' | 'yard' }>} */
+let lying = new Map(); // dead cats in the open
+let collectRandom = mulberry(0);
+function tendBodies() {
+  for (const body of S.bodies) {
+    if (body.gone || body.spot === 'cover' || lying.has(body)) continue;
+    const annoys = S.nbrs.filter(({ x, y }) => Math.hypot(x - body.x, y - body.y) < DEATH.reach),
+      each = body.kit ? DEATH.kitten : DEATH.grown;
+    for (const { c } of annoys) c.body = Math.max(0, c.body - each);
+    lying.set(body, { annoys, each: each / (DEATH.hours * STEPS_PER_HOUR), spot: body.spot });
+    // so that nobody in the simulator buries it in passing; its city then hardly
+    // ever collects it either, which is made up for below
+    body.spot = 'cover';
+  }
+  for (const [body, { annoys, each, spot }] of lying) {
+    if (S.tick % (DAY / 4) === 0 && collectRandom() < 1 - (1 - DEATH.collected[spot]) ** 0.25)
+      body.gone = 1;
+    if (body.gone) lying.delete(body);
+    else if (!night()) for (const { c } of annoys) c.body += each;
+  }
+}
+// the dead cats that someone could bury, each with the place to stand
+export const bodiesOut = () =>
+  [...lying.keys()].map(body => ({ body, place: placeToStand({ x: body.x, y: body.y }) }));
+/** @param {Remains} body */
+export const isLying = body => lying.has(body);
+// Buries a dead cat and returns its number.
+/**
+ * @param {Remains} body
+ * @returns {number}
+ */
+export function bury(body) {
+  body.gone = 1;
+  lying.delete(body);
+  return body.id;
+}
+// Takes away part of what cats have left around a house.
+/**
+ * @param {Neighbor} neighbor
+ * @param {number} share
+ */
+export function cleanYard(neighbor, share) {
+  neighbor.c.mess *= 1 - share;
+}
 
 // ---------- traps and moving bowls ----------
 /**

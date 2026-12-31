@@ -19,6 +19,9 @@
 // Adding "t" has the first person hired trap cats before anything else on days
 // 2 to 20, with a trap beside each of the 2 bowls. "m" moves the bowl nearest to an annoyed
 // neighbor away from the houses, and "a" talks to whoever is close to complaining.
+// "c" has the last person hired clean up before anything else, and with "s" as well
+// they start at 6 in the morning. "d" is a trial of something the game does not have: it
+// finds homes for up to 4 of the tamest cats on days 12, 24, 36, and 48.
 // Adding "f" keeps the portion fixed; otherwise
 // it goes up while more than 12% of the cats are thin.
 // Prints one JSON line. Money is in dollars.
@@ -26,6 +29,7 @@ import * as colony from '../src/colony.js';
 import { createProgram, RULES } from '../src/program.js';
 import * as say from '../src/messages.js';
 import { createStories } from '../src/stories.js';
+import { createTally } from './bodies-and-homes.mjs';
 
 const [seed, planName, who = '0', first = '0'] = process.argv.slice(2),
   busy = planName.includes('+'),
@@ -36,6 +40,7 @@ const program = createProgram(Number(seed), {
     balanced: who.endsWith('b'),
   }),
   stories = createStories(Number(seed)),
+  tally = createTally(program),
   totals = { food: 0, wages: 0, clinic: 0, donations: 0, loans: 0, other: 0 },
   seasons = [];
 let fundraisers = 0,
@@ -44,6 +49,7 @@ let fundraisers = 0,
   collectorsCame = null,
   controlVisits = 0,
   caught = {},
+  driven = [], // cats that found a home at each trial drive
   portionDay = 0,
   stolen = 0,
   out = 0,
@@ -51,7 +57,7 @@ let fundraisers = 0,
   portionSum = 0,
   brokeDays = 0,
   visits = 0,
-  jobs = { feed: 0, watch: 0, guard: 0, trap: 0 },
+  jobs = { feed: 0, watch: 0, guard: 0, trap: 0, clean: 0 },
   plays = 0, // times someone played with a cat
   jumped = 0; // jobs that were not the first on someone's list
 
@@ -80,6 +86,11 @@ function decide() {
       program.setHours(last, 14, RULES.hours);
       program.raiseJob(last, 'guard');
       program.raiseJob(last, 'guard');
+    }
+    if (planName.includes('c')) {
+      const last = program.staff.at(-1);
+      program.setJobs(last, ['clean', ...last.jobs]);
+      if (planName.includes('s')) program.setHours(last, 6, RULES.hours);
     }
     if (planName.includes('n')) {
       const last = program.staff.at(-1);
@@ -144,7 +155,15 @@ const doing = new Map();
 for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruined; day++) {
   for (let step = 0; step < colony.STEPS_PER_DAY && !program.dismissed && !program.ruined; step++) {
     if (step % 100 === 0) decide();
+    if (planName.includes('d') && step === 300 && day % 12 === 0 && day < 50)
+      driven.push(tally.drive(4, 0.5));
+    const complained = program.neighbors.residents.map(({ lastComplaint }) => lastComplaint);
+    tally.beforeStep();
     program.step();
+    program.neighbors.residents.forEach(({ lastComplaint }, i) => {
+      if (lastComplaint !== complained[i]) tally.complained(i);
+    });
+    tally.afterStep();
     for (const { text } of program.collectNews()) if (/^Animal control/.test(text)) controlVisits++;
     for (const { what } of program.collectCaught()) caught[what] = (caught[what] || 0) + 1;
     stories.look(program.onlookers());
@@ -153,6 +172,7 @@ for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruin
       stories.playedWith(cat, eye, name);
       plays++;
     }
+    for (const { id, name } of program.collectBuried()) stories.buriedBy(id, name);
     for (const { name, doing: now } of program.staff) {
       if (now && now !== doing.get(name)) {
         jobs[now.job]++;
@@ -220,6 +240,8 @@ console.log(
         here.reduce((sum, life) => sum + stories.knownFacts(life).length, 0) / (here.length || 1)
       ).toFixed(1),
     ),
+    driven,
+    ...tally.result(),
     ...colony.tallies(),
     seasons: seasons.map(({ cats, money, confidence }) => [cats, money, confidence]),
   }),
