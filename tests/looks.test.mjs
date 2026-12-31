@@ -1,14 +1,15 @@
 // Names and looks: that they fit, and how often things appear. Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as colony from '../src/colony.js';
 import { BACKGROUNDS, namesFor } from '../src/people-names.js';
 import { makePersona, faceOf } from '../src/people-looks.js';
 import { nameFits, strayNames } from '../src/cat-names.js';
-import { makeCatLook, portrait } from '../src/portrait.js';
 import { createStories } from '../src/stories.js';
 import { firstScars, scarFrom, wearOf } from '../src/scars.js';
 import * as say from '../src/messages.js';
+import { catView, makeCatLook, portrait } from '../vendor/cat-colony-sim/src/ui/cat-looks.js';
 
 const people = Array.from({ length: 4000 }, (_, i) => {
     const random = colony.randomFrom(colony.scatter(i)),
@@ -128,37 +129,39 @@ test("cats' names fit their sex and coat, and no two cats share one", () => {
 
 test('a cat keeps its face, which shows a kitten, a tom, and a tipped ear', () => {
   colony.startColony(1002);
-  const [{ cat, look }] = createStories(1002).allLives(),
+  const [{ cat }] = createStories(1002).allLives(),
     coat = colony.coatOf(cat),
+    lookIn = seed => makeCatLook(colony.randomForLook(seed, cat), coat),
+    look = lookIn(1002),
     draw = state =>
       portrait(coat, look, { kitten: false, female: false, neutered: false, ...state });
-  assert.deepEqual(createStories(1002).allLives()[0].look, look);
-  const faces = [draw(), draw({ kitten: true }), draw({ female: true }), draw({ neutered: true })];
-  assert.equal(new Set(faces).size, 4);
+  assert.deepEqual(lookIn(1002), look);
+  assert.notDeepEqual(lookIn(1003), look);
+  const faces = [
+    draw(),
+    draw({ kitten: true }),
+    draw({ kitten: true, blueEyes: true }),
+    draw({ female: true }),
+    draw({ neutered: true }),
+  ];
+  // each portrait on a page has a number of its own in it
+  assert.equal(new Set(faces.map(face => face.replace(/cat-head-\d+/g, ''))).size, 5);
   for (const face of faces) assert.doesNotMatch(face, /NaN|undefined|null/);
   const random = colony.randomFrom(3);
   assert.equal(
-    new Set(Array.from({ length: 50 }, () => portrait(coat, makeCatLook(random, coat), {}))).size,
+    new Set(Array.from({ length: 50 }, () => JSON.stringify(makeCatLook(random, coat)))).size,
     50,
   );
 });
 
-test('the map is drawn without the cats that the game draws itself', () => {
-  colony.startColony(1002);
-  const cats = colony.catsOnMap().slice(0, 5);
-  let hidden = 0;
-  colony.drawWithout(cats, () => (hidden = colony.catsOnMap().filter(cat => cat.mc).length));
-  assert.equal(hidden, 5);
-  assert.ok(colony.catsOnMap().every(cat => cat.mc === null)); // nothing is left behind
-  // nor does the map show a wound, which stays as it was
-  cats[0].wound = 0.6;
-  colony.drawWithout(cats, () => assert.equal(cats[0].wound, 0));
-  assert.equal(cats[0].wound, 0.6);
-  for (const cat of colony.catsOnMap()) {
-    const { pose, size, opacity } = colony.bodyOf(cat);
-    assert.ok(['awake', 'sprawl', 'loaf', 'curled'].includes(pose));
-    assert.ok(size > 5 && opacity >= 0.55 && opacity <= 1);
-  }
+// Under another name, the simulator would show collars in the colors of the
+// personalities again, and wounds that nobody has found.
+test('what the game hides on the map still has the name that the simulator uses', () => {
+  const page = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  for (const name of ['newLook', 'wearOf', 'collars', 'wounds', 'blueEyesUntil'])
+    assert.ok(name in catView, name);
+  assert.match(page, /collars: false/);
+  assert.match(page, /wounds: false/);
 });
 
 test('some cats have lasting marks, older males most often, and only real events add more', () => {

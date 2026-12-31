@@ -27,7 +27,6 @@
  * @property {number} id the simulator's number for the cat
  * @property {Cat} cat
  * @property {string} name
- * @property {CatLook} look
  * @property {number} from day it was first seen, 1 for those here at the start
  * @property {number | null} to day it left or died, null while it is here
  * @property {string | null} ending how it left or died, in a sentence
@@ -43,38 +42,6 @@
  */
 
 /** @typedef {LifeRecord & Pronouns} Life */
-/**
- * What stays the same about a cat for life, in its portrait and on the map
- * (portrait.js). Lengths are in hundredths of the portrait's width.
- * @typedef {object} CatLook
- * @property {{ top: number, cheek: number, jaw: number, chin: number, tall: number }} head half its width at four heights, and its height as a share of the usual one
- * @property {{ height: number, inner: number, out: number, round: number }} ears
- * @property {{ color: string, size: number, open: number, tilt: number, pupil: number, sleepy: boolean, apart: number, y: number }} eye
- * @property {{ color: string, wide: number, y: number, muzzle: number }} nose
- * @property {number} marks which pattern of stripes, patches, or white, from 0 to 11
- * @property {boolean} flip whether the pattern is mirrored
- * @property {{ x: number, y: number, size: number, turn: number }} shift where the patches and the white are
- * @property {number} fluffy 0 for short hair, up to 1 for the longest
- * @property {{ long: number, wide: number, tail: number, curl: number }} body on the map, as shares of the usual one; curl is how far the tail bends
- */
-/**
- * One shape of a cat's head: a path, its colors, and whether it is a marking,
- * which is moved by "matrix" and only shows inside the head.
- * @typedef {{ d: string, fill?: string, stroke?: string, width?: number, opacity?: number, matrix?: number[] }} Shape
- */
-/**
- * How a cat is on the map right now.
- * @typedef {object} CatBody
- * @property {number} x
- * @property {number} y
- * @property {number} facing
- * @property {'awake' | 'sprawl' | 'loaf' | 'curled'} pose
- * @property {number} size half its width with the fur, in map px
- * @property {number} thin 1 when well fed, less when thin
- * @property {boolean} raised up on something
- * @property {number} opacity less in high grass and under trees
- */
-/** @typedef {{ kitten: boolean, female: boolean, neutered: boolean, wear?: Wear }} CatState what its face shows */
 /** @typedef {{ tail: number, nicks: number, whiskers: number | null }} Scars marks of a cat's life (scars.js); whiskers is the day they broke */
 /** @typedef {{ tail: number, nicks: number, broken: boolean, droop: number }} Wear how its scars and age look today */
 

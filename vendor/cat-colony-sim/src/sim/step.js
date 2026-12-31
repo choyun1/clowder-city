@@ -84,6 +84,7 @@ import {
   nearList,
   fillAgents,
   fillGrid,
+  removeFromGrid,
   near,
 } from './spatial-grid.js';
 import {
@@ -144,6 +145,7 @@ import {
   appetite,
   gain,
   hurt,
+  startleAwake,
   STOCK_CAP,
 } from './disease-and-life-cycle.js';
 import { CAT_NAMES } from './names.js';
@@ -1098,11 +1100,14 @@ function releaseWildAnimals(isNight, dayShare, tileCount) {
       }
     }
   }
-  // bowls taken in for the night go back out in the morning
+  // Bowls taken in for the night go back out in the morning, with all that was
+  // in them at dusk. A limit of STOCK_CAP here threw food away, as the rounds
+  // fill bowls past it for a big colony or in the cold
+  // (notes/2026-12-31-simulation-bugs.md).
   if (!isNight && S.wildOut)
     for (const bowl of S.act)
       if (bowl.stash) {
-        bowl.stock = Math.min(STOCK_CAP, bowl.stock + bowl.stash);
+        bowl.stock += bowl.stash;
         bowl.stash = 0;
       }
   if (!isNight) S.wildOut = false;
@@ -1156,7 +1161,10 @@ function dogLooksForCat(animal, range) {
       )
         return;
       const dist = Math.sqrt(d2),
-        running = cat.fl || cat.v > cat.tr.spd * 1.2,
+        // running from something, not going to a person for food ('care', 'walk')
+        // or waiting at a road
+        running =
+          cat.fl === 'hum' || cat.fl === 'coy' || cat.fl === 'wild' || cat.v > cat.tr.spd * 1.2,
         trigger = running ? 1 : cat.sleep ? 0.03 : cat.moving ? (dist < 50 ? 0.5 : 0.12) : 0.05;
       let chaseChance =
         drive * trigger * (1 - 0.85 * (animal.known?.get(cat.id) || 0)) * (pack ? 1.4 : 1);
@@ -1295,6 +1303,7 @@ function moveWildAnimals(isNight) {
             cat.sprayed = S.tick + 2.5 * DAY;
             S.sprayed++;
             cat.E -= 5;
+            startleAwake(cat);
             logEvent(
               cat,
               'skunk',
@@ -1425,7 +1434,8 @@ function moveWildAnimals(isNight) {
     } else {
       // dogs: now and then one gives chase to a cat it sees out in the open; the cat runs for a tree, building or cat house
       // A street dog that is leaving heads for its map edge. A dog chasing a
-      // cat gives up when the cat dies or reaches safety, after 160 ticks, past
+      // cat gives up when the cat dies, reaches safety, or is taken to the vet
+      // or clinic (notes/2026-12-30-dog-bites-cat-at-vet.md), after 160 ticks, past
       // 200 px, or behind a wall; within 8 px it catches it: a kitten dies 60%
       // of the time, an adult 4%, else it is bitten (2 bouts of damage). Then
       // it rests 120 ticks.
@@ -1440,6 +1450,7 @@ function moveWildAnimals(isNight) {
         const cat = animal.chase;
         if (
           cat.dead ||
+          cat.held ||
           safeSpot(cat) ||
           ++animal.ct > 160 ||
           Math.hypot(cat.x - animal.x, cat.y - animal.y) > 200 ||
@@ -1820,6 +1831,33 @@ function updateNeighbors() {
             }
   }
 }
+// When a cat is taken away, the cats that were courting, playing with, or
+// grooming it stop. Until 2026-12-31 they went on at the spot where it had
+// been (notes/2026-12-31-simulation-bugs.md). A dog chasing it and a mother
+// driving it off stop by themselves, and so does one bringing it prey.
+/** @param {Cat} gone */
+function leaveOffWith(gone) {
+  gone.gr = 0;
+  gone.grO = null;
+  for (const cat of S.cats) {
+    if (cat.court === gone) {
+      cat.court = null;
+      if (cat.tgt && cat.tgt.k === 'court') {
+        cat.tgt = null;
+        cat.dec = 0;
+      }
+    }
+    if (cat.tgt && cat.tgt.k === 'play' && cat.tgt.o === gone) {
+      cat.tgt = null;
+      cat.dec = 0;
+      cat.pl = 0;
+    }
+    if (cat.grO === gone) {
+      cat.gr = 0;
+      cat.grO = null;
+    }
+  }
+}
 // Traps whose time is up are checked: what happens to the cat inside
 // (TNR, adoption, removal), and held cats return after surgery.
 function checkTraps() {
@@ -1922,10 +1960,20 @@ function checkTraps() {
     // (notes/2026-12-30-deaths-counted-twice.md).
     S.held = S.held.filter(stay => !stay.c.dead);
     S.cats = S.cats.filter(cat => !cat.held || cat.dead);
+    // The grid of cats was filled at the start of the tick. Out of it too, or
+    // other cats could still fight one that is away, and adopters take it home.
+    for (const stay of S.held) {
+      removeFromGrid(catGrid, stay.c);
+      if (!stay.away) {
+        stay.away = true;
+        leaveOffWith(stay.c);
+      }
+    }
     for (const stay of S.held)
       if (S.tick >= stay.until) {
         const cat = stay.c;
         cat.held = false;
+        cat.court = null;
         cat.x = stay.x;
         cat.y = stay.y;
         cat.tgt = null;
@@ -2019,9 +2067,9 @@ function addNewcomers(tileCount) {
       const [homeX, homeY] = homeSpot(type, tileIndex);
       newcomer.hx = (homeX + x) / 2;
       newcomer.hy = (homeY + y) / 2;
-      if (water(newcomer.hx, newcomer.hy)) {
-        newcomer.hx = x;
-        newcomer.hy = y;
+      if (water(newcomer.hx, newcomer.hy) || inRoad(newcomer.hx, newcomer.hy)) {
+        newcomer.hx = homeX;
+        newcomer.hy = homeY;
       }
       for (const sibling of siblings) {
         newcomer.fr.set(sibling.id, 0.7);
@@ -2568,7 +2616,8 @@ function moveCaretakersAndAdopters(dayShare) {
         // +1 seen, more trust, fondness + 4% x tameness). A cat is picked for a
         // treat with weight type preference x the caretaker's taste for its type
         // x tameness x (0.3 if its energy is 85 or more) x (1 + 3 x fondness) to
-        // the power of how much they play favorites. A treat is 8 energy, +3%
+        // the power of how much they play favorites. Only a cat that is awake and
+        // free, and out of the nest, can take one. A treat is 8 energy, +3%
         // fondness, and more trust. Past 60% fondness the cat gets a name.
         if (++person.clk % CARER_LOOK_EVERY === 0) {
           let weightTotal = 0;
@@ -2594,7 +2643,8 @@ function moveCaretakersAndAdopters(dayShare) {
               tameness *
               (cat.E < 85 ? 1 : 0.3) *
               Math.pow(1 + 3 * memory.aff, person.fav);
-            if (weight > 0 && person.treats > 0) {
+            const canEat = !cat.sleep && !cat.nest && !cat.inTrap && !cat.held && !cat.dead;
+            if (canEat && weight > 0 && person.treats > 0) {
               candidates.push([cat, weight, memory]);
               weightTotal += weight;
             }
@@ -3647,7 +3697,8 @@ function sleepOrWake(c, isNight) {
     }
     // It wakes when rested (c.sp under 0.12), hungry (energy under 35, or 15
     // for a nap), thirsty, at the end of a nap, or when startled: a hungry
-    // coyote within 30% of its threat range, a person within 35 px (shy cats
+    // coyote within 30% of its threat range, a raccoon within 13.5 px or a dog
+    // that is after it within 60 px, a person within 35 px (shy cats
     // only), or a pile-mate getting up (35% if it is nearly rested).
     let startle = null;
     const wakeRange = threatRange(c, isNight) * 0.3;
@@ -3657,6 +3708,16 @@ function sleepOrWake(c, isNight) {
           startle = 'a coyote';
           break;
         }
+    // The distances are 30% of those at which an awake cat moves away (45 and
+    // 200 px, reactToThreats), as for the coyote. That share is a tuning guess.
+    if (!startle && S.wild.length)
+      for (const animal of nearList(wildGrid, c.x, c.y, 60)) {
+        if (animal.gone) continue;
+        if (animal.kind === 'dog' && animal.chase === c) startle = 'a dog';
+        else if (animal.kind === 'raccoon' && Math.hypot(c.x - animal.x, c.y - animal.y) < 45 * 0.3)
+          startle = 'a raccoon';
+        if (startle) break;
+      }
     if (!startle && c.tr.tame < 0.5 && S.hum.length)
       for (const person of nearList(peopleGrid, c.x, c.y, 35)) {
         startle = 'a person';
@@ -4167,6 +4228,7 @@ function actOnTarget(c, move) {
     if (
       !other ||
       other.dead ||
+      other.held || // a tom taken to the vet or clinic: there is nobody to drive off
       (other.scared > S.tick && other.t == null) ||
       ++/** @type {number} */ (c.tgt.t) > 80 ||
       Math.hypot(
@@ -4261,7 +4323,7 @@ function actOnTarget(c, move) {
     // its value and some hunting skill
   } else if (c.tgt.k === 'carry') {
     const kitten = c.carryK;
-    if (!kitten || kitten.dead || kitten.age >= WEAN_A || ++c.carryT > 400) {
+    if (!kitten || kitten.dead || kitten.held || kitten.age >= WEAN_A || ++c.carryT > 400) {
       gain(c, c.carryV || 0, c.carryP || PALATABILITY.mouse);
       c.carryK = null;
       c.tgt = /** @type {any} */ (null);
@@ -4384,7 +4446,14 @@ function stalkPrey(c, move) {
  */
 function reactToThreats(c, move, isNight) {
   const traits = c.tr;
-  if (S.hum.length)
+  // A dog that is after the cat comes before any person. Until 2026-12-31 a cat
+  // going to someone for food went on while the dog bit it
+  // (notes/2026-12-31-hurt-cats-wake-up.md).
+  const chasedByDog =
+    S.wild.length > 0 &&
+    !c.nest &&
+    nearList(wildGrid, c.x, c.y, 200).some(animal => animal.chase === c && !animal.gone);
+  if (S.hum.length && !chasedByDog)
     // A shy cat (tameness under 0.5) flees 60 px from a person within 40 to
     // 150 px (closer the tamer; much closer when desperate or thirsty); a
     // tame, hungry one goes up to a caretaker waiting at a bowl within 170
@@ -4421,7 +4490,7 @@ function reactToThreats(c, move, isNight) {
     }
   // passers-by: a very shy cat (under 0.3) steps 40 px away from one within
   // 30 px; a tame, hungry cat goes up to one with snacks
-  if (!c.fl && S.walk.length && !c.sleep) {
+  if (!c.fl && S.walk.length && !c.sleep && !chasedByDog) {
     const tameness = tameTo(c, null);
     for (const walker of nearList(walkerGrid, c.x, c.y, 120)) {
       const dist = Math.hypot(c.x - walker.x, c.y - walker.y) || 1;
@@ -5012,6 +5081,11 @@ function callAndComeIntoHeat(c) {
     view.say(c, 'yowl');
   }
 }
+// Whether a tom can come courting now: not asleep, in a trap, or away. Until
+// 2026-12-31 sleeping toms earned matings and fought
+// (notes/2026-12-31-simulation-bugs.md).
+/** @param {Cat} tom */
+const canCourt = tom => !tom.sleep && !tom.inTrap && !tom.held;
 // Heat, mating, pregnancy, and birth. Runs every tick, awake or asleep: until
 // 2026-12-22 it ran only while the cat was awake, so a pregnancy took twice
 // as long as set (notes/2026-12-22-pregnancy-during-sleep.md).
@@ -5020,12 +5094,18 @@ function heatAndPregnancy(c) {
   if (c.estrus > 0) {
     c.estrus--;
     // a queen in heat draws the toms nearby; the ones that stay close court her, and rivals fight
-    // every 15 ticks: toms within 320 px come courting; those within 30 px
+    // every 15 ticks: awake toms within 320 px come courting; those within 30 px
     // score as suitors (1 + 0.3 x rank each time) and, every 60 ticks of a
     // 600-tick day (30 until 2026-12-22), may fight each other
     if ((S.tick + c.id) % clockTicks(15) === 0) {
       near(catGrid, c.x, c.y, 320, tom => {
-        if (isTom(tom) && !tom.court && !(tom.courtCool > S.tick) && !tom.leaving) {
+        if (
+          isTom(tom) &&
+          canCourt(tom) &&
+          !tom.court &&
+          !(tom.courtCool > S.tick) &&
+          !tom.leaving
+        ) {
           tom.court = c;
           tom.dec = 0;
         }
@@ -5033,7 +5113,7 @@ function heatAndPregnancy(c) {
       /** @type {Cat[]} */
       const close = [];
       near(catGrid, c.x, c.y, 30, tom => {
-        if (isTom(tom) && tom.court === c) close.push(tom);
+        if (isTom(tom) && canCourt(tom) && tom.court === c) close.push(tom);
       });
       for (const tom of close)
         // @ts-expect-error: a queen in heat always has a list of suitors
@@ -5139,7 +5219,7 @@ function heatAndPregnancy(c) {
       const [homeX, homeY] = homeSpot(momType, tileOf(c.hx, c.hy));
       kitten.hx = (c.hx + homeX) / 2;
       kitten.hy = (c.hy + homeY) / 2;
-      if (water(kitten.hx, kitten.hy)) {
+      if (water(kitten.hx, kitten.hy) || inRoad(kitten.hx, kitten.hy)) {
         kitten.hx = c.hx;
         kitten.hy = c.hy;
       }
