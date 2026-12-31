@@ -28,5 +28,6 @@ lines of the file were not repeated.
 | `short-checks-2026-12-30.jsonl` | `tools/play-check.mjs` | `"version":"half-hour"`: `ab8879b`. `"short"`: the commit that added this file | Not repeated |
 | `new-simulator-play-2026-12-30.jsonl` | `tools/play-check.mjs` | `"simulator":"61ca3e0"`: `2e230bd`. `"6741610"`: the commit that added this file. `"a835a42"`: that commit with `tools/copy-simulator.mjs` run for `a835a42` | Not repeated |
 | `cleanup-adoption-2026-12-31.jsonl` | `tools/play-check.mjs` | the commit that added this file | Same: 5 of 80. In 3 of those, lines saved before `cleaned` was added lack that count |
+| `seeds-play-2026-12-31.jsonl` | `tools/play-check.mjs` | `2d7de0c` | Not repeated |
 
 The 14-day runs were probably made with an earlier, unsaved version of the script. That is a guess. Use the repeat instead.

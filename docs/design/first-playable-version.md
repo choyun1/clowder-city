@@ -252,6 +252,17 @@ stand-ins, or a trapper unless you give up 3 days for a fundraiser. That trade i
 **What it does not say.** Food varied a lot by map: $825 to $1,197 for the year without traps.
 A fixed budget will be easy on some maps and hard on others, so start with one hand-picked map.
 
+**What came of it (2026-12-31).** Cho found testing on the same map over and over boring, and asked for maps made from a seed.
+Each game now gets a seed by chance, from 1 to 99999. It decides the street, its cats, and who applies. It is shown at the start and at the
+end, and in the list of news, and you can type another one at the start or add `?seed=1002` to the address. "Same street again" keeps the seed.
+These replace "Same people again".
+
+- **Do all maps work?** Seeds 1 to 2000 were set up without an error. Each had 36 cats, 2 bowls, and 1 to 8 homes with neighbors.
+  On seeds 1 to 240, filling both bowls yourself on day 1 worked every time and was done 1.1 to 3.4 hours into the day.
+- **Are they equally hard?** No, and nothing evens them out. `tools/play-check.mjs` played seeds 2001 to 2012 for a year with plan `2+tma` and
+  balanced applicants (`results/seeds-play-2026-12-31.jsonl`). Eleven ended with 63 to 98 confidence and $108 to $939. Seed 2004 got 8 complaints
+  and was dismissed on day 50. That is one game per map, by a script that hires without interviews, so it does not show how often a player would lose.
+
 **Running out of money does not end the game.** The bowls go empty, and the city notices.
 
 ## 7. The city's confidence
