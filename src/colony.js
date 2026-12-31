@@ -355,6 +355,8 @@ export function yourself() {
 
 /** @param {Caretaker} person */
 export const isOut = person => S.hum.includes(person);
+// the player, while they are out on the street themselves
+export const playerOut = () => (you && isOut(you) ? you : null);
 // Puts someone on the street, at the office door.
 /** @param {Caretaker} person */
 export function goOut(person) {
@@ -722,6 +724,18 @@ export function drawBetween(share, drawAll) {
   }
   drawAll();
   for (const [mover, values] of real) Object.assign(mover, values);
+}
+// The simulator's own figures of people are all alike and larger than the game's,
+// so the page draws the street without them and then its own people on top.
+/** @param {() => void} draw */
+export function withoutPeople(draw) {
+  const people = S.hum;
+  S.hum = [];
+  try {
+    draw();
+  } finally {
+    S.hum = people;
+  }
 }
 /** @param {Cat} cat */
 export const outlineOnMap = cat => setSEL(cat);

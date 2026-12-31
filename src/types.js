@@ -151,6 +151,11 @@
  * @property {'crew' | 'v' | 'shirt' | 'hood'} collar
  * @property {string} clothes
  */
+/**
+ * The part of a PersonLook that shows from above.
+ * @typedef {Pick<PersonLook, 'skin' | 'hair' | 'beardColor' | 'style' | 'beard' | 'full' | 'shoulders' | 'glasses' | 'collar' | 'clothes'>
+ *   & { face: Pick<FaceShape, 'cheek' | 'jaw' | 'crown' | 'chinY'>, ears: { out: number }, nose: { width: number } }} FromAbove
+ */
 /** @typedef {[number, number, number, number]} Layer red, green, and blue from 0 to 255, opacity from 0 to 1 */
 /** @typedef {'working' | 'missed' | 'unpaid' | 'off'} Attendance */
 

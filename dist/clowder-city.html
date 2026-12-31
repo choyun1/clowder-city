@@ -60,6 +60,9 @@ button {
 button:hover {
   background: #f7d3bf;
 }
+button:active:not(:disabled) {
+  transform: scale(0.96);
+}
 button:focus-visible {
   outline: 3px solid var(--marmalade);
   outline-offset: 2px;
@@ -358,8 +361,8 @@ button:focus-visible {
   margin-right: 6px;
   color: var(--plum-soft);
 }
-.news button span:empty {
-  display: none;
+.news .about {
+  gap: 4px;
 }
 .news .new button {
   background: var(--paper);
@@ -420,7 +423,8 @@ canvas {
   background: var(--marmalade);
   font-weight: 700;
 }
-#tags span {
+#tags span,
+#pointed {
   position: absolute;
   left: 0;
   top: 0;
@@ -431,6 +435,10 @@ canvas {
   background: var(--marmalade);
   font-weight: 900;
   font-size: 14px;
+}
+#pointed {
+  background: var(--plum);
+  color: #fff;
 }
 #paused {
   position: fixed;
@@ -882,8 +890,21 @@ dialog .log {
 .many svg {
   width: 26px;
 }
-.many small {
+.many small,
+.many em {
+  display: block;
   font-size: 12px;
+  line-height: 1.2;
+}
+.many em {
+  display: inline;
+  color: #a8481a;
+  font-style: normal;
+  font-weight: 700;
+}
+.many span {
+  padding: 3px 0;
+  line-height: 1.2;
 }
 
 /* a small window: the names in the row at the bottom may take two lines */
@@ -919,6 +940,7 @@ dialog .log {
     <canvas id="map"></canvas>
     <svg id="marks" aria-hidden="true"></svg>
     <div id="tags"></div>
+    <span id="pointed" aria-hidden="true" hidden></span>
     <button id="officeSign" type="button">Office</button>
   </div>
 </main>
@@ -967,7 +989,7 @@ dialog .log {
     <button type="button" data-window="traps">Traps &amp; bowls</button>
     <button type="button" data-window="neighbors">Neighbors</button>
     <button type="button" data-window="money">Money</button>
-    <button type="button" data-window="cats">Cats</button>
+    <button type="button" data-window="cats" title="Every cat (C)">Cats</button>
   </nav>
   <div class="zoom">
     <button id="closer" type="button" aria-label="Closer">+</button>
@@ -11949,6 +11971,7 @@ dialog .log {
     return you;
   }
   var isOut = (person) => S.hum.includes(person);
+  var playerOut = () => you && isOut(you) ? you : null;
   function goOut(person) {
     if (dayNumber() !== lastWorkDay) {
       lastWorkDay = dayNumber();
@@ -12169,6 +12192,15 @@ dialog .log {
     }
     drawAll();
     for (const [mover, values] of real) Object.assign(mover, values);
+  }
+  function withoutPeople(draw2) {
+    const people = S.hum;
+    S.hum = [];
+    try {
+      draw2();
+    } finally {
+      S.hum = people;
+    }
   }
   var outlineOnMap = (cat) => setSEL(cat);
   function layersOverMap() {
@@ -12438,6 +12470,7 @@ dialog .log {
     balanced: "Balanced start",
     balancedMeans: "The first three applicants are equally good on the whole, in different ways. Without this, it is the luck of the draw."
   };
+  var sexAndAge = (female, kitten, years) => `${female ? "Female" : "Male"}, ${kitten ? "kitten" : years < 1 ? "young" : years < 4 ? "adult" : "old"}`;
   var SEASONS = ["Spring", "Summer", "Fall", "Winter"];
   var ACTIVITY = {
     clinic: "At the clinic",
@@ -14557,7 +14590,13 @@ dialog .log {
     balding: { back: [[0, 3.6, 6.6, 4.6]], top: [] },
     bald: { top: [] }
   };
-  function drawFromAbove(g, { x, y, facing }, look2, layers, chosen2) {
+  var PLAYER_LOOK = {
+    ...{ clothes: "#2f9e6e", collar: "crew", skin: "#e9c4a0", hair: "#4a3324", style: "sidePart" },
+    ...{ beard: "none", beardColor: "#4a3324", glasses: null, full: 0, shoulders: 34 },
+    ...{ face: { cheek: 25, jaw: 20, crown: 14, chinY: 72 }, ears: { out: 3 }, nose: { width: 5 } }
+  };
+  var PERSON_SIZE = 0.72;
+  function drawFromAbove(g, { x, y, facing, name }, look2, layers, chosen2) {
     const shape = (color, ellipses) => {
       g.fillStyle = throughLayers(color, layers);
       for (const [cx, cy, rx, ry] of ellipses) {
@@ -14569,6 +14608,17 @@ dialog .log {
     };
     g.save();
     g.translate(x, y);
+    if (name) {
+      g.font = "600 13px Inter,system-ui,sans-serif";
+      g.textAlign = "center";
+      g.fillStyle = throughLayers("#ffffff", layers);
+      g.fillText(name, 0, chosen2 ? -19 : -13);
+    }
+    g.scale(PERSON_SIZE, PERSON_SIZE);
+    g.fillStyle = "rgba(0,0,0,.35)";
+    g.beginPath();
+    g.ellipse(3, 4, 15, 10, 0, 0, 7);
+    g.fill();
     if (chosen2) {
       g.strokeStyle = "#fff";
       g.lineWidth = 3;
@@ -16111,7 +16161,7 @@ dialog .log {
   var SETTLED_MS = 180;
   var ABOVE_BUTTONS = 60;
   var BELOW_PANELS = 130;
-  var DRAG = 5;
+  var DRAG = 8;
   var SHAPE = 0.65;
   var SLACK = { left: 290, top: 110, right: 400, bottom: 100 };
   var clamp3 = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -19022,6 +19072,7 @@ dialog .log {
   var FRAME_MS = 1e3 / 60;
   var STEP_BUDGET_MS = 26;
   var CLICK_RANGE = 26;
+  var SAME_SPOT = 10;
   var SMALL_RANGE = 14;
   var NEWS_SHOWN = 4;
   var NEW_MS = 8e3;
@@ -19133,9 +19184,10 @@ dialog .log {
     }
   }
   var newsLines = [];
+  var lastDismissed = null;
   var newsSeen = /* @__PURE__ */ new Map();
   function showNews() {
-    const now = performance.now(), lines = stories.news.slice(0, NEWS_SHOWN).reverse();
+    const now = performance.now(), cleared = stories.news.indexOf(lastDismissed), fresh = cleared < 0 ? stories.news : stories.news.slice(0, cleared), lines = fresh.slice(0, NEWS_SHOWN);
     newsLines = lines;
     for (const line of lines) if (!newsSeen.has(line)) newsSeen.set(line, now);
     shownNews = put(
@@ -19143,9 +19195,14 @@ dialog .log {
       lines.map((line, i) => {
         const { day, text } = line;
         return `<li${now - newsSeen.get(line) < NEW_MS ? ' class="new"' : ""}><button type="button" data-line="${i}"><span>Day ${day}</span>${escapeHtml(text)}</button></li>`;
-      }).join("") + (stories.news.length > NEWS_SHOWN ? '<li><button type="button" data-window="news"><span></span>All news</button></li>' : ""),
+      }).join("") + (stories.news.length ? `<li class="about"><button type="button" data-window="news">All news</button>${lines.length ? '<button type="button" data-dismiss="all">Dismiss all</button>' : ""}</li>` : ""),
       shownNews
     );
+  }
+  function dismissNews() {
+    lastDismissed = stories.news[0] ?? null;
+    $2("notes").replaceChildren();
+    showNews();
   }
   function openNews({ place: place2, about, ids }) {
     if (!place2) return viewCat(stories.lifeOf(ids[0]));
@@ -19163,8 +19220,9 @@ dialog .log {
     lastFrame = now;
     if (running) advance(elapsed);
     drawBetween(Math.min(1, stepsOwed), () => {
-      draw();
-      drawStaff();
+      withoutPeople(draw);
+      drawPeople();
+      showPointed();
       placeTags();
       showMarks();
     });
@@ -19187,13 +19245,14 @@ dialog .log {
     // can be trapped again.
     blueEyesUntil: () => GROWN_AGE
   });
-  function drawStaff() {
-    const layers = layersOverMap(), pen = map2.getContext("2d");
+  function drawPeople() {
+    const layers = layersOverMap(), pen = map2.getContext("2d"), placeOf = (person) => ({ ...positionOf(person), facing: facingOf(person) }), player = playerOut();
+    if (player) drawFromAbove(pen, { ...placeOf(player), name: "You" }, PLAYER_LOOK, layers, false);
     for (const employee of program.staff)
       if (isOut(employee.person))
         drawFromAbove(
           pen,
-          { ...positionOf(employee.person), facing: facingOf(employee.person) },
+          { ...placeOf(employee.person), name: employee.name },
           employee.look,
           layers,
           employee === chosen && open.name === "staff"
@@ -19263,6 +19322,15 @@ dialog .log {
       const { x, y } = spotOf(body);
       html += circle(x.toFixed(1), y.toFixed(1), 24, 'fill="none" stroke="#fff" stroke-width="3"');
     }
+    if (pointedAt) {
+      const { x, y } = positionOf(pointedAt);
+      html += circle(
+        x.toFixed(1),
+        y.toFixed(1),
+        21,
+        'fill="none" stroke="#f0843a" stroke-width="2.5"'
+      );
+    }
     if (html !== shownMarks) {
       $2("marks").setAttribute("viewBox", `0 0 ${width} ${mapHeight()}`);
       $2("marks").innerHTML = html;
@@ -19294,32 +19362,69 @@ dialog .log {
     place(null);
     showPanels();
   }
+  var pickedHere = /* @__PURE__ */ new Set();
+  var spotPicked = null;
+  var pointer = null;
+  var isOffice = (x, y) => {
+    const office = officeAt();
+    return Math.abs(x - office.x) < 72 && Math.abs(y - office.y) < 46;
+  };
+  function whoIsAt({ clientX, clientY }) {
+    if (!spotPicked || Math.hypot(clientX - spotPicked[0], clientY - spotPicked[1]) > SAME_SPOT) {
+      spotPicked = [clientX, clientY];
+      pickedHere.clear();
+    }
+    const box = map2.getBoundingClientRect(), scale2 = mapWidth() / box.width, x = (clientX - box.left) * scale2, y = (clientY - box.top) * scale2, near2 = [], consider = (body, name, open2, employee = false) => {
+      const at = positionOf(body), away = Math.hypot(at.x - x, at.y - y);
+      if (away < CLICK_RANGE) near2.push({ body, name, open: open2, employee, away });
+    };
+    for (const employee of program.staff)
+      if (isOut(employee.person))
+        consider(employee.person, employee.name, () => showEmployee(employee), true);
+    if (!isOffice(x, y)) {
+      for (const cat of livingCats())
+        if (!cat.held) consider(cat, stories.nameOf(cat.id), () => viewCat(stories.lifeOf(cat.id)));
+      for (const animal of regularsAbout())
+        consider(animal.body, ANIMALS[animal.kind].name, () => viewAnimal(animal));
+    }
+    near2.sort((a, b) => a.away - b.away);
+    if (near2.every(({ body }) => pickedHere.has(body))) pickedHere.clear();
+    return { picked: near2.find(({ body }) => !pickedHere.has(body)) ?? null, count: near2.length };
+  }
+  var pointedAt = null;
+  function showPointed() {
+    const { picked, count } = pointer && !placing && !view2.wasDragged() ? whoIsAt(pointer) : { picked: null, count: 0 }, tag = $2("pointed");
+    pointedAt = picked?.body ?? null;
+    tag.hidden = !picked;
+    if (!picked) return;
+    setText(tag, count > 1 ? `${picked.name} +${count - 1}` : picked.name);
+    const { x, y } = positionOf(picked.body), scale2 = map2.clientWidth / mapWidth();
+    tag.style.transform = `translate(${x * scale2}px, ${(y + 24) * scale2}px) translate(-50%, 0)`;
+  }
+  map2.addEventListener("pointermove", (event) => {
+    pointer = event.pointerType === "mouse" ? event : null;
+  });
+  map2.addEventListener("pointerleave", () => pointer = null);
   map2.addEventListener("click", (event) => {
     const box = map2.getBoundingClientRect(), scale2 = mapWidth() / box.width, x = (event.clientX - box.left) * scale2, y = (event.clientY - box.top) * scale2;
     if (view2.wasDragged()) return;
     if (placing) return over || putDown(x, y);
-    let nearest = null, distance = CLICK_RANGE;
-    const consider = (thing, body) => {
-      const at = positionOf(body), away = Math.hypot(at.x - x, at.y - y);
-      if (away < distance) [nearest, distance] = [thing, away];
-    };
-    for (const employee2 of program.staff)
-      if (isOut(employee2.person)) consider(employee2, employee2.person);
-    const employee = nearest;
-    for (const cat of livingCats()) if (!cat.held) consider(cat, cat);
-    for (const animal of regularsAbout()) consider(animal, animal.body);
-    if (employee && nearest === employee) return showEmployee(employee);
-    const office = officeAt();
-    if (Math.abs(x - office.x) < 72 && Math.abs(y - office.y) < 46) return openWindow("staff");
-    if (nearest?.body) return viewAnimal(nearest);
-    if (nearest) return viewCat(stories.lifeOf(nearest.id));
+    const { picked } = whoIsAt(event);
+    if (picked) {
+      pickedHere.add(picked.body);
+      return picked.open();
+    }
+    if (isOffice(x, y)) return openWindow("staff");
     const near2 = ([atX, atY]) => Math.hypot(atX - x, atY - y) < CLICK_RANGE;
     if (program.traps.places.some(({ spot }) => spot && near2(spot)))
       return openWindow("traps", "Traps");
     if (bowlAt(x, y, CLICK_RANGE)) return openWindow("traps", "Bowls");
-    distance = SMALL_RANGE;
-    for (const animal of othersAbout()) consider(animal, spotOf(animal.body));
-    if (nearest) return viewAnimal(nearest);
+    let small = null, distance = SMALL_RANGE;
+    for (const animal of othersAbout()) {
+      const at = spotOf(animal.body), away = Math.hypot(at.x - x, at.y - y);
+      if (away < distance) [small, distance] = [animal, away];
+    }
+    if (small) return viewAnimal(small);
     const resident = program.neighbors.residents.find(
       ({ neighbor }) => Math.abs(neighbor.x - x) < 45 && y > neighbor.y - 75 && y < neighbor.y + 15
     );
@@ -19387,15 +19492,21 @@ dialog .log {
     );
     return `<h2>Other animals</h2><ul class="cats">${rows.join("")}</ul>`;
   }
+  var pressed = null;
+  addEventListener("pointerdown", ({ target }) => pressed = target, true);
+  addEventListener("click", () => pressed = null, true);
+  for (const end of ["pointerup", "pointercancel"])
+    addEventListener(end, () => setTimeout(() => pressed = null), true);
   var shownContent = "";
   var shownNews = "";
   var shownStaff = "";
   function put(element, html, before) {
-    if (html === before) return html;
+    const now = html.replace(/cat-head-\d+/g, "cat-head");
+    if (now === before || pressed?.closest(`#${element.id}`)) return before;
     const used = element.contains(document.activeElement) ? document.activeElement : null, same = used && Object.entries(used.dataset).map(([key, value]) => `[data-${key}="${value}"]`).join("");
     element.innerHTML = html;
     if (same) element.querySelector(same)?.focus({ preventScroll: true });
-    return html;
+    return now;
   }
   var tie = (label, life) => life ? `<p class="ties">${label} <button type="button" data-cat="${Number(life.id)}">${escapeHtml(life.name)}</button></p>` : "";
   var conditionOf = (cat) => isThin(cat) ? "thin" : isOutOfEnergy(cat) ? "hungry" : "";
@@ -19404,7 +19515,7 @@ dialog .log {
       (a, b) => (b === stories.followed) - (a === stories.followed) || a.name.localeCompare(b.name)
     ), row = (life) => {
       const note = life.to ? `until day ${life.to}` : conditionOf(life.cat);
-      return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<b>${escapeHtml(life.name)}</b>${stories.followed === life ? "<i>following</i>" : ""}${!life.to && program.homes.isListed(life.cat) ? "<i>for adoption</i>" : ""}<small>${note}</small></button></li>`;
+      return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b>${stories.followed === life ? "<i>following</i>" : ""}${!life.to && program.homes.isListed(life.cat) ? "<i>for adoption</i>" : ""}<small>${sexAndAge(isFemale(life.cat), isKitten(life.cat), yearsOf(life.cat))}${note ? `, <em>${note}</em>` : ""}</small></span></button></li>`;
     }, here = lives.filter((life) => !life.to), gone = lives.filter((life) => life.to);
     return `<h2>The cats</h2><ul class="cats many">${here.map(row).join("")}</ul>${gone.length ? `<h2>No longer here</h2><ul class="cats">${gone.map(row).join("")}</ul>` : ""}`;
   }
@@ -19755,7 +19866,8 @@ dialog .log {
   document.addEventListener("click", (event) => {
     const button = event.target.closest("footer button, header button");
     if (!button || placing) return;
-    const { window: name, line } = button.dataset;
+    const { window: name, line, dismiss } = button.dataset;
+    if (dismiss) return dismissNews();
     if (line) return openNews(newsLines[Number(line)]);
     if (!name) return;
     if (button.parentElement === $2("dock")) {
@@ -19916,6 +20028,11 @@ dialog .log {
     if (card.open) return;
     if (event.code === "Escape" && held) return dropCard(false);
     if (event.code === "Escape") placing ? place(null) : openWindow(null);
+    if (event.code === "KeyC" && !(event.ctrlKey || event.metaKey || event.altKey) && !placing) {
+      const listed = open.name === "cats" && !viewed;
+      viewed = null;
+      openWindow(listed ? null : "cats", "Cats");
+    }
     if (event.key === "+" || event.key === "=") view2.zoomBy(1.2);
     if (event.key === "-") view2.zoomBy(1 / 1.2);
     if (event.key === ">" && !event.repeat) changeSpeed(1);

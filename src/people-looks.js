@@ -756,16 +756,27 @@ const FROM_ABOVE = {
   bald: { top: [] },
 };
 
+// The player on the map: plain, since nothing says what the player looks like.
+/** @type {FromAbove} */
+export const PLAYER_LOOK = {
+  ...{ clothes: '#2f9e6e', collar: 'crew', skin: '#e9c4a0', hair: '#4a3324', style: 'sidePart' },
+  ...{ beard: 'none', beardColor: '#4a3324', glasses: null, full: 0, shoulders: 34 },
+  ...{ face: { cheek: 25, jaw: 20, crown: 14, chinY: 72 }, ears: { out: 3 }, nose: { width: 5 } },
+};
+
+// How large people are on the map, against shoulders about 28 map px across. At
+// that size they looked too large beside the cats. A guess until played.
+const PERSON_SIZE = 0.72;
+
 /**
- * Draws someone from above, over the simulator's own figure of a person. That
- * one is the same for everybody. The shapes have its size, so that they cover it.
+ * Draws someone from above, with their shadow and their name.
  * @param {CanvasRenderingContext2D} g already in map px
- * @param {{ x: number, y: number, facing: number }} at
- * @param {PersonLook} look
+ * @param {{ x: number, y: number, facing: number, name?: string }} at
+ * @param {FromAbove} look
  * @param {Layer[]} layers what the simulator laid over the map: rain and the dark
  * @param {boolean} chosen
  */
-export function drawFromAbove(g, { x, y, facing }, look, layers, chosen) {
+export function drawFromAbove(g, { x, y, facing, name }, look, layers, chosen) {
   const shape = (/** @type {string} */ color, /** @type {number[][]} */ ellipses) => {
     g.fillStyle = throughLayers(color, layers);
     for (const [cx, cy, rx, ry] of ellipses) {
@@ -777,6 +788,17 @@ export function drawFromAbove(g, { x, y, facing }, look, layers, chosen) {
   };
   g.save();
   g.translate(x, y);
+  if (name) {
+    g.font = '600 13px Inter,system-ui,sans-serif'; // like the other words on the map
+    g.textAlign = 'center';
+    g.fillStyle = throughLayers('#ffffff', layers);
+    g.fillText(name, 0, chosen ? -19 : -13);
+  }
+  g.scale(PERSON_SIZE, PERSON_SIZE);
+  g.fillStyle = 'rgba(0,0,0,.35)';
+  g.beginPath();
+  g.ellipse(3, 4, 15, 10, 0, 0, 7);
+  g.fill();
   if (chosen) {
     g.strokeStyle = '#fff';
     g.lineWidth = 3;
@@ -787,7 +809,6 @@ export function drawFromAbove(g, { x, y, facing }, look, layers, chosen) {
   g.rotate(facing + Math.PI / 2); // ahead is now up
   g.strokeStyle = throughLayers('#14110e', layers);
   g.lineWidth = 1.4;
-  // nobody is drawn smaller than the simulator's figure, which would show
   const heavy = Math.max(0, look.full),
     { cheek, jaw, crown, chinY } = look.face,
     // the head is as broad and as long as in the portrait, compared to an average one

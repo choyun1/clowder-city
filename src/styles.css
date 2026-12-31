@@ -51,6 +51,9 @@ button {
 button:hover {
   background: #f7d3bf;
 }
+button:active:not(:disabled) {
+  transform: scale(0.96);
+}
 button:focus-visible {
   outline: 3px solid var(--marmalade);
   outline-offset: 2px;
@@ -349,8 +352,8 @@ button:focus-visible {
   margin-right: 6px;
   color: var(--plum-soft);
 }
-.news button span:empty {
-  display: none;
+.news .about {
+  gap: 4px;
 }
 .news .new button {
   background: var(--paper);
@@ -411,7 +414,8 @@ canvas {
   background: var(--marmalade);
   font-weight: 700;
 }
-#tags span {
+#tags span,
+#pointed {
   position: absolute;
   left: 0;
   top: 0;
@@ -422,6 +426,10 @@ canvas {
   background: var(--marmalade);
   font-weight: 900;
   font-size: 14px;
+}
+#pointed {
+  background: var(--plum);
+  color: #fff;
 }
 #paused {
   position: fixed;
@@ -873,8 +881,21 @@ dialog .log {
 .many svg {
   width: 26px;
 }
-.many small {
+.many small,
+.many em {
+  display: block;
   font-size: 12px;
+  line-height: 1.2;
+}
+.many em {
+  display: inline;
+  color: #a8481a;
+  font-style: normal;
+  font-weight: 700;
+}
+.many span {
+  padding: 3px 0;
+  line-height: 1.2;
 }
 
 /* a small window: the names in the row at the bottom may take two lines */

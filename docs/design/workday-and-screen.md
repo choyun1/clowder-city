@@ -107,6 +107,18 @@ Cho's message drew three play symbols for four speeds. The fourth, for the faste
 - **A sign over each food bowl** shows how full it is (added 2026-12-30, after Cho found the bowls hard to see). A click on the sign opens the Bowls tab.
 - **The bottom left** shows the last four things that happened. A click on one opens the window it is about.
 
+**Changed after Cho's playtest (2026-12-31).** Cho said that playing did not feel fun, perhaps because of the interface and the controls.
+
+- The corner shows the newest news on top. "Dismiss all" empties it, and "All news" still opens everything that happened.
+- Clicks were being lost. The list of cats was rebuilt almost 4 times a second, even while paused, because each portrait gets a new number whenever it is made. A press during which the list was rebuilt did nothing:
+  with presses of 90 ms on a cat in the list, 43 of 177 did nothing before (at a pause, 0.66x, and 8x), and 0 of 119 do now (at 0.66x and 8x).
+- The mouse shows whom a click will pick, with a ring, a name, and how many others are within reach. Another click on the same spot picks the next one, so every cat in a pile can be reached.
+- A click may move by 8 px before it counts as a drag. It was 5. This is a guess.
+- The list of cats shows each one's sex and age (kitten, young, adult, or old), which anyone could see. The C key opens and closes it.
+- People on the map are drawn at 72% of their size before. This is a guess until played.
+
+The larger change, a bar along the bottom instead of windows over the map, gets a note of its own.
+
 The sketch had "You are free" at the bottom right. It is now in your own row, above the staff.
 
 It is made for a desktop browser. It was looked at in windows of 1440 × 810, 1280 × 760, and 1024 × 640 px. A long list of cats and the Loans tab still scroll, and so does the Traps tab in the smallest of these windows.
