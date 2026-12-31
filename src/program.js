@@ -94,6 +94,7 @@ export const RULES = {
   askNeighborsBelow: 30, // confidence under which the city asks the neighbors, once a season
   annoyedNeighbor: -2,
   calmNeighbor: 1,
+  bowlPrice: 20, // dollars for another bowl; a guess
   bowlRest: 7, // days between moving one bowl and the next
   bowlRange: 250, // px it can be moved at once
 
@@ -986,9 +987,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   function checkBowlMove() {
     if (!bowlMove) return;
     const { bowl, spot, since } = bowlMove;
-    if (!colony.bowlsOut().includes(bowl))
-      bowlMove = null; // taken in, with fewer cats about
-    else if (colony.lastFilled(bowl) > since) {
+    if (colony.lastFilled(bowl) > since) {
       colony.moveBowl(bowl, spot);
       bowlMove = null;
       tell(say.PROGRAM.bowlMoved, 'traps');
@@ -1191,7 +1190,6 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     letters = letters.filter(letter => letter.day > day + 1);
     settleLoans(day);
     if (day === colony.YEAR_DAYS) endLoans();
-    colony.countBowls();
     if (applicants.length < RULES.applicants && day >= nextApplicantDay) {
       findApplicant();
       awaitApplicant();
@@ -1663,6 +1661,29 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     get neutered() {
       return neutered;
     },
+    get canBuyBowl() {
+      return !loans.collectors && money >= RULES.bowlPrice;
+    },
+    // Why a new bowl cannot go here, or null if it can. The place that a bowl is about to
+    // be moved to is taken.
+    /**
+     * @param {Point} spot
+     * @returns {'ground' | 'near' | null}
+     */
+    newBowlRefusal(spot) {
+      if (bowlMove && colony.areBowlsTooClose(bowlMove.spot, spot)) return 'near';
+      return colony.bowlSpotRefusal(spot);
+    },
+    // Buys another bowl and puts it here. There is no limit to how many, but each one takes
+    // staff time to fill. False if it cannot be bought or cannot stand there.
+    /** @param {Point} spot */
+    buyBowl(spot) {
+      if (!this.canBuyBowl || this.newBowlRefusal(spot)) return false;
+      money -= RULES.bowlPrice;
+      ledger.other -= RULES.bowlPrice;
+      colony.addBowl(spot);
+      return true;
+    },
     // the bowl that is about to be moved, or null
     get bowlMove() {
       return bowlMove;
@@ -1673,11 +1694,11 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     /**
      * @param {Bowl} bowl
      * @param {Point} spot
-     * @returns {'far' | 'ground' | null}
+     * @returns {'far' | 'ground' | 'near' | null}
      */
     bowlRefusal(bowl, [x, y]) {
       if (Math.hypot(bowl.x - x, bowl.y - y) > RULES.bowlRange) return 'far';
-      return colony.canStandAt([x, y]) ? null : 'ground';
+      return colony.bowlSpotRefusal([x, y], bowl);
     },
     // Whoever fills the bowl next moves it. Until then the player can change their mind.
     /**

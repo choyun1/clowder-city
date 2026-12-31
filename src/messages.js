@@ -1180,6 +1180,15 @@ export const STREET = {
   neutered: (count, price) => `${count} neutered, ${dollars(price)} each`,
   noTrapsOut: 'Place a trap first.',
   placeTrap: 'Click where the trap should go.',
+  buyBowl: 'Buy a bowl',
+  /**
+   * @param {number} bowls
+   * @param {number} cats as many as the staff think there are
+   */
+  bowlsFor: (bowls, cats) => `${bowls} bowls for about ${cats} cats`,
+  placeNewBowl: 'Click where the new bowl should go. Shaded areas are close to a house.',
+  near: 'That is too close to another bowl.',
+  cannotBuy: 'You cannot buy a bowl right now.',
   pickBowl: 'Click the bowl to move.',
   placeBowl:
     'Click where the bowl should go, inside the circle. Shaded areas are close to a house.',
@@ -1407,7 +1416,7 @@ export function list(names) {
 // ---------- the guide: everything that takes more than a few words ----------
 /**
  * Each subject has a title and its paragraphs.
- * @param {Record<'bag' | 'surgery' | 'visitors' | 'councilDays' | 'bowlRest' | 'inspectorBelow' | 'mostInARow' | 'adBrings', number>} rules
+ * @param {Record<'bag' | 'surgery' | 'visitors' | 'councilDays' | 'bowlRest' | 'inspectorBelow' | 'mostInARow' | 'adBrings' | 'bowlPrice', number>} rules
  * @param {Record<LenderId, Lender>} lenders
  * @returns {Record<string, [title: string, paragraphs: string[]]>}
  */
@@ -1466,6 +1475,8 @@ export const guide = (rules, lenders) => ({
   bowls: [
     'Bowls',
     [
+      `Another bowl costs ${dollars(rules.bowlPrice)}, and you choose where it goes. Cats find it once they pass near it.`,
+      'The food you ask for is shared out over all the bowls. More bowls help a big colony eat, but each one takes your staff time to fill. About one for every 15 cats is a fair start.',
       'Cats gather near bowls, so moving one can draw them away from a house.',
       `Whoever fills the bowl next moves it. After that, you wait ${rules.bowlRest} days before you can move another.`,
     ],
