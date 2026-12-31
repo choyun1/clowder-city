@@ -162,7 +162,7 @@ I played a year on 16 streets (1002 to 1017) with the code before and after, wit
 | Confidence at the end | 65 | 70 | +6 ± 13 |
 | Money at the end | $1,120 | $918 | −$202 ± $323 |
 
-So the longer checks mean about a quarter fewer checks, and the player gets to know cats about a quarter more slowly. The differences in confidence and money are too small to tell from chance. No yard was cleaned in these games, since the plan never talks to neighbors, so the effect of quicker yards was not measured.
+So the longer checks mean about a quarter fewer checks, and the player got to know cats about a quarter more slowly. To make up for that, each check now teaches 40% more (`CHECKED` in `src/stories.js`, 3.5 instead of 2.5). In the same games, 1.1 things are then known about each cat, and everything else in the table stays the same. This was Claude's choice, not Cho's. The differences in confidence and money are too small to tell from chance. No yard was cleaned in these games, since the plan never talks to neighbors, so the effect of quicker yards was not measured.
 
 ## 7. What stays the same
 

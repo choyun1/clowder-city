@@ -15,12 +15,12 @@ const SIGHT = 160,
   LEAST_SEEN = 0.4,
   HEARD = 0.3; // chance that a noisy event nobody saw is heard
 // Attention adds up, and every FACT_COST of it one more thing is known:
-// following a cat takes about 4 days for each, someone checking on it 8 to 16 visits of 5 minutes.
+// following a cat takes about 4 days for each, someone checking on it 6 to 12 visits, depending on their eye.
 const FACT_COST = 20,
   FOLLOWING = 5 / colony.STEPS_PER_DAY, // attention a step
   EVENT_SEEN = 4,
   // both times the eye of whoever did it, and by how long it takes (program.js)
-  CHECKED = 2.5,
+  CHECKED = 3.5, // was 2.5 when a check took 5 minutes and there were more of them
   PLAYED = 10,
   OFTEN = 5; // times two have played together before it is news
 
