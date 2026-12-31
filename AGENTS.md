@@ -45,6 +45,9 @@ publishing are about the simulator and do not apply here.
   `Math.random` in game code.
 - **Cats' traits stay hidden.** The player learns them by watching.
 - **Prices, lengths of time, and scores are guesses until played.** Mark them so.
+- **Keep `src/main.js` easy to merge.** Most of the page is there, and many pull requests change it. Write longer HTML
+  with `markup`, with each element on a line of its own. Keep the imports in the order of their file names. What a part of the
+  page does in every frame is added to `whileDrawing` or `afterDrawing` beside its code, not to `frame()`.
 - **Edit `src/`, never `dist/`.** `npm run build` writes `dist/`, and git ignores it. GitHub
   builds the page itself to check and publish it. If merging `main` reports a conflict in `dist/clowder-city.html`,
   settle it with `git rm --cached dist/clowder-city.html`.
