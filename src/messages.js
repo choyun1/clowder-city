@@ -596,6 +596,8 @@ export const PANEL = {
   },
   notMet: 'You have not talked with them yet.',
   noStaff: 'Nobody works for you yet.',
+  noCats: 'None right now.',
+  noWorkYet: 'They have not worked for you yet.',
   noApplicants: 'Nobody right now.',
   /** @param {number} count */
   waiting: count => `${count === 1 ? 'person asks' : 'people ask'} for a job`,
