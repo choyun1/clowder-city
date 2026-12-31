@@ -81,7 +81,7 @@ test('people turn the short way, and reach the bowl they pour into', () => {
   assert.ok(Math.abs(Math.sin(off)) < 0.01 && Math.cos(off) > 0, 'and face it');
 });
 
-// Two people work for 3 days, one of them with traps. look() sees everyone at work
+// Two people work for 5 days, one of them with traps, which is long enough for several plays. look() sees everyone at work
 // several times after each step, as the page does.
 function workForDays(look) {
   colony.startColony(1002);
@@ -91,7 +91,7 @@ function workForDays(look) {
   program.toggleTrapping(program.staff[0]);
   const [bowl] = colony.bowlsOut();
   program.traps.put(program.traps.places[0], colony.placeNear([bowl.x, bowl.y], 35));
-  for (let step = 0; step < 3 * colony.STEPS_PER_DAY; step++) {
+  for (let step = 0; step < 5 * colony.STEPS_PER_DAY; step++) {
     colony.rememberPlaces();
     program.step();
     if (look)
@@ -147,4 +147,25 @@ test('people stop beside a dead cat, take up a pose, and give it up again', () =
   assert.ok(shown.motion.gait < 0.01, 'they stand still');
   for (let i = 0; i < 60; i++) shown = look(null);
   assert.equal(shown.motion.act, null);
+});
+
+test('cats stand at the bowl while they eat, for 1.2 seconds at Normal speed at most', () => {
+  colony.startColony(1002);
+  const program = createProgram(1002);
+  program.begin('feed');
+  const lasted = new Map(); // how many steps each cat has been eating
+  let longest = 0,
+    walkedOff = 0;
+  for (let step = 0; step < colony.STEPS_PER_DAY; step++) {
+    const before = new Map(S.cats.map(cat => [cat, cat.meal]));
+    program.step();
+    for (const cat of S.cats) {
+      const eats = cat.meal && cat.meal.left < colony.MEAL_STEPS;
+      lasted.set(cat, eats ? (lasted.get(cat) ?? 0) + 1 : 0);
+      if (eats && before.get(cat) === cat.meal && cat.moving) walkedOff++;
+      longest = Math.max(longest, lasted.get(cat));
+    }
+  }
+  assert.equal(longest, colony.MEAL_STEPS - 1, 'the last step of a meal ends it');
+  assert.equal(walkedOff, 0);
 });

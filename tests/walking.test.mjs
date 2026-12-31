@@ -146,7 +146,7 @@ test('there is no planned way to where nobody can get', () => {
 
 for (const who of ['you', 'staff'])
   test(`people walk around buildings (${who})`, () => {
-    for (const seed of [1002, 1004])
+    for (const seed of [1002, 1004, 1017])
       checkOnCats(seed, 5, who, (person, step) => {
         if (!person) return;
         const { x, y } = colony.positionOf(person);
