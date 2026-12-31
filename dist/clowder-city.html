@@ -14,6 +14,7 @@
   --marmalade: #f0843a;
   --paper: #fff;
   --blush: #fbe6da;
+  --line: #dfc3b4; /* around what can be clicked, and between the rows of a list */
 }
 * {
   box-sizing: border-box;
@@ -59,6 +60,9 @@ button {
 }
 button:hover {
   background: #f7d3bf;
+}
+button:active:not(:disabled) {
+  transform: scale(0.96);
 }
 button:focus-visible {
   outline: 3px solid var(--marmalade);
@@ -114,6 +118,7 @@ button:focus-visible {
   left: 12px;
   top: 12px;
   display: flex;
+  gap: 4px;
   align-items: center;
   padding: 4px;
 }
@@ -308,13 +313,36 @@ button:focus-visible {
   bottom: 12px;
   transform: translateX(-50%);
   display: flex;
-  gap: 2px;
-  padding: 4px;
+  gap: 5px;
+  padding: 5px;
 }
 .dock button {
   padding: 0 12px;
   background: none;
   white-space: nowrap;
+}
+.dock button,
+.tabs button,
+.faces button,
+[data-do],
+#close,
+#back,
+#follow {
+  border: 1.5px solid var(--line);
+}
+.crew {
+  border: 0;
+}
+.crew button {
+  border: 1.5px solid var(--line);
+}
+.crew button + button,
+.crew #staff,
+.crew #applicants {
+  margin-top: 5px;
+}
+.dark button {
+  border: 1.5px solid #7d5c82;
 }
 .dock button:hover {
   background: var(--blush);
@@ -358,8 +386,8 @@ button:focus-visible {
   margin-right: 6px;
   color: var(--plum-soft);
 }
-.news button span:empty {
-  display: none;
+.news .about {
+  gap: 4px;
 }
 .news .new button {
   background: var(--paper);
@@ -420,7 +448,8 @@ canvas {
   background: var(--marmalade);
   font-weight: 700;
 }
-#tags span {
+#tags span,
+#pointed {
   position: absolute;
   left: 0;
   top: 0;
@@ -431,6 +460,10 @@ canvas {
   background: var(--marmalade);
   font-weight: 900;
   font-size: 14px;
+}
+#pointed {
+  background: var(--plum);
+  color: #fff;
 }
 #paused {
   position: fixed;
@@ -764,6 +797,17 @@ h2 {
   flex: none;
   width: 34px;
 }
+.cats li {
+  border-bottom: 1px solid var(--line);
+}
+.many li:nth-child(odd) {
+  border-right: 1px solid var(--line);
+}
+.log li + li,
+.ledger li + li,
+.changes li + li {
+  border-top: 1px solid var(--blush);
+}
 .cats i {
   font-style: normal;
   font-size: 14px;
@@ -882,8 +926,25 @@ dialog .log {
 .many svg {
   width: 26px;
 }
-.many small {
+.many small,
+.many em {
+  display: block;
   font-size: 12px;
+  line-height: 1.2;
+}
+.many em {
+  display: inline;
+  color: #a8481a;
+  font-style: normal;
+  font-weight: 700;
+}
+.gone em {
+  color: inherit;
+  font-weight: 500;
+}
+.many span {
+  padding: 3px 0;
+  line-height: 1.2;
 }
 
 /* a small window: the names in the row at the bottom may take two lines */
@@ -919,6 +980,7 @@ dialog .log {
     <canvas id="map"></canvas>
     <svg id="marks" aria-hidden="true"></svg>
     <div id="tags"></div>
+    <span id="pointed" aria-hidden="true" hidden></span>
     <button id="officeSign" type="button">Office</button>
   </div>
 </main>
@@ -967,7 +1029,7 @@ dialog .log {
     <button type="button" data-window="traps">Traps &amp; bowls</button>
     <button type="button" data-window="neighbors">Neighbors</button>
     <button type="button" data-window="money">Money</button>
-    <button type="button" data-window="cats">Cats</button>
+    <button type="button" data-window="cats" title="Every cat (C)">Cats</button>
   </nav>
   <div class="zoom">
     <button id="closer" type="button" aria-label="Closer">+</button>
@@ -976,7 +1038,7 @@ dialog .log {
 </footer>
 <dialog id="card"></dialog>
 <script>
-// Includes cat-colony-sim (MIT, Adrian Cho) at commit bcfc1ec.
+// Includes cat-colony-sim (MIT, Adrian Cho) at commit a99eacc.
 "use strict";
 (() => {
   // vendor/cat-colony-sim/src/sim/constants.js
@@ -11872,14 +11934,13 @@ dialog .log {
     ) }))
   ];
   var othersAbout = () => [
-    ...S.prey.filter((prey) => !prey.gone && !prey.hid && (kindOfPrey(prey) !== "mouse" || !isTucked(prey))).map((body) => ({ body, kind: kindOfPrey(body) })),
+    ...S.prey.filter((prey) => !prey.gone && !prey.hid && (prey.bird || prey.rat || prey.rabbit)).map((body) => ({ body, kind: kindOfPrey(body) })),
     ...S.swoops.map((body) => ({ body, kind: (
       /** @type {AnimalKind} */
       body.owl ? "owl" : "hawk"
     ) }))
   ];
-  var isTucked = (prey) => prey.nest && !prey.run;
-  var kindOfPrey = (prey) => prey.bird ? "bird" : prey.rat ? "rat" : prey.rabbit ? "rabbit" : "mouse";
+  var kindOfPrey = (prey) => prey.bird ? "bird" : prey.rat ? "rat" : "rabbit";
   var SWOOP = 45;
   function spotOf(body) {
     if (body.owl === void 0) return positionOf(body);
@@ -11899,8 +11960,7 @@ dialog .log {
   function animalActivity(body, kind) {
     if (kind === "hawk" || kind === "owl") return "swoop";
     if (kind === "bird") return "ground";
-    if (kind === "mouse" || kind === "rat" || kind === "rabbit")
-      return body.run ? "run" : body.nest ? "still" : "forage";
+    if (kind === "rat" || kind === "rabbit") return body.run ? "run" : body.nest ? "still" : "forage";
     if (kind === "coyote")
       return !night() || body.need <= 0 || S.tick > body.until ? "home" : "prowl";
     if (kind === "dog")
@@ -11949,6 +12009,7 @@ dialog .log {
     return you;
   }
   var isOut = (person) => S.hum.includes(person);
+  var playerOut = () => you && isOut(you) ? you : null;
   function goOut(person) {
     if (dayNumber() !== lastWorkDay) {
       lastWorkDay = dayNumber();
@@ -12169,6 +12230,15 @@ dialog .log {
     }
     drawAll();
     for (const [mover, values] of real) Object.assign(mover, values);
+  }
+  function withoutPeople(draw2) {
+    const people = S.hum;
+    S.hum = [];
+    try {
+      draw2();
+    } finally {
+      S.hum = people;
+    }
   }
   var outlineOnMap = (cat) => setSEL(cat);
   function layersOverMap() {
@@ -12438,6 +12508,7 @@ dialog .log {
     balanced: "Balanced start",
     balancedMeans: "The first three applicants are equally good on the whole, in different ways. Without this, it is the luck of the draw."
   };
+  var sexAndAge = (female, kitten, years) => `${female ? "Female" : "Male"}, ${kitten ? "kitten" : years < 1 ? "young" : years < 4 ? "adult" : "old"}`;
   var SEASONS = ["Spring", "Summer", "Fall", "Winter"];
   var ACTIVITY = {
     clinic: "At the clinic",
@@ -12601,7 +12672,6 @@ dialog .log {
       name: "Coyote",
       about: "Coyotes hunt at night. A cat out in the open, away from the houses, is in danger."
     },
-    mouse: { name: "Mouse", about: "Cats hunt mice. So do foxes, coyotes, hawks, and owls." },
     rat: { name: "Rat", about: "Cats hunt rats, and a grown rat may bite back." },
     rabbit: {
       name: "Rabbit",
@@ -14557,7 +14627,13 @@ dialog .log {
     balding: { back: [[0, 3.6, 6.6, 4.6]], top: [] },
     bald: { top: [] }
   };
-  function drawFromAbove(g, { x, y, facing }, look2, layers, chosen2) {
+  var PLAYER_LOOK = {
+    ...{ clothes: "#2f9e6e", collar: "crew", skin: "#e9c4a0", hair: "#4a3324", style: "sidePart" },
+    ...{ beard: "none", beardColor: "#4a3324", glasses: null, full: 0, shoulders: 34 },
+    ...{ face: { cheek: 25, jaw: 20, crown: 14, chinY: 72 }, ears: { out: 3 }, nose: { width: 5 } }
+  };
+  var PERSON_SIZE = 0.5;
+  function drawFromAbove(g, { x, y, facing, name }, look2, layers, chosen2) {
     const shape = (color, ellipses) => {
       g.fillStyle = throughLayers(color, layers);
       for (const [cx, cy, rx, ry] of ellipses) {
@@ -14569,6 +14645,17 @@ dialog .log {
     };
     g.save();
     g.translate(x, y);
+    if (name) {
+      g.font = "600 13px Inter,system-ui,sans-serif";
+      g.textAlign = "center";
+      g.fillStyle = throughLayers("#ffffff", layers);
+      g.fillText(name, 0, chosen2 ? -19 : -13);
+    }
+    g.scale(PERSON_SIZE, PERSON_SIZE);
+    g.fillStyle = "rgba(0,0,0,.35)";
+    g.beginPath();
+    g.ellipse(3, 4, 15, 10, 0, 0, 7);
+    g.fill();
     if (chosen2) {
       g.strokeStyle = "#fff";
       g.lineWidth = 3;
@@ -16096,7 +16183,7 @@ dialog .log {
 
   // src/bowl-sign.js
   var TALL = 42;
-  var RIM = 11;
+  var RIM = 5;
   var FOOD_STEPS = 4;
   function bowlSign({ x, y }, food, size) {
     const step2 = Math.ceil(food * FOOD_STEPS), heap = step2 && 2 + step2 * 2;
@@ -16111,7 +16198,7 @@ dialog .log {
   var SETTLED_MS = 180;
   var ABOVE_BUTTONS = 60;
   var BELOW_PANELS = 130;
-  var DRAG = 5;
+  var DRAG = 8;
   var SHAPE = 0.65;
   var SLACK = { left: 290, top: 110, right: 400, bottom: 100 };
   var clamp3 = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -17808,6 +17895,16 @@ dialog .log {
     /** whether the map shows open wounds */
     wounds: true,
     /**
+     * How large the map draws cats, other animals except mice, and the saucers and
+     * puddles they drink from, against their usual size here. Where animals go and how
+     * close they come to each other stay the same.
+     */
+    animalSize: 1,
+    /** how large the map draws mice, against their usual size here */
+    mouseSize: 1,
+    /** how large the map draws the food bowls and the water beside them */
+    bowlSize: 1,
+    /**
      * The age in ticks until which a kitten's eyes are blue: weaning, about 8 weeks
      * (notes/2026-12-31-cat-looks.md).
      */
@@ -17832,14 +17929,14 @@ dialog .log {
   var pictures = /* @__PURE__ */ new WeakMap();
   var REACH = 3.4;
   function drawCat(g, cat, pixels) {
-    const state = stateOf(cat, cat), size = (cat.mc ? 10 : state.kitten ? 5.5 : 8) * (!cat.fem && cat.age >= ADULT ? 1.08 : 1), pose = !cat.sleep ? "awake" : cat.pose === "sprawl" || cat.pose === "loaf" ? cat.pose : "curled", thin = Math.round((0.6 + 0.4 * (cat.bc ?? 1)) * 25) / 25, collar = catView.collars ? TY[cat.t].col : null, key = JSON.stringify([pose, size, thin, collar, pixels, state]);
+    const state = stateOf(cat, cat), size = (cat.mc ? 10 : state.kitten ? 5.5 : 8) * (!cat.fem && cat.age >= ADULT ? 1.08 : 1), shown = catView.animalSize, pose = !cat.sleep ? "awake" : cat.pose === "sprawl" || cat.pose === "loaf" ? cat.pose : "curled", thin = Math.round((0.6 + 0.4 * (cat.bc ?? 1)) * 25) / 25, collar = catView.collars ? TY[cat.t].col : null, key = JSON.stringify([pose, size, thin, collar, pixels * shown, state]);
     let picture = pictures.get(cat);
     if (picture?.key !== key) {
       const reach2 = size * REACH, canvas2 = document.createElement("canvas"), pen = (
         /** @type {CanvasRenderingContext2D} */
         canvas2.getContext("2d")
       );
-      canvas2.width = canvas2.height = Math.ceil(2 * reach2 * pixels);
+      canvas2.width = canvas2.height = Math.ceil(2 * reach2 * shown * pixels);
       pen.scale(canvas2.width / (2 * reach2), canvas2.width / (2 * reach2));
       pen.translate(reach2, reach2);
       drawFromAbove2(pen, { pose, size, thin }, cat.coat, catLookOf(cat, cat.mc?.name), state, collar);
@@ -17849,6 +17946,7 @@ dialog .log {
     const { canvas, reach } = picture;
     g.save();
     g.translate(cat.x, cat.y);
+    g.scale(shown, shown);
     if (cat.perchOn && !cat.moving) {
       g.fillStyle = "rgba(0,0,0,.28)";
       g.beginPath();
@@ -18138,6 +18236,12 @@ dialog .log {
     dog: { body: 90 },
     coyote: { body: 90 }
   };
+  function shrinkAround(g, x, y, size) {
+    g.save();
+    g.translate(x, y);
+    g.scale(size, size);
+    g.translate(-x, -y);
+  }
   function drawLegs(g, col, width, legs) {
     g.strokeStyle = col;
     g.lineWidth = width;
@@ -18152,7 +18256,7 @@ dialog .log {
     g.lineCap = "butt";
   }
   function drawDog(g, a) {
-    const z = VISITOR_SIZE.dog.body * PX_PER_CM / 31, coat = WILD.dog.col, dark = "#6b4230", line = "#1a1612";
+    const z = VISITOR_SIZE.dog.body * PX_PER_CM * catView.animalSize / 31, coat = WILD.dog.col, dark = "#6b4230", line = "#1a1612";
     g.save();
     g.translate(a.x, a.y);
     g.rotate((a.h || 0) + Math.PI / 2);
@@ -18238,7 +18342,7 @@ dialog .log {
     g.restore();
   }
   function drawCoyote(g, k) {
-    const z = VISITOR_SIZE.coyote.body * PX_PER_CM / 32, coat = "#a08a6c", line = "#2a2016";
+    const z = VISITOR_SIZE.coyote.body * PX_PER_CM * catView.animalSize / 32, coat = "#a08a6c", line = "#2a2016";
     g.save();
     g.translate(k.x, k.y);
     g.rotate((k.h || 0) + Math.PI / 2);
@@ -18340,6 +18444,7 @@ dialog .log {
     for (const s of S.stn) {
       const inUse = s.q < bowlsInUse(s.ti);
       g.globalAlpha = inUse ? 1 : 0.25;
+      shrinkAround(g, s.x, s.y, catView.bowlSize);
       g.fillStyle = "#3d7cc9";
       g.beginPath();
       g.ellipse(s.x, s.y, 21, 13, 0, 0, 7);
@@ -18355,22 +18460,27 @@ dialog .log {
         g.ellipse(s.x, s.y, 15 * fullness, 9 * fullness, 0, 0, 7);
         g.fill();
       }
+      g.restore();
     }
     g.globalAlpha = 1;
     if (P.heat && !zoomedOut) {
       for (const s of S.stn)
         if (s.q < bowlsInUse(s.ti) && (s.water || 0) > 0.03) {
+          shrinkAround(g, s.x, s.y, catView.bowlSize);
           g.fillStyle = "#8fd3ff";
           g.beginPath();
           g.arc(s.x + 24, s.y + 8, 2 + 5 * s.water, 0, 7);
           g.fill();
+          g.restore();
         }
       for (const d of S.drips || []) {
         g.fillStyle = d.water > 0.1 ? "#6ec1f0" : "#8a8174";
         g.strokeStyle = "rgba(0,0,0,.35)";
         g.lineWidth = 1;
         g.beginPath();
+        shrinkAround(g, d.x, d.y, catView.animalSize);
         d.kind === "trough" ? g.rect(d.x - 9, d.y - 4, 18, 8) : g.arc(d.x, d.y, 5, 0, 7);
+        g.restore();
         g.fill();
         g.stroke();
       }
@@ -18426,6 +18536,7 @@ dialog .log {
         const isMouse = !p.bird && !p.rat && !p.rabbit;
         if (p.gone || p.rat && p.hid || isMouse && mouseOutOfSight(p)) continue;
         g.globalAlpha = isMouse ? mouseOpacity(p) : smallOpacity(p);
+        shrinkAround(g, p.x, p.y, isMouse ? catView.mouseSize : catView.animalSize);
         if (p.rat) {
           const z = p.big ? 1.5 : 1.1, cx2 = Math.cos(p.h), sx2 = Math.sin(p.h);
           g.fillStyle = p.run ? "#7d6a5c" : "#5b4a3f";
@@ -18443,6 +18554,7 @@ dialog .log {
           );
           g.stroke();
           g.strokeStyle = "#5c5148";
+          g.restore();
           continue;
         }
         if (p.rabbit) {
@@ -18475,6 +18587,7 @@ dialog .log {
           g.arc(-6, 0, 1.8, 0, 7);
           g.fill();
           g.restore();
+          g.restore();
           continue;
         }
         if (p.bird) {
@@ -18490,6 +18603,7 @@ dialog .log {
           g.arc(4, 0, 2.4, 0, 7);
           g.fill();
           g.restore();
+          g.restore();
           continue;
         }
         const cx = Math.cos(p.h), sx = Math.sin(p.h);
@@ -18501,6 +18615,7 @@ dialog .log {
         g.moveTo(p.x - cx * 4, p.y - sx * 4);
         g.quadraticCurveTo(p.x - cx * 7 + sx * 2, p.y - sx * 7 - cx * 2, p.x - cx * 9, p.y - sx * 9);
         g.stroke();
+        g.restore();
       }
       g.globalAlpha = 1;
     }
@@ -18524,7 +18639,9 @@ dialog .log {
       for (const b of S.left) {
         g.fillStyle = b.prey === "bird" ? "#7a7466" : "#5b4a3c";
         g.beginPath();
+        shrinkAround(g, b.x, b.y, catView.animalSize);
         g.ellipse(b.x, b.y, b.prey === "rabbit" ? 5 : b.prey === "rat" ? 3.2 : 2.4, 1.5, 0.4, 0, 7);
+        g.restore();
         g.fill();
       }
     if (!zoomedOut && S.bodies)
@@ -18532,6 +18649,7 @@ dialog .log {
         const foodLeft = clamp(b.food / (b.kit ? 6 : 22), 0.25, 1), z = b.kit ? 0.6 : 1;
         g.save();
         g.translate(b.x, b.y);
+        g.scale(catView.animalSize, catView.animalSize);
         g.globalAlpha = 0.55 + 0.35 * foodLeft;
         g.fillStyle = b.col;
         g.strokeStyle = "rgba(20,17,14,.8)";
@@ -18561,6 +18679,7 @@ dialog .log {
       for (const c of S.cats)
         if (c.nestPos && !c.dead && litterOf(c).some((k) => k.nest)) {
           const [x, y] = c.nestPos;
+          shrinkAround(g, x, y, catView.animalSize);
           g.fillStyle = "rgba(196,168,110,.55)";
           g.beginPath();
           g.arc(x, y, 13, 0, 7);
@@ -18568,6 +18687,7 @@ dialog .log {
           g.strokeStyle = "rgba(120,95,55,.7)";
           g.lineWidth = 2;
           g.stroke();
+          g.restore();
         }
     }
     if (!zoomedOut) {
@@ -18577,6 +18697,7 @@ dialog .log {
           g.save();
           g.translate(c.tgt.x, c.tgt.y);
           g.rotate(c.id + S.tick * 0.03);
+          g.scale(catView.animalSize, catView.animalSize);
           g.fillStyle = leafColor;
           g.strokeStyle = "rgba(0,0,0,.4)";
           g.lineWidth = 0.8;
@@ -18608,6 +18729,7 @@ dialog .log {
       for (const c of S.cats) {
         g.globalAlpha = catOpacity(c);
         const s = c.mc ? 10 : c.age < ADULT ? 5.5 : 8, hx = c.x + Math.cos(c.head) * s * 1.25, hy = c.y + Math.sin(c.head) * s * 1.25;
+        shrinkAround(g, c.x, c.y, catView.animalSize);
         if (c.gr > 0 && !c.sleep) {
           const a = c.head + Math.sin(S.tick * 0.6 + c.id) * 0.9;
           g.strokeStyle = "rgba(255,255,255,.85)";
@@ -18636,14 +18758,16 @@ dialog .log {
           );
           g.fill();
         }
+        g.restore();
         if (c.estrus > 0) {
           g.fillStyle = "#ff7aa8";
           g.font = "bold 11px system-ui";
           g.textAlign = "center";
-          g.fillText("♥", c.x, c.y - s - 6);
+          g.fillText("♥", c.x, c.y - s * catView.animalSize - 6);
           g.textAlign = "left";
         }
         if (c.carryK) {
+          shrinkAround(g, c.x, c.y, catView.animalSize);
           g.fillStyle = "#8a6a4e";
           g.strokeStyle = "#2a1d14";
           g.lineWidth = 0.8;
@@ -18651,6 +18775,7 @@ dialog .log {
           g.ellipse(hx, hy, 3.6, 2.2, c.head, 0, 7);
           g.fill();
           g.stroke();
+          g.restore();
         }
       }
       g.globalAlpha = 1;
@@ -18892,7 +19017,7 @@ dialog .log {
           drawDog(g, a);
           continue;
         }
-        const look2 = WILD[a.kind], k = a.kind, size = VISITOR_SIZE[k], noseY = k === "fox" || k === "opossum" ? -16 : -14, z = size.body * PX_PER_CM / (13 - noseY), halfWidth = size.halfWidth, tailEnd = 13 + size.tail * PX_PER_CM / z, outline3 = 1.1 / z;
+        const look2 = WILD[a.kind], k = a.kind, size = VISITOR_SIZE[k], noseY = k === "fox" || k === "opossum" ? -16 : -14, pxPerCm = PX_PER_CM * catView.animalSize, z = size.body * pxPerCm / (13 - noseY), halfWidth = size.halfWidth, tailEnd = 13 + size.tail * pxPerCm / z, outline3 = 1.1 * catView.animalSize / z;
         g.save();
         g.translate(a.x, a.y);
         g.rotate((a.h || 0) + Math.PI / 2);
@@ -19022,6 +19147,7 @@ dialog .log {
   var FRAME_MS = 1e3 / 60;
   var STEP_BUDGET_MS = 26;
   var CLICK_RANGE = 26;
+  var SAME_SPOT = 10;
   var SMALL_RANGE = 14;
   var NEWS_SHOWN = 4;
   var NEW_MS = 8e3;
@@ -19133,9 +19259,10 @@ dialog .log {
     }
   }
   var newsLines = [];
+  var lastDismissed = null;
   var newsSeen = /* @__PURE__ */ new Map();
   function showNews() {
-    const now = performance.now(), lines = stories.news.slice(0, NEWS_SHOWN).reverse();
+    const now = performance.now(), cleared = stories.news.indexOf(lastDismissed), fresh = cleared < 0 ? stories.news : stories.news.slice(0, cleared), lines = fresh.slice(0, NEWS_SHOWN);
     newsLines = lines;
     for (const line of lines) if (!newsSeen.has(line)) newsSeen.set(line, now);
     shownNews = put(
@@ -19143,9 +19270,14 @@ dialog .log {
       lines.map((line, i) => {
         const { day, text } = line;
         return `<li${now - newsSeen.get(line) < NEW_MS ? ' class="new"' : ""}><button type="button" data-line="${i}"><span>Day ${day}</span>${escapeHtml(text)}</button></li>`;
-      }).join("") + (stories.news.length > NEWS_SHOWN ? '<li><button type="button" data-window="news"><span></span>All news</button></li>' : ""),
+      }).join("") + (stories.news.length ? `<li class="about"><button type="button" data-window="news">All news</button>${lines.length ? '<button type="button" data-dismiss="all">Dismiss all</button>' : ""}</li>` : ""),
       shownNews
     );
+  }
+  function dismissNews() {
+    lastDismissed = stories.news[0] ?? null;
+    $2("notes").replaceChildren();
+    showNews();
   }
   function openNews({ place: place2, about, ids }) {
     if (!place2) return viewCat(stories.lifeOf(ids[0]));
@@ -19163,8 +19295,9 @@ dialog .log {
     lastFrame = now;
     if (running) advance(elapsed);
     drawBetween(Math.min(1, stepsOwed), () => {
-      draw();
-      drawStaff();
+      withoutPeople(draw);
+      drawPeople();
+      showPointed();
       placeTags();
       showMarks();
     });
@@ -19179,6 +19312,11 @@ dialog .log {
       const life = stories.lifeOf(cat.id);
       return life ? stateOf2(life).wear : null;
     },
+    // Against people, whose size is in people-looks.js. Guesses until played.
+    animalSize: 0.5,
+    bowlSize: 0.4,
+    mouseSize: 0.35,
+    // many and small, so they read as a crowd
     collars: false,
     // they would give away what the player has to find out by watching
     wounds: false,
@@ -19187,13 +19325,14 @@ dialog .log {
     // can be trapped again.
     blueEyesUntil: () => GROWN_AGE
   });
-  function drawStaff() {
-    const layers = layersOverMap(), pen = map2.getContext("2d");
+  function drawPeople() {
+    const layers = layersOverMap(), pen = map2.getContext("2d"), placeOf = (person) => ({ ...positionOf(person), facing: facingOf(person) }), player = playerOut();
+    if (player) drawFromAbove(pen, { ...placeOf(player), name: "You" }, PLAYER_LOOK, layers, false);
     for (const employee of program.staff)
       if (isOut(employee.person))
         drawFromAbove(
           pen,
-          { ...positionOf(employee.person), facing: facingOf(employee.person) },
+          { ...placeOf(employee.person), name: employee.name },
           employee.look,
           layers,
           employee === chosen && open.name === "staff"
@@ -19202,17 +19341,17 @@ dialog .log {
       if (doing?.play && doing.near && isOut(person)) drawToy(pen, person, doing.cat, layers);
   }
   function drawToy(pen, person, cat, layers) {
-    const from = positionOf(person), to = positionOf(cat), swing = frames * 0.25, x = to.x + Math.cos(swing) * 9, y = to.y - 6 + Math.sin(swing * 1.7) * 5;
+    const from = positionOf(person), to = positionOf(cat), swing = frames * 0.25, x = to.x + Math.cos(swing) * 6, y = to.y - 4 + Math.sin(swing * 1.7) * 3;
     pen.save();
     pen.strokeStyle = throughLayers("#f4ead2", layers);
-    pen.lineWidth = 1.5;
+    pen.lineWidth = 1;
     pen.beginPath();
     pen.moveTo(from.x, from.y);
-    pen.quadraticCurveTo((from.x + x) / 2, Math.min(from.y, y) - 14, x, y);
+    pen.quadraticCurveTo((from.x + x) / 2, Math.min(from.y, y) - 9, x, y);
     pen.stroke();
     pen.fillStyle = throughLayers("#e8503f", layers);
     pen.beginPath();
-    pen.ellipse(x, y, 5, 2.4, swing, 0, 7);
+    pen.ellipse(x, y, 3, 1.5, swing, 0, 7);
     pen.fill();
     pen.restore();
   }
@@ -19250,7 +19389,7 @@ dialog .log {
       for (const { x, y } of bowlsOut()) html += circle(x, y, 30, `fill="none" ${line}`);
     if (bowlMove) {
       const { bowl, spot } = bowlMove;
-      html += `<line x1="${bowl.x}" y1="${bowl.y}" x2="${spot[0]}" y2="${spot[1]}" ${line}/>${circle(...spot, 16, `fill="#3d7cc9" fill-opacity="0.6" ${line}`)}`;
+      html += `<line x1="${bowl.x}" y1="${bowl.y}" x2="${spot[0]}" y2="${spot[1]}" ${line}/>${circle(...spot, 9, `fill="#3d7cc9" fill-opacity="0.6" ${line}`)}`;
     }
     for (const { id, spot, open: open2 } of program.traps.places)
       if (spot)
@@ -19261,7 +19400,16 @@ dialog .log {
     const body = open.name === "animal" && !placing && bodyShown();
     if (body) {
       const { x, y } = spotOf(body);
-      html += circle(x.toFixed(1), y.toFixed(1), 24, 'fill="none" stroke="#fff" stroke-width="3"');
+      html += circle(x.toFixed(1), y.toFixed(1), 17, 'fill="none" stroke="#fff" stroke-width="3"');
+    }
+    if (pointedAt) {
+      const { x, y } = positionOf(pointedAt);
+      html += circle(
+        x.toFixed(1),
+        y.toFixed(1),
+        15,
+        'fill="none" stroke="#f0843a" stroke-width="2.5"'
+      );
     }
     if (html !== shownMarks) {
       $2("marks").setAttribute("viewBox", `0 0 ${width} ${mapHeight()}`);
@@ -19294,32 +19442,73 @@ dialog .log {
     place(null);
     showPanels();
   }
+  var pickedHere = /* @__PURE__ */ new Set();
+  var spotPicked = null;
+  var pointer = null;
+  var isOffice = (x, y) => {
+    const office = officeAt();
+    return Math.abs(x - office.x) < 72 && Math.abs(y - office.y) < 46;
+  };
+  function whoIsAt({ clientX, clientY }) {
+    if (!spotPicked || Math.hypot(clientX - spotPicked[0], clientY - spotPicked[1]) > SAME_SPOT) {
+      spotPicked = [clientX, clientY];
+      pickedHere.clear();
+    }
+    const box = map2.getBoundingClientRect(), scale2 = mapWidth() / box.width, x = (clientX - box.left) * scale2, y = (clientY - box.top) * scale2, near2 = [], consider = (body, name, open2, employee = false) => {
+      const at = positionOf(body), away = Math.hypot(at.x - x, at.y - y);
+      if (away < CLICK_RANGE) near2.push({ body, name, open: open2, employee, away });
+    };
+    for (const employee of program.staff)
+      if (isOut(employee.person))
+        consider(employee.person, employee.name, () => showEmployee(employee), true);
+    if (!isOffice(x, y)) {
+      for (const cat of livingCats())
+        if (!cat.held) consider(cat, stories.nameOf(cat.id), () => viewCat(stories.lifeOf(cat.id)));
+      for (const animal of regularsAbout())
+        consider(
+          animal.body,
+          animals.regularOf(animal.body)?.name ?? ANIMALS[animal.kind].name,
+          () => viewAnimal(animal)
+        );
+    }
+    near2.sort((a, b) => a.away - b.away);
+    if (near2.every(({ body }) => pickedHere.has(body))) pickedHere.clear();
+    return { picked: near2.find(({ body }) => !pickedHere.has(body)) ?? null, count: near2.length };
+  }
+  var pointedAt = null;
+  function showPointed() {
+    const { picked, count } = pointer && !placing && !view2.wasDragged() ? whoIsAt(pointer) : { picked: null, count: 0 }, tag = $2("pointed");
+    pointedAt = picked?.body ?? null;
+    tag.hidden = !picked;
+    if (!picked) return;
+    setText(tag, count > 1 ? `${picked.name} +${count - 1}` : picked.name);
+    const { x, y } = positionOf(picked.body), scale2 = map2.clientWidth / mapWidth();
+    tag.style.transform = `translate(${x * scale2}px, ${(y + 24) * scale2}px) translate(-50%, 0)`;
+  }
+  map2.addEventListener("pointermove", (event) => {
+    pointer = event.pointerType === "mouse" ? event : null;
+  });
+  map2.addEventListener("pointerleave", () => pointer = null);
   map2.addEventListener("click", (event) => {
     const box = map2.getBoundingClientRect(), scale2 = mapWidth() / box.width, x = (event.clientX - box.left) * scale2, y = (event.clientY - box.top) * scale2;
     if (view2.wasDragged()) return;
     if (placing) return over || putDown(x, y);
-    let nearest = null, distance = CLICK_RANGE;
-    const consider = (thing, body) => {
-      const at = positionOf(body), away = Math.hypot(at.x - x, at.y - y);
-      if (away < distance) [nearest, distance] = [thing, away];
-    };
-    for (const employee2 of program.staff)
-      if (isOut(employee2.person)) consider(employee2, employee2.person);
-    const employee = nearest;
-    for (const cat of livingCats()) if (!cat.held) consider(cat, cat);
-    for (const animal of regularsAbout()) consider(animal, animal.body);
-    if (employee && nearest === employee) return showEmployee(employee);
-    const office = officeAt();
-    if (Math.abs(x - office.x) < 72 && Math.abs(y - office.y) < 46) return openWindow("staff");
-    if (nearest?.body) return viewAnimal(nearest);
-    if (nearest) return viewCat(stories.lifeOf(nearest.id));
+    const { picked } = whoIsAt(event);
+    if (picked) {
+      pickedHere.add(picked.body);
+      return picked.open();
+    }
+    if (isOffice(x, y)) return openWindow("staff");
     const near2 = ([atX, atY]) => Math.hypot(atX - x, atY - y) < CLICK_RANGE;
     if (program.traps.places.some(({ spot }) => spot && near2(spot)))
       return openWindow("traps", "Traps");
     if (bowlAt(x, y, CLICK_RANGE)) return openWindow("traps", "Bowls");
-    distance = SMALL_RANGE;
-    for (const animal of othersAbout()) consider(animal, spotOf(animal.body));
-    if (nearest) return viewAnimal(nearest);
+    let small = null, distance = SMALL_RANGE;
+    for (const animal of othersAbout()) {
+      const at = spotOf(animal.body), away = Math.hypot(at.x - x, at.y - y);
+      if (away < distance) [small, distance] = [animal, away];
+    }
+    if (small) return viewAnimal(small);
     const resident = program.neighbors.residents.find(
       ({ neighbor }) => Math.abs(neighbor.x - x) < 45 && y > neighbor.y - 75 && y < neighbor.y + 15
     );
@@ -19387,15 +19576,21 @@ dialog .log {
     );
     return `<h2>Other animals</h2><ul class="cats">${rows.join("")}</ul>`;
   }
+  var pressed = null;
+  addEventListener("pointerdown", ({ target }) => pressed = target, true);
+  addEventListener("click", () => pressed = null, true);
+  for (const end of ["pointerup", "pointercancel"])
+    addEventListener(end, () => setTimeout(() => pressed = null), true);
   var shownContent = "";
   var shownNews = "";
   var shownStaff = "";
   function put(element, html, before) {
-    if (html === before) return html;
+    const now = html.replace(/cat-head-\d+/g, "cat-head");
+    if (now === before || pressed?.closest(`#${element.id}`)) return before;
     const used = element.contains(document.activeElement) ? document.activeElement : null, same = used && Object.entries(used.dataset).map(([key, value]) => `[data-${key}="${value}"]`).join("");
     element.innerHTML = html;
     if (same) element.querySelector(same)?.focus({ preventScroll: true });
-    return html;
+    return now;
   }
   var tie = (label, life) => life ? `<p class="ties">${label} <button type="button" data-cat="${Number(life.id)}">${escapeHtml(life.name)}</button></p>` : "";
   var conditionOf = (cat) => isThin(cat) ? "thin" : isOutOfEnergy(cat) ? "hungry" : "";
@@ -19404,9 +19599,9 @@ dialog .log {
       (a, b) => (b === stories.followed) - (a === stories.followed) || a.name.localeCompare(b.name)
     ), row = (life) => {
       const note = life.to ? `until day ${life.to}` : conditionOf(life.cat);
-      return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<b>${escapeHtml(life.name)}</b>${stories.followed === life ? "<i>following</i>" : ""}${!life.to && program.homes.isListed(life.cat) ? "<i>for adoption</i>" : ""}<small>${note}</small></button></li>`;
+      return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b>${stories.followed === life ? "<i>following</i>" : ""}${!life.to && program.homes.isListed(life.cat) ? "<i>for adoption</i>" : ""}<small>${sexAndAge(isFemale(life.cat), isKitten(life.cat), yearsOf(life.cat))}${note ? `, <em>${note}</em>` : ""}</small></span></button></li>`;
     }, here = lives.filter((life) => !life.to), gone = lives.filter((life) => life.to);
-    return `<h2>The cats</h2><ul class="cats many">${here.map(row).join("")}</ul>${gone.length ? `<h2>No longer here</h2><ul class="cats">${gone.map(row).join("")}</ul>` : ""}`;
+    return `<h2>The cats</h2><ul class="cats many">${here.map(row).join("")}</ul>${gone.length ? `<h2>No longer here</h2><ul class="cats many gone">${gone.map(row).join("")}</ul>` : ""}`;
   }
   function adoptionHtml() {
     const { listed } = program.homes, rows = listed.map((cat) => {
@@ -19491,6 +19686,7 @@ dialog .log {
         [...$2("jobs").children].map((card2) => card2.dataset.card)
       );
     shownContent = "";
+    pressed = null;
     showPanels();
   }
   $2("content").addEventListener("pointerdown", (event) => {
@@ -19755,7 +19951,8 @@ dialog .log {
   document.addEventListener("click", (event) => {
     const button = event.target.closest("footer button, header button");
     if (!button || placing) return;
-    const { window: name, line } = button.dataset;
+    const { window: name, line, dismiss } = button.dataset;
+    if (dismiss) return dismissNews();
     if (line) return openNews(newsLines[Number(line)]);
     if (!name) return;
     if (button.parentElement === $2("dock")) {
@@ -19916,6 +20113,11 @@ dialog .log {
     if (card.open) return;
     if (event.code === "Escape" && held) return dropCard(false);
     if (event.code === "Escape") placing ? place(null) : openWindow(null);
+    if (event.code === "KeyC" && !(event.ctrlKey || event.metaKey || event.altKey) && !placing) {
+      const listed = open.name === "cats" && !viewed;
+      viewed = null;
+      openWindow(listed ? null : "cats", "Cats");
+    }
     if (event.key === "+" || event.key === "=") view2.zoomBy(1.2);
     if (event.key === "-") view2.zoomBy(1 / 1.2);
     if (event.key === ">" && !event.repeat) changeSpeed(1);

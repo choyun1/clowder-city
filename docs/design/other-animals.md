@@ -65,7 +65,8 @@ What it did to a cat is seen if it got into the cat's own story as seen, so that
 
 - An animal has a white ring while its card is open.
 - The Cats window has a second tab, "Other animals", with every regular somebody has seen.
-- A mouse or another small animal has to be clicked more exactly than a cat (14 px instead of 26), so that it does not get in the way.
+- A small animal, such as a rat, has to be clicked more exactly than a cat (14 px instead of 26), so that it does not get in the way.
+  _Changed 2026-12-31:_ mice have no card any more. They are drawn tiny, as a crowd, because Cho suggested that they need not be picked one by one.
 - The map draws all animals of a kind alike. What the card says about a dog's collar or a raccoon's tail cannot be seen on the map.
 
 ## What it leaves out

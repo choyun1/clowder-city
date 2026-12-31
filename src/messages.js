@@ -27,6 +27,15 @@ export const OPENING = {
     'The first three applicants are equally good on the whole, in different ways. Without this, it is the luck of the draw.',
 };
 
+// What anyone can see of a cat. The ages are in years; an adult cat here is seldom over 5.
+/**
+ * @param {boolean} female
+ * @param {boolean} kitten
+ * @param {number} years
+ */
+export const sexAndAge = (female, kitten, years) =>
+  `${female ? 'Female' : 'Male'}, ${kitten ? 'kitten' : years < 1 ? 'young' : years < 4 ? 'adult' : 'old'}`;
+
 export const SEASONS = ['Spring', 'Summer', 'Fall', 'Winter'];
 
 export const ACTIVITY = {
@@ -294,7 +303,6 @@ export const ANIMALS = {
     name: 'Coyote',
     about: 'Coyotes hunt at night. A cat out in the open, away from the houses, is in danger.',
   },
-  mouse: { name: 'Mouse', about: 'Cats hunt mice. So do foxes, coyotes, hawks, and owls.' },
   rat: { name: 'Rat', about: 'Cats hunt rats, and a grown rat may bite back.' },
   rabbit: {
     name: 'Rabbit',
