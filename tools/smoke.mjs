@@ -49,6 +49,16 @@ try {
   await openWindow('cats');
   assert.equal(await page.locator('#content .cats button').count(), 36, 'every cat is listed');
   assert.equal(await page.locator('#tags span').count(), 0, 'no cat is followed to begin with');
+  await says(/(Female|Male), (young|adult|old)/);
+  // a button that is replaced while the mouse is down never gets its click
+  const row = page.locator('#content .cats button').nth(3);
+  await row.evaluate(button => (button.dataset.kept = 'yes'));
+  await page.waitForTimeout(700);
+  assert.equal(await row.getAttribute('data-kept'), 'yes', 'the list is left alone while paused');
+  await page.keyboard.press('c');
+  assert.ok(await page.locator('#window').isHidden(), 'C closes the list of cats');
+  await page.keyboard.press('c');
+  assert.equal(await page.locator('#content .cats button').count(), 36, 'and opens it');
   const before = await text('#date');
   await page.waitForTimeout(400);
   assert.match(before, /day 1 of 56/);
@@ -204,7 +214,7 @@ try {
   await page.locator('#pause').click();
   // every other animal has a card too, and those that come back are listed beside the cats
   const animal = page.locator('#content h2', {
-    hasText: /^(Mouse|Rat|Rabbit|Bird|Hawk|Owl)$/,
+    hasText: /^(Rat|Rabbit|Bird|Hawk|Owl)$/,
   });
   const isAnimal = async () =>
     (await animal.count()) || (await page.locator('[data-animal=all]').count());
@@ -281,6 +291,53 @@ try {
   await page.locator('#pause').click();
   await says(/next adoption day can start in/);
   await shoot('7-after-adoption-day');
+  // the corner has the newest news on top; dismissing it leaves all of it one click away
+  const corner = page.locator('#news [data-line]');
+  assert.ok((await corner.count()) > 1);
+  await page.locator('#news [data-window=news]').click(); // brings the corner up to date too
+  const newest = await corner.first().innerText();
+  const history = page.locator('#content .log li'),
+    kept = await history.count(),
+    plain = text => text.replace(/\s+/g, '');
+  assert.equal(plain(await history.first().innerText()), plain(newest), 'the newest is on top');
+  await page.locator('[data-dismiss=all]').click();
+  assert.equal(await corner.count(), 0, 'the corner is empty');
+  assert.equal(await page.locator('[data-dismiss=all]').count(), 0);
+  await shoot('7-news-dismissed');
+  await page.locator('#close').click();
+  await page.locator('#news [data-window=news]').click();
+  assert.equal(await history.count(), kept, 'the news is still there');
+  // the mouse shows whom a click will pick, and clicking again goes through a pile
+  await page.locator('#close').click();
+  const pointed = page.locator('#pointed'),
+    opened = page.locator('#content h2').first();
+  let pile = null;
+  for (const [x, y] of spots) {
+    await page.mouse.move(x, y);
+    await page.evaluate(
+      () => new Promise(done => requestAnimationFrame(() => setTimeout(done, 25))),
+    );
+    if ((await pointed.isVisible()) && /\+\d/.test(await pointed.innerText())) {
+      pile = [x, y];
+      break;
+    }
+  }
+  assert.ok(pile, 'some cats are close together');
+  await shoot('7-pile');
+  const picks = [];
+  for (let i = 0; i < 2; i++) {
+    const name = (await pointed.innerText()).replace(/ \+\d+$/, '');
+    await page.mouse.click(...pile);
+    const card = await opened.innerText();
+    assert.ok(card.startsWith(name), `a click picks the one shown: ${name}, not ${card}`);
+    picks.push(name);
+    // the name of the next one appears with the next picture
+    await page.waitForFunction(
+      old => !document.getElementById('pointed').textContent.startsWith(old),
+      name,
+    );
+  }
+  assert.notEqual(picks[0], picks[1], 'a second click picks the next one');
   // the map gets closer with the wheel, and a drag moves it without opening anything
   await page.locator('#close').click();
   const sheet = () => page.locator('#sheet').boundingBox(),
