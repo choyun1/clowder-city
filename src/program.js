@@ -193,6 +193,8 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   let letters = []; // from new families, and the day each comes
   /** @type {Cat[]} */
   const lettersCame = []; // cats a letter has come about, not collected yet
+  /** @type {number[]} */
+  const income = []; // sums that came at once, not collected yet; daily donations are left out
   /** @type {{ cat: Cat, what: Catch }[]} */
   const caught = []; // cats that were in the player's traps, not collected yet
   let money = RULES.money,
@@ -923,6 +925,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     const arrived = loans.arrivals(day + 1);
     if (arrived) {
       money += arrived;
+      income.push(arrived);
       ledger.loans += arrived;
       tell(say.PROGRAM.loanCame(arrived), 'money');
     }
@@ -991,6 +994,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       if (day < colony.YEAR_DAYS) {
         const grant = Math.round(RULES.grant + (confidence - RULES.grantMiddle) * RULES.grantPoint);
         receive(grant, 'other');
+        income.push(grant);
         tell(say.PROGRAM.grant(grant), 'money');
       }
     }
@@ -1044,6 +1048,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
         raised = soon ? RULES.fundraiser / 2 : RULES.fundraiser;
       fundraiserDay = colony.today();
       money += raised;
+      income.push(raised);
       ledger.other += raised;
       tell(say.PROGRAM.raised(raised, soon), 'money');
     } else if (done.kind === 'inspector') {
@@ -1187,6 +1192,14 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     collectBuried: () => buried.splice(0),
     // cats whose new family has written since the last call
     collectLetters: () => lettersCame.splice(0),
+    // sums that came at once since the last call: grants, fundraisers, loans, and the council's money
+    collectIncome: () => income.splice(0),
+    // whether somebody is playing with this cat right now
+    /** @param {Cat} cat */
+    isPlayedWith: cat =>
+      [...staff, you].some(
+        worker => worker?.doing?.play && worker.doing.near && worker.doing.cat === cat,
+      ),
     // what the traps caught since the last call
     collectCaught: () => caught.splice(0),
     // everyone who is out on the street and could see something happen
@@ -1349,6 +1362,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       const now = loans.borrow(lender, amount, colony.today());
       money += now;
       ledger.loans += now;
+      if (now) income.push(now);
     },
     /** @param {Loan} loan */
     repay(loan) {
@@ -1363,6 +1377,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       askedCouncil = true;
       approvalUntil = colony.today() + RULES.councilStrings - 1;
       money += RULES.councilMoney;
+      income.push(RULES.councilMoney);
       ledger.other += RULES.councilMoney;
       changeConfidence(RULES.councilPrice, say.REASONS.council);
     },

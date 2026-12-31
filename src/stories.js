@@ -11,6 +11,7 @@ import * as say from './messages.js';
 
 // How the player gets to know a cat. All guesses. Someone notices an event
 // within SIGHT px with chance LEAST_SEEN to 1, by their eye for cats.
+const FIGHTS = ['fl', 'fw', 'tomloss', 'tomwin', 'ganged']; // the simulator's names for them
 const SIGHT = 160,
   LEAST_SEEN = 0.4,
   HEARD = 0.3; // chance that a noisy event nobody saw is heard
@@ -52,6 +53,8 @@ export function createStories(seed) {
     names.splice(Math.floor(place() * (names.length + 1)), 0, name);
   /** @type {Map<number, Life>} */
   const lives = new Map(); // by cat id
+  /** @type {('hungry' | 'fight')[]} */
+  let moments = [];
   /** @type {Life | null} */
   let followed = null; // the one cat whose every big moment is seen and told as news
   /** @type {NewsEntry[]} */
@@ -193,6 +196,8 @@ export function createStories(seed) {
     const rule = say.EVENTS[event.k];
     // a lost kitten is told once, by name, when the kitten's own story ends
     if (!rule || (event.k === 'raptor' && event.text.startsWith('Lost'))) return;
+    if (life === followed && event.k === 'starve') moments.push('hungry');
+    if (life === followed && FIGHTS.includes(event.k)) moments.push('fight');
     const seen = rule.known || wasSeen(life, onlookers);
     meet(life, event, seen);
     const scar = scarFrom(life.scars, event.k, colony.today(), life.luck);
@@ -311,6 +316,7 @@ export function createStories(seed) {
   /** @param {Onlooker[]} [onlookers] */
   function look(onlookers = []) {
     encounters = [];
+    moments = [];
     if (followed) followed.attention += FOLLOWING;
     for (const cat of colony.livingCats()) if (!lives.has(cat.id)) enter(cat);
     for (const life of lives.values()) {
@@ -348,6 +354,10 @@ export function createStories(seed) {
     // what happened between cats and other animals in the last step
     get encounters() {
       return encounters;
+    },
+    // what happened to the followed cat in the last step, for its voice (soundscape.js)
+    get moments() {
+      return moments;
     },
     get followed() {
       return followed;

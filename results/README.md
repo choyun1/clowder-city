@@ -38,6 +38,7 @@ lines of the file were not repeated.
 | `seeds-play-2026-12-31.jsonl` | `tools/play-check.mjs` | `2d7de0c` | Not repeated |
 | `simulator-update-2026-12-31.jsonl` | `tools/play-check.mjs` | `"simulator":"6741610"`: `7bee87c`. `"bcfc1ec"`: `74ef808` | Not repeated |
 | `cats-at-bowls-2026-12-31.jsonl` | `tools/play-check.mjs` | `"version":"before"`: `7405773`. `"bowls only"`: the commit that added this file. For streets 1001 to 1016, the games before the change are the `"bcfc1ec"` lines of `simulator-update-2026-12-31.jsonl` | Not repeated |
+| `weather-check-2026-12-31.jsonl` | `tools/weather-check.mjs` | any with simulator `a99eacc`; it runs the simulator, not the game | Same: 2 of 16, on 2026-12-31 |
 | `roads-and-buildings-2026-12-31.jsonl` | `tools/play-check.mjs` | `"version":"people"`: the commit that added this file. `"people and cats"`: that commit, with the cats' part put into `vendor/` from the cat-colony-sim branch `claude/project-thread-zeggkg`. The games before the change are the `"bowls only"` lines of `cats-at-bowls-2026-12-31.jsonl`, streets 1001 to 1024, plan `2` | Not repeated |
 | `trap-spot-check-2026-12-31.jsonl` | `tools/trap-spot-check.mjs` | `915caef`, with the script from the next commit | Same: 1 of 112 |
 
