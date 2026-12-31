@@ -4,6 +4,10 @@ Each line of a file is one game or simulator run. The game changes, so a script 
 table names the commit to use. To repeat a run, check out that commit in a folder of its own (`git worktree add`), and run the script with
 the options in the saved line.
 
+A new file gets a note of its own beside it, with the same name and the ending `.md`. For `example-2027-01-01.jsonl` that is
+`example-2027-01-01.md`. The note names the script, the commit, and whether any runs were repeated, as the table below does.
+Do not add rows to the table: two pull requests that each add one conflict with each other.
+
 "Same" means that the runs named were repeated on 2026-12-30 and gave exactly the saved line, unless it says otherwise. The other
 lines of the file were not repeated.
 
