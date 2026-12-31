@@ -336,8 +336,12 @@ try {
   let pile = null;
   for (const [x, y] of spots) {
     await page.mouse.move(x, y);
+    // the page may skip one picture on a slow computer, but not two
     await page.evaluate(
-      () => new Promise(done => requestAnimationFrame(() => setTimeout(done, 25))),
+      () =>
+        new Promise(done =>
+          requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 25))),
+        ),
     );
     const isPile = async () =>
       (await pointed.isVisible()) && /\+\d/.test(await pointed.innerText());

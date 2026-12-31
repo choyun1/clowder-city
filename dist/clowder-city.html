@@ -1471,7 +1471,7 @@ dialog .log {
 </footer>
 <dialog id="card"></dialog>
 <script>
-// Includes cat-colony-sim (MIT, Adrian Cho) at commit a99eacc.
+// Includes cat-colony-sim (MIT, Adrian Cho) at commit 0794257.
 "use strict";
 (() => {
   // vendor/cat-colony-sim/src/sim/constants.js
@@ -12278,6 +12278,7 @@ dialog .log {
     catsSeen = /* @__PURE__ */ new Map();
     filledOn = /* @__PURE__ */ new Map();
     filledAt = /* @__PURE__ */ new Map();
+    pouring = /* @__PURE__ */ new Map();
     caughtAt = /* @__PURE__ */ new Map();
     stolen = 0;
     scaredBy = /* @__PURE__ */ new WeakMap();
@@ -12321,6 +12322,7 @@ dialog .log {
         if (gained(bowl) > FILL) {
           filledOn.set(bowl, dayNumber());
           filledAt.set(bowl, S.tick);
+          startPouring(bowl, before.get(bowl) ?? 0);
         }
       }
     }
@@ -12479,6 +12481,30 @@ dialog .log {
     welcomeCats(person);
   }
   var welcoming = /* @__PURE__ */ new WeakSet();
+  var pouring = /* @__PURE__ */ new Map();
+  function startPouring(bowl, from) {
+    const [person] = (
+      /** @type {Caretaker[]} */
+      S.hum.filter(({ kind, wait, x, y }) => kind === "care" && wait > 0 && away(x, y) < AT_BOWL).sort((a, b) => away(a.x, a.y) - away(b.x, b.y))
+    );
+    function away(x, y) {
+      return Math.hypot(x - bowl.x, y - bowl.y);
+    }
+    if (person) pouring.set(person, { bowl, from, steps: person.wait });
+  }
+  var AT_BOWL = 40;
+  var pouredBy = (person, share2) => {
+    const { steps } = (
+      /** @type {{ steps: number }} */
+      pouring.get(person)
+    );
+    return Math.min(1, Math.max(0, (steps - person.wait + share2) / steps));
+  };
+  var poursInto = (person) => pouring.get(person)?.bowl ?? null;
+  function bowlBeside(person) {
+    const bowls = bowlsNow().filter(({ x, y }) => Math.hypot(x - person.x, y - person.y) < 64), next = person.route[0]?.[2];
+    return bowls.find((bowl) => bowl === poursInto(person) || bowl === next) ?? null;
+  }
   var welcomeCats = (person) => welcoming.add(person);
   function passUnnoticed(runSimulator) {
     const passing = (
@@ -12639,6 +12665,8 @@ dialog .log {
   var movers = () => [...S.cats, ...S.hum, ...S.wild, ...S.prey, ...S.coys, ...S.walk, ...S.cars];
   var headingBefore = /* @__PURE__ */ new Map();
   function rememberPlaces() {
+    for (const person of pouring.keys())
+      if (!isOut(person) || person.wait <= 0) pouring.delete(person);
     placeBefore.clear();
     headingBefore.clear();
     for (const mover of movers()) placeBefore.set(mover, [mover.x, mover.y]);
@@ -12665,6 +12693,10 @@ dialog .log {
       real.push([car, { hx: car.hx, hy: car.hy }]);
       car.hx = before[0] + (car.hx - before[0]) * share2;
       car.hy = before[1] + (car.hy - before[1]) * share2;
+    }
+    for (const [person, { bowl, from }] of pouring) {
+      real.push([bowl, { stock: bowl.stock }]);
+      bowl.stock = Math.min(bowl.stock, from + (bowl.stock - from) * pouredBy(person, share2));
     }
     drawAll();
     for (const [mover, values] of real.reverse()) Object.assign(mover, values);
@@ -15340,7 +15372,33 @@ dialog .log {
     ...{ face: { cheek: 25, jaw: 20, crown: 14, chinY: 72 }, ears: { out: 3 }, nose: { width: 5 } }
   };
   var PERSON_SIZE = 0.5;
-  function drawFromAbove(g, { x, y, facing, name }, look2, layers, chosen2) {
+  var FOOT_REACH = 9.5;
+  var STANDING = { step: 0, gait: 0, pour: 0, clock: 0 };
+  var WALK_STRIDE = 4 * FOOT_REACH * PERSON_SIZE;
+  function drawFoodBag(g, { pour, clock: clock2 }, layers) {
+    const fill = (color) => g.fillStyle = throughLayers(color, layers);
+    g.save();
+    g.translate(Math.sin(clock2 * 22) * 0.9, -17);
+    g.scale(pour, pour);
+    fill("#e8d9b0");
+    g.beginPath();
+    g.roundRect(-6.5, -7, 13, 15, 2.5);
+    g.fill();
+    g.stroke();
+    fill("#c2513f");
+    g.fillRect(-5.8, -1, 11.6, 4.5);
+    fill("#6d4a26");
+    g.fillRect(-5, -7, 10, 2.6);
+    fill("#a66f38");
+    for (let bit = 0; bit < 9; bit++) {
+      const fallen = (clock2 * 2.6 + bit / 9) % 1;
+      g.beginPath();
+      g.arc(Math.sin(bit * 5.1) * (3 + 2 * fallen), -7 - 9 * fallen, 1.7, 0, 7);
+      g.fill();
+    }
+    g.restore();
+  }
+  function drawFromAbove(g, { x, y, facing, name, motion = STANDING }, look2, layers, chosen2) {
     const shape = (color, ellipses) => {
       g.fillStyle = throughLayers(color, layers);
       for (const [cx, cy, rx, ry] of ellipses) {
@@ -15374,7 +15432,39 @@ dialog .log {
     g.strokeStyle = throughLayers("#14110e", layers);
     g.lineWidth = 1.4;
     const heavy = Math.max(0, look2.full), { cheek, jaw, crown, chinY } = look2.face, broad = cheek / 25, long = clamp2((chinY - crown) / 58, 0.85, 1.2), onHead = (ellipses) => ellipses.map(([cx, cy, rx, ry]) => [cx * broad, cy * long, rx * broad, ry * long]);
-    shape(look2.clothes, [[0, 0, 14 + (look2.shoulders - 34) * 0.12 + heavy * 1.1, 8 + heavy * 2]]);
+    const shoulders = 14 + (look2.shoulders - 34) * 0.12 + heavy * 1.1, ink = throughLayers("#14110e", layers), { gait, pour } = motion, swing = Math.sin(2 * Math.PI * motion.step) * gait, limb = (from, to, width, color) => {
+      g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(...from);
+      g.lineTo(...to);
+      g.lineWidth = width + 2.6;
+      g.strokeStyle = ink;
+      g.stroke();
+      g.lineWidth = width;
+      g.strokeStyle = throughLayers(color, layers);
+      g.stroke();
+      g.lineWidth = 1.3;
+      g.strokeStyle = ink;
+    };
+    if (gait)
+      for (const side of [-1, 1]) {
+        const foot = -FOOT_REACH * swing * side;
+        limb([side * 4.8, 0], [side * 4.8, foot * 0.8], 6, "#3d4654");
+        shape("#2b2523", [[side * 4.8, foot - 1.5 * gait, 3, 4.2]]);
+      }
+    if (gait || pour)
+      for (const side of [-1, 1]) {
+        const between = (walking, pouring2) => walking + (pouring2 - walking) * pour, hand = [side * between(shoulders - 2.2, 4.5), between(7.5 * swing * side, -13)];
+        limb([side * (shoulders - 3.5), -2 * swing * side], hand, 4.4, look2.clothes);
+        shape(look2.skin, [[...hand, 2.5, 2.5]]);
+      }
+    g.lineWidth = 1.4;
+    g.save();
+    g.rotate(0.14 * swing);
+    shape(look2.clothes, [[0, 0, shoulders, 8 + heavy * 2]]);
+    g.restore();
+    if (pour) drawFoodBag(g, motion, layers);
+    g.translate(0, -3 * pour);
     const { back = [], top } = FROM_ABOVE[look2.style];
     g.lineWidth = 1;
     if (look2.collar === "hood") shape(mix(look2.clothes, "#000000", 0.16), [[0, 5.5, 6.5, 4]]);
@@ -16399,7 +16489,7 @@ dialog .log {
       if (!jobs.includes("trap")) leaveTraps(employee);
     }
     const hoursInto = ({ from }) => (clockNow() - from + 24) % 24;
-    function moveOn(employee) {
+    function moveOn2(employee) {
       const hour = hourNow(), into = hoursInto(employee), shift = Math.floor((clockNow() - employee.from) / 24) + (employee.from < 6 ? 0 : 1), onShift = into < employee.hours;
       if (employee.working) {
         if (!onShift) return endShift(employee);
@@ -16679,7 +16769,7 @@ dialog .log {
           tell(PROGRAM.outOfFood, "food");
         }
       }
-      for (const employee of [...staff]) moveOn(employee);
+      for (const employee of [...staff]) moveOn2(employee);
       if (you2) work(you2);
       checkTraps2();
       checkBowlMove();
@@ -17016,6 +17106,50 @@ dialog .log {
     if (seconds >= ALERT) return "";
     const grown = seconds < 0.15 ? seconds / 0.15 * 1.3 : Math.max(1, 1.3 - (seconds - 0.15) * 2), clear = Math.min(1, (ALERT - seconds) / 0.5);
     return `<g class="trapAlert" transform="translate(${x} ${y - 18}) scale(${(size * grown).toFixed(3)})" opacity="${clear.toFixed(2)}" fill="#d62839" stroke="#fff" stroke-width="3" paint-order="stroke"><path d="M-5-40H5L3-14H-3z"/><circle cy="-5" r="4.5"/></g>`;
+  }
+
+  // src/people-walk.js
+  var MOST_STRIDES = 2.7;
+  var EASE = 0.09;
+  var WALKING = 12;
+  var JUMP2 = 60;
+  var REACH = 14.7;
+  var LEAN_IN = 8;
+  var STOP = 23;
+  var NEARBY = 40;
+  var walks = /* @__PURE__ */ new WeakMap();
+  function walkOf(person, at, { pouring: pouring2, beside }, seconds, speed2) {
+    let walk2 = walks.get(person);
+    if (!walk2 || Math.hypot(at.x - walk2.x, at.y - walk2.y) > JUMP2) {
+      walk2 = { ...at, step: 0, gait: 0, pour: 0, clock: 0, pace: 0, shift: { x: 0, y: 0 } };
+      walks.set(person, walk2);
+    }
+    if (seconds) moveOn(walk2, at, pouring2, beside, seconds, speed2);
+    const { shift, facing } = walk2;
+    return { x: at.x + shift.x, y: at.y + shift.y, facing, motion: walk2 };
+  }
+  function moveOn(walk2, at, pouring2, beside, seconds, speed2) {
+    const moved = Math.hypot(at.x - walk2.x, at.y - walk2.y), toward = (time2) => 1 - Math.exp(-seconds * Math.max(1, speed2) / time2), closer = shiftTo(at, beside), goal = pouring2 ? Math.atan2(pouring2.y - at.y, pouring2.x - at.x) : at.facing, toGo = Math.atan2(Math.sin(goal - walk2.facing), Math.cos(goal - walk2.facing));
+    walk2.x = at.x;
+    walk2.y = at.y;
+    walk2.facing += toGo * toward(EASE);
+    walk2.pace += (moved / seconds - walk2.pace) * toward(EASE);
+    walk2.gait = Math.min(1, walk2.pace / WALKING);
+    if (walk2.gait < 0.02) walk2.gait = 0;
+    walk2.step += Math.min(MOST_STRIDES, walk2.pace / WALK_STRIDE) * seconds;
+    walk2.pour += ((pouring2 ? 1 : 0) - walk2.pour) * toward(EASE);
+    if (walk2.pour < 0.02) walk2.pour = 0;
+    walk2.shift.x += (closer.x - walk2.shift.x) * toward(EASE);
+    walk2.shift.y += (closer.y - walk2.shift.y) * toward(EASE);
+    walk2.clock += seconds;
+  }
+  function shiftTo(at, bowl) {
+    if (!bowl) return { x: 0, y: 0 };
+    const away = Math.hypot(bowl.x - at.x, bowl.y - at.y), share2 = Math.max(0, 1 - Math.max(0, away - STOP) / NEARBY), closer = Math.min(LEAN_IN, Math.max(0, away - REACH)) * share2;
+    return {
+      x: (bowl.x - at.x) / (away || 1) * closer,
+      y: (bowl.y - at.y) / (away || 1) * closer
+    };
   }
 
   // src/icons.js
@@ -18474,8 +18608,20 @@ dialog .log {
     headPaths.set(look2, paths);
     return paths;
   }
+  var GROUND = 0.62;
+  var PAW_REACH = 0.52;
+  var STRIDE = 2 * PAW_REACH / GROUND;
+  var MOST_STRIDES2 = 3;
+  var STANDING2 = { step: 0, gait: 0, sway: 0 };
+  var PAWS = [
+    { side: -1, front: false, late: 0 },
+    { side: -1, front: true, late: 0.25 },
+    { side: 1, front: false, late: 0.5 },
+    { side: 1, front: true, late: 0.75 }
+  ];
+  var leanOf = ({ step: step2, gait }) => 0.05 * gait * Math.sin(2 * Math.PI * step2);
   function drawFromAbove2(g, figure, coat, look2, state, collar) {
-    const { pose, size: s, thin } = figure, { long, wide } = look2.body, wear = state.wear ?? UNWORN, { curl } = look2.body, end = 1.2 + (long - 1) * 2, paths = pathsOf(look2, coat, state), pattern = (list2) => list2[look2.marks % list2.length], side = look2.flip ? -1 : 1, build = thin * wide * (0.88 + 0.12 * (look2.head.cheek / 36)) * (1 + 0.12 * look2.fluffy), tailColor = coat.patch && look2.marks % 2 ? coat.patch : coat.base, ellipse = ([x, y, rx, ry]) => {
+    const { pose, size: s, thin, motion = STANDING2, part } = figure, { long, wide } = look2.body, wear = state.wear ?? UNWORN, { curl } = look2.body, end = 1.2 + (long - 1) * 2, paths = pathsOf(look2, coat, state), pattern = (list2) => list2[look2.marks % list2.length], side = look2.flip ? -1 : 1, build = thin * wide * (0.88 + 0.12 * (look2.head.cheek / 36)) * (1 + 0.12 * look2.fluffy), tailColor = coat.patch && look2.marks % 2 ? coat.patch : coat.base, ellipse = ([x, y, rx, ry]) => {
       g.beginPath();
       g.ellipse(x, y, rx, ry, 0, 0, 7);
     }, limb = ([x, y, bendX, bendY, toX, toY], width, fur, then = null) => {
@@ -18660,9 +18806,11 @@ dialog .log {
       rings([x, y, (x + kx) / 2, (y + ky) / 2, kx, ky], width, TAIL_RINGS);
     };
     g.save();
-    g.fillStyle = "rgba(0,0,0,.28)";
-    ellipse([1.5, 2, s * 0.85 * thin, s * 1.15]);
-    g.fill();
+    if (part !== "still") {
+      g.fillStyle = "rgba(0,0,0,.28)";
+      ellipse([1.5, 2, s * 0.85 * thin, s * 1.15]);
+      g.fill();
+    }
     if (pose === "sprawl") {
       const paw = coat.white ? WHITE_FUR : coat.base;
       for (const leg of [
@@ -18686,9 +18834,29 @@ dialog .log {
       tail([side * 0.8, 0.35, side * 0.1, 1.15, -side * 0.6, 0.35]);
       head(-side * 0.3, -0.3, -side * 0.7);
     } else {
-      tail([0, end, side * 0.1, end + 0.7, side * 0.65 * curl, end + 0.85]);
-      trunk([0, 0.35 + (long - 1), 0.66 * build, long]);
-      head(0, -0.72);
+      const { gait, sway } = motion;
+      if (part !== "still") {
+        if (gait > 0)
+          for (const { side: at, front, late } of PAWS) {
+            const phase = (motion.step + 1 - late) % 1, lift = Math.max(0, (phase - GROUND) / (1 - GROUND)), along = lift ? Math.cos(Math.PI * lift) : 2 * phase / GROUND - 1, root = front ? -0.12 : 0.98 + (long - 1) * 2, out = 0.35 * (1 - gait) + gait * (front ? 0.62 : 0.6) * (0.55 + 0.45 * build) - 0.06 * Math.sin(Math.PI * lift), y = root + PAW_REACH * along * gait + (front ? -0.12 : 0.02);
+            limb(
+              [at * 0.3, root, at * out, root, at * out, y],
+              0.3,
+              coat.white ? WHITE_FUR : coat.base
+            );
+          }
+        g.save();
+        g.rotate(leanOf(motion));
+        tail([
+          ...[0, end, side * 0.1 + sway * 0.35, end + 0.7],
+          ...[side * 0.65 * curl + sway * 0.75, end + 0.85]
+        ]);
+        g.restore();
+      }
+      if (part !== "moving") {
+        trunk([0, 0.35 + (long - 1), 0.66 * build, long]);
+        head(0, -0.72);
+      }
     }
     g.restore();
   }
@@ -18750,6 +18918,12 @@ dialog .log {
     wearOf: () => null,
     /** whether the map shows the collars, which give away each cat's personality type */
     collars: true,
+    /**
+     * Cats step and sway only if half the width of a grown one is more than this many px of the page.
+     * Smaller ones, on large maps, show little of it and are many, so they stay as they
+     * are to save time.
+     */
+    smallestWalker: 5,
     /** whether the map shows open wounds */
     wounds: true,
     /**
@@ -18785,19 +18959,52 @@ dialog .log {
     wear: catView.wearOf(cat)
   });
   var pictures = /* @__PURE__ */ new WeakMap();
-  var REACH = 3.4;
-  function drawCat(g, cat, pixels) {
-    const state = stateOf(cat, cat), size = (cat.mc ? 10 : state.kitten ? 5.5 : 8) * (!cat.fem && cat.age >= ADULT ? 1.08 : 1), shown = catView.animalSize, pose = !cat.sleep ? "awake" : cat.pose === "sprawl" || cat.pose === "loaf" ? cat.pose : "curled", thin = Math.round((0.6 + 0.4 * (cat.bc ?? 1)) * 25) / 25, collar = catView.collars ? TY[cat.t].col : null, key = JSON.stringify([pose, size, thin, collar, pixels * shown, state]);
+  var lastWalks = /* @__PURE__ */ new WeakMap();
+  var TURN_SECONDS = 0.1;
+  var TURN_PX = 12;
+  var JUMP3 = 30;
+  var PAUSED_MS = 150;
+  function walkOf2(cat, size) {
+    const now = performance.now(), { x, y, head } = cat;
+    let walk2 = lastWalks.get(cat);
+    if (!walk2 || Math.hypot(x - walk2.x, y - walk2.y) > JUMP3) {
+      walk2 = {
+        ...{ x, y, heading: head, pace: 0, at: now, tick: S.tick, ticked: now, clock: cat.id },
+        ...{ step: cat.id * 0.37 % 1, gait: 0, sway: 0 }
+      };
+      lastWalks.set(cat, walk2);
+      return walk2;
+    }
+    const seconds = Math.min(0.1, (now - walk2.at) / 1e3);
+    walk2.at = now;
+    if (walk2.tick !== S.tick) [walk2.tick, walk2.ticked] = [S.tick, now];
+    if (!seconds || now - walk2.ticked > PAUSED_MS) return walk2;
+    const moved = Math.hypot(x - walk2.x, y - walk2.y), toGo = Math.atan2(Math.sin(head - walk2.heading), Math.cos(head - walk2.heading));
+    walk2.x = x;
+    walk2.y = y;
+    walk2.heading += toGo * (1 - Math.exp(-seconds / TURN_SECONDS - moved / TURN_PX));
+    walk2.pace += (moved / seconds - walk2.pace) * (1 - Math.exp(-seconds / 0.1));
+    walk2.gait = Math.min(1, walk2.pace / size);
+    if (walk2.gait < 0.05) walk2.gait = 0;
+    walk2.step += Math.min(MOST_STRIDES2, walk2.pace / (STRIDE * size)) * seconds;
+    walk2.clock += seconds;
+    walk2.sway = 0.5 * walk2.gait * Math.sin(2 * Math.PI * walk2.step) + 0.35 * (1 - walk2.gait) * Math.sin(1.7 * walk2.clock);
+    return walk2;
+  }
+  var REACH2 = 3.4;
+  function drawCat(g, cat, pixels, walks2 = true) {
+    const state = stateOf(cat, cat), look2 = catLookOf(cat, cat.mc?.name), size = (cat.mc ? 10 : state.kitten ? 5.5 : 8) * (!cat.fem && cat.age >= ADULT ? 1.08 : 1), shown = catView.animalSize, pose = !cat.sleep ? "awake" : cat.pose === "sprawl" || cat.pose === "loaf" ? cat.pose : "curled", thin = Math.round((0.6 + 0.4 * (cat.bc ?? 1)) * 25) / 25, collar = catView.collars ? TY[cat.t].col : null, walk2 = walks2 && pose === "awake" ? walkOf2(cat, size * shown) : null, part = walk2 ? "still" : void 0, key = JSON.stringify([pose, part, size, thin, collar, pixels * shown, state]);
+    if (!walk2) lastWalks.delete(cat);
     let picture = pictures.get(cat);
     if (picture?.key !== key) {
-      const reach2 = size * REACH, canvas2 = document.createElement("canvas"), pen = (
+      const reach2 = size * REACH2, canvas2 = document.createElement("canvas"), pen = (
         /** @type {CanvasRenderingContext2D} */
         canvas2.getContext("2d")
       );
       canvas2.width = canvas2.height = Math.ceil(2 * reach2 * shown * pixels);
       pen.scale(canvas2.width / (2 * reach2), canvas2.width / (2 * reach2));
       pen.translate(reach2, reach2);
-      drawFromAbove2(pen, { pose, size, thin }, cat.coat, catLookOf(cat, cat.mc?.name), state, collar);
+      drawFromAbove2(pen, { pose, size, thin, part }, cat.coat, look2, state, collar);
       picture = { key, canvas: canvas2, reach: reach2 };
       pictures.set(cat, picture);
     }
@@ -18812,7 +19019,18 @@ dialog .log {
       g.fill();
       g.translate(0, -size * 0.55);
     }
-    g.rotate(cat.head + Math.PI / 2);
+    g.rotate((walk2 ? walk2.heading : cat.head) + Math.PI / 2);
+    if (walk2) {
+      drawFromAbove2(
+        g,
+        { pose, size, thin, part: "moving", motion: walk2 },
+        cat.coat,
+        look2,
+        state,
+        null
+      );
+      g.rotate(leanOf(walk2));
+    }
     g.drawImage(canvas, -reach, -reach, 2 * reach, 2 * reach);
     g.restore();
   }
@@ -19566,6 +19784,7 @@ dialog .log {
           g.restore();
         }
     }
+    const catsWalk = 8 * catView.animalSize * viewScale > catView.smallestWalker;
     if (zoomedOut) {
       const colorOf = (cat) => catView.collars ? TY[cat.t].col : cat.coat.base, others = S.cats.filter((c) => !c.mc);
       for (const color of new Set(others.map(colorOf)))
@@ -19580,7 +19799,7 @@ dialog .log {
       for (const c of S.cats)
         if (!c.mc) {
           g.globalAlpha = catOpacity(c);
-          drawCat(g, c, dpr * viewScale);
+          drawCat(g, c, dpr * viewScale, catsWalk);
         }
     g.globalAlpha = 1;
     if (!zoomedOut) {
@@ -19640,7 +19859,7 @@ dialog .log {
     }
     for (const c of S.mcs)
       if (!c.mc.end)
-        zoomedOut ? drawDots(g, [c], c.mc.coat, markerSize(6)) : drawCat(g, c, dpr * viewScale);
+        zoomedOut ? drawDots(g, [c], c.mc.coat, markerSize(6)) : drawCat(g, c, dpr * viewScale, catsWalk);
     drawScuffles(g, zoomedOut, markerSize);
     drawVocs(g, zoomedOut);
     const labelSize = Math.max(14, 12 / viewScale);
@@ -20217,7 +20436,7 @@ dialog .log {
       Math.min(1, stepsOwed),
       () => {
         withoutPeople(draw);
-        drawPeople();
+        drawPeople(running ? elapsed / 1e3 : 0);
         showPointed();
         placeTags();
         showMarks();
@@ -20245,6 +20464,8 @@ dialog .log {
     // Against people, whose size is in people-looks.js. Guesses until played.
     animalSize: 0.5,
     bowlSize: 0.4,
+    smallestWalker: 1.5,
+    // cats step with their paws even on a small screen
     mouseSize: 0.35,
     // many and small, so they read as a crowd
     collars: false,
@@ -20255,8 +20476,14 @@ dialog .log {
     // can be trapped again.
     blueEyesUntil: () => GROWN_AGE
   });
-  function drawPeople() {
-    const layers = layersOverMap(), pen = map2.getContext("2d"), placeOf = (person) => ({ ...positionOf(person), facing: facingOf(person) }), player = playerOut();
+  function drawPeople(seconds) {
+    const layers = layersOverMap(), pen = map2.getContext("2d"), placeOf = (person) => walkOf(
+      person,
+      { ...positionOf(person), facing: facingOf(person) },
+      { pouring: poursInto(person), beside: bowlBeside(person) },
+      seconds,
+      speed
+    ), player = playerOut();
     if (player) drawFromAbove(pen, { ...placeOf(player), name: "You" }, PLAYER_LOOK, layers, false);
     for (const employee of program.staff)
       if (isOut(employee.person))
