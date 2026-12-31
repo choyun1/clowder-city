@@ -368,12 +368,12 @@ function pathsOf(look, coat, state) {
       [50 + 5 + chin * 0.5, 56 + tall * 0.98],
       [50, 56 + tall * 1.14],
     ]),
-    // Its ears stand on the sides and lean outward.
+    // Its ears stand on the sides and lean outward and a little ahead.
     earsAbove = [-1, 1].map(side => {
       const x = (/** @type {number} */ v) => 50 + side * v,
         rear = [x(cheek * 0.5), crown + tall * 0.22],
         ahead = [x(cheek * 0.88), crown + tall * 1.08],
-        tip = [x(cheek * 0.88 + look.ears.height * 1.05), crown + tall * 0.42],
+        tip = [x(cheek * 0.88 + look.ears.height * 0.98), crown + tall * 0.92],
         between = (
           /** @type {number[]} */ from,
           /** @type {number[]} */ to,

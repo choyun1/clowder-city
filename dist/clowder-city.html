@@ -14174,7 +14174,7 @@ dialog .log {
       [50 + 5 + chin * 0.5, 56 + tall * 0.98],
       [50, 56 + tall * 1.14]
     ]), earsAbove = [-1, 1].map((side) => {
-      const x = (v) => 50 + side * v, rear = [x(cheek * 0.5), crown + tall * 0.22], ahead = [x(cheek * 0.88), crown + tall * 1.08], tip = [x(cheek * 0.88 + look2.ears.height * 1.05), crown + tall * 0.42], between = (from, to, part) => from.map((v, axis) => v + (to[axis] - v) * part).join(" "), cut = state.neutered && side > 0 ? 0.24 : 0.06;
+      const x = (v) => 50 + side * v, rear = [x(cheek * 0.5), crown + tall * 0.22], ahead = [x(cheek * 0.88), crown + tall * 1.08], tip = [x(cheek * 0.88 + look2.ears.height * 0.98), crown + tall * 0.92], between = (from, to, part) => from.map((v, axis) => v + (to[axis] - v) * part).join(" "), cut = state.neutered && side > 0 ? 0.24 : 0.06;
       return {
         color: ears.find(({ d }) => side * (parseFloat(d.slice(1)) - 50) > 0)?.fill ?? coat.base,
         outer: new Path2D(
