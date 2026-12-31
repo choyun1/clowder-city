@@ -1,0 +1,207 @@
+diff --git a/src/colony.js b/src/colony.js
+index 5ceb6e1..adb63d6 100644
+--- a/src/colony.js
++++ b/src/colony.js
+@@ -3,7 +3,7 @@
+ // starts the colony, runs it one step at a time, and answers questions about
+ // cats, so that nothing else in the game needs the simulator's own names.
+ // When the simulator is updated, this is the file to fix.
+-import { P, DAY, TY, TICK_SCALE, mulberry } from '../vendor/cat-colony-sim/src/sim/constants.js';
++import { P, DAY, TY, TICK_SCALE, mulberry, SR } from '../vendor/cat-colony-sim/src/sim/constants.js';
+ import { S, setSEL, setSpdIx } from '../vendor/cat-colony-sim/src/sim/shared-state.js';
+ import { reset } from '../vendor/cat-colony-sim/src/sim/reset.js';
+ import { step } from '../vendor/cat-colony-sim/src/sim/step.js';
+@@ -43,7 +43,7 @@ export const STEPS_PER_DAY = DAY,
+   STEPS_PER_HOUR = DAY / 24,
+   STEPS_PER_SECOND = 20, // at 1x, so that a day lasts a minute
+   SEASON_DAYS = 14,
+-  YEAR_DAYS = 4 * SEASON_DAYS;
++  YEAR_DAYS = 4 * SEASON_DAYS * Number(process.env.YEARS ?? 1);
+ // how much likelier someone who minds rain is to stay home in the heaviest
+ // rain (runCaretakerDay in the simulator)
+ export const RAIN_KEEPS_HOME = 0.6;
+@@ -167,6 +167,7 @@ export function runStep(stock = Infinity) {
+       }
+     }
+   }
++  runTrial();
+   tendBodies();
+   letRaidersEat();
+   scareRaiders();
+@@ -179,9 +180,51 @@ export function runStep(stock = Infinity) {
+ // 250 to 300 g of dry dog food a day, about 10 ounces. So everything a raider
+ // eats from a bowl counts for APPETITE times as much.
+ const APPETITE = 16;
++const TRIAL = process.env.TRIAL, FROM = Number(process.env.FROM ?? 10),
++  HOUSE = { houses: [40, 30], small: [22, 16], records: [22, 16] }[TRIAL];
++let lamps = null, housed = false;
++const places = [];
++export const trialCounts = { sentHome: 0, inHouses: 0, looks: 0 };
++function runTrial() {
++  if (TRIAL === 'nudge' && dayNumber() >= FROM && S.tick % 1200 === 600) SR(); // changes nothing but chance
++  if (dayNumber() < FROM) return;
++  if (TRIAL === 'slow') P.traf = 0.4;
++  if (TRIAL === 'lights') {
++    lamps ??= bowlsNow().slice(0, 2).map(({ x, y }) => ({ x, y }));
++    for (const animal of S.wild)
++      if (animal.age <= animal.life && lamps.some(l => Math.hypot(l.x - animal.x, l.y - animal.y) < 150)) {
++        animal.life = animal.age - 1;
++        trialCounts.sentHome++;
++      }
++  }
++  if (HOUSE) {
++    const [w, h] = HOUSE;
++    if (!housed) {
++      housed = true;
++      for (const bowl of bowlsNow().slice(0, 2)) {
++        const spots = [];
++        for (let i = 0; i < 400; i++) {
++          const a = i * 2.4, r = 40 + 110 * Math.sqrt(i / 400), x = bowl.x + Math.cos(a) * r, y = bowl.y + Math.sin(a) * r;
++          if (canStandAt([x, y]) && canStandAt([x - w / 2, y - h / 2]) && canStandAt([x + w / 2, y + h / 2]))
++            spots.push([Math.min(...S.nbrs.map(n => Math.hypot(n.x - x, n.y - y))), x, y]);
++        }
++        spots.sort((a, b) => b[0] - a[0]);
++        if (spots[0]) places.push({ x: spots[0][1] - w / 2, y: spots[0][2] - h / 2, w, h, k: 'cathouse' });
++      }
++      // "records" only counts who would be there without a house
++      if (TRIAL !== 'records') LY[0].sheds.push(...places);
++    }
++    if (S.tick % 50 === 0) {
++      trialCounts.looks++;
++      for (const c of S.cats)
++        if (places.some(s => c.x > s.x && c.x < s.x + s.w && c.y > s.y && c.y < s.y + s.h)) trialCounts.inHouses++;
++    }
++  }
++}
+ function letRaidersEat() {
+   for (const bowl of S.act) {
+     if (bowl.raid !== S.tick || !bowl.raidK) continue; // nobody ate in the step just run
++    if (TRIAL === 'feeders' && dayNumber() >= FROM) { bowl.stock += WILD[bowl.raidK].eat; continue; }
+     const bite = WILD[bowl.raidK].eat,
+       extra = Math.min(bowl.stock, bite * (APPETITE - 1));
+     bowl.stock -= extra;
+diff --git a/src/program.js b/src/program.js
+index 9fddf61..900c4ac 100644
+--- a/src/program.js
++++ b/src/program.js
+@@ -102,6 +102,8 @@ export const TASK_DAYS = {
+   trap: 1,
+   talk: 1,
+   adoption: 2,
++  plan: 3,
++  help: 1,
+ };
+ // every job there is; someone new does the first three, until the player changes it
+ /** @type {Job[]} */
+@@ -1015,7 +1017,8 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
+         pleased ? RULES.inspectorPleased : RULES.inspectorDispleased,
+         pleased ? say.REASONS.inspectorPleased : say.REASONS.inspectorDispleased,
+       );
+-    } else if (done.kind === 'adoption') holdAdoptionDay();
++    } else if (done.kind === 'plan' || done.kind === 'help') { /* nothing in return */ }
++    else if (done.kind === 'adoption') holdAdoptionDay();
+     else if (done.kind === 'talk' && done.resident) {
+       neighbors.talk(done.resident, colony.today());
+       tell(say.PROGRAM.talked(done.resident), 'neighbors');
+@@ -1068,6 +1071,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
+    * @param {Resident} [resident] whom to talk to
+    */
+   function begin(kind, applicant, resident) {
++    if (kind === 'plan') { if (task || money < 300) return; money -= 300; ledger.other -= 300; }
+     if (task || (kind === 'inspector' && visitDay !== colony.today())) return;
+     if (kind === 'adoption' && (adoptionWait() || !homes.listed.length)) return;
+     task = {
+@@ -1175,6 +1179,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
+       return foodYesterday;
+     },
+     /** @param {number} bags */
++    payPlan(price) { if (money < price) return false; money -= price; ledger.other -= price; return true; },
+     orderFood(bags) {
+       const price = bags * RULES.bagPrice;
+       if (money < price) return;
+diff --git a/src/stories.js b/src/stories.js
+index fca4b1e..de89757 100644
+--- a/src/stories.js
++++ b/src/stories.js
+@@ -376,7 +376,7 @@ export function createStories(seed) {
+     checkedOn(cat, eye) {
+       const life = lives.get(cat.id);
+       if (!life) return;
+-      life.attention += CHECKED * eye;
++      life.attention += CHECKED * eye * (process.env.TRIAL === 'records' && colony.today() >= Number(process.env.FROM) ? 2 : 1);
+       const wound = colony.woundOf(cat);
+       life.wound = wound && { day: colony.today(), wound };
+     },
+diff --git a/tools/play-check.mjs b/tools/play-check.mjs
+index b6a6523..9c0b7c4 100644
+--- a/tools/play-check.mjs
++++ b/tools/play-check.mjs
+@@ -45,7 +45,11 @@ const program = createProgram(Number(seed), {
+   tally = createTally(program),
+   totals = { food: 0, wages: 0, clinic: 0, donations: 0, loans: 0, other: 0 },
+   seasons = [];
+-let fundraisers = 0,
++const known = []; // day, cats with at least 1, 2, and 3 things known, cats neutered
++let plans = 0,
++  helped = 0,
++  freeSteps = 0,
++  fundraisers = 0,
+   talks = 0,
+   moves = 0,
+   collectorsCame = null,
+@@ -116,7 +120,13 @@ function decide() {
+     angriest = residents.reduce((a, b) => (mood(b) > mood(a) ? b : a));
+   if (planName.includes('m') && isAnnoyed(angriest) && !program.bowlMove && !program.bowlWait())
+     moveBowlFrom(angriest.neighbor);
++  const T = process.env.TRIAL;
++  if ((T === 'pay' || T === 'help') && plans < 5 && colony.today() >= 3 + 10 * plans && program.payPlan(200)) plans++;
+   if (program.task) return;
++  if (process.env.TRIAL === 'cost' && plans < 5 && colony.today() >= 3 + 10 * plans && !isClose(angriest) && !(program.visitDay === colony.today())) {
++    program.begin('plan');
++    if (program.task) { plans++; return; }
++  }
+   if (busy && program.visitDay === colony.today()) {
+     visits++;
+     program.begin('inspector');
+@@ -130,6 +140,9 @@ function decide() {
+   else if (busy && program.money < 600) {
+     fundraisers++;
+     program.begin('fundraiser');
++  } else if (T === 'help' && helped < 15 && colony.today() > 2 && !isAnnoyed(angriest)) {
++    helped++;
++    program.begin('help');
+   }
+ }
+ 
+@@ -180,6 +193,7 @@ for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruin
+     if (step % 100 === 0) decide();
+     const complained = program.neighbors.residents.map(({ lastComplaint }) => lastComplaint);
+     tally.beforeStep();
++    if (!program.task) freeSteps++;
+     program.step();
+     program.neighbors.residents.forEach(({ lastComplaint }, i) => {
+       if (lastComplaint !== complained[i]) tally.complained(i);
+@@ -211,6 +225,8 @@ for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruin
+   portionSum += program.portion;
+   const cats = colony.livingCats();
+   if (cats.filter(colony.isThin).length > cats.length * RULES.thinShare) thinDays++;
++  if ([10, 24, 32, 40, 48, 56].includes(day))
++    known.push([day, ...[1, 2, 3].map(n => stories.allLives().filter(life => !life.to && stories.knownFacts(life).length >= n).length), program.neutered]);
+   if (day % colony.SEASON_DAYS === 0)
+     seasons.push({
+       day,
+@@ -223,6 +239,14 @@ const here = stories.allLives().filter(life => !life.to);
+ for (const key in totals) totals[key] = Math.round(totals[key]);
+ console.log(
+   JSON.stringify({
++    trial: process.env.TRIAL ?? 'none',
++    plans,
++    helped,
++    known,
++    from: Number(process.env.FROM ?? 10),
++    years: Number(process.env.YEARS ?? 1),
++    freeDays: Number((freeSteps / colony.STEPS_PER_DAY).toFixed(1)),
++    counts: colony.trialCounts,
+     seed: Number(seed),
+     plan: planName,
+     people: who,
