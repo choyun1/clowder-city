@@ -521,7 +521,8 @@ function showMarks() {
     { residents, isAnnoyed } = program.neighbors,
     { bowlMove } = program;
   let html = '';
-  for (const bowl of colony.bowlsOut()) html += bowlSign(bowl, colony.howFull(bowl));
+  for (const bowl of colony.bowlsOut())
+    html += bowlSign(bowl, colony.howFull(bowl), colony.isFilledToday(bowl));
   if (placing?.bowl || placing?.house)
     for (const { neighbor } of residents)
       html += circle(neighbor.x, neighbor.y, NEIGHBORS.hears, 'fill="#b3202c" fill-opacity="0.22"');
@@ -1095,7 +1096,7 @@ function knownHtml({ known, claim }) {
     if (!known)
       return `<div class="trait"><span>${left}</span><i class="range${middle} unknown"><b>?</b></i><span>${right}</span></div>`;
     const [low, high] = SCALES[trait],
-      better = trait === 'missed' || trait === 'rain', // the low end is on the right
+      better = trait === 'overlooks', // the low end is on the right
       [from, to] = known[trait]
         .map(value => (100 * (value - low)) / (high - low))
         .map(share => Math.min(100, Math.max(0, better ? 100 - share : share)))
@@ -1204,13 +1205,21 @@ addEventListener('pointermove', event => {
 });
 addEventListener('pointerup', () => dropCard(true));
 addEventListener('pointercancel', () => dropCard(false));
+// a row of the seven days, with the day off pressed and today underlined
+const daysHtml = ({ dayOff }, who) =>
+  `<h4>${say.PANEL.dayOff}</h4><div class="days">${say.PANEL.weekdays
+    .map(
+      (name, day) =>
+        `<button type="button" data-do="dayOff" data-day="${day}" ${who} aria-label="${name}" aria-pressed="${day === dayOff}"${day === program.weekday ? ' aria-current="date"' : ''}>${name.slice(0, 2)}</button>`,
+    )
+    .join('')}</div>`;
 const hoursHtml = ({ from, hours }, who) =>
   `${head(say.PANEL.workHours, 'pay', 'h4')}${stepper('from', 'Starts at', say.clock(from), who)}${stepper('hours', `Works until ${say.clock((from + hours) % 24)}`, plural(hours, 'hour'), who)}<p><b>${dollars(wageFor(from, hours))}</b> a day</p>`;
 function employeeHtml(employee) {
   const i = program.staff.indexOf(employee),
     who = `data-employee="${i}"`,
-    { name, age, came, missed, startsDay } = employee;
-  return `<section class="text" data-person="${i}"><div class="name">${faceOf(employee.look)}<div><h2>${escapeHtml(name)}, ${age}</h2><p data-doing></p></div></div><p>${say.PANEL.record(came, missed, startsDay)}</p>${choice('letGo', `Let ${name} go`, 'free', false, who)}</section><section class="person">${jobsHtml(employee, who)}</section><section class="person hours">${hoursHtml(employee, who)}</section><section class="person text">${tabbed(
+    { name, age, came, sick, startsDay } = employee;
+  return `<section class="text" data-person="${i}"><div class="name">${faceOf(employee.look)}<div><h2>${escapeHtml(name)}, ${age}</h2><p data-doing></p></div></div><p>${say.PANEL.record(came, sick, startsDay)}</p>${choice('letGo', `Let ${name} go`, 'free', false, who)}</section><section class="person">${jobsHtml(employee, who)}</section><section class="person hours">${hoursHtml(employee, who)}${daysHtml(employee, who)}</section><section class="person text">${tabbed(
     'staff',
     {
       Work: () => shownHtml(employee) + historyHtml(employee) || `<p>${say.PANEL.noWorkYet}</p>`,
@@ -1232,11 +1241,12 @@ function staffHtml() {
         ({ name, look }, i) =>
           `<button type="button" data-ask="${i}" aria-pressed="${i === shown}">${faceOf(look)}${escapeHtml(name)}</button>`,
       )
-      .join('');
+      .join(''),
+    ad = `${choice('ad', say.PANEL.ad, dollars(RULES.adPrice), program.loans.collectors || program.money < RULES.adPrice)}${program.answering ? `<p>${say.PANEL.answering(program.answering)}</p>` : ''}`;
   return `<section class="text">${head('Would like to work here', 'staff')}${program.needsApproval ? `<p>${say.PANEL.approval(program.approvalUntil)}</p>` : ''}${
     applicants.length
-      ? `<div class="faces">${faces}</div></section>${applicantHtml(applicants[shown], shown)}`
-      : `<p>${say.PANEL.noApplicants}</p></section>`
+      ? `${ad}<div class="faces${applicants.length > 3 ? ' crowd' : ''}">${faces}</div></section>${applicantHtml(applicants[shown], shown)}`
+      : `<p>${say.PANEL.noApplicants}</p>${ad}</section>`
   }`;
 }
 
@@ -1445,10 +1455,12 @@ function cityHtml() {
 // what the buttons in the windows do
 const actions = {
   interview: ({ applicant }) => program.begin('interview', applicant),
+  ad: () => program.placeAd(),
   hire: ({ applicant }) => program.hire(applicant),
   dismiss: ({ applicant }) => program.dismissApplicant(applicant),
   letGo: ({ employee }) => program.letGo(employee),
   from: ({ employee, by }) => program.setHours(employee, employee.from + by, employee.hours),
+  dayOff: ({ employee, day }) => program.setDayOff(employee, day),
   hours: ({ employee, by }) => program.setHours(employee, employee.from, employee.hours + by),
   raise: ({ employee, job }) => program.raiseJob(employee, job),
   // Below checking on cats, which never ends, these would not be reached.
@@ -1528,6 +1540,7 @@ function press(event) {
     applicant,
     employee,
     by,
+    day,
     bags,
     job,
     loan,
@@ -1545,6 +1558,7 @@ function press(event) {
       applicant: program.applicants[Number(applicant)],
       employee: program.staff[Number(employee)],
       by: Number(by),
+      day: Number(day),
       bags: Number(bags),
       loan: program.loans.open[Number(loan)],
       trap: program.traps.places[Number(trap)],
@@ -1626,7 +1640,7 @@ function showCrew() {
     if (!chip) return; // the mouse is down on one of them, so the list is not rebuilt yet
     if (arrivedNow.delete(employee)) bounce(chip);
     chip.classList.toggle('off', there !== 'working');
-    chip.classList.toggle('missed', there === 'missed' || there === 'unpaid');
+    chip.classList.toggle('missed', there === 'sick' || there === 'unpaid');
     setText(
       chip.querySelector('.tip'),
       `${employee.name}: ${say.staffShort(employee, there, doing?.cat && stories.nameOf(doing.cat.id))}`,
@@ -1719,6 +1733,8 @@ const GUIDE = say.guide(
       surgery: TRAPS.surgery,
       visitors: HOMES.visitors,
       councilDays: RULES.councilStrings,
+      mostInARow: RULES.mostInARow,
+      adBrings: RULES.adBrings,
       bowlRest: RULES.bowlRest,
       inspectorBelow: RULES.inspectorBelow,
     },

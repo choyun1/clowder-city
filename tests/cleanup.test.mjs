@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as colony from '../src/colony.js';
 import * as say from '../src/messages.js';
-import { createProgram } from '../src/program.js';
+import { createProgram, RULES } from '../src/program.js';
 import { createStories } from '../src/stories.js';
 import { NEIGHBORS } from '../src/neighbors.js';
 
@@ -21,7 +21,8 @@ function runSteps(program, steps, each = () => {}) {
 }
 function hireSteady(program, jobs) {
   const [applicant] = program.applicants;
-  Object.assign(applicant.person, { rel: 1, hardy: 1 });
+  RULES.sickChance = 0;
+  applicant.truth.overlooks = 0;
   program.hire(applicant);
   const employee = program.staff.at(-1);
   program.setJobs(employee, jobs);

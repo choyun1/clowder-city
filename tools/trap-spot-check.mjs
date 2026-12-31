@@ -32,8 +32,7 @@ const program = createProgram(seed),
   [trap] = program.traps.places,
   apart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y),
   toBowl = at => Math.min(...colony.bowlsOut().map(bowl => apart(bowl, at)));
-if (plan !== 'real')
-  for (const { person } of program.applicants) Object.assign(person, { rel: 1, hardy: 1 });
+if (plan !== 'real') for (const { truth } of program.applicants) truth.overlooks = 0; // the most careful people there are
 program.hire(program.applicants[0]);
 program.hire(program.applicants[0]);
 const [trapper, feeder] = program.staff;

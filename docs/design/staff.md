@@ -3,6 +3,8 @@
 Status: built 2026-12-30, after Cho said go. See "What came of it" at the end. Written with AI help, after
 Cho played step 2. It changes sections 4 to 6 of `first-playable-version.md`.
 
+**Changed 2026-12-31.** Staff no longer miss days at random or because of rain. They have a weekly day off, are rarely sick, and may overlook a bowl. `days-off-and-careless-work.md` replaces what this note says about missed days, rain, and the balanced start.
+
 **Corrected 2026-12-30.** Some statements below went further than the tests. They are marked "see Review", and the last section says what is right.
 
 ## In short
@@ -262,6 +264,13 @@ Every game used to have the same applicants. Cho asked for random ones, and for 
 - **A balanced start is also a bit easier,** since nobody in it misses more than 2.5 days in 10. (See Review, point 3.)
 - The first try, with reliability counting double and no lower limit, still made reliable people the better choice, so it was changed.
 - One street, one game per person. The points are guesses.
+
+## Only money limits hiring (2026-12-31)
+
+Cho wants to hire as many people as the money allows, for research and other work. The code has no maximum, but only about 18 people
+a year applied by themselves. **What came of it:** a job ad in the staff window brings 3 more people the next morning. It costs $50,
+which is a guess, and can be placed as often as you like. People still apply by themselves for free, while fewer than 3 are waiting. The faces at the top left
+now go on in new rows instead of running across the map.
 
 ## Faces, clicks, and arrivals (2026-12-30)
 

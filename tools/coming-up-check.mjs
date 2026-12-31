@@ -20,7 +20,7 @@ const [seed, days = 6] = process.argv.slice(2).map(Number),
 colony.startColony(seed);
 const program = createProgram(seed),
   [applicant] = program.applicants;
-Object.assign(applicant.person, { rel: 1, hardy: 1 });
+applicant.truth.overlooks = 0; // the most careful person there is
 program.hire(applicant);
 const [employee] = program.staff,
   comings = {},

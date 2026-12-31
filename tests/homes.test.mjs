@@ -3,10 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as colony from '../src/colony.js';
 import * as say from '../src/messages.js';
-import { createProgram, TASK_DAYS } from '../src/program.js';
+import { createProgram, TASK_DAYS, RULES } from '../src/program.js';
 import { createHomes, HOMES } from '../src/homes.js';
 import { createStories } from '../src/stories.js';
 import { TRAPS } from '../src/traps.js';
+
+RULES.sickChance = 0; // nobody is sick in these tests
 
 const SEED = 1002;
 function newGame() {
@@ -125,7 +127,7 @@ test('without the money to neuter it, a cat stays', () => {
 test('staff give no cats away', () => {
   const program = newGame(),
     [applicant] = program.applicants;
-  Object.assign(applicant.person, { rel: 1, hardy: 1 });
+  Object.assign(applicant.truth, { overlooks: 0 });
   program.hire(applicant);
   // cats that would do anything for them
   runDays(program, 6, () => {

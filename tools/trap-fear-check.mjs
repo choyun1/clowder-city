@@ -19,7 +19,7 @@ const program = createProgram(Number(seed)),
   waits = [], // days between two times the same cat was caught
   caught = {},
   neuteredByDay = [];
-for (const { person } of program.applicants) Object.assign(person, { rel: 1, hardy: 1 });
+for (const { truth } of program.applicants) truth.overlooks = 0; // the most careful people there are
 program.hire(program.applicants[0]);
 program.hire(program.applicants[0]);
 program.toggleTrapping(program.staff[0]);
