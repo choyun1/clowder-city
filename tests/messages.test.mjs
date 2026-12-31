@@ -38,18 +38,23 @@ test('news from the program', () => {
     delivered: [5],
     worried: ['a poor inspection'],
     inspectorComing: [12],
+    planDone: ['houses'],
+    housesSold: [4, 200],
   };
   for (const [name, message] of Object.entries(say.PROGRAM))
     check(
       name,
       typeof message === 'function' ? message(...(given[name] ?? ['Francisco'])) : message,
     );
+  for (const id of Object.keys(say.PLANS_TEXT.plans)) check(id, say.PROGRAM.planDone(id));
   check('late again', say.PROGRAM.lateLoan({ ...loan, missed: 2 }));
   check('due again', say.PROGRAM.loanDue({ ...loan, missed: 2 }));
   check('no homes', say.PROGRAM.adoptionDay(0));
 });
 
 test('news about cats', () => {
+  check('to the vet', say.toVetNews('Francisco', cat.name));
+  for (const trip of ['treat', 'neuter']) check(trip, say.fromVetNews(cat.name, trip));
   for (const cause of ['Starved', 'Coyote', 'Taken by a hawk or owl', 'Killed by a tom'])
     assert.equal(say.endingNews(cause, cat).look, 'grave', cause);
   for (const cause of ['Starved', 'Coyote', 'Taken by a hawk or owl', 'Adopted', 'Removed', '?'])

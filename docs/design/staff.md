@@ -265,6 +265,13 @@ Every game used to have the same applicants. Cho asked for random ones, and for 
 - The first try, with reliability counting double and no lower limit, still made reliable people the better choice, so it was changed.
 - One street, one game per person. The points are guesses.
 
+## Only money limits hiring (2026-12-31)
+
+Cho wants to hire as many people as the money allows, for research and other work. The code has no maximum, but only about 18 people
+a year applied by themselves. **What came of it:** a job ad in the staff window brings 3 more people the next morning. It costs $50,
+which is a guess, and can be placed as often as you like. People still apply by themselves for free, while fewer than 3 are waiting. The faces at the top left
+now go on in new rows instead of running across the map.
+
 ## Faces, clicks, and arrivals (2026-12-30)
 
 Cho could not find where to set staff priorities, and asked to click on staff, to be told when they show up, and for portraits that match the people on the map. None of this changes how

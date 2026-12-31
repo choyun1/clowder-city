@@ -134,6 +134,29 @@ export const buried = (by, whom) => `${by} buried ${whom}.`;
  */
 export const buriedNews = (by, name) =>
   message(buried(by, name), 'info', 'clean', `${by} buried ${name}`);
+/**
+ * @param {string} by who took the cat
+ * @param {string} whom the cat's name, or "her" or "him"
+ */
+export const toVet = (by, whom) => `${by} took ${whom} to the vet.`;
+/**
+ * @param {string} by
+ * @param {string} name
+ */
+export const toVetNews = (by, name) =>
+  message(toVet(by, name), 'info', 'vet', `${name} is at the vet`, `vet ${name}`);
+/**
+ * @param {string} name
+ * @param {VetTrip} trip
+ */
+export const fromVetNews = (name, trip) =>
+  message(
+    `${name} is back from the vet, ${trip === 'treat' ? 'healed' : 'neutered'} and vaccinated.`,
+    'good',
+    'vet',
+    `${name} is ${trip === 'treat' ? 'healed' : 'neutered'}`,
+    `vet ${name}`,
+  );
 /** @param {Life} who */
 export const leftHungry = who => `${who.name} left to look for food somewhere else.`;
 /** @param {Life} who */
@@ -319,6 +342,21 @@ export function scarsSeen({ tail, nicks, broken }) {
       : last;
 }
 // Wounds are not shown on the map. The card tells what the last check found.
+// What is known to be wrong with a cat, for a mark beside its name.
+/** @param {Life} life */
+export const troubleOf = ({ wound, flu }) =>
+  wound
+    ? { symbol: '🩹', text: WOUNDS[wound.wound] }
+    : flu
+      ? { symbol: '🤧', text: 'cat flu' }
+      : null;
+/**
+ * @param {number} known
+ * @param {number} all
+ */
+export const howMuchKnown = (known, all) => `You know ${known} of ${all} things`;
+/** @param {number} day */
+export const fluFound = day => `Was sneezing on day ${day}. It looks like cat flu.`;
 const WOUNDS = { open: 'an open wound', deep: 'a deep wound', infected: 'an infected wound' };
 /** @param {{ day: number, wound: keyof typeof WOUNDS }} found */
 export const woundFound = ({ day, wound }) => `Had ${WOUNDS[wound]} when checked on day ${day}.`;
@@ -694,6 +732,17 @@ export const PROGRAM = {
       'food',
       'Collectors sold food',
     ),
+  /**
+   * @param {number} houses
+   * @param {number} amount
+   */
+  housesSold: (houses, amount) =>
+    message(
+      `The collectors sold ${houses === 1 ? 'a cat house' : `${houses} cat houses`} for ${dollars(amount)}.`,
+      'bad',
+      'neighbors',
+      'Collectors sold cat houses',
+    ),
   collectorsLeave: message(
     'The debt is paid and the collectors have left.',
     'good',
@@ -883,9 +932,107 @@ export const PROGRAM = {
     'Inspector is not happy',
     'inspector',
   ),
+  helped: message(
+    'You finished a day of work on the plan.',
+    'info',
+    'help',
+    'You worked on the plan',
+    'plan',
+  ),
+  /** @param {PlanId} id */
+  planDone: id =>
+    message(
+      `Plan finished: ${PLANS_TEXT.plans[id].name.toLowerCase()}. ${PLANS_TEXT.plans[id].does}.`,
+      // it waits for the player where there is something to buy
+      id === 'houses' ? 'ask' : 'good',
+      id === 'vet' ? 'vet' : id === 'houses' ? 'neighbors' : 'help',
+      id === 'houses' ? 'You can buy cat houses' : `${PLANS_TEXT.plans[id].name}: ready`,
+      `plan ${id}`,
+    ),
+};
+// The tree of plans. Words on the cards stay very short; the symbols are stand-ins.
+export const PLANS_TEXT = {
+  title: 'Plans',
+  /** @type {Record<BranchId, string>} */
+  branches: { care: 'Care', street: 'Street', city: 'City', supporters: 'Supporters' },
+  /** @type {Record<PlanId, { symbol: string, name: string, does: string }>} */
+  plans: {
+    vet: { symbol: '🩺', name: 'Vet partner', does: 'Heal or neuter cats' },
+    foster: { symbol: '🍼', name: 'Foster homes', does: 'Kittens grow up safe' },
+    houses: { symbol: '🏠', name: 'Cat houses', does: 'Dry, warm, safe beds' },
+    lights: { symbol: '💡', name: 'Night lights', does: 'Scare off night animals' },
+    permit: { symbol: '📜', name: 'Feeding permit', does: 'Complaints −3, empty days −4' },
+    returns: { symbol: '🤝', name: 'Return deal', does: 'Animal control returns cats' },
+    records: { symbol: '📒', name: 'Cat records', does: 'Learn cats 2× faster' },
+    sponsors: { symbol: '💌', name: 'Sponsors', does: 'Known cats earn money' },
+  },
+  /** @type {Record<BranchId, { symbol: string, name: string }>} what a second year would bring */
+  later: {
+    care: { symbol: '🙋', name: 'Volunteers' },
+    street: { symbol: '🌳', name: 'Cat garden' },
+    city: { symbol: '🚸', name: 'Slow street' },
+    supporters: { symbol: '☕', name: 'Cat cafe' },
+  },
+  year2: 'Year 2',
+  soon: 'Soon',
+  start: 'Start',
+  goOn: 'Go on',
+  who: 'Who works on it?',
+  you: 'You',
+  nobody: 'It waits until someone does',
+  /** @param {number} share */
+  speed: share => `Speed ${Math.round(share * 100)}%`,
+  lessEach: 'Each one adds less.',
+  choose: 'Pick a plan',
+  /** @param {number} days */
+  left: days => `${days} ${days === 1 ? 'day' : 'days'}`,
+  see: 'Show',
+};
+// Sending a cat to the vet.
+export const VET = {
+  /** @type {Record<VetTrip, string>} */
+  send: { treat: 'Heal at the vet', neuter: 'Neuter at the vet' },
+  /** @type {Record<VetTrip, string>} how long the cat is away */
+  away: { treat: '2 days', neuter: '1 day' },
+  noKittens: 'No more kittens',
+  /** @param {string | null} trouble */
+  heals: trouble => (trouble ? `Heals ${trouble}` : 'Looks well'),
+  waiting: 'Waiting for staff',
+  callOff: 'Call off the vet',
+  /** @type {Record<string, string>} */
+  refused: {
+    plan: 'needs a vet partner',
+    away: 'not here now',
+    young: 'too young',
+    neutered: 'neutered already',
+    nursing: 'has kittens to nurse',
+    trust: 'does not trust your staff yet',
+    money: 'not enough money',
+  },
+  trusts: 'Trusts your staff',
+};
+// Cat houses on the map.
+export const HOUSES = {
+  title: 'Cat houses',
+  one: 'Cat house',
+  // what a cat inside gets out of it
+  gives: [
+    ['🌧️', 'Dry in the rain'],
+    ['❄️', 'Warm in the cold'],
+    ['🛡️', 'Safe from predators'],
+    ['🐈', 'Room for about 5'],
+  ],
+  place: 'Click where the cat house should go. Cats gather there.',
+  ground: 'It does not fit there. Pick an open, dry spot.',
+  /** @param {string} price */
+  buy: price => `Buy · ${price}`,
+  refused: { plan: 'Not yet', full: 'No more', money: 'Not enough money' },
+  /** @param {number} cats */
+  inside: cats => (cats === 0 ? 'Empty now' : cats === 1 ? '1 cat inside' : `${cats} cats inside`),
 };
 // The panels where the player decides what to do.
 export const PANEL = {
+  helpKeeps: 'keeps the work done',
   idle: 'You are free',
   stripes: 'The truth is somewhere in the stripes.', // under what an interview showed
   /** @type {Record<TaskKind, (name: string) => string>} */
@@ -898,6 +1045,7 @@ export const PANEL = {
     trap: () => 'Trapping cats',
     adoption: () => 'Holding an adoption day',
     talk: name => `Talking with ${name}`,
+    help: () => 'Working on the plan',
   },
   noStaff: 'Nobody works for you yet.',
   noCats: 'None right now.',
@@ -917,6 +1065,7 @@ export const PANEL = {
     guard: 'Guard the bowls at night',
     trap: 'Trap cats',
     clean: 'Clean up',
+    plan: 'Work on plans',
   },
   jobsTitle: 'Does these jobs',
   notJobs: 'Does not do these',
@@ -932,7 +1081,7 @@ export const PANEL = {
    * What someone did on a day, from the jobs they finished.
    * @param {WorkDay} workDay
    */
-  workDay({ away, overlooked, feed, watch, play, guard, trap, bury, yards }) {
+  workDay({ away, overlooked, feed, watch, play, guard, trap, bury, yards, plan }) {
     if (away)
       return { dayOff: 'Day off.', sick: 'Was sick.', unpaid: 'Was waiting to be paid.' }[away];
     const count = (/** @type {number} */ number, /** @type {string} */ word) =>
@@ -946,6 +1095,7 @@ export const PANEL = {
         trap && `opened ${count(trap, 'trap')}`,
         bury && `buried ${count(bury, 'cat')}`,
         yards && `cleaned ${count(yards, 'yard')}`,
+        plan && `worked on plans for ${count(plan, 'hour')}`,
       ].filter(Boolean),
       last = done.pop();
     if (!last) return 'Came, but finished nothing.';
@@ -1143,10 +1293,11 @@ export function staffShort({ doing, from }, attendance, catName) {
 const jobNow = (doing, catName) =>
   ({
     feed: 'Filling a bowl',
-    watch: `${doing.play ? 'Playing with' : 'Checking on'} ${catName}`,
+    watch: `${doing.vet ? 'Fetching' : doing.play ? 'Playing with' : 'Checking on'} ${catName}${doing.vet ? ' for the vet' : ''}`,
     guard: 'Guarding a bowl',
     trap: doing.opens ? 'Going to open a trap' : 'Waiting near the traps',
     clean: doing.yard ? `Cleaning ${doing.yard.name}’s yard` : 'Going to bury a cat',
+    plan: 'Working on the plan',
   })[doing.job];
 // the time to 10 minutes, as in "2:40 pm"
 /** @param {number} hour 0 to 24 */
@@ -1339,6 +1490,31 @@ export const guide = (rules, lenders) => ({
       'Open a cat’s card to put it on the list.',
       `${rules.visitors} people come to an adoption day, and each looks at one cat. The more a cat likes people, the likelier it is to be taken. Kittens get more visitors.`,
       `A cat that is not neutered goes to the clinic first, for ${dollars(rules.surgery)}.`,
+    ],
+  ],
+  plans: [
+    'Plans',
+    [
+      'You pay for a plan when it starts. It moves only while someone works on it, and you can switch to another without losing any of the work.',
+      'One person works at 100%, two at 130%, and three at 150%. Each one after that adds 10%. A day of your own counts as much as 8 hours of one of the staff.',
+      'Staff work on it at the office, after they have filled the bowls. To change that, drag “Work on plans” up or down on their list.',
+      'With a feeding permit, a complaint costs 3 confidence instead of 5, and a day of empty bowls 4 instead of 3.',
+    ],
+  ],
+  houses: [
+    'Cat houses',
+    [
+      'Being out in the rain or the cold makes cats hungry sooner. In a cat house they stay dry and lose much less warmth, and coyotes and other predators leave them alone.',
+      'About 5 cats fit in one. A crowd can bother the neighbors, so think about whose house is near.',
+    ],
+  ],
+  vet: [
+    'The vet',
+    [
+      'With a vet partner you can send a cat from its card. The next of the staff who is free and whom the cat trusts takes it there. Cats that trust someone have a 🩺 in the list.',
+      '“Heal” cures wounds and cat flu. A 🩹 or a 🤧 in the list marks the cats known to have them. The cat is away for 2 days.',
+      '“Neuter” means no more kittens. The cat is back within a day. Neutering after a trap costs less too.',
+      'Both include a vaccination. The cat trusts whoever carried it a little less afterward.',
     ],
   ],
   neighbors: [

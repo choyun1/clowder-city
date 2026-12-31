@@ -39,6 +39,8 @@
  * @property {Scars} scars
  * @property {() => number} luck random numbers for this cat's scars alone
  * @property {{ day: number, wound: 'open' | 'deep' | 'infected' } | null} wound what the last check on it found
+ * @property {number | null} flu day somebody last saw it with cat flu, null if it seemed well since
+ * @property {VetTrip | null} atVet why it is at the vet now
  */
 
 /** @typedef {LifeRecord & Pronouns} Life */
@@ -81,8 +83,20 @@
  * @typedef {{ x: number, y: number, eye: number }} Onlooker
  */
 
-/** @typedef {'interview' | 'feed' | 'watch' | 'fundraiser' | 'inspector' | 'trap' | 'talk' | 'adoption'} TaskKind */
-/** @typedef {'feed' | 'watch' | 'guard' | 'trap' | 'clean'} Job */
+/** @typedef {'interview' | 'feed' | 'watch' | 'fundraiser' | 'inspector' | 'trap' | 'talk' | 'adoption' | 'help'} TaskKind */
+/** @typedef {'vet' | 'foster' | 'houses' | 'lights' | 'permit' | 'returns' | 'records' | 'sponsors'} PlanId */
+/** @typedef {'care' | 'street' | 'city' | 'supporters'} BranchId */
+/** @typedef {'treat' | 'neuter'} VetTrip */
+/**
+ * A cat the player wants taken to the vet.
+ * @typedef {{ cat: Cat, trip: VetTrip }} VetCall
+ */
+/**
+ * A cat house the player owns. spot is its middle.
+ * standing is the house on the map.
+ * @typedef {{ id: number, spot: Point, standing: object }} CatHouse
+ */
+/** @typedef {'feed' | 'watch' | 'guard' | 'trap' | 'clean' | 'plan'} Job */
 /** @typedef {'overlooks' | 'food' | 'eye' | 'likes'} Trait */
 /** @typedef {[number, number]} Span */
 
@@ -236,6 +250,7 @@
  * @property {Bowl | null} fills the bowl they are filling
  * @property {Remains | null} [buries] the dead cat they are on their way to
  * @property {Resident | null} [yard] whose yard they are cleaning
+ * @property {VetCall | null} [vet] why they are fetching the cat, if it is to go to the vet
  * @property {number} began
  * @property {number} until the step at which they give up on getting there
  * @property {'near' | 'likes' | 'nothing' | null} why
@@ -276,6 +291,7 @@
  * @property {number} trap traps opened
  * @property {number} bury dead cats buried
  * @property {number} yards yards cleaned
+ * @property {number} plan hours of work on plans
  */
 /** @typedef {Applicant & Helper & Employment} Employee */
 
@@ -291,7 +307,7 @@
 
 /**
  * News from the program. place is what a click on it should open.
- * @typedef {Message & { place: 'you' | 'staff' | 'food' | 'traps' | 'neighbors' | 'money' | 'cats', about?: Employee | Applicant }} Notice
+ * @typedef {Message & { place: 'you' | 'staff' | 'food' | 'traps' | 'neighbors' | 'money' | 'cats' | 'plans' | 'houses', about?: Employee | Applicant }} Notice
  */
 /** @typedef {'fund' | 'bank' | 'quick'} LenderId */
 /**
