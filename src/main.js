@@ -14,6 +14,7 @@ import { trapSign, alertHtml, ALERT, hasHint, hintClear } from './trap-sign.js';
 import { HOMES } from './homes.js';
 import { wearOf } from './scars.js';
 import { faceOf, drawFromAbove, throughLayers, PLAYER_LOOK } from './people-looks.js';
+import { walkOf } from './people-walk.js';
 import { icon } from './icons.js';
 import { bowlSign, isOnSign } from './bowl-sign.js';
 import { createMapView } from './map-view.js';
@@ -231,7 +232,7 @@ function frame(now) {
     Math.min(1, stepsOwed),
     () => {
       colony.withoutPeople(draw);
-      drawPeople();
+      drawPeople(running ? elapsed / 1000 : 0);
       showPointed();
       placeTags(); // the name moves with its cat
       showMarks(); // and the ring with its animal
@@ -263,6 +264,7 @@ Object.assign(catView, {
   // Against people, whose size is in people-looks.js. Guesses until played.
   animalSize: 0.5,
   bowlSize: 0.4,
+  smallestWalker: 1.5, // cats step with their paws even on a small screen
   mouseSize: 0.35, // many and small, so they read as a crowd
   collars: false, // they would give away what the player has to find out by watching
   wounds: false, // only a check on the cat finds those
@@ -272,10 +274,17 @@ Object.assign(catView, {
 });
 // Staff look like their portraits too, so the game draws people itself, on the
 // canvas as the simulator leaves it: in map px.
-function drawPeople() {
+function drawPeople(seconds) {
   const layers = colony.layersOverMap(),
     pen = map.getContext('2d'),
-    placeOf = person => ({ ...colony.positionOf(person), facing: colony.facingOf(person) }),
+    placeOf = person =>
+      walkOf(
+        person,
+        { ...colony.positionOf(person), facing: colony.facingOf(person) },
+        { pouring: colony.poursInto(person), beside: colony.bowlBeside(person) },
+        seconds,
+        speed,
+      ),
     player = colony.playerOut();
   if (player) drawFromAbove(pen, { ...placeOf(player), name: 'You' }, PLAYER_LOOK, layers, false);
   for (const employee of program.staff)
