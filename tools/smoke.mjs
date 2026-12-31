@@ -152,8 +152,11 @@ try {
   await openWindow('traps', 'Traps');
   await page.locator('[data-do=place]').first().click();
   assert.match(await placing.innerText(), /where the trap should go/);
+  await page.mouse.move(map.width * 0.5, map.height * 0.5);
+  assert.match(await placing.innerText(), /spot/, 'it says how good the spot under the pointer is');
+  await shoot('4-placing-a-trap');
   await clickUntil(() => placing.isHidden());
-  await says(/On the street/);
+  await says(/Trap 1\. \w+ starts at 9 am/);
   await openWindow('traps', 'Bowls');
   await page.locator('[data-do=bowl]').click();
   await clickUntil(async () => /inside the circle/.test(await placing.innerText()));
@@ -314,8 +317,12 @@ try {
   let pile = null;
   for (const [x, y] of spots) {
     await page.mouse.move(x, y);
+    // the page may skip one picture on a slow computer, but not two
     await page.evaluate(
-      () => new Promise(done => requestAnimationFrame(() => setTimeout(done, 25))),
+      () =>
+        new Promise(done =>
+          requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 25))),
+        ),
     );
     if ((await pointed.isVisible()) && /\+\d/.test(await pointed.innerText())) {
       pile = [x, y];

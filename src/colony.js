@@ -736,8 +736,9 @@ const JUMP = 60; // px; farther than this in one step is not walking or driving
 /**
  * @param {number} share 0 to 1, how far along the last step
  * @param {() => void} drawAll
+ * @param {(trap: Trap) => number} [shakeOf] how far to the side a cat in this trap is thrown, in px
  */
-export function drawBetween(share, drawAll) {
+export function drawBetween(share, drawAll, shakeOf = () => 0) {
   /** @type {[any, object][]} */
   const real = [];
   for (const mover of movers()) {
@@ -746,6 +747,11 @@ export function drawBetween(share, drawAll) {
     real.push([mover, { x: mover.x, y: mover.y }]);
     mover.x = before[0] + (mover.x - before[0]) * share;
     mover.y = before[1] + (mover.y - before[1]) * share;
+  }
+  for (const cat of S.cats) {
+    if (!cat.inTrap) continue;
+    real.push([cat, { x: cat.x }]);
+    cat.x += shakeOf(cat.inTrap);
   }
   for (const car of S.cars) {
     const before = headingBefore.get(car);
@@ -760,7 +766,7 @@ export function drawBetween(share, drawAll) {
     bowl.stock = Math.min(bowl.stock, from + (bowl.stock - from) * pouredBy(person, share));
   }
   drawAll();
-  for (const [mover, values] of real) Object.assign(mover, values);
+  for (const [mover, values] of real.reverse()) Object.assign(mover, values);
 }
 // The simulator's own figures of people are all alike and larger than the game's,
 // so the page draws the street without them and then its own people on top.
@@ -971,6 +977,12 @@ export const isTrappedAt = bowl =>
   S.traps.some(
     trap =>
       trap.kind === 'tnr' && !trap.done && Math.hypot(trap.x - bowl.x, trap.y - bowl.y) < SMELL,
+  );
+// the weaned cats out and about that are close enough to smell a trap here
+/** @param {{ x: number, y: number }} spot */
+export const catsSmelling = spot =>
+  S.cats.filter(
+    cat => isAbout(cat) && cat.age >= WEAN_A && Math.hypot(cat.x - spot.x, cat.y - spot.y) < SMELL,
   );
 /** @param {Trap} trap */
 export function closeTrap(trap) {

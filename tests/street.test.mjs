@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as colony from '../src/colony.js';
 import * as say from '../src/messages.js';
 import { createProgram, RULES } from '../src/program.js';
-import { TRAPS } from '../src/traps.js';
+import { TRAPS, spotFor } from '../src/traps.js';
 
 const SEED = 1002;
 function newGame() {
@@ -154,6 +154,94 @@ test('no trap is opened without the money to neuter a cat', () => {
   placeByBowls(program);
   program.orderFood(Math.floor(program.money / RULES.bagPrice)); // nothing left
   runDays(program, 2, () => assert.ok(!program.traps.anyOpen()));
+});
+
+test('a trap says why it is shut or empty', () => {
+  const program = newGame(),
+    trapper = hireSteady(program),
+    [place] = program.traps.places,
+    sign = () => say.STREET.trapSign(program.trapState(place)),
+    [bowl] = colony.bowlsOut();
+  program.traps.put(place, colony.placeNear([bowl.x, bowl.y], 35));
+  runDays(program, 2, () => assert.equal(sign(), 'Nobody to open it'));
+  program.toggleTrapping(trapper);
+  const seen = new Set();
+  runDays(program, 1, () => {
+    const { kind } = program.trapState(place);
+    seen.add(kind);
+    if (place.open) assert.ok(kind === 'open' || kind === 'caught');
+    if (kind === 'wait') assert.equal(sign(), `Waiting for ${trapper.name}`);
+  });
+  assert.ok(seen.has('wait') && seen.has('open'), [...seen].join());
+
+  // after it closes, the sign says what came of it until the next day
+  while (!place.open) program.step();
+  while (place.open) program.step();
+  assert.ok(place.came.size >= TRAPS.few, 'cats gather by a bowl');
+  Object.assign(place, { last: 'empty' });
+  assert.equal(program.trapState(place).kind, 'shy');
+  place.came.clear();
+  assert.equal(program.trapState(place).kind, 'shy', 'the spot is not to blame beside a bowl');
+  place.spot = [bowl.x + 5000, bowl.y];
+  assert.equal(program.trapState(place).kind, 'few');
+  runDays(program, 0.9, () => {});
+  assert.notEqual(program.trapState(place).kind, 'few');
+
+  // staff who are away, and no money
+  while (trapper.working) program.step();
+  Object.assign(trapper, { stayedAway: false });
+  place.last = null;
+  assert.match(sign(), /starts at 9 am/);
+  program.orderFood(Math.floor(program.money / RULES.bagPrice));
+  assert.equal(sign(), 'No money to neuter a cat');
+});
+
+test('the news tells of a trap that stays shut or empty for 3 days, not of each day', () => {
+  const program = newGame(),
+    trapper = hireSteady(program),
+    [place] = program.traps.places,
+    [bowl] = colony.bowlsOut(),
+    news = () =>
+      program
+        .collectNews()
+        .map(({ text }) => text)
+        .filter(text => /trap/i.test(text));
+  program.traps.put(place, colony.placeNear([bowl.x, bowl.y], 35));
+  runDays(program, 3); // the day it was placed does not count
+  assert.deepEqual(news(), []);
+  runDays(program, 1);
+  assert.deepEqual(news(), [say.PROGRAM.trapShut(1, 3)]);
+
+  // no cat may go in, so that it is empty every day
+  const keepAfraid = () => {
+    for (const cat of colony.livingCats()) cat.trapShy = true;
+  };
+  program.toggleTrapping(trapper);
+  while (place.emptyRun < 2) (keepAfraid(), program.step());
+  assert.deepEqual(news(), []);
+  while (place.emptyRun < 3) (keepAfraid(), program.step());
+  assert.deepEqual(news(), [say.PROGRAM.trapEmpty(1, 3, false)]);
+  program.traps.put(place, [bowl.x, bowl.y + 40]);
+  assert.equal(place.emptyRun, 0, 'a new spot starts afresh');
+});
+
+test('a spot for a trap is better the nearer it is to a bowl', () => {
+  newGame();
+  const [{ x, y }] = colony.bowlsOut();
+  assert.equal(spotFor([x + 35, y]), 'good');
+  const kinds = ['good', 'fair', 'poor'];
+  for (const [far, best] of [
+    [TRAPS.good + 1, 1],
+    [TRAPS.fair + 1, 2],
+  ]) {
+    // away from the other bowl, so that only this one counts
+    const others = colony.bowlsOut().slice(1),
+      spots = Array.from({ length: 24 }, (_, i) => (i / 24) * 2 * Math.PI)
+        .map(angle => [x + Math.cos(angle) * far, y + Math.sin(angle) * far])
+        .filter(([a, b]) => others.every(bowl => Math.hypot(bowl.x - a, bowl.y - b) > far));
+    assert.ok(spots.length);
+    for (const spot of spots) assert.equal(spotFor(spot), kinds[best]);
+  }
 });
 
 test('traps close when the person with them goes home', () => {
