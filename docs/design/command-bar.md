@@ -1,6 +1,6 @@
 # The command bar
 
-Status: approved by Cho on 2026-12-31, after trying a playable mockup, to be built in three steps. Step 1 is built. Written with AI help.
+Status: approved by Cho on 2026-12-31, after trying a playable mockup, to be built in three steps. Steps 1 and 2 are built. Written with AI help.
 
 ## In short
 
@@ -116,9 +116,22 @@ The changes after the review were tried in the browser but not reviewed again. T
 - The tray can lie over what was clicked near the bottom of the map. Esc closes it.
 - Cho found the notifications of the mockup too large. They are now about half the area there, and step 2 uses that size.
 
+## What came of it (2026-12-31, step 2)
+
+- Notifications work as in section 2, at the smaller size, about half the area of the first mockup. Each message has its short words, look, and picture beside its sentence in `src/messages.js`, and a test goes through all of them.
+- When cats leave hungry on several days, the newest notification replaces the older ones. In a trial game without food, one such line for each day filled the corner by day 7. The history keeps every line.
+- The times for leaving, 9 and 14 seconds, count only while the game is playing, and start again while the mouse is on the notification.
+- The newest notification is always shown, even when seven others are waiting.
+- A click on "3 cats left" opens the list of cats that are no longer here.
+- Someone coming to work bounces their face and is not a notification. Your own face bounces when you are free, and the + when somebody asks for a job.
+- The numbers for confidence, money, food, and cats bounce and say by how much they changed.
+- The clock does not stop for red news.
+- While the player picks a spot for a trap or a bowl, the faces and notifications are hidden again. Step 1 had lost this by mistake.
+- The button on a notification for a finished plan is left for the pull request that adds plans.
+
 ## Questions for Cho
 
-Cho answered the first with yes (2026-12-31). The second is open until step 2.
+Cho answered the first with yes (2026-12-31). The second was built as recommended, and Cho has not answered it.
 
 1. Build it as in the mockup? I recommend yes, in the three steps above.
 2. Should the clock stop when something red happens? I recommend no, since noticing it is part of the game (decided 2026-12-29).

@@ -93,20 +93,20 @@ export function createStories(seed) {
 
   /**
    * @param {Life} life
-   * @param {string} text
+   * @param {Message} message
    * @param {string} [kind]
    */
-  function tell(life, text, kind = 'event') {
+  function tell(life, message, kind = 'event') {
     const day = colony.today(),
       latest = news[0];
     // cats that leave hungry on the same day share one line
     if (kind === 'left' && latest && latest.kind === 'left' && latest.day === day) {
       latest.names.push(life.name);
       latest.ids.push(life.id);
-      latest.text = say.manyLeft(latest.names);
+      Object.assign(latest, say.hungryNews(latest.names));
       return;
     }
-    news.unshift({ day, text, kind, ids: [life.id], names: [life.name] });
+    news.unshift({ ...message, day, kind, ids: [life.id], names: [life.name] });
     if (news.length > 80) news.pop();
   }
   /**
@@ -143,7 +143,7 @@ export function createStories(seed) {
     else if (!begun) remember(life, say.wasHere);
     else {
       remember(life, say.arrived(life));
-      tell(life, say.arrived(life));
+      tell(life, say.arrivedNews(life));
     }
     return life;
   }
@@ -254,8 +254,8 @@ export function createStories(seed) {
     if (life.story.some(entry => entry.day === day && entry.text === text)) return; // once a day is enough
     remember(life, text);
     const rest = `${text[0].toLowerCase()}${text.slice(1)}`;
-    if (rule.news) tell(life, `${life.name} ${rest}`);
-    else if (life === followed) tell(life, `${life.name}: ${rest}`);
+    if (rule.news && rule.message) tell(life, rule.message(life, `${life.name} ${rest}`));
+    else if (life === followed) tell(life, say.followedNews(`${life.name}: ${rest}`));
   }
 
   /**
@@ -284,10 +284,18 @@ export function createStories(seed) {
         : reason.k === 'pushed'
           ? say.leftChased(life)
           : say.leftHome(life);
-      tell(life, life.ending, hungry ? 'left' : 'event');
+      tell(
+        life,
+        hungry
+          ? say.hungryNews([life.name])
+          : reason.k === 'pushed'
+            ? say.chasedNews(life)
+            : say.movedNews(life),
+        hungry ? 'left' : 'event',
+      );
     } else {
       life.ending = say.ending(cause, life);
-      tell(life, life.ending, 'gone');
+      tell(life, say.endingNews(cause, life), 'gone');
     }
     remember(life, life.ending);
     if (life === followed) followed = null;
@@ -361,14 +369,14 @@ export function createStories(seed) {
     },
     // news that is not about a cat
     /**
-     * @param {string} text
+     * @param {Message} message
      * @param {string} place the window it is about
      * @param {Employee | Applicant} [about] and whose card
      */
-    announce(text, place, about) {
+    announce(message, place, about) {
       news.unshift({
+        ...message,
         day: colony.today(),
-        text,
         kind: 'program',
         ids: [],
         names: [],
@@ -406,7 +414,7 @@ export function createStories(seed) {
       if (times === 1) remember(life, say.playedFirst(name));
       if (times === OFTEN) {
         remember(life, say.playedOften(name, life));
-        tell(life, `${life.name} ${say.playsOften(name)}`);
+        tell(life, say.playsNews(life.name, name));
       }
     },
     // A letter from the family that took a cat in, about something it does.
@@ -429,7 +437,7 @@ export function createStories(seed) {
       const life = lives.get(id);
       if (!life) return;
       remember(life, say.buried(by, life.her));
-      tell(life, say.buried(by, life.name));
+      tell(life, say.buriedNews(by, life.name));
     },
     nameOf,
     lifeOf: (/** @type {number} */ id) => lives.get(id),

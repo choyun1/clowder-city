@@ -6,6 +6,8 @@
   --paper: #fff;
   --blush: #fbe6da;
   --deep: #2b1a2f;
+  --good: #3f8a4c;
+  --bad: #c93a30;
   --bar: 72px; /* the height of the bar along the bottom */
   --line: #dfc3b4; /* around what can be clicked, and between the rows of a list */
 }
@@ -582,50 +584,239 @@ button:focus-visible {
   border: 1.5px solid var(--line);
 }
 
-/* ---------- the news, at the top right ---------- */
+/* ---------- notifications, at the top right ---------- */
 .corner {
   position: fixed;
-  z-index: 2;
-  right: 12px;
-  top: 12px;
-  width: 264px;
+  z-index: 3;
+  right: 10px;
+  top: 10px;
   display: grid;
-  gap: 6px;
+  justify-items: end;
+  gap: 5px;
   pointer-events: none;
 }
-.corner button {
+#news {
+  display: grid;
+  justify-items: end;
+  gap: 5px;
+}
+.notice {
+  position: relative;
   pointer-events: auto;
+  animation: land 0.7s cubic-bezier(0.3, 0.7, 0.4, 1) backwards;
+  transition:
+    transform 0.15s,
+    opacity 0.15s;
 }
-.news li {
+.notice.bounce {
+  animation: bounce 0.4s ease-out;
+}
+.notice:hover {
+  z-index: 1;
+  transform: translateX(-4px);
+}
+/* as long as LEAVING_MS in main.js */
+.notice.leaving {
+  transform: translateX(120%);
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: 0.17s;
+}
+.read {
   display: flex;
-  justify-content: flex-end;
-  margin-top: 3px;
-}
-.news button {
-  min-height: 0;
-  padding: 4px 10px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: rgb(255 255 255 / 0.86);
+  align-items: center;
+  gap: 5px;
+  min-height: 27px;
+  padding: 0 10px 0 4px;
+  border: 1.5px solid var(--plum);
+  border-radius: 14px;
+  background: var(--paper);
   font-size: 12px;
+  line-height: 1.3;
+  box-shadow: 0 2px 6px rgb(43 29 46 / 0.35);
+}
+.read:hover {
+  background: var(--paper);
+}
+.read > b {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.read .icon {
+  width: 19px;
+  height: 19px;
+  padding: 2.5px;
+  border-radius: 50%;
+  background: var(--plum-soft);
+  color: #fff;
+}
+.good .read .icon {
+  background: var(--good);
+}
+.ask .read {
+  border-color: #fff;
+  background: var(--marmalade);
+}
+.ask .read .icon {
+  background: var(--plum);
+}
+.bad .read {
+  border-color: #fff;
+  background: var(--bad);
+  color: #fff;
+}
+.bad .read .icon {
+  background: #fff;
+  color: var(--bad);
+}
+.grave .read {
+  border-color: #b9a3bd;
+  background: var(--deep);
+  color: #fff;
+}
+.ask .read .icon,
+.bad .read .icon {
+  animation: jiggle 0.5s 0.6s 2;
+}
+.read .full {
+  display: none;
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 0;
+  width: 230px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--deep);
+  color: #fff;
+  font-size: 13px;
   font-weight: 500;
-  line-height: 1.25;
+  line-height: 1.35;
   text-align: left;
 }
-.news button:hover {
-  background: var(--blush);
+.read:hover .full,
+.read:focus-visible .full {
+  display: block;
 }
-.news button span {
-  margin-right: 6px;
-  color: var(--plum-soft);
+.shut {
+  position: absolute;
+  right: -5px;
+  top: -7px;
+  width: 20px;
+  min-height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--deep);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1;
+  opacity: 0;
 }
-.news .about {
-  gap: 4px;
+.shut:hover {
+  background: var(--plum-soft);
 }
-.news .new button {
-  background: var(--paper);
-  font-weight: 700;
-  box-shadow: inset 4px 0 var(--marmalade);
+.notice:hover .shut,
+.shut:focus-visible {
+  opacity: 1;
+}
+#clear {
+  min-height: 22px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: rgb(255 255 255 / 0.86);
+  font-size: 11.5px;
+  pointer-events: auto;
+}
+#clear kbd {
+  margin-left: 3px;
+  font: inherit;
+  opacity: 0.6;
+}
+
+/* while the player picks a spot, nothing lies over the map */
+.away {
+  visibility: hidden;
+}
+#dock.away {
+  visibility: visible;
+  opacity: 0.45;
+}
+
+/* ---------- movement ---------- */
+.bounce {
+  animation: bounce 0.4s ease-out;
+}
+.numbers b {
+  display: inline-block;
+}
+/* how much a number changed, rising from it */
+.float {
+  position: absolute;
+  left: 50%;
+  top: -26px;
+  font-size: 17px;
+  font-weight: 900;
+  pointer-events: none;
+  animation: rise 1.4s ease-out forwards;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--deep);
+}
+.up {
+  color: #a6e58f;
+}
+.down {
+  color: #ff9d8f;
+}
+@keyframes land {
+  0% {
+    transform: translateY(-60px);
+    opacity: 0;
+  }
+  35% {
+    transform: translateY(12px) scale(1.06, 0.92);
+    opacity: 1;
+  }
+  60% {
+    transform: translateY(-9px) scale(0.98, 1.03);
+  }
+  80% {
+    transform: translateY(3px);
+  }
+}
+@keyframes jiggle {
+  20% {
+    transform: rotate(-16deg);
+  }
+  50% {
+    transform: rotate(13deg);
+  }
+  80% {
+    transform: rotate(-7deg);
+  }
+}
+@keyframes bounce {
+  30% {
+    scale: 1.28;
+  }
+  60% {
+    scale: 0.93;
+  }
+}
+@keyframes rise {
+  0% {
+    translate: -50% 0;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    translate: -50% -34px;
+    opacity: 0;
+  }
 }
 
 canvas {
@@ -708,17 +899,6 @@ canvas {
   background: var(--plum);
   color: #fff;
   font-size: 15px;
-}
-#notes {
-  display: grid;
-  gap: 6px;
-  justify-items: start;
-}
-#notes button {
-  padding: 8px 14px;
-  background: var(--paper);
-  text-align: left;
-  line-height: 1.3;
 }
 [hidden] {
   display: none !important;
@@ -811,16 +991,6 @@ canvas {
   width: 72px;
   border-radius: 14px;
   background: var(--blush);
-}
-#notes button {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 5px 14px 5px 6px;
-}
-#notes .face {
-  width: 34px;
-  border-radius: 8px;
 }
 .stepper {
   display: flex;
@@ -1244,9 +1414,6 @@ dialog .log {
   white-space: normal;
   text-align: right;
 }
-#notes {
-  justify-items: end;
-}
 @media (max-width: 1180px) {
   #content .tile {
     width: 108px;
@@ -1264,5 +1431,16 @@ dialog .log {
   #content:has(#jobs) {
     flex-wrap: wrap;
     row-gap: 12px;
+  }
+}
+
+/* for people who have asked their computer for less movement */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
+    transition: none !important;
   }
 }

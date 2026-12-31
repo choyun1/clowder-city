@@ -171,6 +171,8 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   const changes = []; // newest first
   /** @type {Notice[]} */
   const news = []; // what the page has not collected yet
+  /** @type {Employee[]} */
+  const arrivals = []; // who came to work, which happens too often to be news
   /** @type {{ cat: Cat, eye: number }[]} */
   const checked = []; // cats someone has just checked on, not collected yet
   /** @type {{ cat: Cat, eye: number, name: string }[]} */
@@ -238,11 +240,11 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     (portion * colony.catsCounted() * share) / colony.bowlCount();
 
   /**
-   * @param {string} text
+   * @param {Message} message
    * @param {Notice['place']} [place]
    * @param {Employee | Applicant} [about] whose card a click on the news opens
    */
-  const tell = (text, place = 'you', about) => news.push({ text, place, about });
+  const tell = (message, place = 'you', about) => news.push({ ...message, place, about });
   const between = (/** @type {number} */ low, /** @type {number} */ high) =>
     low + random() * (high - low);
 
@@ -568,10 +570,13 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       } else if (colony.isOnTheWay(person)) {
         if (doing.near) return;
         const at = colony.positionOf(cat),
-          me = colony.positionOf(person);
-        // close enough to see it: stop here rather than walk into it, but never in the road
-        doing.near = Math.hypot(at.x - me.x, at.y - me.y) < 40;
-        const [x, y] = doing.near ? colony.placeToStand(me) : [at.x, at.y];
+          me = colony.positionOf(person),
+          [toX, toY] = colony.placeToSee(at);
+        // close enough to see it, or as close as one can get to a cat in a shed: stop
+        // here rather than walk into it, but never in the road
+        doing.near =
+          Math.hypot(at.x - me.x, at.y - me.y) < 40 || Math.hypot(toX - me.x, toY - me.y) < 6;
+        const [x, y] = doing.near ? colony.placeToStand(me) : [toX, toY];
         [person.route[0][0], person.route[0][1]] = [x, y];
         return;
       } else if (!colony.isFree(person)) {
@@ -716,7 +721,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     employee.came++;
     employee.working = true;
     employee.since = Math.floor(colony.hourNow() + 1e-6);
-    news.push({ text: say.PROGRAM.arrived(employee.name), place: 'staff', arrived: employee });
+    arrivals.push(employee);
     // how generous they are, and how well they judge how many cats there are
     const { food, eye } = employee.truth;
     employee.portion = (1 + food / 100) * (1 + between(-1, 1) * RULES.miscount * (1 - eye));
@@ -1179,6 +1184,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     progress: () => (task ? (steps - task.began) / (task.ends - task.began) : 0),
     daysLeft: () => (task ? Math.ceil((task.ends - steps) / colony.STEPS_PER_DAY) : 0),
     collectNews: () => news.splice(0),
+    collectArrivals: () => arrivals.splice(0),
     // cats someone has spent time with since the last call
     collectChecked: () => checked.splice(0),
     collectPlayed: () => played.splice(0),
