@@ -137,6 +137,8 @@ export function createStories(seed) {
         luck,
         scars: firstScars(luck, colony.yearsOf(cat), colony.isFemale(cat)),
         wound: null,
+        flu: null,
+        atVet: null,
       };
     lives.set(cat.id, life);
     if (mother) remember(life, say.born(life, nameOf(mother.id)));
@@ -214,9 +216,13 @@ export function createStories(seed) {
     if (!seen) {
       const found =
         rule.noisy && random() < HEARD ? rule.noisy : rule.trace ? rule.trace(life) : null;
-      if (found) add(life, found, rule);
+      if (found) {
+        add(life, found, rule);
+        if (event.k === 'uri') life.flu = colony.today();
+      }
       return;
     }
+    if (event.k === 'uri') life.flu = colony.today();
     if (!rule.known) life.attention += EVENT_SEEN;
     let text = rule.text ? rule.text(life) : say.plainWords(withNames(event.text), life);
     // the clinic noticed, so the player may want to find it a home
@@ -322,6 +328,12 @@ export function createStories(seed) {
     for (const life of lives.values()) {
       if (life.to) continue;
       for (const event of newEvents(life)) take(life, event, onlookers);
+      if (life.atVet && !life.cat.held && !life.cat.dead) {
+        const back = say.fromVetNews(life.name, life.atVet);
+        life.atVet = null;
+        remember(life, back.text);
+        tell(life, back);
+      }
       const cause = colony.howGone(life.cat);
       if (cause) end(life, cause);
     }
@@ -397,6 +409,7 @@ export function createStories(seed) {
       life.attention += CHECKED * eye;
       const wound = colony.woundOf(cat);
       life.wound = wound && { day: colony.today(), wound };
+      life.flu = colony.hasCatFlu(cat) ? colony.today() : null;
     },
     // Someone has played with the cat. The first thing that shows is how playful it is.
     /**
@@ -427,6 +440,20 @@ export function createStories(seed) {
         text = fitting[Math.floor(random() * fitting.length)].text(life);
       remember(life, say.letterStory(text));
       tell(life, say.letterNews(life.name, text));
+    },
+    // Someone has left for the vet with a cat.
+    /**
+     * @param {Cat} cat
+     * @param {string} by who took it, or "you"
+     * @param {VetTrip} trip
+     */
+    takenToVet(cat, by, trip) {
+      const life = lives.get(cat.id);
+      if (!life) return;
+      if (trip === 'treat') life.wound = life.flu = null;
+      life.atVet = trip;
+      remember(life, say.toVet(say.cap(by), life.her));
+      tell(life, say.toVetNews(say.cap(by), life.name));
     },
     // Someone has buried a cat, which ends its story.
     /**

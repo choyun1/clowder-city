@@ -8,6 +8,7 @@ import { createAnimals } from './animals.js';
 import { createProgram, wageFor, JOBS, RULES, SCALES, TASK_DAYS } from './program.js';
 import { LENDERS, toPayBack } from './loans.js';
 import { NEIGHBORS } from './neighbors.js';
+import { BRANCHES, EFFECTS, planSpeed } from './plans.js';
 import { TRAPS, spotFor } from './traps.js';
 import { rattle } from './rattle.js';
 import {
@@ -144,6 +145,7 @@ function advance(elapsed) {
     for (const { cat, eye } of program.collectChecked()) stories.checkedOn(cat, eye);
     for (const { cat, eye, name } of program.collectPlayed()) stories.playedWith(cat, eye, name);
     for (const { id, name } of program.collectBuried()) stories.buriedBy(id, name);
+    for (const { cat, trip, name } of program.collectVetted()) stories.takenToVet(cat, name, trip);
     for (const cat of program.collectLetters()) stories.letterAbout(cat);
     tellNews();
     stepsOwed--;
@@ -201,6 +203,11 @@ function showNews() {
     )
       dismiss(notice);
   }
+}
+// Starts choosing a spot for another cat house, or shows why there can be none now.
+function buyHouse() {
+  if (program.houseRefusal()) openWindow('houses');
+  else place({ house: 'new' });
 }
 function addNotice(line) {
   const { text, short, look, picture, subject } = line,
@@ -506,9 +513,17 @@ function showMarks() {
     { bowlMove } = program;
   let html = '';
   for (const bowl of colony.bowlsOut()) html += bowlSign(bowl, colony.howFull(bowl));
-  if (placing?.bowl) {
+  if (placing?.bowl || placing?.house)
     for (const { neighbor } of residents)
       html += circle(neighbor.x, neighbor.y, NEIGHBORS.hears, 'fill="#b3202c" fill-opacity="0.22"');
+  if (placing?.house) {
+    // the house itself follows the pointer, green where it fits
+    if (pointer) {
+      const [x, y] = onMap(pointer),
+        fits = colony.canPutHouse([x, y]);
+      html += `<rect x="${(x - 11).toFixed(1)}" y="${(y - 8).toFixed(1)}" width="22" height="16" rx="2" fill="${fits ? '#3f8f78' : '#b3202c'}" fill-opacity="0.75" stroke="#fff" stroke-width="2"/>`;
+    }
+  } else if (placing?.bowl) {
     html += circle(placing.bowl.x, placing.bowl.y, RULES.bowlRange, `fill="none" ${line}`);
   } else if (placing && 'bowl' in placing)
     for (const { x, y } of colony.bowlsOut()) html += circle(x, y, 30, `fill="none" ${line}`);
@@ -560,16 +575,28 @@ function place(what, note = '') {
   $('window').hidden = Boolean(what) || !open.name;
   if (what)
     $('placing').textContent =
-      `${note || (what.trap ? say.STREET.placeTrap : what.bowl ? say.STREET.placeBowl : say.STREET.pickBowl)} ${say.STREET.stop}.`;
+      `${note || (what.house ? say.HOUSES.place : what.trap ? say.STREET.placeTrap : what.bowl ? say.STREET.placeBowl : say.STREET.pickBowl)} ${say.STREET.stop}.`;
   showMarks();
 }
 // the bowl here, if any: within this many map px, which takes in its sign
 const bowlAt = (x, y, range) =>
   colony.bowlsOut().find(bowl => Math.hypot(bowl.x - x, bowl.y - y) < range);
+// where the mouse is, in map px
+function onMap({ clientX, clientY }) {
+  const box = map.getBoundingClientRect(),
+    scale = colony.mapWidth() / box.width;
+  return [(clientX - box.left) * scale, (clientY - box.top) * scale];
+}
 function putDown(x, y) {
   if (placing.trap) {
     if (!colony.canStandAt([x, y])) return place(placing, say.STREET.ground);
     program.traps.put(placing.trap, [x, y]);
+  } else if (placing.house) {
+    const stands =
+      placing.house === 'new' ? program.buyHouse([x, y]) : program.moveHouse(placing.house, [x, y]);
+    if (!stands) return place(placing, say.HOUSES.ground);
+    place(null);
+    return openWindow('houses');
   } else if (!placing.bowl) {
     const bowl = bowlAt(x, y, 40);
     return bowl ? place({ bowl }) : place(placing, say.STREET.noBowl);
@@ -664,6 +691,7 @@ map.addEventListener('click', event => {
   if (isOffice(x, y)) return openWindow('staff');
   const near = ([atX, atY]) => Math.hypot(atX - x, atY - y) < CLICK_RANGE;
   if (program.traps.places.some(({ spot }) => spot && near(spot))) return openWindow('traps');
+  if (program.houses.some(({ spot }) => near(spot))) return openWindow('houses');
   if (bowlAt(x, y, CLICK_RANGE)) return openWindow('traps');
   let small = null,
     distance = SMALL_RANGE;
@@ -688,11 +716,13 @@ map.addEventListener('click', event => {
 // It shows one command at a time, or whoever was clicked, side by side in sections.
 const open = { name: null, tabs: {} }; // which window, and the tab last used in each
 let visited = null, // the neighbor whose card is shown
+  picked = null, // the plan whose card was clicked; a second click starts it
   asked = 0; // which applicant is shown
 function openWindow(name, tab) {
   open.name = name;
   if (tab) open.tabs[name] = tab;
   $('window').hidden = !name || Boolean(placing);
+  if (name !== 'plans') picked = null;
   $('content').scrollTop = $('content').scrollLeft = 0;
   for (const button of $('bar').querySelectorAll('[data-window]'))
     button.setAttribute('aria-pressed', String(button.dataset.window === name));
@@ -713,10 +743,12 @@ function tabbed(name, parts, counts = {}) {
     .join('')}</div>${parts[now]()}`;
 }
 const windows = {
+  plans: () => plansHtml(),
   you: () => yourTimeHtml(),
   staff: () => staffHtml(),
   food: () => foodHtml(),
   traps: () => trapsHtml() + bowlsHtml(),
+  houses: () => housesHtml(),
   neighbors: () => neighborsHtml(),
   money: () => ledgerHtml() + loansHtml(),
   city: () => cityHtml(),
@@ -801,6 +833,15 @@ const tie = (label, life) =>
 const conditionOf = cat =>
   colony.isThin(cat) ? 'thin' : colony.isOutOfEnergy(cat) ? 'hungry' : '';
 
+// what finished plans add beside a cat's name: whether it trusts the staff, and, as
+// dots, how much is known about it
+const catMarks = life => {
+  const { plans } = program,
+    known = stories.knownFacts(life).length,
+    all = life.facts.length;
+  const trouble = say.troubleOf(life);
+  return `${trouble ? `<i class="plain" title="${say.cap(trouble.text)}">${trouble.symbol}</i>` : ''}${plans.has('vet') && program.trustsStaff(life.cat) ? `<i class="plain" title="${say.VET.trusts}">${say.PLANS_TEXT.plans.vet.symbol}</i>` : ''}${plans.has('records') ? `<i class="plain dots" title="${say.howMuchKnown(known, all)}">${'●'.repeat(known)}${'○'.repeat(all - known)}</i>` : ''}`;
+};
 // every cat, or those of one kind, so that nobody has to be opened to find the hungry ones
 function catsHtml() {
   const lives = stories.allLives(),
@@ -808,6 +849,7 @@ function catsHtml() {
     kinds = {
       All: here,
       'Hungry or thin': here.filter(({ cat }) => conditionOf(cat)),
+      'Hurt or sick': here.filter(say.troubleOf),
       Kittens: here.filter(({ cat }) => colony.isKitten(cat)),
       'Not neutered': here.filter(({ cat }) => !colony.isNeutered(cat) && !colony.isKitten(cat)),
       'No longer here': lives.filter(life => life.to),
@@ -831,7 +873,7 @@ function listHtml(lives) {
     .map(life => {
       const state = life.to ? '' : conditionOf(life.cat),
         note = life.to ? `until day ${life.to}` : state;
-      return `<li class="${state}"><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b>${stories.followed === life ? '<i>following</i>' : ''}<small>${say.sexAndAge(colony.isFemale(life.cat), colony.isKitten(life.cat), colony.yearsOf(life.cat))}${note ? `, <em>${note}</em>` : ''}</small></span></button></li>`;
+      return `<li class="${state}"><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b>${stories.followed === life ? '<i>following</i>' : ''}${life.to ? '' : catMarks(life)}<small>${say.sexAndAge(colony.isFemale(life.cat), colony.isKitten(life.cat), colony.yearsOf(life.cat))}${note ? `, <em>${note}</em>` : ''}</small></span></button></li>`;
     });
   return rows.length ? `<ul class="cats many">${rows.join('')}</ul>` : `<p>${say.PANEL.noCats}</p>`;
 }
@@ -882,13 +924,132 @@ function catHtml(life) {
       refused ? say.HOMES_TEXT.refused[refused] : `${homes.listed.length} of ${HOMES.most} listed`,
       refused,
       `data-life="${Number(life.id)}"`,
-    )}</section>`;
+    )}${program.plans.has('vet') ? vetChoices(life) : ''}</section>`;
   }
   const traits = stories.impressions(life).map(text => `<li>${escapeHtml(text)}</li>`);
   if (!gone)
     while (traits.length < life.facts.length)
       traits.push(`<li class="unknown" title="${say.UNKNOWN}">?</li>`);
-  return `<section class="text"><button id="back" type="button">All cats</button><div class="who">${catFace(life)}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div><p class="state">${state}</p>${life.wound && !gone ? `<p class="state">${say.woundFound(life.wound)}</p>` : ''}</section><section class="text">${head('What you know', 'cats', 'h3')}<ul class="traits">${traits.join('')}</ul>${ties}</section><section class="story"><h3>${escapeHtml(life.name)}'s story</h3>${logHtml([...life.story].reverse())}</section>${acts}`;
+  return `<section class="text"><button id="back" type="button">All cats</button><div class="who">${catFace(life)}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div><p class="state">${state}</p>${life.wound && !gone ? `<p class="state">${say.woundFound(life.wound)}</p>` : ''}${life.flu && !gone ? `<p class="state">${say.fluFound(life.flu)} ${help('vet')}</p>` : ''}</section><section class="text">${head('What you know', 'cats', 'h3')}<ul class="traits">${traits.join('')}</ul>${ties}</section><section class="story"><h3>${escapeHtml(life.name)}'s story</h3>${logHtml([...life.story].reverse())}</section>${acts}`;
+}
+
+// Buttons to send a cat to the vet, or to call that off.
+function vetChoices(life) {
+  const { cat } = life,
+    who = `data-life="${Number(life.id)}"`,
+    waiting = program.vetTripOf(cat);
+  if (waiting) {
+    const refused = program.vetRefusal(cat, waiting);
+    return tile(
+      'vet',
+      'vet',
+      say.VET.callOff,
+      refused ? say.VET.refused[refused] : say.VET.waiting,
+      false,
+      who,
+    );
+  }
+  return (colony.isNeutered(cat) ? ['treat'] : ['treat', 'neuter'])
+    .map(trip => {
+      const refused = program.vetRefusal(cat, trip);
+      return tile(
+        'vet',
+        'vet',
+        say.VET.send[trip],
+        `${trip === 'treat' ? say.VET.heals(say.troubleOf(life)?.text) : say.VET.noKittens}, ${
+          refused && refused !== 'money'
+            ? say.VET.refused[refused]
+            : `${say.VET.away[trip]}, ${dollars(program.tripPrice(trip))}`
+        }`,
+        refused,
+        `${who} data-trip="${trip}"`,
+      );
+    })
+    .join('');
+}
+
+// ---------- plans ----------
+function planCard(id) {
+  const { plans, money } = program,
+    { symbol, name, does } = say.PLANS_TEXT.plans[id],
+    refused = plans.refusal(id, money),
+    waits = plans.isPaid(id) && !refused, // begun, and can be taken up again
+    price = plans.price(id),
+    days = say.PLANS_TEXT.left(plans.daysLeft(id, id === plans.current ? program.planners : 1)),
+    look = ['done', 'current', 'soon'].includes(refused) ? refused : 'open',
+    // a finished plan for things that can be bought leads to them
+    sells = refused === 'done' && id === 'houses',
+    cost =
+      refused === 'soon'
+        ? say.PLANS_TEXT.soon
+        : refused === 'done'
+          ? '✓'
+          : `${days}${price ? `<br>${dollars(price)}` : ''}`,
+    bar =
+      refused === 'current' || waits
+        ? `<span class="fill"><i style="width:${(plans.progress(id) * 100).toFixed(1)}%"></i></span>`
+        : '',
+    act = sells
+      ? buyHouseButton()
+      : picked === id && !refused
+        ? `<button class="go" type="button" data-do="startPlan" data-id="${id}">${price ? `${say.PLANS_TEXT.start} · ${dollars(price)}` : say.PLANS_TEXT.goOn}</button>`
+        : '';
+  return `<div class="plan ${look}${picked === id ? ' picked' : ''}"><button type="button" ${sells ? 'data-open="houses"' : `data-plan="${id}"`} ${refused && !sells ? 'disabled' : ''} aria-pressed="${picked === id}"><i aria-hidden="true">${symbol}</i><span><b>${escapeHtml(name)}</b>${escapeHtml(does)}${bar}</span>${act ? '' : `<small class="${refused === 'money' ? 'short' : ''}">${cost}</small>`}</button>${act}</div>`;
+}
+function plansHtml() {
+  const { plans, task } = program,
+    helping = task?.kind === 'help',
+    count = program.planners,
+    face = (action, name, look, on, disabled = '') =>
+      `<button type="button" data-do="${action}" aria-pressed="${on}" ${disabled}>${look}<small>${escapeHtml(name)}</small></button>`,
+    help = plans.current
+      ? `<p>${say.PLANS_TEXT.who}</p><div class="planners">${face(helping ? 'stop' : 'help', say.PLANS_TEXT.you, icon('you'), helping, task && !helping ? 'disabled' : '')}${program.staff
+          .map((employee, i) =>
+            face(
+              'planner',
+              employee.name,
+              faceOf(employee.look),
+              employee.jobs.includes('plan'),
+              `data-employee="${i}"`,
+            ),
+          )
+          .join('')}</div><p class="${count ? '' : 'short'}">${
+          count
+            ? `<b>${say.PLANS_TEXT.speed(planSpeed(count))}</b> ${count > 1 ? say.PLANS_TEXT.lessEach : ''}`
+            : say.PLANS_TEXT.nobody
+        }</p>`
+      : plans.anyLeft()
+        ? `<p>${say.PLANS_TEXT.choose}</p>`
+        : '',
+    rows = BRANCHES.map(({ id, steps }) => {
+      const later = say.PLANS_TEXT.later[id],
+        cards = steps.map(step => `${planCard(step)}<hr class="${plans.has(step) ? 'on' : ''}">`);
+      return `<div class="branch" data-branch="${id}"><h3>${say.PLANS_TEXT.branches[id]}</h3>${cards.join('')}<div class="plan later" title="${escapeHtml(later.name)}"><i aria-hidden="true">${later.symbol}</i><small>${say.PLANS_TEXT.year2}</small></div></div>`;
+    });
+  return `<section class="tree">${rows.join('')}</section><section class="plansSide">${head(say.PLANS_TEXT.title, 'plans')}${help}</section>`;
+}
+// Buys another cat house; it is paid for once it stands on the map.
+const buyHouseButton = () => {
+  const refused = program.houseRefusal();
+  return `<button class="go" type="button" data-do="buyHouse" ${refused ? 'disabled' : ''}>${refused ? say.HOUSES.refused[refused] : say.HOUSES.buy(dollars(EFFECTS.housePrice))}</button>`;
+};
+// The button in the bar: a ring that fills around the symbol of the plan under
+// way, and a wiggle now and then while there is none.
+function showPlanButton() {
+  const { plans } = program,
+    { current } = plans,
+    button = $('plansButton');
+  // it asks for a plan, or for someone to work on the one under way
+  button.classList.toggle('free', current ? !program.planners : plans.anyLeft());
+  button.classList.toggle('helped', program.task?.kind === 'help');
+  button.style.setProperty(
+    '--share',
+    `${((current ? plans.progress(current) : plans.anyLeft() ? 0 : 1) * 100).toFixed(1)}%`,
+  );
+  setText(
+    $('planSymbol'),
+    current ? say.PLANS_TEXT.plans[current].symbol : plans.anyLeft() ? '+' : '✓',
+  );
 }
 
 // ---------- the program: what to do next ----------
@@ -1097,6 +1258,13 @@ function bowlsHtml() {
   const note = program.bowlMove ? say.STREET.bowlWaiting : wait ? say.STREET.bowlWait(wait) : '';
   return `<section class="buttons">${head('Bowls', 'bowls')}${choice('bowl', program.bowlMove ? 'Choose again' : 'Move a bowl', 'free', wait > 0)}${note && `<p class="known">${note}</p>`}</section>`;
 }
+function housesHtml() {
+  const rows = program.houses.map(
+    ({ id, spot }, i) =>
+      `<li><p><b>${say.HOUSES.one} ${id}.</b> ${say.HOUSES.inside(colony.catsInHouse(spot))}.</p>${choice('house', 'Move it', 'free', false, `data-house="${i}"`)}</li>`,
+  );
+  return `<section class="text">${head(say.HOUSES.title, 'houses')}<ul class="gives">${say.HOUSES.gives.map(([symbol, text]) => `<li><i aria-hidden="true">${symbol}</i>${text}</li>`).join('')}</ul>${buyHouseButton()}</section>${rows.length ? `<section><ul class="places">${rows.join('')}</ul></section>` : ''}`;
+}
 function trapsHtml() {
   const rows = program.traps.places
     .map((trap, i) => {
@@ -1105,7 +1273,7 @@ function trapsHtml() {
       return `<li><p><b>Trap ${id}.</b> ${spot ? `${escapeHtml(say.STREET.trapSign(program.trapState(trap)))}` : 'In the storeroom'}</p>${choice('place', spot ? 'Move it' : 'Place it on the map', '', open, which)}${spot ? choice('store', 'Take it in', '', open, which) : ''}</li>`;
     })
     .join('');
-  return `<section>${head('Traps', 'traps')}<p class="known">${say.STREET.neutered(program.neutered, TRAPS.surgery)}</p><ul class="places">${rows}</ul></section>`;
+  return `<section>${head('Traps', 'traps')}<p class="known">${say.STREET.neutered(program.neutered, program.tripPrice('neuter'))}</p><ul class="places">${rows}</ul></section>`;
 }
 const moodOf = resident =>
   program.neighbors.isClose(resident)
@@ -1174,7 +1342,7 @@ function yourTimeHtml() {
     trapOut = program.traps.places.some(({ spot }) => spot),
     { listed } = program.homes;
   const now = task
-    ? `<section class="buttons"><h2>${escapeHtml(say.PANEL.doing[task.kind](task.applicant?.name ?? task.resident?.name))}</h2><p>${plural(program.daysLeft(), 'day')} left</p>${choice('stop', 'Stop', 'loses the time spent', false)}</section>`
+    ? `<section class="buttons"><h2>${escapeHtml(say.PANEL.doing[task.kind](task.applicant?.name ?? task.resident?.name))}</h2><p>${plural(program.daysLeft(), 'day')} left</p>${choice('stop', 'Stop', task.kind === 'help' ? say.PANEL.helpKeeps : 'loses the time spent', false)}</section>`
     : '';
   const tiles = [
     tile(
@@ -1200,6 +1368,8 @@ function yourTimeHtml() {
       task,
     ),
   ];
+  if (program.plans.current)
+    tiles.push(tile('help', 'help', 'Work on the plan', plural(TASK_DAYS.help, 'day'), task));
   if (program.visitDay === colony.today())
     tiles.unshift(
       tile(
@@ -1240,11 +1410,11 @@ function ledgerHtml() {
   const { food, wages, clinic, donations, loans, other } = program.yesterday,
     money = [
       ['Donations', donations],
-      ['Grants, fundraisers, and hiring', other],
+      ['Grants, fundraisers, hiring, and plans', other],
       ['Loans', loans],
       ['Wages', -wages],
       ['Food', -food],
-      ['Neutering', -clinic],
+      ['The clinic', -clinic],
     ].filter(([, amount]) => Math.round(amount));
   return `<section class="sums"><h2>Money yesterday</h2>${
     money.length
@@ -1271,12 +1441,15 @@ const actions = {
   from: ({ employee, by }) => program.setHours(employee, employee.from + by, employee.hours),
   hours: ({ employee, by }) => program.setHours(employee, employee.from, employee.hours + by),
   raise: ({ employee, job }) => program.raiseJob(employee, job),
-  // Below checking on cats, which never ends, these two would not be reached.
-  addJob: ({ employee, job }) =>
-    program.setJobs(
-      employee,
-      job === 'trap' || job === 'clean' ? [job, ...employee.jobs] : [...employee.jobs, job],
-    ),
+  // Below checking on cats, which never ends, these would not be reached.
+  addJob: ({ employee, job }) => {
+    if (job === 'plan') program.togglePlanning(employee);
+    else
+      program.setJobs(
+        employee,
+        job === 'trap' || job === 'clean' ? [job, ...employee.jobs] : [...employee.jobs, job],
+      );
+  },
   dropJob: ({ employee, job }) =>
     program.setJobs(
       employee,
@@ -1294,6 +1467,14 @@ const actions = {
   repay: ({ loan }) => program.repay(loan),
   council: () => program.askCouncil(),
   stop: () => program.cancel(),
+  planner: ({ employee }) => program.togglePlanning(employee),
+  startPlan: ({ id }) => {
+    program.startPlan(id);
+    picked = null;
+  },
+  house: ({ house }) => place({ house }),
+  buyHouse,
+  vet: ({ life, trip }) => program.sendToVet(life.cat, trip ?? null),
 };
 function press(event) {
   const button = event.target.closest('button');
@@ -1326,6 +1507,11 @@ function press(event) {
     if (stories.followed) soundscape.follow(viewed, performance.now() / 1000);
     return showPanels();
   }
+  if (dataset.open) return openWindow(dataset.open);
+  if (dataset.plan) {
+    picked = picked === dataset.plan ? null : dataset.plan;
+    return showPanels();
+  }
   if (over || !dataset.do) return;
   const {
     do: action,
@@ -1340,6 +1526,9 @@ function press(event) {
     trap,
     resident,
     life,
+    house,
+    trip,
+    id,
   } = dataset;
   if (actions[action])
     actions[action]({
@@ -1351,6 +1540,9 @@ function press(event) {
       trap: program.traps.places[Number(trap)],
       resident: program.neighbors.residents[Number(resident)],
       life: stories.lifeOf(Number(life)),
+      house: program.houses[Number(house)],
+      trip,
+      id,
       lender,
       amount: Number(amount),
       job,
@@ -1389,7 +1581,14 @@ $('staff').addEventListener('click', event => {
 });
 
 // The job someone is on, as a small picture beside their face.
-const DOING = { feed: 'food', watch: 'watch', guard: 'guard', trap: 'traps', clean: 'clean' };
+const DOING = {
+  feed: 'food',
+  watch: 'watch',
+  guard: 'guard',
+  trap: 'traps',
+  clean: 'clean',
+  plan: 'help',
+};
 // who is working, at the top left of the map
 function showCrew() {
   const { task, staff, applicants } = program;
@@ -1449,6 +1648,14 @@ const setText = (element, text) => {
   if (element.textContent !== text) element.textContent = text;
 };
 
+// Cat houses are part of the simulator's painted land, which is painted again when one
+// is placed, moved, or sold.
+let paintedHouses = '';
+function paintHouses() {
+  const now = program.houses.map(({ spot }) => spot).join('|');
+  if (now !== paintedHouses) resize();
+  paintedHouses = now;
+}
 function showPanels() {
   if (!stories) return;
   const confidence = Math.round(program.confidence),
@@ -1471,6 +1678,8 @@ function showPanels() {
   $('sun').firstElementChild.style.left = `${(colony.hourNow() / 24) * 100}%`;
   showCrew();
   showNews();
+  showPlanButton();
+  paintHouses();
   if (!open.name || held?.copy) return;
   if (open.name === 'staff' && chosen && !program.staff.includes(chosen)) chosen = null;
   shownContent = put($('content'), windows[open.name](), shownContent);
@@ -1561,6 +1770,7 @@ function setUp() {
     seed,
     program.neighbors.residents.map(({ name }) => name),
   );
+  paintedHouses = '';
   resize();
   view.center(colony.officeAt().y / colony.mapHeight());
   showPanels();
@@ -1574,7 +1784,7 @@ function start() {
   open.name = null;
   forgetNews();
   counted.clear();
-  chosen = visited = null;
+  chosen = visited = picked = null;
   asked = 0;
   open.tabs = {};
   setUp();

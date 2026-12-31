@@ -41,6 +41,7 @@ import {
   litterOf,
 } from '../vendor/cat-colony-sim/src/sim/disease-and-life-cycle.js';
 import { WILD } from '../vendor/cat-colony-sim/src/sim/wildlife.js';
+import { stressEvent } from '../vendor/cat-colony-sim/src/sim/stress.js';
 import { standing } from '../vendor/cat-colony-sim/src/sim/contests.js';
 import { W, H, LY } from '../vendor/cat-colony-sim/src/sim/map/tiles.js';
 
@@ -1210,6 +1211,8 @@ export const isKitten = cat => cat.age < ADULT;
 export const GROWN_AGE = ADULT; // in steps
 /** @param {Cat} cat */
 export const yearsOf = cat => cat.age / YEAR;
+/** @param {Cat} cat */
+export const hasCatFlu = cat => cat.uri > 0;
 /** @param {Cat} cat @returns {'open' | 'deep' | 'infected' | null} */
 export const woundOf = cat =>
   cat.wound <= 0.15 ? null : cat.abscess ? 'infected' : cat.wound > 0.5 ? 'deep' : 'open';
@@ -1320,6 +1323,100 @@ export function findHome(cat) {
   }
   cat.dead = 'Adopted'; // the simulator takes it off the map in its next step
 }
+
+// ---------- the vet ----------
+// The simulator's caretakers carry cats that trust them to the vet. These rules and
+// numbers are its own (carerHands in trust.js), but here the player picks the cat.
+const TRUSTS = 0.65, // how much a cat must trust someone to let them pick it up
+  OLD_ENOUGH = 0.8, // share of the way to being grown at which it can be neutered
+  VET = {
+    treat: { days: 2, trust: 0.12 }, // away for days; it trusts whoever took it less by this much
+    neuter: { days: 0.6, trust: 0.15 },
+  };
+/**
+ * @param {Cat} cat
+ * @param {Caretaker} person
+ */
+export const letsCarry = (cat, person) => (person.mem.get(cat.id)?.tr ?? 0) >= TRUSTS;
+/** @param {Cat} cat */
+export const isOldEnoughToNeuter = cat => cat.age >= ADULT * OLD_ENOUGH;
+// Someone leaves for the vet with a cat. It comes back to the same place.
+/**
+ * @param {Cat} cat
+ * @param {Caretaker} person
+ * @param {VetTrip} trip
+ */
+export function takeToVet(cat, person, trip) {
+  const memory = person.mem.get(cat.id);
+  if (memory) {
+    memory.tr -= VET[trip].trust;
+    memory.vet = dayNumber(); // the simulator does not take it again right away
+  }
+  cat.vacc = true;
+  if (trip === 'treat') {
+    cat.uri = 0;
+    cat.wound = 0;
+    cat.abscess = false;
+  } else {
+    cat.neut = true;
+    cat.dom *= 0.5;
+    cat.estrus = 0;
+    cat.preg = 0;
+    cat.suitors = null;
+    S.neutered[cat.t]++;
+  }
+  S.held.push({
+    c: cat,
+    until: S.tick + Math.floor(VET[trip].days * DAY),
+    x: person.x,
+    y: person.y,
+    why: trip === 'treat' ? 'vet' : 'hand',
+  });
+  cat.held = true;
+  stressEvent(cat, 'vet');
+}
+// ---------- cat houses ----------
+// Cats sleep in a building of this kind, as in the simulator's old city.
+const CAT_HOUSE = { w: 22, h: 16 }, // px, the simulator's size
+  HOUSE_CLEAR = 8; // px between it and any other building or bowl; a guess
+// whether a cat house can stand with its middle here
+/** @param {Point} spot */
+export function canPutHouse([x, y]) {
+  const { w, h } = CAT_HOUSE,
+    corners = [-1, 1].flatMap(i => [-1, 1].map(j => [x + (i * w) / 2, y + (j * h) / 2])),
+    [officeX, officeY] = LY[0].house;
+  return (
+    canStandAt([x, y]) &&
+    corners.every(([cornerX, cornerY]) => canStandAt([cornerX, cornerY])) &&
+    (Math.abs(x - officeX) > 72 + w / 2 || Math.abs(y - officeY) > 46 + h / 2) &&
+    LY[0].sheds.every(
+      shed =>
+        Math.abs(shed.x + shed.w / 2 - x) > (shed.w + w) / 2 + HOUSE_CLEAR ||
+        Math.abs(shed.y + shed.h / 2 - y) > (shed.h + h) / 2 + HOUSE_CLEAR,
+    ) &&
+    S.stn.every(bowl => Math.hypot(bowl.x - x, bowl.y - y) > w / 2 + HOUSE_CLEAR)
+  );
+}
+/**
+ * @param {Point} spot its middle
+ * @returns {object} the house, for removeHouse()
+ */
+export function putHouse([x, y]) {
+  /** @type {Shed} */
+  const house = { ...CAT_HOUSE, x: x - CAT_HOUSE.w / 2, y: y - CAT_HOUSE.h / 2, k: 'cathouse' };
+  LY[0].sheds.push(house);
+  return house;
+}
+/** @param {object} house */
+export function removeHouse(house) {
+  LY[0].sheds = LY[0].sheds.filter(shed => shed !== house);
+}
+// how many cats are in the house whose middle is here
+/** @param {Point} spot */
+export const catsInHouse = ([x, y]) =>
+  S.cats.filter(
+    cat => Math.abs(cat.x - x) < CAT_HOUSE.w / 2 && Math.abs(cat.y - y) < CAT_HOUSE.h / 2,
+  ).length;
 
 /** @param {Cat} cat */
 const hasUnweaned = cat => kittensInNest(cat) > 0;

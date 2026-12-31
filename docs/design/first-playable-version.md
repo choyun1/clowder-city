@@ -399,6 +399,8 @@ None open. Cho agreed on 2026-12-29 to whole-day tasks and to an ultimatum that 
 
 ### Later: a campaign with unlocks
 
+_Added 2026-12-31:_ `plans.md` designs the tree of unlocks and replaces this section. It puts two steps of each branch in the first year.
+
 **A cat cafe** (raised by Cho). Friendly cats move in, visitors pay, and some adopt. It would be a
 long-term investment that earns money and finds homes, but needs tame cats and staff. Not designed or tested.
 
