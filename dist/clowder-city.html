@@ -12288,6 +12288,9 @@ dialog .log {
   var isTrappedAt = (bowl) => S.traps.some(
     (trap) => trap.kind === "tnr" && !trap.done && Math.hypot(trap.x - bowl.x, trap.y - bowl.y) < SMELL
   );
+  var catsSmelling = (spot) => S.cats.filter(
+    (cat) => isAbout(cat) && cat.age >= WEAN_A && Math.hypot(cat.x - spot.x, cat.y - spot.y) < SMELL
+  );
   function closeTrap(trap) {
     trap.until = Math.min(trap.until, S.tick);
   }
@@ -12899,10 +12902,37 @@ dialog .log {
     /** @param {number} day */
     approval: (day) => `Until day ${day} the city must approve each hire, which takes an extra day.`
   };
+  var TRAP_SIGNS = {
+    open: "Open",
+    caught: "Caught a cat",
+    neutered: "Caught a cat",
+    before: "Let go: already neutered",
+    nursing: "Let go: nursing kittens",
+    few: "Empty: few cats here",
+    shy: "Empty: cats came, none went in",
+    nobody: "Nobody to open it",
+    money: "No money to neuter a cat"
+  };
   var STREET = {
     /** @param {number} seed */
     seed: (seed2) => `Seed ${seed2}.`,
-    traps: "Hungry cats walk into traps, so trap before the bowls are filled. A cat that was caught stays away from traps for a while, and some never go in again. When a neutered cat walks in, it is let go for free, but nothing else goes into that trap for the day. Someone at the office needs trapping on their list, or do it yourself.",
+    traps: "Best beside a bowl. Someone needs “Trap cats” on their list.",
+    // the sign on each trap
+    /** @param {TrapState} state */
+    trapSign(state) {
+      if (!("who" in state)) return TRAP_SIGNS[state.kind];
+      const { kind, who } = state;
+      if (!who) return "Waiting for you";
+      if (kind === "missed") return `${who.name} did not come today`;
+      if (kind === "unpaid") return `${who.name} is waiting to be paid`;
+      return kind === "off" ? `${who.name} starts at ${clock(who.from)}` : `Waiting for ${who.name}`;
+    },
+    // how good the spot under the pointer is
+    spots: {
+      good: "Good spot, by a bowl.",
+      fair: "Fair spot. Closer to a bowl is better.",
+      poor: "Poor spot. Few cats come here."
+    },
     /**
      * @param {number} count
      * @param {number} price
@@ -14976,13 +15006,25 @@ dialog .log {
     // dollars; real packages for community cats run from about $46 to $150
     setHours: 0.25,
     // time to bait and open one
-    stand: 110
+    stand: 110,
     // px; people wait this far off, so as not to scare the cats
+    // How near a bowl a good and a fair spot are, in px. In tools/trap-spot-check.mjs a trap 35 px
+    // from a bowl caught a cat 43% of the time, 100 to 300 px away 25%, and farther off 6%.
+    // Where exactly the lines go is a guess.
+    good: 100,
+    fair: 300,
+    // With fewer cats than this near an open trap, the spot is to blame. In the same runs, 143 of 144 empty
+    // traps beside a bowl had more, and 160 of 161 far from any bowl had fewer.
+    few: 10
   };
+  function spotFor([x, y]) {
+    const away = Math.min(...bowlsOut().map((bowl) => Math.hypot(bowl.x - x, bowl.y - y)));
+    return away <= TRAPS.good ? "good" : away <= TRAPS.fair ? "fair" : "poor";
+  }
   function createTraps() {
     const places = [];
     for (let id = 1; id <= TRAPS.owned; id++)
-      places.push({ id, spot: null, open: null, openedDay: 0 });
+      places.push({ id, spot: null, open: null, openedDay: 0, came: /* @__PURE__ */ new Set(), last: null });
     const isOpen = (place2) => place2.open !== null;
     return {
       places,
@@ -14995,7 +15037,9 @@ dialog .log {
        * @param {Point | null} spot null puts it back in the storeroom
        */
       put(place2, spot) {
-        if (!place2.open) place2.spot = spot;
+        if (place2.open) return;
+        place2.spot = spot;
+        place2.last = null;
       },
       /**
        * @param {TrapPlace} place
@@ -15005,6 +15049,13 @@ dialog .log {
         if (!place2.spot || place2.open) return;
         place2.open = openTrap(place2.spot, TRAPS.hours * STEPS_PER_HOUR);
         place2.openedDay = day;
+        place2.last = null;
+        place2.came.clear();
+      },
+      // Notes which cats are near the open traps.
+      look() {
+        for (const { open: open2, came } of places)
+          if (open2) for (const cat of catsSmelling(open2)) came.add(cat.id);
       },
       // Everyone goes home, so the traps are checked and closed early.
       close() {
@@ -15018,6 +15069,7 @@ dialog .log {
           const what = whatTrapDid(place2.open);
           if (!what) continue;
           results.push({ cat: place2.open.caught ?? null, what });
+          place2.last = what;
           place2.open = null;
         }
         return results;
@@ -15571,7 +15623,33 @@ dialog .log {
       if (worker.minding) traps.close();
       worker.minding = false;
     }
+    function attendance(employee) {
+      if (employee.working) return "working";
+      if (employee.owed) return "unpaid";
+      return employee.stayedAway && hoursInto(employee) < employee.hours ? "missed" : "off";
+    }
+    function trapState({ open: open2, openedDay, last, came }) {
+      if (open2) return { kind: open2.caught ? "caught" : "open" };
+      if (last && openedDay === today()) {
+        if (last !== "empty") return { kind: last };
+        return { kind: came.size < TRAPS.few ? "few" : "shy" };
+      }
+      const trappers = staff.filter(({ jobs }) => jobs.includes("trap")), youTrap = you2?.jobs.includes("trap");
+      if (!trappers.length && !youTrap) return { kind: "nobody" };
+      if (money < TRAPS.surgery) return { kind: "money" };
+      if (youTrap) return { kind: "wait", who: null };
+      for (
+        const wanted of
+        /** @type {const} */
+        ["working", "off", "missed", "unpaid"]
+      ) {
+        const who = trappers.find((employee) => attendance(employee) === wanted);
+        if (who) return { kind: wanted === "working" ? "wait" : wanted, who };
+      }
+      return { kind: "nobody" };
+    }
     function checkTraps2() {
+      if (steps % 10 === 0) traps.look();
       const results = traps.results();
       if (!results.length) return;
       for (const { cat, what } of results) {
@@ -15998,16 +16076,7 @@ dialog .log {
         employee.hours = Math.max(1, Math.min(RULES.mostHours, hours));
       },
       // Moves a job one place up someone's list.
-      // Why someone is or is not at work now.
-      /**
-       * @param {Employee} employee
-       * @returns {Attendance}
-       */
-      attendance(employee) {
-        if (employee.working) return "working";
-        if (employee.owed) return "unpaid";
-        return employee.stayedAway && hoursInto(employee) < employee.hours ? "missed" : "off";
-      },
+      attendance,
       /**
        * @param {Employee} employee
        * @param {Job} job
@@ -16028,6 +16097,7 @@ dialog .log {
       setJobs,
       neighbors: neighbors2,
       traps,
+      trapState,
       homes,
       // days until another adoption day can begin
       adoptionWait,
@@ -19248,13 +19318,23 @@ dialog .log {
       html += circle(placing.bowl.x, placing.bowl.y, RULES.bowlRange, `fill="none" ${line}`);
     } else if (placing && "bowl" in placing)
       for (const { x, y } of bowlsOut()) html += circle(x, y, 30, `fill="none" ${line}`);
+    if (placing?.trap)
+      for (const { x, y } of bowlsOut())
+        html += circle(x, y, TRAPS.fair, `fill="#fff" fill-opacity="0.1" ${line}`) + circle(
+          x,
+          y,
+          TRAPS.good,
+          'fill="#3f9b57" fill-opacity="0.35" stroke="#fff" stroke-width="3"'
+        );
     if (bowlMove) {
       const { bowl, spot } = bowlMove;
       html += `<line x1="${bowl.x}" y1="${bowl.y}" x2="${spot[0]}" y2="${spot[1]}" ${line}/>${circle(...spot, 16, `fill="#3d7cc9" fill-opacity="0.6" ${line}`)}`;
     }
-    for (const { id, spot, open: open2 } of program.traps.places)
+    for (const trap of program.traps.places) {
+      const { id, spot, open: open2 } = trap;
       if (spot)
-        html += `<rect x="${spot[0] - 13}" y="${spot[1] - 8}" width="26" height="16" rx="3" fill="${open2 ? "none" : "#28303466"}" stroke="${open2 ? "#fff" : "#d5dde2"}" stroke-width="3"/>${label(spot[0], spot[1] - 14, `Trap ${id}`)}`;
+        html += `<rect x="${spot[0] - 13}" y="${spot[1] - 8}" width="26" height="16" rx="3" fill="${open2 ? "none" : "#28303466"}" stroke="${open2 ? "#fff" : "#d5dde2"}" stroke-width="3"/>${label(spot[0], spot[1] - 14, `Trap ${id}`)}${label(spot[0], spot[1] + 12 + size, STREET.trapSign(program.trapState(trap)))}`;
+    }
     for (const resident of residents)
       if (isAnnoyed(resident))
         html += label(resident.neighbor.x, resident.neighbor.y - 12, `${resident.name} !`);
@@ -19294,8 +19374,17 @@ dialog .log {
     place(null);
     showPanels();
   }
+  function spotUnder(event) {
+    const box = map2.getBoundingClientRect(), scale2 = mapWidth() / box.width;
+    return [(event.clientX - box.left) * scale2, (event.clientY - box.top) * scale2];
+  }
+  map2.addEventListener("pointermove", (event) => {
+    if (!placing?.trap) return;
+    const spot = spotUnder(event), { spots, ground, stop } = STREET;
+    $2("placing").textContent = `${canStandAt(spot) ? spots[spotFor(spot)] : ground} ${stop}.`;
+  });
   map2.addEventListener("click", (event) => {
-    const box = map2.getBoundingClientRect(), scale2 = mapWidth() / box.width, x = (event.clientX - box.left) * scale2, y = (event.clientY - box.top) * scale2;
+    const [x, y] = spotUnder(event);
     if (view2.wasDragged()) return;
     if (placing) return over || putDown(x, y);
     let nearest = null, distance = CLICK_RANGE;
@@ -19565,9 +19654,9 @@ dialog .log {
     return `<section><h2>Bowls</h2><p class="known">${program.bowlMove ? STREET.bowlWaiting : wait ? STREET.bowlWait(wait) : STREET.bowls}</p>${choice("bowl", program.bowlMove ? "Choose again" : "Move a bowl", "free", wait > 0)}</section>`;
   }
   function trapsHtml() {
-    const rows = program.traps.places.map(({ id, spot, open: open2 }, i) => {
-      const which = `data-trap="${i}"`;
-      return `<p><b>Trap ${id}.</b> ${open2 ? "Open now." : spot ? "On the street." : "In the storeroom."}</p>${choice("place", spot ? "Move it" : "Place it on the map", "", open2, which)}${spot ? choice("store", "Take it in", "", open2, which) : ""}`;
+    const rows = program.traps.places.map((trap, i) => {
+      const { id, spot, open: open2 } = trap, which = `data-trap="${i}"`;
+      return `<p><b>Trap ${id}.</b> ${spot ? `${escapeHtml(STREET.trapSign(program.trapState(trap)))}.` : "In the storeroom."}</p>${choice("place", spot ? "Move it" : "Place it on the map", "", open2, which)}${spot ? choice("store", "Take it in", "", open2, which) : ""}`;
     }).join("");
     return `<section><h2>Traps</h2><p>${STREET.neutered(program.neutered, TRAPS.surgery)}</p>${rows}<p class="known">${STREET.traps}</p></section>`;
   }

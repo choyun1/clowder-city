@@ -11,13 +11,31 @@ export const TRAPS = {
   surgery: 75, // dollars; real packages for community cats run from about $46 to $150
   setHours: 0.25, // time to bait and open one
   stand: 110, // px; people wait this far off, so as not to scare the cats
+  // How near a bowl a good and a fair spot are, in px. In tools/trap-spot-check.mjs a trap 35 px
+  // from a bowl caught a cat 43% of the time, 100 to 300 px away 25%, and farther off 6%.
+  // Where exactly the lines go is a guess.
+  good: 100,
+  fair: 300,
+  // With fewer cats than this near an open trap, the spot is to blame. In the same runs, 143 of 144 empty
+  // traps beside a bowl had more, and 160 of 161 far from any bowl had fewer.
+  few: 10,
 };
+
+// How good a spot is for a trap, by how near a bowl it is.
+/**
+ * @param {Point} spot
+ * @returns {'good' | 'fair' | 'poor'}
+ */
+export function spotFor([x, y]) {
+  const away = Math.min(...colony.bowlsOut().map(bowl => Math.hypot(bowl.x - x, bowl.y - y)));
+  return away <= TRAPS.good ? 'good' : away <= TRAPS.fair ? 'fair' : 'poor';
+}
 
 export function createTraps() {
   /** @type {TrapPlace[]} */
   const places = [];
   for (let id = 1; id <= TRAPS.owned; id++)
-    places.push({ id, spot: null, open: null, openedDay: 0 });
+    places.push({ id, spot: null, open: null, openedDay: 0, came: new Set(), last: null });
   const isOpen = (/** @type {TrapPlace} */ place) => place.open !== null;
 
   return {
@@ -31,7 +49,9 @@ export function createTraps() {
      * @param {Point | null} spot null puts it back in the storeroom
      */
     put(place, spot) {
-      if (!place.open) place.spot = spot;
+      if (place.open) return;
+      place.spot = spot;
+      place.last = null; // what it caught says nothing about the new spot
     },
     /**
      * @param {TrapPlace} place
@@ -41,6 +61,13 @@ export function createTraps() {
       if (!place.spot || place.open) return;
       place.open = colony.openTrap(place.spot, TRAPS.hours * colony.STEPS_PER_HOUR);
       place.openedDay = day;
+      place.last = null;
+      place.came.clear();
+    },
+    // Notes which cats are near the open traps.
+    look() {
+      for (const { open, came } of places)
+        if (open) for (const cat of colony.catsSmelling(open)) came.add(cat.id);
     },
     // Everyone goes home, so the traps are checked and closed early.
     close() {
@@ -55,6 +82,7 @@ export function createTraps() {
         const what = colony.whatTrapDid(place.open);
         if (!what) continue;
         results.push({ cat: place.open.caught ?? null, what });
+        place.last = what;
         place.open = null;
       }
       return results;

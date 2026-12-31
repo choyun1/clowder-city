@@ -921,6 +921,12 @@ export const isTrappedAt = bowl =>
     trap =>
       trap.kind === 'tnr' && !trap.done && Math.hypot(trap.x - bowl.x, trap.y - bowl.y) < SMELL,
   );
+// the weaned cats out and about that are close enough to smell a trap here
+/** @param {{ x: number, y: number }} spot */
+export const catsSmelling = spot =>
+  S.cats.filter(
+    cat => isAbout(cat) && cat.age >= WEAN_A && Math.hypot(cat.x - spot.x, cat.y - spot.y) < SMELL,
+  );
 /** @param {Trap} trap */
 export function closeTrap(trap) {
   trap.until = Math.min(trap.until, S.tick);

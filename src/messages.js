@@ -666,12 +666,39 @@ export const PANEL = {
   /** @param {number} day */
   approval: day => `Until day ${day} the city must approve each hire, which takes an extra day.`,
 };
+/** @type {Record<Exclude<TrapState['kind'], 'wait' | 'off' | 'missed' | 'unpaid'>, string>} */
+const TRAP_SIGNS = {
+  open: 'Open',
+  caught: 'Caught a cat',
+  neutered: 'Caught a cat',
+  before: 'Let go: already neutered',
+  nursing: 'Let go: nursing kittens',
+  few: 'Empty: few cats here',
+  shy: 'Empty: cats came, none went in',
+  nobody: 'Nobody to open it',
+  money: 'No money to neuter a cat',
+};
 // What the player reads about the street: traps, bowls, and neighbors.
 export const STREET = {
   /** @param {number} seed */
   seed: seed => `Seed ${seed}.`,
-  traps:
-    'Hungry cats walk into traps, so trap before the bowls are filled. A cat that was caught stays away from traps for a while, and some never go in again. When a neutered cat walks in, it is let go for free, but nothing else goes into that trap for the day. Someone at the office needs trapping on their list, or do it yourself.',
+  traps: 'Best beside a bowl. Someone needs “Trap cats” on their list.',
+  // the sign on each trap
+  /** @param {TrapState} state */
+  trapSign(state) {
+    if (!('who' in state)) return TRAP_SIGNS[state.kind];
+    const { kind, who } = state;
+    if (!who) return 'Waiting for you';
+    if (kind === 'missed') return `${who.name} did not come today`;
+    if (kind === 'unpaid') return `${who.name} is waiting to be paid`;
+    return kind === 'off' ? `${who.name} starts at ${clock(who.from)}` : `Waiting for ${who.name}`;
+  },
+  // how good the spot under the pointer is
+  spots: {
+    good: 'Good spot, by a bowl.',
+    fair: 'Fair spot. Closer to a bowl is better.',
+    poor: 'Poor spot. Few cats come here.',
+  },
   /**
    * @param {number} count
    * @param {number} price

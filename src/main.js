@@ -8,7 +8,7 @@ import { createAnimals } from './animals.js';
 import { createProgram, wageFor, JOBS, RULES, TASK_DAYS } from './program.js';
 import { LENDERS, toPayBack } from './loans.js';
 import { NEIGHBORS } from './neighbors.js';
-import { TRAPS } from './traps.js';
+import { TRAPS, spotFor } from './traps.js';
 import { HOMES } from './homes.js';
 import { wearOf } from './scars.js';
 import { faceOf, drawFromAbove, throughLayers } from './people-looks.js';
@@ -313,13 +313,25 @@ function showMarks() {
     html += circle(placing.bowl.x, placing.bowl.y, RULES.bowlRange, `fill="none" ${line}`);
   } else if (placing && 'bowl' in placing)
     for (const { x, y } of colony.bowlsOut()) html += circle(x, y, 30, `fill="none" ${line}`);
+  if (placing?.trap)
+    for (const { x, y } of colony.bowlsOut())
+      html +=
+        circle(x, y, TRAPS.fair, `fill="#fff" fill-opacity="0.1" ${line}`) +
+        circle(
+          x,
+          y,
+          TRAPS.good,
+          'fill="#3f9b57" fill-opacity="0.35" stroke="#fff" stroke-width="3"',
+        );
   if (bowlMove) {
     const { bowl, spot } = bowlMove;
     html += `<line x1="${bowl.x}" y1="${bowl.y}" x2="${spot[0]}" y2="${spot[1]}" ${line}/>${circle(...spot, 16, `fill="#3d7cc9" fill-opacity="0.6" ${line}`)}`;
   }
-  for (const { id, spot, open } of program.traps.places)
+  for (const trap of program.traps.places) {
+    const { id, spot, open } = trap;
     if (spot)
-      html += `<rect x="${spot[0] - 13}" y="${spot[1] - 8}" width="26" height="16" rx="3" fill="${open ? 'none' : '#28303466'}" stroke="${open ? '#fff' : '#d5dde2'}" stroke-width="3"/>${label(spot[0], spot[1] - 14, `Trap ${id}`)}`;
+      html += `<rect x="${spot[0] - 13}" y="${spot[1] - 8}" width="26" height="16" rx="3" fill="${open ? 'none' : '#28303466'}" stroke="${open ? '#fff' : '#d5dde2'}" stroke-width="3"/>${label(spot[0], spot[1] - 14, `Trap ${id}`)}${label(spot[0], spot[1] + 12 + size, say.STREET.trapSign(program.trapState(trap)))}`;
+  }
   for (const resident of residents)
     if (isAnnoyed(resident))
       html += label(resident.neighbor.x, resident.neighbor.y - 12, `${resident.name} !`);
@@ -366,11 +378,20 @@ function putDown(x, y) {
   place(null);
   showPanels();
 }
-map.addEventListener('click', event => {
+// where on the map the pointer is, in map px
+function spotUnder(event) {
   const box = map.getBoundingClientRect(),
-    scale = colony.mapWidth() / box.width,
-    x = (event.clientX - box.left) * scale,
-    y = (event.clientY - box.top) * scale;
+    scale = colony.mapWidth() / box.width;
+  return [(event.clientX - box.left) * scale, (event.clientY - box.top) * scale];
+}
+map.addEventListener('pointermove', event => {
+  if (!placing?.trap) return;
+  const spot = spotUnder(event),
+    { spots, ground, stop } = say.STREET;
+  $('placing').textContent = `${colony.canStandAt(spot) ? spots[spotFor(spot)] : ground} ${stop}.`;
+});
+map.addEventListener('click', event => {
+  const [x, y] = spotUnder(event);
   if (view.wasDragged()) return;
   if (placing) return over || putDown(x, y);
   let nearest = null,
@@ -768,9 +789,10 @@ function bowlsHtml() {
 }
 function trapsHtml() {
   const rows = program.traps.places
-    .map(({ id, spot, open }, i) => {
-      const which = `data-trap="${i}"`;
-      return `<p><b>Trap ${id}.</b> ${open ? 'Open now.' : spot ? 'On the street.' : 'In the storeroom.'}</p>${choice('place', spot ? 'Move it' : 'Place it on the map', '', open, which)}${spot ? choice('store', 'Take it in', '', open, which) : ''}`;
+    .map((trap, i) => {
+      const { id, spot, open } = trap,
+        which = `data-trap="${i}"`;
+      return `<p><b>Trap ${id}.</b> ${spot ? `${escapeHtml(say.STREET.trapSign(program.trapState(trap)))}.` : 'In the storeroom.'}</p>${choice('place', spot ? 'Move it' : 'Place it on the map', '', open, which)}${spot ? choice('store', 'Take it in', '', open, which) : ''}`;
     })
     .join('');
   return `<section><h2>Traps</h2><p>${say.STREET.neutered(program.neutered, TRAPS.surgery)}</p>${rows}<p class="known">${say.STREET.traps}</p></section>`;
