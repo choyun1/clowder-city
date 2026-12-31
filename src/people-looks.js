@@ -766,8 +766,8 @@ export const PLAYER_LOOK = {
 
 // How large people are on the map, against shoulders about 28 map px across. At
 // that size they looked too large beside the cats. A guess until played.
-const PERSON_SIZE = 0.5,
-  FOOT_REACH = 9.5, // how far ahead and behind a foot goes, against the same shoulders
+export const PERSON_SIZE = 0.5;
+const FOOT_REACH = 9.5, // how far ahead and behind a foot goes, against the same shoulders
   STANDING = { step: 0, gait: 0, pour: 0, clock: 0 };
 /** How far a stride of two steps takes someone, in map px, so that their feet do not slide. */
 export const WALK_STRIDE = 4 * FOOT_REACH * PERSON_SIZE;
@@ -827,7 +827,9 @@ export function drawFromAbove(g, { x, y, facing, name, motion = STANDING }, look
     g.font = '600 13px Inter,system-ui,sans-serif'; // like the other words on the map
     g.textAlign = 'center';
     g.fillStyle = throughLayers('#ffffff', layers);
-    g.fillText(name, 0, chosen ? -19 : -13);
+    // below them while they work on something above them, so as not to cover it
+    const isBelow = (motion.act?.much ?? 0) > 0.5 && Math.sin(facing) < -0.4;
+    g.fillText(name, 0, (chosen ? 19 : 13) * (isBelow ? 1 : -1) + (isBelow ? 10 : 0));
   }
   g.scale(PERSON_SIZE, PERSON_SIZE);
   g.fillStyle = 'rgba(0,0,0,.35)';
@@ -853,7 +855,9 @@ export function drawFromAbove(g, { x, y, facing, name, motion = STANDING }, look
       ellipses.map(([cx, cy, rx, ry]) => [cx * broad, cy * long, rx * broad, ry * long]);
   const shoulders = 14 + (look.shoulders - 34) * 0.12 + heavy * 1.1,
     ink = throughLayers('#14110e', layers),
-    { gait, pour } = motion,
+    { gait, pour, act } = motion,
+    much = act?.much ?? 0,
+    kneel = act ? act.kneel * much : 0,
     swing = Math.sin(2 * Math.PI * motion.step) * gait,
     limb = (
       /** @type {[number, number]} */ from,
@@ -882,12 +886,35 @@ export function drawFromAbove(g, { x, y, facing, name, motion = STANDING }, look
       limb([side * 4.8, 0], [side * 4.8, foot * 0.8], 6, '#3d4654');
       shape('#2b2523', [[side * 4.8, foot - 1.5 * gait, 3, 4.2]]);
     }
-  if (gait || pour)
+  // kneeling: the knees show ahead and the feet behind
+  if (kneel)
+    for (const side of [-1, 1]) {
+      limb([side * 6, 2 + 5 * kneel], [side * 6, 2 - 9 * kneel], 6.4, '#3d4654');
+      shape('#2b2523', [[side * 5.5, 3 + 7 * kneel, 2.8, 3.6]]);
+    }
+  if (act?.tool && much) {
+    g.save();
+    g.globalAlpha *= Math.min(1, much * 1.5);
+    act.tool(g, {
+      ...{ limb, shape },
+      tint: color => throughLayers(color, layers),
+      dark: (layers.at(-1)?.[3] ?? 0) * 2, // the dark is the last layer, and at most 0.5
+    });
+    g.restore();
+    g.lineWidth = 1.3;
+    g.strokeStyle = ink;
+  }
+  if (gait || pour || much)
     for (const side of [-1, 1]) {
       const between = (/** @type {number} */ walking, /** @type {number} */ pouring) =>
           walking + (pouring - walking) * pour,
         /** @type {[number, number]} */
         hand = [side * between(shoulders - 2.2, 4.5), between(7.5 * swing * side, -13)];
+      if (act) {
+        const [x, y] = act.hands[side < 0 ? 0 : 1];
+        hand[0] += (x - hand[0]) * much;
+        hand[1] += (y - hand[1]) * much;
+      }
       limb([side * (shoulders - 3.5), -2 * swing * side], hand, 4.4, look.clothes);
       shape(look.skin, [[...hand, 2.5, 2.5]]);
     }
@@ -897,7 +924,7 @@ export function drawFromAbove(g, { x, y, facing, name, motion = STANDING }, look
   shape(look.clothes, [[0, 0, shoulders, 8 + heavy * 2]]);
   g.restore();
   if (pour) drawFoodBag(g, motion, layers);
-  g.translate(0, -3 * pour); // they lean over to look
+  g.translate(0, -3 * pour - (act ? act.lean * much : 0)); // they lean over to look
   const { back = [], top } = FROM_ABOVE[look.style];
   g.lineWidth = 1;
   if (look.collar === 'hood') shape(mix(look.clothes, '#000000', 0.16), [[0, 5.5, 6.5, 4]]);

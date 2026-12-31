@@ -55,12 +55,13 @@ export const RULES = {
   nearness: 50,
   nearRange: 400,
   fillHours: 0.25, // time at a bowl
-  checkHours: 5 / 60, // time to look a cat over
+  checkHours: 0.21, // time to look a cat over: 0.8 seconds at Normal speed, long enough to see (Cho)
   checkAgain: 16, // hours before anyone checks on the same cat again, so once a day
   playHours: [1 / 6, 1 / 2], // how long someone plays with a cat, by how much they like cats
+  playApart: 22, // px; someone walks up this close to a cat to play with it
   playRange: 300, // px, how far someone with nothing to do goes to play
   buryHours: 0.25, // time to bury a dead cat
-  yardHours: 0.5, // time to clean a neighbor's yard
+  yardHours: 0.32, // time to clean a neighbor's yard: 1.2 seconds at Normal speed (Cho)
   planHours: 1, // time on the plan before looking for other work
   guardHours: 0.5, // time beside a bowl to keep raccoons off, before looking for other work
   yourEye: 0.6, // how much you notice about cats, 0 to 1
@@ -615,18 +616,16 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   /**
    * @param {Helper} worker
    * @param {Cat} cat
-   * @param {boolean} beside whether they are already with the cat
    */
-  function play(worker, cat, beside) {
+  function play(worker, cat) {
     const { person } = worker,
       [shortest, longest] = RULES.playHours,
-      hours = shortest + (longest - shortest) * joyOf(worker),
-      at = beside ? colony.placeToStand(colony.positionOf(person)) : colony.positionOf(cat);
+      hours = shortest + (longest - shortest) * joyOf(worker);
     worker.doing = {
       job: 'watch',
       cat,
       play: true,
-      near: beside,
+      near: false,
       why: null,
       opens: null,
       guards: null,
@@ -634,7 +633,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       began: colony.stepNow(),
       until: steps + 3 * colony.STEPS_PER_HOUR,
     };
-    colony.sendTo(person, Array.isArray(at) ? at : [at.x, at.y], hours * colony.STEPS_PER_HOUR);
+    colony.sendTo(person, [cat.x, cat.y], hours * colony.STEPS_PER_HOUR);
   }
   // Moves someone's work on by one step.
   /** @param {Helper} worker */
@@ -661,12 +660,13 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
         // close enough to see it, or as close as one can get to a cat in a shed: stop
         // here rather than walk into it, but never in the road
         doing.near =
-          Math.hypot(at.x - me.x, at.y - me.y) < 40 || Math.hypot(toX - me.x, toY - me.y) < 6;
+          Math.hypot(at.x - me.x, at.y - me.y) < (doing.play ? RULES.playApart : 40) ||
+          Math.hypot(toX - me.x, toY - me.y) < 6;
         const [x, y] = doing.near ? colony.placeToStand(me) : [toX, toY];
         [person.route[0][0], person.route[0][1]] = [x, y];
         return;
       } else if (!colony.isFree(person)) {
-        if (!doing.play || colony.keepPlaying(cat)) return;
+        if (!doing.play || colony.keepPlaying(cat, person)) return;
         colony.standStill(person, 0); // the cat has had enough
         worker.doing = null;
       } else {
@@ -681,7 +681,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
           const learning = plans.has('records') ? EFFECTS.recordsLearning : 1;
           checked.push({ cat, eye: worker.eye * learning });
           if (worker.today) worker.today.watch++;
-          if (wantToPlay(worker, cat)) return play(worker, cat, true);
+          if (wantToPlay(worker, cat)) return play(worker, cat);
         }
       }
     } else if (!colony.isFree(person)) return;
@@ -705,7 +705,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     const next = chooseJob(worker);
     if (!next) {
       const playmate = findPlaymate(worker);
-      if (playmate) return play(worker, playmate, false);
+      if (playmate) return play(worker, playmate);
       const here = colony.placeToStand(colony.positionOf(person));
       return colony.sendTo(person, here, colony.STEPS_PER_HOUR / 4);
     }
@@ -1284,6 +1284,10 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     changes,
     step,
     begin,
+    // everyone who may be out at work: the staff, and you while you do one of their jobs
+    get helpers() {
+      return you ? [...staff, you] : staff;
+    },
     get money() {
       return money;
     },

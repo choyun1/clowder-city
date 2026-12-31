@@ -645,6 +645,18 @@ function walkEveryone(runSimulator) {
 export const isFree = person => person.wait <= 0 && person.route.length <= 1;
 /** @param {Caretaker} person */
 export const isOnTheWay = person => person.route.length > 1;
+/** Where someone is going, or is. @param {Caretaker} person */
+export const headedFor = person =>
+  isOnTheWay(person) ? { x: person.route[0][0], y: person.route[0][1] } : positionOf(person);
+/**
+ * How much of their time at the place they were sent to is over, from 0 to 1.
+ * @param {Caretaker} person
+ * @param {number} share how far along the last step, 0 to 1
+ */
+export const partDone = (person, share) =>
+  isOnTheWay(person) || !person.pat
+    ? 0
+    : Math.max(0, Math.min(1, (person.pat - person.wait + share) / person.pat));
 /** @param {Caretaker} person */
 export function sendHome(person) {
   if (isOut(person)) standStill(person, 0); // the last stop on every route is home
@@ -1234,15 +1246,42 @@ export const canPlay = cat =>
  * @param {Caretaker} person
  */
 export const playsWith = (cat, person) => characterOf(cat).play * share(tameTo(cat, person));
-// Keeps a cat playing for one more step, in the simulator's own way of playing:
-// it bats at spots around it. False once it has had enough.
-/** @param {Cat} cat */
-export function keepPlaying(cat) {
+// Keeps a cat playing for one more step, in the simulator's own way of playing: it runs
+// to a spot and bats at it. The simulator picks spots up to 55 px off, which took the cat
+// away from the person. Here the spot is where they hold the toy: ahead of them, and on the
+// other side each time the cat gets there. False once the cat has had enough.
+const TOY = { away: 18, side: 0.42, caught: 7 }; // px from the person, radians to each side, and px from the cat; guesses
+/** @type {WeakMap<Cat, { spot: Point, side: number }>} */
+const toys = new WeakMap();
+/**
+ * @param {Cat} cat
+ * @param {Caretaker} person
+ */
+export function keepPlaying(cat, person) {
   if (!canPlay(cat)) return false;
   if (cat.tgt?.k !== 'play') cat.tgt = { k: 'play', x: cat.x, y: cat.y };
+  let toy = toys.get(cat);
+  if (
+    !toy ||
+    Math.hypot(toy.spot[0] - cat.x, toy.spot[1] - cat.y) < TOY.caught ||
+    Math.hypot(toy.spot[0] - person.x, toy.spot[1] - person.y) > TOY.away + 1
+  ) {
+    const side = toy ? -toy.side : 1,
+      ahead = Math.atan2(cat.y - person.y, cat.x - person.x) + side * TOY.side * (toy ? 2 : 1);
+    toy = {
+      side,
+      spot: [person.x + Math.cos(ahead) * TOY.away, person.y + Math.sin(ahead) * TOY.away],
+    };
+    toys.set(cat, toy);
+  }
+  // in the road, the water, or a house, the simulator's own spot is better
+  if (canStandAt(toy.spot)) [cat.tgt.x, cat.tgt.y] = toy.spot;
+  cat.gr = 0; // it stops washing itself, which would keep it in one place
   cat.pl = Math.max(cat.pl || 0, 2);
   return true;
 }
+/** Where the toy is that this cat plays with. @param {Cat} cat @returns {{ x: number, y: number }} */
+export const toyOf = cat => (cat.tgt?.k === 'play' ? { x: cat.tgt.x, y: cat.tgt.y } : cat);
 /** @param {Cat} cat */
 export const kittensInNest = cat =>
   litterOf(cat).filter(kitten => kitten.age < WEAN_A && !kitten.dead).length;

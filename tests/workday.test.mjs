@@ -82,7 +82,7 @@ test('one person can fill both bowls and check on several cats in a day', () => 
     for (const bowl of colony.bowlsOut()) if (colony.lastFilled(bowl) > 0) filled.add(bowl);
   }
   assert.equal(filled.size, colony.bowlsOut().length);
-  assert.ok(checks >= 36, `${checks} checks in 3 shifts`);
+  assert.ok(checks >= 30, `${checks} checks in 3 shifts`);
 });
 
 test("staff walk at a person's pace, and still get round to most cats", () => {
