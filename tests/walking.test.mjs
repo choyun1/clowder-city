@@ -105,8 +105,9 @@ test('people cross a road straight, and do not walk along it', () => {
         visit ??= { from: last, walked: 0 };
         visit.walked += Math.hypot(at.x - last.x, at.y - last.y);
       } else if (visit) {
-        // roads are up to 40 px wide; the rest is for a bend, or for stepping back from a car
-        assert.ok(visit.walked < 80, `walked ${visit.walked} px on a road, at step ${step}`);
+        // roads are up to 40 px wide, and about 80 px across where two meet; the rest is for a bend, for
+        // stepping back from a car, or for following a cat that moves
+        assert.ok(visit.walked < 100, `walked ${visit.walked} px on a road, at step ${step}`);
         crossings++;
         visit = null;
       }

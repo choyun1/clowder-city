@@ -44,5 +44,6 @@ lines of the file were not repeated.
 | `plans-trials-2026-12-31.jsonl` | `tools/play-check.mjs`, plan `2+tmac` | `915caef` with `plans-trials-2026-12-31.patch` applied. Set `TRIAL` to the line's `trial`, `FROM` to its `from` (10 if missing), and `YEARS` to its `years` (1 if missing) | Same: 3 of 102, on 2026-12-31, and 1 more with the final patch |
 | `plans-first-steps-2026-12-31.jsonl` | `tools/play-check.mjs`, plans `2+tmac` and `2+tmacv` | `a937116` | Not repeated |
 | `plans-paid-houses-2026-12-31.jsonl` | `tools/play-check.mjs`, plan `2+tmacv` | The commit that added this file | Not repeated |
+| `thirst-and-rain-play-2026-12-31.jsonl` | `tools/play-check.mjs`, plan `2+mat` | `"simulator":"051aba1"`: the commit that added this file, with `thirst-and-rain-play-2026-12-31.patch` applied to count trips to water. `"c2ea1a8"`: `e6603b5` with the same patch. `thirst` holds totals of each trip, in px, and the list of `bodies` was left out | Not repeated |
 
 The 14-day runs were probably made with an earlier, unsaved version of the script. That is a guess. Use the repeat instead.
