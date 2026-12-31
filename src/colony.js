@@ -1185,6 +1185,12 @@ export const woundOf = cat =>
 export const isThin = cat => cat.bc < THIN;
 /** @param {Cat} cat */
 export const isOutOfEnergy = cat => !!cat.starving; // living off its body reserves, though not yet thin
+// Wet enough to see. At this wetness, from 0 to 1, the simulator's cats also start to lick
+// themselves dry. Kittens in the nest are out of sight,
+// and the clinic dries its cats.
+const WET_COAT = 0.35;
+/** @param {Cat} cat */
+export const isWetCat = cat => cat.wc > WET_COAT && !cat.nest && !cat.held;
 /** @param {Cat} cat */
 export const howGone = cat => cat.dead; // null while the cat is here
 /** @param {Cat} cat */

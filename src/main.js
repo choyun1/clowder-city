@@ -19,6 +19,7 @@ import { icon } from './icons.js';
 import { createSpeaker } from './speaker.js';
 import { createSoundscape } from './soundscape.js';
 import { bowlSign, swellAt } from './bowl-sign.js';
+import { drawDrops } from './wet-cats.js';
 import { createMapView } from './map-view.js';
 import { roofLift } from '../vendor/cat-colony-sim/src/ui/buildings.js';
 import { draw } from '../vendor/cat-colony-sim/src/ui/draw.js';
@@ -298,6 +299,7 @@ function frame(now) {
     () => {
       colony.withoutPeople(draw);
       drawPeople(running ? elapsed / 1000 : 0);
+      drawWetCats();
       showPointed();
       placeTags(); // the name moves with its cat
       showMarks(); // and the ring with its animal
@@ -374,6 +376,13 @@ function drawPeople(seconds) {
 function seenAt(body) {
   const { x, y } = colony.positionOf(body);
   return { x, y: colony.livingCats().includes(body) ? y - roofLift(body) : y };
+}
+function drawWetCats() {
+  const pen = map.getContext('2d'),
+    size = mapPxPerPx();
+  for (const cat of colony.livingCats())
+    if (colony.isWetCat(cat))
+      drawDrops(pen, seenAt(cat), cat.id, lessMotion.matches ? 0 : playedFor, size);
 }
 // a feather on a string, held out to the cat someone is playing with
 function drawToy(pen, person, cat, layers) {
@@ -774,6 +783,9 @@ const tie = (label, life) =>
 const conditionOf = cat =>
   colony.isThin(cat) ? 'thin' : colony.isOutOfEnergy(cat) ? 'hungry' : '';
 
+// what anyone can see on a cat, as symbols beside its name
+const seenOn = cat => (colony.isWetCat(cat) ? `<i class="plain" title="${say.WET}">💧</i>` : '');
+
 // every cat, or those of one kind, so that nobody has to be opened to find the hungry ones
 function catsHtml() {
   const lives = stories.allLives(),
@@ -804,7 +816,7 @@ function listHtml(lives) {
     .map(life => {
       const state = life.to ? '' : conditionOf(life.cat),
         note = life.to ? `until day ${life.to}` : state;
-      return `<li class="${state}"><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b>${stories.followed === life ? '<i>following</i>' : ''}<small>${say.sexAndAge(colony.isFemale(life.cat), colony.isKitten(life.cat), colony.yearsOf(life.cat))}${note ? `, <em>${note}</em>` : ''}</small></span></button></li>`;
+      return `<li class="${state}"><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b>${stories.followed === life ? '<i>following</i>' : ''}${life.to ? '' : seenOn(life.cat)}<small>${say.sexAndAge(colony.isFemale(life.cat), colony.isKitten(life.cat), colony.yearsOf(life.cat))}${note ? `, <em>${note}</em>` : ''}</small></span></button></li>`;
     });
   return rows.length ? `<ul class="cats many">${rows.join('')}</ul>` : `<p>${say.PANEL.noCats}</p>`;
 }
@@ -831,7 +843,7 @@ function catHtml(life) {
     condition = gone ? '' : conditionOf(cat),
     state = gone
       ? escapeHtml(life.ending)
-      : `${say.ACTIVITY[colony.activityOf(cat)]}${condition ? `. Looks ${condition}` : ''}`,
+      : `${say.ACTIVITY[colony.activityOf(cat)]}${condition ? `. Looks ${condition}` : ''}${colony.isWetCat(cat) ? `. 💧 ${say.WET}` : ''}`,
     known = stories.knownFacts(life);
   let ties = '',
     acts = '';
