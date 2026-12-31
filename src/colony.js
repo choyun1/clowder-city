@@ -78,6 +78,7 @@ export function startColony(seed) {
     land: 'Suburban edge',
     season0: 'Spring',
     adopt: false,
+    kitadopt: false, // a tame kitten in a trap is neutered like the others
     tnrMode: 'Off',
     tnr: 0,
     life: false,
@@ -380,6 +381,7 @@ export function goOut(person) {
     treats: 25,
     seenToday: new Set(),
     seen2: new Set(),
+    rehomeT: Infinity, // they give no cats away; the player finds homes (homes.js)
   });
   standStill(person, 1);
   if (!isOut(person)) S.hum.push(person);
@@ -640,6 +642,7 @@ export const tallies = () => ({
   neutered: S.neutered.reduce((sum, count) => sum + count, 0),
   births: S.births,
   removed: S.acRemoved,
+  adopted: S.adopted.reduce((sum, count) => sum + count, 0),
 });
 
 export const today = () => dayNumber();
@@ -949,7 +952,7 @@ export function whatTrapDid({ done, caught }) {
   if (!done) return null;
   if (!caught) return 'empty';
   if (caught.held) return 'neutered';
-  if (caught.dead) return caught.dead === 'Adopted' ? 'home' : 'empty';
+  if (caught.dead) return 'empty';
   return caught.neut ? 'before' : 'nursing';
 }
 /** @param {Cat} cat */
@@ -1111,6 +1114,25 @@ export function keepPlaying(cat) {
 /** @param {Cat} cat */
 export const kittensInNest = cat =>
   litterOf(cat).filter(kitten => kitten.age < WEAN_A && !kitten.dead).length;
+// ---------- finding homes ----------
+/** @param {Cat} cat */
+export const isUnweaned = cat => cat.age < WEAN_A;
+// How tame a cat is with someone it has never met, 0 to 1. Trust in the staff helps a little.
+/** @param {Cat} cat */
+export const tamenessToStrangers = cat => share(tameTo(cat, null));
+const FRIENDLY = 0.45; // tameness above which the simulator would give a trapped kitten away
+/** @param {Cat} cat */
+export const isFriendlyKitten = cat => isKitten(cat) && cat.tr.tame > FRIENDLY;
+// The cat leaves for its new home, neutered.
+/** @param {Cat} cat */
+export function findHome(cat) {
+  if (!cat.neut) {
+    cat.neut = true;
+    S.neutered[cat.t]++;
+  }
+  cat.dead = 'Adopted'; // the simulator takes it off the map in its next step
+}
+
 /** @param {Cat} cat */
 const hasUnweaned = cat => kittensInNest(cat) > 0;
 

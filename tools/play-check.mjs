@@ -20,10 +20,12 @@
 // 2 to 20, with a trap beside each of the 2 bowls. "m" moves the bowl nearest to an annoyed
 // neighbor away from the houses, and "a" talks to whoever is close to complaining.
 // "c" has the last person hired clean up before anything else, and with "s" as well
-// they start at 6 in the morning. "d" is a trial of something the game does not have: it
-// finds homes for up to 4 of the tamest cats on days 12, 24, 36, and 48.
-// Adding "f" keeps the portion fixed; otherwise
-// it goes up while more than 12% of the cats are thin.
+// they start at 6 in the morning. "h" puts up to 6 cats up for adoption that are known
+// to like people, or to put up with them, and holds an adoption day when at least 3 are
+// listed; "u" is the same, but fills the list with cats nothing is known about; "d"
+// lists the tamest cats, known or not, which no player could do.
+// Adding "f" keeps the portion fixed; otherwise it goes up while more than 12% of the
+// cats are thin.
 // Prints one JSON line. Money is in dollars.
 import * as colony from '../src/colony.js';
 import { createProgram, RULES } from '../src/program.js';
@@ -49,7 +51,7 @@ let fundraisers = 0,
   collectorsCame = null,
   controlVisits = 0,
   caught = {},
-  driven = [], // cats that found a home at each trial drive
+  adoptionDays = 0,
   portionDay = 0,
   stolen = 0,
   out = 0,
@@ -121,11 +123,32 @@ function decide() {
   } else if (planName.includes('a') && isClose(angriest)) {
     talks++;
     program.begin('talk', undefined, angriest);
+  } else if (/[hdu]/.test(planName) && colony.today() > 1 && readyForHomes()) {
+    adoptionDays++;
+    program.begin('adoption');
   } else if (people === 0 || colony.today() === 1) program.begin('feed');
   else if (busy && program.money < 600) {
     fundraisers++;
     program.begin('fundraiser');
   }
+}
+
+// Fills the adoption list, the tamest first, and says if there are enough for a day.
+function readyForHomes() {
+  if (program.adoptionWait()) return false;
+  const { homes } = program,
+    people = cat => colony.characterOf(cat).people,
+    known = cat => stories.knownFacts(stories.lifeOf(cat.id)).includes('people'),
+    fits = cat =>
+      planName.includes('d') || (known(cat) ? people(cat) > 1 / 3 : planName.includes('u')),
+    // how early it is listed; for "u" those nothing is known about come last
+    rank = cat => (planName.includes('u') && !known(cat) ? 0 : people(cat)),
+    fitting = colony
+      .livingCats()
+      .filter(fits)
+      .sort((a, b) => rank(b) - rank(a));
+  for (const cat of fitting) homes.list(cat);
+  return homes.listed.length >= 3;
 }
 
 // to the spot in reach that is farthest from every house
@@ -155,8 +178,6 @@ const doing = new Map();
 for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruined; day++) {
   for (let step = 0; step < colony.STEPS_PER_DAY && !program.dismissed && !program.ruined; step++) {
     if (step % 100 === 0) decide();
-    if (planName.includes('d') && step === 300 && day % 12 === 0 && day < 50)
-      driven.push(tally.drive(4, 0.5));
     const complained = program.neighbors.residents.map(({ lastComplaint }) => lastComplaint);
     tally.beforeStep();
     program.step();
@@ -172,6 +193,7 @@ for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruin
       stories.playedWith(cat, eye, name);
       plays++;
     }
+    for (const cat of program.collectLetters()) stories.letterAbout(cat);
     for (const { id, name } of program.collectBuried()) stories.buriedBy(id, name);
     for (const { name, doing: now } of program.staff) {
       if (now && now !== doing.get(name)) {
@@ -240,7 +262,7 @@ console.log(
         here.reduce((sum, life) => sum + stories.knownFacts(life).length, 0) / (here.length || 1)
       ).toFixed(1),
     ),
-    driven,
+    adoptionDays,
     ...tally.result(),
     ...colony.tallies(),
     seasons: seasons.map(({ cats, money, confidence }) => [cats, money, confidence]),

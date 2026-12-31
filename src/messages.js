@@ -539,6 +539,11 @@ export const PROGRAM = {
     `The city asked your neighbors about the cats. ${annoyed} of ${annoyed + calm} ${annoyed === 1 ? 'was' : 'were'} annoyed.`,
   /** @param {Resident} resident */
   talked: ({ name, reason }) => `You talked with ${name}. ${THEY_SAY[reason ?? 'nothing']}`,
+  /** @param {number} homes */
+  adoptionDay: homes =>
+    homes
+      ? `${homes === 1 ? 'One cat' : `${homes} cats`} found a home on the adoption day.`
+      : 'The adoption day is over. No cat found a home this time.',
   trapped: 'You spent the day with the traps.',
   nothingCaught: 'The traps are closed. No cat went in today.',
   outOfFood: 'The storeroom is out of food.',
@@ -567,6 +572,7 @@ export const PANEL = {
     fundraiser: () => 'Running a fundraiser',
     inspector: () => 'Showing the inspector round',
     trap: () => 'Trapping cats',
+    adoption: () => 'Holding an adoption day',
     talk: name => `Talking with ${name}`,
   },
   notMet: 'You have not talked with them yet.',
@@ -697,6 +703,62 @@ export const STREET = {
     `Staff with “Clean up” on their list clean this yard until day ${day}, while it still bothers them.`,
   notAsked: 'You do not know why. Talk to them to find out.',
 };
+// What the player reads about finding homes.
+export const HOMES_TEXT = {
+  title: 'Find homes',
+  /**
+   * @param {number} visitors
+   * @param {number} price dollars
+   */
+  about: (visitors, price) =>
+    `${visitors} people come to an adoption day, and each looks at one cat. The more a cat likes people, the likelier it is to be taken. Kittens get more visitors. A cat that is not neutered goes to the clinic first, for ${dollars(price)}.`,
+  none: 'No cat is up for adoption. Open a cat’s card to put it on the list.',
+  notKnown: 'You do not know yet how it is with people',
+  /** @param {number} days */
+  wait: days => `The next adoption day can start in ${days} ${days === 1 ? 'day' : 'days'}.`,
+  /** @type {Record<'young' | 'nursing' | 'full', string>} */
+  refused: {
+    young: 'too young to leave its mother',
+    nursing: 'has kittens to nurse',
+    full: 'the list is full',
+  },
+};
+// The clinic's word about a kitten that was caught.
+/** @param {Pronouns} who */
+export const friendly = ({ she }) =>
+  ` ${cap(she)} was friendly at the clinic, and might do well in a home.`;
+// What a new family writes. Only what they could see, and nothing about how it feels.
+// `fits` picks those that suit what the cat is like.
+/** @type {{ fits?: (character: Record<Fact, number>) => boolean, text: (who: Life) => string }[]} */
+export const LETTERS = [
+  { text: ({ name }) => `${name} sleeps on the windowsill.` },
+  { text: ({ name, hers }) => `${name} has a chair of ${hers} own now.` },
+  { text: ({ name, she }) => `${name} waits by the kitchen door, and ${she} is always on time.` },
+  { text: ({ name }) => `${name} watches the birds from the back door.` },
+  {
+    fits: ({ people }) => people > 2 / 3,
+    text: ({ name }) => `${name} follows them from room to room.`,
+  },
+  {
+    fits: ({ people }) => people < 1 / 3,
+    text: ({ name, she }) => `${name} lives under the bed, and ${she} comes out at night to eat.`,
+  },
+  {
+    fits: ({ play }) => play > 2 / 3,
+    text: ({ name }) => `${name} has carried off three socks.`,
+  },
+  {
+    fits: ({ company }) => company > 2 / 3,
+    text: ({ name }) => `${name} sleeps beside their old cat.`,
+  },
+];
+/** @param {string} text */
+export const letterStory = text => `A letter came. ${text}`;
+/**
+ * @param {string} name
+ * @param {string} text
+ */
+export const letterNews = (name, text) => `A letter came about ${name}. ${text}`;
 // What the player reads about borrowing.
 export const LOANS = {
   title: 'Borrow money',
@@ -799,6 +861,8 @@ export const REASONS = {
   catsTaken: cats => `animal control took ${cats === 1 ? 'a cat' : `${cats} cats`}`,
   /** @param {number} cats */
   neutered: cats => `${cats} cats have been neutered`,
+  /** @param {number} homes */
+  homes: homes => `${homes === 1 ? 'a cat' : `${homes} cats`} found a home`,
   quietSeason: 'a season without complaints',
   askedNeighbors: 'what the neighbors told the city',
   council: 'you asked for emergency money',

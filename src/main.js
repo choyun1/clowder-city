@@ -9,6 +9,7 @@ import { createProgram, wageFor, JOBS, RULES, TASK_DAYS } from './program.js';
 import { LENDERS, toPayBack } from './loans.js';
 import { NEIGHBORS } from './neighbors.js';
 import { TRAPS } from './traps.js';
+import { HOMES } from './homes.js';
 import { wearOf } from './scars.js';
 import { portrait, drawCatFromAbove } from './portrait.js';
 import { faceOf, drawFromAbove, throughLayers } from './people-looks.js';
@@ -116,6 +117,7 @@ function advance(elapsed) {
     for (const { cat, eye } of program.collectChecked()) stories.checkedOn(cat, eye);
     for (const { cat, eye, name } of program.collectPlayed()) stories.playedWith(cat, eye, name);
     for (const { id, name } of program.collectBuried()) stories.buriedBy(id, name);
+    for (const cat of program.collectLetters()) stories.letterAbout(cat);
     tellNews();
     stepsOwed--;
     if (program.dismissed) return finish(say.CLOSING.dismissed);
@@ -438,7 +440,9 @@ const windows = {
   neighbors: () => neighborsHtml(),
   money: () => tabbed('money', { Yesterday: ledgerHtml, Loans: loansHtml, 'The city': cityHtml }),
   cats: () =>
-    viewed ? catHtml(viewed) : tabbed('cats', { Cats: listHtml, 'Other animals': animalsHtml }),
+    viewed
+      ? catHtml(viewed)
+      : tabbed('cats', { Cats: listHtml, Adoption: adoptionHtml, 'Other animals': animalsHtml }),
   animal: () => animalHtml(),
   news: () =>
     `<h2>On the street</h2><p class="known">${say.STREET.seed(seed)}</p>${logHtml(stories.news)}`,
@@ -521,13 +525,29 @@ function listHtml() {
       ),
     row = life => {
       const note = life.to ? `until day ${life.to}` : conditionOf(life.cat);
-      return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<b>${escapeHtml(life.name)}</b>${stories.followed === life ? '<i>following</i>' : ''}<small>${note}</small></button></li>`;
+      return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<b>${escapeHtml(life.name)}</b>${stories.followed === life ? '<i>following</i>' : ''}${!life.to && program.homes.isListed(life.cat) ? '<i>for adoption</i>' : ''}<small>${note}</small></button></li>`;
     },
     here = lives.filter(life => !life.to),
     gone = lives.filter(life => life.to);
   return `<h2>The cats</h2><ul class="cats many">${here.map(row).join('')}</ul>${
     gone.length ? `<h2>No longer here</h2><ul class="cats">${gone.map(row).join('')}</ul>` : ''
   }`;
+}
+
+// the cats that are up for adoption, with what is known of how they are with people
+function adoptionHtml() {
+  const { listed } = program.homes,
+    rows = listed.map(cat => {
+      const life = stories.lifeOf(cat.id),
+        known = stories.knownFacts(life).includes('people');
+      return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b><small>${known ? say.describeFact('people', colony.characterOf(cat).people) : say.HOMES_TEXT.notKnown}</small></span></button></li>`;
+    });
+  return `<section><h2>${say.HOMES_TEXT.title}</h2>${rows.length ? `<ul class="cats listed">${rows.join('')}</ul>` : `<p>${say.HOMES_TEXT.none}</p>`}${adoptionChoice()}<p class="known">${say.HOMES_TEXT.about(HOMES.visitors, TRAPS.surgery)}</p></section>`;
+}
+function adoptionChoice() {
+  const wait = program.adoptionWait(),
+    count = program.homes.listed.length;
+  return `${wait ? `<p>${say.HOMES_TEXT.wait(wait)}</p>` : ''}${choice('adoption', 'Hold an adoption day', `${plural(TASK_DAYS.adoption, 'day')}, ${count ? `${plural(count, 'cat')} listed` : 'no cat listed yet'}`, program.task || wait || !count)}`;
 }
 
 function catHtml(life) {
@@ -553,6 +573,16 @@ function catHtml(life) {
     if (known.includes('temper'))
       html += tie('Has been losing to', rival && stories.lifeOf(rival.id));
     html += `<button id="follow" type="button" aria-pressed="${stories.followed === life}">${stories.followed === life ? 'Stop following' : 'Follow'} ${escapeHtml(life.name)}</button>`;
+    const { homes } = program,
+      listed = homes.isListed(cat),
+      refused = !listed && homes.refusal(cat);
+    html += choice(
+      listed ? 'unlist' : 'list',
+      listed ? 'Take off the adoption list' : 'Put up for adoption',
+      refused ? say.HOMES_TEXT.refused[refused] : `${homes.listed.length} of ${HOMES.most} listed`,
+      refused,
+      `data-life="${Number(life.id)}"`,
+    );
   }
   return html + `<h3>${escapeHtml(life.name)}'s story</h3>` + logHtml([...life.story].reverse());
 }
@@ -826,6 +856,7 @@ function yourTimeHtml() {
     actions.unshift(
       choice('inspector', 'Show the inspector round', plural(TASK_DAYS.inspector, 'day'), task),
     );
+  if (program.homes.listed.length && !program.adoptionWait()) actions.push(adoptionChoice());
   if (!program.askedCouncil) actions.push(councilHtml());
   const visit =
     program.visitDay > colony.today()
@@ -887,6 +918,8 @@ const actions = {
       employee.jobs.filter(other => other !== job),
     ),
   talk: ({ resident }) => program.begin('talk', undefined, resident),
+  list: ({ life }) => program.homes.list(life.cat),
+  unlist: ({ life }) => program.homes.unlist(life.cat),
   place: ({ trap }) => place({ trap }),
   store: ({ trap }) => program.traps.put(trap, null),
   bowl: () => place({ bowl: null }),
@@ -940,6 +973,7 @@ function press(event) {
     amount,
     trap,
     resident,
+    life,
   } = dataset;
   if (actions[action])
     actions[action]({
@@ -950,6 +984,7 @@ function press(event) {
       loan: program.loans.open[Number(loan)],
       trap: program.traps.places[Number(trap)],
       resident: program.neighbors.residents[Number(resident)],
+      life: stories.lifeOf(Number(life)),
       lender,
       amount: Number(amount),
       job,
