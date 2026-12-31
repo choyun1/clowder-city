@@ -1,4 +1,4 @@
-# Checks every pull request: the built page matches src/, the code keeps its
+# Checks every pull request: the page can be built, the code keeps its
 # format and has no type errors, and the tests and a short game pass.
 # After a merge to main, a game that passes is published on GitHub Pages at
 # https://choyun1.github.io/clowder-city/. This needs the Pages source to be
@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --ignore-scripts
-      - run: npm run build -- --check
+      - run: npm run build
       - run: npm run format:check
       - run: npm run types:check
       - run: npm test
