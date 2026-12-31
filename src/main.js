@@ -53,9 +53,15 @@ let stories,
 const escapeHtml = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const logHtml = entries =>
   `<ol class="log">${entries.map(({ day, text, ids }) => `<li${ids && ids.some(id => stories.followed && stories.followed.id === id) ? ' class="mine"' : ''}><span>Day ${day}</span>${escapeHtml(text)}</li>`).join('')}</ol>`;
+const stateOf = cat => ({
+  kitten: colony.isKitten(cat),
+  female: colony.isFemale(cat),
+  neutered: colony.isNeutered(cat),
+});
+const catFace = ({ cat, look }) => portrait(colony.coatOf(cat), look, stateOf(cat));
 const looksOf = life => {
-  const kind = colony.isKitten(life.cat) ? 'kitten' : colony.isFemale(life.cat) ? 'female' : 'male';
-  return `${say.cap(colony.coatOf(life.cat).name)}, ${kind}${colony.isNeutered(life.cat) ? ', neutered' : ''}`;
+  const { kitten, female } = stateOf(life.cat);
+  return `${say.cap(colony.coatOf(life.cat).name)}, ${female ? 'female' : 'male'}${kitten ? ' kitten' : ''}${colony.isNeutered(life.cat) ? ', neutered' : ''}`;
 };
 
 // ---------- the clock ----------
@@ -487,7 +493,7 @@ function listHtml() {
       ),
     row = life => {
       const note = life.to ? `until day ${life.to}` : conditionOf(life.cat);
-      return `<li><button type="button" data-cat="${Number(life.id)}">${portrait(colony.coatOf(life.cat))}<b>${escapeHtml(life.name)}</b>${stories.followed === life ? '<i>following</i>' : ''}<small>${note}</small></button></li>`;
+      return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<b>${escapeHtml(life.name)}</b>${stories.followed === life ? '<i>following</i>' : ''}<small>${note}</small></button></li>`;
     },
     here = lives.filter(life => !life.to),
     gone = lives.filter(life => life.to);
@@ -499,7 +505,7 @@ function listHtml() {
 function catHtml(life) {
   const { cat } = life,
     gone = life.to !== null;
-  let html = `<button id="back" type="button">All cats</button><div class="who">${portrait(colony.coatOf(cat))}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div>`;
+  let html = `<button id="back" type="button">All cats</button><div class="who">${catFace(life)}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div>`;
   if (gone) html += `<p class="state">${escapeHtml(life.ending)}</p>`;
   else {
     const condition = conditionOf(cat);
@@ -715,14 +721,14 @@ const moodOf = resident =>
 function neighborsHtml() {
   const { residents, isAnnoyed } = program.neighbors;
   if (visited) {
-    const { name, reason, talkedDay } = visited;
-    return `<button type="button" data-home="all">All neighbors</button><div class="neighbor"><h2>${escapeHtml(name)}</h2><p>${moodOf(visited)}. ${reason ? `${say.STREET.said(talkedDay)} ${say.THEY_SAY[reason]}` : isAnnoyed(visited) ? say.STREET.notAsked : ''}</p>${reason && say.HELPS[reason] ? `<p class="known">${say.HELPS[reason]}</p>` : ''}${choice('talk', `Talk with ${name}`, plural(TASK_DAYS.talk, 'day'), program.task, `data-resident="${residents.indexOf(visited)}"`)}</div>`;
+    const { name, look, reason, talkedDay } = visited;
+    return `<button type="button" data-home="all">All neighbors</button><div class="neighbor"><div class="name">${faceOf(look)}<h2>${escapeHtml(name)}</h2></div><p>${moodOf(visited)}. ${reason ? `${say.STREET.said(talkedDay)} ${say.THEY_SAY[reason]}` : isAnnoyed(visited) ? say.STREET.notAsked : ''}</p>${reason && say.HELPS[reason] ? `<p class="known">${say.HELPS[reason]}</p>` : ''}${choice('talk', `Talk with ${name}`, plural(TASK_DAYS.talk, 'day'), program.task, `data-resident="${residents.indexOf(visited)}"`)}</div>`;
   }
   const rows = [...residents]
     .sort((a, b) => isAnnoyed(b) - isAnnoyed(a))
     .map(
       resident =>
-        `<li><button type="button" data-home="${residents.indexOf(resident)}"><b>${escapeHtml(resident.name)}</b><small>${moodOf(resident)}</small></button></li>`,
+        `<li><button type="button" data-home="${residents.indexOf(resident)}">${faceOf(resident.look)}<b>${escapeHtml(resident.name)}</b><small>${moodOf(resident)}</small></button></li>`,
     );
   return `<h2>Neighbors</h2><ul class="cats">${rows.join('')}</ul>`;
 }

@@ -6,7 +6,7 @@
 // be tuned by playing, unless it says otherwise.
 import * as colony from './colony.js';
 import * as say from './messages.js';
-import { makeLook } from './people-looks.js';
+import { makePersona } from './people-looks.js';
 import { createLoans, LATE, COLLECTORS } from './loans.js';
 import { createNeighbors } from './neighbors.js';
 import { createTraps, TRAPS } from './traps.js';
@@ -176,7 +176,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   /** @type {Map<number, number>} */
   const lastChecked = new Map(); // by cat id, the step it was last checked on
   const loans = createLoans(),
-    neighbors = createNeighbors(),
+    neighbors = createNeighbors(seed),
     traps = createTraps();
   /** @type {{ cat: Cat, what: Catch }[]} */
   const caught = []; // cats that were in the player's traps, not collected yet
@@ -232,12 +232,19 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     low + random() * (high - low);
 
   // ---------- applicants ----------
+  // The simulator gives everyone a name of its own. The game skips people whose
+  // simulator name is taken, as it did before it chose names itself, so that a
+  // street still gets the same people.
+  /** @type {WeakMap<Caretaker, string>} */
+  const firstNames = new WeakMap();
   /** @param {boolean} [isBalanced] */
   function findApplicant(isBalanced = false) {
     let person;
-    const taken = [...applicants, ...staff].map(({ name }) => name);
+    const others = [...applicants, ...staff],
+      taken = others.map(({ person }) => firstNames.get(person));
     do person = colony.makePerson(++peopleSeen, RULES.leastReliable);
     while (taken.includes(person.name) && peopleSeen % 50); // give up when names run out
+    firstNames.set(person, person.name);
     const eye = isBalanced ? shareOutPoints(person) : random();
     const { reliability, hardiness, generosity } = colony.traitsOf(person),
       /** @type {Record<Trait, number>} */
@@ -252,16 +259,19 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     const claims = say.CLAIMED,
       best = claims.reduce((a, b) => (goodness(truth, b) > goodness(truth, a) ? b : a)),
       claim = random() < 2 / 3 ? best : claims[Math.floor(random() * claims.length)];
+    // random numbers of their own, so that names and looks change nothing else in the game
+    const { name, look } = makePersona(
+      colony.randomFrom(colony.scatter(seed * 101 + peopleSeen)),
+      person.age0,
+      [...others, ...neighbors.residents].map(({ name }) => name),
+      others.map(({ look }) => look.clothes),
+    );
+    colony.rename(person, name);
     applicants.push({
       person,
-      name: person.name,
+      name,
       age: person.age0,
-      // random numbers of their own, so that looks change nothing else in the game
-      look: makeLook(
-        colony.randomFrom(seed * 101 + peopleSeen),
-        person.age0,
-        [...applicants, ...staff].map(({ look }) => look.clothes),
-      ),
+      look,
       claim,
       truth,
       known: null,

@@ -27,6 +27,7 @@
  * @property {number} id the simulator's number for the cat
  * @property {Cat} cat
  * @property {string} name
+ * @property {CatLook} look
  * @property {number} from day it was first seen, 1 for those here at the start
  * @property {number | null} to day it left or died, null while it is here
  * @property {string | null} ending how it left or died, in a sentence
@@ -39,6 +40,20 @@
  */
 
 /** @typedef {LifeRecord & Pronouns} Life */
+/**
+ * What stays the same about a cat's face for life (portrait.js).
+ * @typedef {object} CatLook
+ * @property {string} iris
+ * @property {number} wide
+ * @property {number} tall
+ * @property {number} ears how far they stand out
+ * @property {{ size: number, tilt: number, pupil: number, sleepy: boolean }} eye
+ * @property {number} marks which of the four patterns of stripes, patches, or white, from 0
+ * @property {boolean} flip whether the pattern is mirrored
+ * @property {string} nose
+ * @property {boolean} fluffy
+ */
+/** @typedef {{ kitten: boolean, female: boolean, neutered: boolean }} CatState what its face shows */
 
 /**
  * A line of news. ids and names are the cats it is about.
@@ -84,14 +99,64 @@
  * @property {number} interviews
  */
 
-/** @typedef {'short' | 'curly' | 'long' | 'bun' | 'cropped'} HairStyle */
+/** @typedef {'woman' | 'man'} Gender */
+/** @typedef {'straight' | 'wavy' | 'coily'} Texture */
+/** @typedef {'sidePart' | 'swept' | 'crop' | 'buzz' | 'spiky' | 'fringeCut' | 'curls' | 'fade' | 'shortAfro' | 'pixie' | 'sideSwept' | 'bob' | 'lob' | 'shoulder' | 'long' | 'fringe' | 'waves' | 'ringlets' | 'ponytail' | 'bun' | 'topKnot' | 'afro' | 'puff' | 'twoPuffs' | 'braids' | 'cornrows' | 'locs' | 'receding' | 'balding' | 'bald'} HairStyle */
+/** @typedef {'none' | 'stubble' | 'shortBeard' | 'fullBeard' | 'chinBeard' | 'goatee' | 'mustache'} FacialHair */
+/**
+ * Where a name comes from, and the range of looks that goes with it (people-names.js).
+ * Names are listed with the ages from and to which they are used.
+ * @typedef {object} Background
+ * @property {number} share
+ * @property {[number, number]} skin
+ * @property {Record<string, number>} hair
+ * @property {[number, number, number]} texture
+ * @property {Record<string, number>} eyes
+ * @property {[number, number, string][]} women
+ * @property {[number, number, string][]} men
+ */
+/**
+ * The proportions of a face, in the 100 by 100 units of its drawing. Those
+ * that end in Y are heights from the top; cheek, jaw, temple, and chin are half widths.
+ * @typedef {object} FaceShape
+ * @property {number} eyeY
+ * @property {number} noseY
+ * @property {number} mouthY
+ * @property {number} chinY
+ * @property {number} jawY
+ * @property {number} cheek
+ * @property {number} jaw
+ * @property {number} temple
+ * @property {number} chin
+ * @property {number} crown height of the top of the head
+ */
 /**
  * What someone looks like, in the office and on the map (people-looks.js).
+ * Colors are #rrggbb.
  * @typedef {object} PersonLook
- * @property {string} skin colors are #rrggbb
+ * @property {Gender} gender
+ * @property {string} skin
  * @property {string} hair
+ * @property {string} beardColor
  * @property {HairStyle} style
- * @property {boolean} glasses
+ * @property {FacialHair} beard
+ * @property {FaceShape} face
+ * @property {number} full how heavy they are, from -0.8 to 2
+ * @property {number} shoulders half their width
+ * @property {{ color: string, width: number, height: number, tilt: number, apart: number, crease: number, lashes: boolean }} eyes
+ * @property {{ weight: number, lift: number, arch: number, slope: number }} brows
+ * @property {{ width: number, bridge: number, tip: number, side: number }} nose
+ * @property {{ width: number, upper: number, lower: number, smile: number, open: boolean, painted: boolean }} mouth
+ * @property {{ size: number, out: number }} ears
+ * @property {number} wear how lined the skin is, from 0
+ * @property {[number, number][]} moles
+ * @property {boolean} freckles
+ * @property {[number, number][]} ageSpots
+ * @property {boolean} dimple in the chin
+ * @property {boolean} rosy
+ * @property {boolean} earrings
+ * @property {'round' | 'square' | 'wide' | 'thin' | null} glasses
+ * @property {'crew' | 'v' | 'shirt' | 'hood'} collar
  * @property {string} clothes
  */
 /** @typedef {[number, number, number, number]} Layer red, green, and blue from 0 to 255, opacity from 0 to 1 */
@@ -213,6 +278,7 @@
  * @typedef {object} Resident
  * @property {Neighbor} neighbor the simulator's record
  * @property {string} name
+ * @property {PersonLook} look
  * @property {Annoyance | null} reason what they said when the player last talked to them
  * @property {number} talkedDay 0 if never
  * @property {number} lastComplaint day

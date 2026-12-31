@@ -5,6 +5,8 @@
 // fourth defeat by the same cat), and passes on what is worth telling as news.
 // Only what somebody saw, heard, or found out later gets into a story.
 import * as colony from './colony.js';
+import { nameFits } from './cat-names.js';
+import { makeCatLook } from './portrait.js';
 import * as say from './messages.js';
 
 // How the player gets to know a cat. All guesses. Someone notices an event
@@ -36,7 +38,9 @@ function randomFrom(seed) {
 /** @param {number} seed */
 export function createStories(seed) {
   const random = randomFrom(seed + 1),
-    names = [...colony.CAT_NAMES];
+    names = [...colony.CAT_NAMES],
+    /** @type {Map<string, number>} */
+    timesUsed = new Map();
   for (let i = names.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [names[i], names[j]] = [names[j], names[i]];
@@ -49,13 +53,17 @@ export function createStories(seed) {
   const news = []; // newest first
   /** @type {Encounter[]} */
   let encounters = []; // with other animals, since the last step (animals.js)
-  let named = 0,
-    begun = false; // false while the cats already here are being entered
+  let begun = false; // false while the cats already here are being entered
 
-  function nextName() {
-    const round = Math.floor(named / names.length),
-      name = names[named++ % names.length];
-    return round ? `${name} ${round + 1}` : name; // only after every name is used
+  // the first name on the shuffled list that suits the cat and is used least
+  /** @param {Cat} cat */
+  function nameFor(cat) {
+    const fitting = names.filter(name => nameFits(name, colony.isFemale(cat), colony.coatOf(cat))),
+      uses = (/** @type {string} */ name) => timesUsed.get(name) ?? 0,
+      least = Math.min(...fitting.map(uses)),
+      name = /** @type {string} */ (fitting.find(name => uses(name) === least));
+    timesUsed.set(name, least + 1);
+    return least ? `${name} ${least + 1}` : name; // a number only after every fitting name is used
   }
 
   function shuffledFacts() {
@@ -106,7 +114,11 @@ export function createStories(seed) {
       life = {
         id: cat.id,
         cat,
-        name: nextName(),
+        name: nameFor(cat),
+        look: makeCatLook(
+          colony.randomFrom(colony.scatter(seed * 107 + cat.id)),
+          colony.coatOf(cat),
+        ),
         ...pronouns,
         from: colony.today(),
         to: null,

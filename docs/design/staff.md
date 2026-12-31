@@ -268,7 +268,7 @@ Cho could not find where to set staff priorities, and asked to click on staff, t
 staff or cats behave.
 
 - **Faces.** Every applicant has a drawn face: skin, hair, sometimes glasses, and clothes. They come from random numbers of their own, so they say nothing about someone's traits, and "Same people again"
-  brings the same faces back. Hair can be gray from age 40 and always is by 70; that rule is a guess. People who are there at the same time wear different colors.
+  brings the same faces back. Since 2026-12-31 names and faces fit each other (`names-and-portraits.md`). Hair could be gray from age 40 and always was by 70; that rule was a guess. People who are there at the same time wear different colors.
 - **On the map,** staff have the same clothes, skin, and hair as their portrait. The simulator draws everyone in the same green, so the game draws its staff again on top, darkened at night and in rain
   as the simulator does it. You stay green.
 - **A click on someone on the map** opens their card in the Office tab and puts a ring around them.

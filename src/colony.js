@@ -26,7 +26,6 @@ import {
   complaintThreshold,
 } from '../vendor/cat-colony-sim/src/sim/people.js';
 import { tameTo } from '../vendor/cat-colony-sim/src/sim/trust.js';
-import { HUMAN_NAMES } from '../vendor/cat-colony-sim/src/sim/names.js';
 import { water, inRoad, crossesWater, route } from '../vendor/cat-colony-sim/src/sim/routing.js';
 import { nearestDry } from '../vendor/cat-colony-sim/src/sim/movement.js';
 import {
@@ -90,6 +89,15 @@ export function startColony(seed) {
 }
 
 export const randomFrom = mulberry; // a seeded random number function, separate from the simulator's
+// Turns a number into one that is far from its neighbors' (the finish of
+// MurmurHash3), so that people or cats numbered 1, 2, and 3 are nothing alike.
+/** @param {number} n */
+export function scatter(n) {
+  let mixed = n | 0;
+  mixed = Math.imul(mixed ^ (mixed >>> 16), 0x85ebca6b);
+  mixed = Math.imul(mixed ^ (mixed >>> 13), 0xc2b2ae35);
+  return (mixed ^ (mixed >>> 16)) >>> 0;
+}
 
 // ---------- people and food ----------
 // The simulator has one caretaker, S.carers[0], who goes around the bowls once
@@ -692,16 +700,16 @@ export const facingOf = person => person.h || 0;
 // has had enough is up to the game (neighbors.js), so the simulator is kept from
 // letting them complain itself, which would bring animal control unannounced.
 function meetNeighbors() {
-  /** @type {Set<string>} */
-  const taken = new Set();
-  for (const neighbor of S.nbrs) {
-    neighbor.lastC = Infinity;
-    // two people on one street with the same name would be confusing
-    let i = HUMAN_NAMES.indexOf(neighbor.name);
-    while (taken.has(HUMAN_NAMES[i])) i = (i + 1) % HUMAN_NAMES.length;
-    neighbor.name = HUMAN_NAMES[i];
-    taken.add(neighbor.name);
-  }
+  for (const neighbor of S.nbrs) neighbor.lastC = Infinity;
+}
+// The simulator writes this name on the map and tells it to others, so the
+// game's own name for someone has to be put there too.
+/**
+ * @param {Neighbor | Caretaker} person
+ * @param {string} name
+ */
+export function rename(person, name) {
+  person.name = name;
 }
 /** @returns {Neighbor[]} */
 export const neighbors = () => S.nbrs;
