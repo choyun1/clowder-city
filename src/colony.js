@@ -26,7 +26,13 @@ import {
   complaintThreshold,
 } from '../vendor/cat-colony-sim/src/sim/people.js';
 import { tameTo } from '../vendor/cat-colony-sim/src/sim/trust.js';
-import { water, inRoad, crossesWater, route } from '../vendor/cat-colony-sim/src/sim/routing.js';
+import {
+  water,
+  deepWater,
+  inRoad,
+  crossesWater,
+} from '../vendor/cat-colony-sim/src/sim/routing.js';
+import { createWays } from './ways.js';
 import { nearestDry } from '../vendor/cat-colony-sim/src/sim/movement.js';
 import {
   ADULT,
@@ -73,6 +79,7 @@ export function startColony(seed) {
     mc: false,
   });
   reset();
+  ways = null;
   empty = S.carers[0];
   vacateHouse(empty, 'Moved away');
   empty.noRepl = true; // nobody takes over unless the player hires them
@@ -382,8 +389,8 @@ export function goOut(person) {
   if (!isOut(person)) S.hum.push(person);
 }
 
-// Sends someone to a place. They wait there for `wait` steps, and fill the
-// bowl if one is given. isFree() is true once they are done.
+// Sends someone to a place, or just outside if it is in a building. They wait there
+// for `wait` steps, and fill the bowl if one is given. isFree() is true once they are done.
 /**
  * @param {Caretaker} person
  * @param {Point} place
@@ -393,8 +400,9 @@ export function goOut(person) {
  */
 export function sendTo(person, [x, y], wait, bowl = null, ounces = 0) {
   Object.assign(person, { age: 0, wait: 0, best: null, bt: 0, pat: wait });
+  const [toX, toY] = placeToSee({ x, y });
   person.route = [
-    [x, y, bowl],
+    [toX, toY, bowl],
     [person.home[0], person.home[1], null],
   ];
   welcoming.delete(person);
@@ -475,35 +483,70 @@ export function standStill(person, wait) {
 }
 // The simulator's caretaker heads straight for the next stop and follows the bank
 // where there is water, which can lead into a bend with no way out, and it takes
-// no notice of cars. So people's steps are taken here instead, along a way round
-// the water planned as the simulator's cats plan theirs. They keep the simulator's
-// pace of 6 px a step, about 3 times that of a walking cat: at 18 px they got more
-// done, but looked far too fast.
+// no notice of roads or cars. So people's steps are taken here instead, along a way
+// planned round water and buildings and straight across roads (ways.js). They keep the
+// simulator's pace of 6 px a step, about 3 times that of a walking cat: at 18 px
+// they got more done, but looked far too fast.
 const WALKS = { times: 1, px: 6 },
   ARRIVED = 3, // px; the simulator counts a stop this close as reached
   STOP_MOVED = 32; // px; once a stop (a cat, say) has moved this far, plan again
+// How many px of open ground people would rather walk than one px here (guesses).
+// The curb is priced too, so that they do not walk along right beside the road.
+// Nobody walks through a building unless there is no other way at all, such as out of
+// one: the price is so high that they would rather go all round the map.
+const PRICES = { road: 6, curb: 2, building: 100, wall: 6, square: 10 }; // wall: px that people keep from one; square: px, the size of the simulator's map squares
+/** @type {ReturnType<typeof createWays> | null} */
+let ways = null; // of this street, made when first needed
+const waysHere = () =>
+  (ways ??= createWays({
+    width: W,
+    height: H,
+    square: PRICES.square,
+    price: (x, y) =>
+      deepWater(x, y)
+        ? Infinity
+        : isInBuilding(x, y, PRICES.wall)
+          ? PRICES.building
+          : inRoad(x, y)
+            ? PRICES.road
+            : isClearOfRoad(x, y)
+              ? 1
+              : PRICES.curb,
+  }));
+// Whether water or a building is in the way of a straight walk, as when a cat has gone
+// round the corner of a house since the way to it was planned.
+/**
+ * @param {Caretaker} person
+ * @param {Point} to
+ */
+function isBlocked({ x, y }, [toX, toY]) {
+  if (crossesWater(x, y, toX, toY)) return true;
+  const steps = Math.ceil(Math.hypot(toX - x, toY - y) / 4);
+  for (let i = 1; i < steps; i++)
+    if (isInBuilding(x + ((toX - x) * i) / steps, y + ((toY - y) * i) / steps)) return true;
+  return false;
+}
 // The turns still ahead of each person, and the stop that they lead to.
 /** @type {WeakMap<Caretaker, { turns: Point[], x: number, y: number }>} */
 const waysRound = new WeakMap();
-// Where to walk to now: the next stop if the way there is clear, or else the next
-// turn on the way round the water. Null if there is no way round.
+// Where to walk to now: the next turn on the way to the next stop, or else the
+// stop itself. Null if there is no way there.
 /**
  * @param {Caretaker} person
  * @returns {Point | null}
  */
 function headFor(person) {
   const [x, y] = person.route[0];
-  if (!crossesWater(person.x, person.y, x, y)) {
-    waysRound.delete(person);
-    return [x, y];
-  }
   let way = waysRound.get(person);
   while (way?.turns.length && isAt(person, way.turns[0])) way.turns.shift();
-  if (!way?.turns.length || Math.hypot(way.x - x, way.y - y) > STOP_MOVED) {
-    const found = route(person.x, person.y, x, y);
-    if (!found) return null;
-    way = { turns: found.pts.filter(turn => !isAt(person, turn)), x, y };
-    way.turns.pop(); // the last one is the stop itself, or a place near it
+  if (
+    !way ||
+    Math.hypot(way.x - x, way.y - y) > STOP_MOVED ||
+    isBlocked(person, way.turns[0] ?? [x, y])
+  ) {
+    const turns = waysHere().plan([person.x, person.y], [x, y]);
+    if (!turns) return null;
+    way = { turns, x, y };
     waysRound.set(person, way);
   }
   return way.turns[0] ?? [x, y];
@@ -655,8 +698,8 @@ export const bowlsToFill = () =>
  */
 function besideBowl(bowl) {
   const x = bowl.x + 22,
-    y = bowl.y - 6; // beside the bowl, or the nearest dry ground
-  return water(x, y) || inRoad(x, y) ? nearestDry(x, y) : [x, y];
+    y = bowl.y - 6; // beside the bowl, or the nearest place where someone can stand
+  return canStandAt([x, y]) ? [x, y] : placeToStand({ x, y });
 }
 
 // The player goes round all the bowls once, starting now.
@@ -1004,11 +1047,43 @@ export function whatTrapDid({ done, caught }) {
 export const isNeutered = cat => cat.neut;
 
 const EDGE = 10; // px
-// dry ground, off the road
+// the caretaker's house, as the simulator draws it: how far it reaches from its middle, in px
+const HOUSE = { left: 70, up: 44, w: 140, h: 86 };
+// Whether a spot is in a building, or within so many px of one: the office, a
+// neighbor's house, a shed, or a cat house.
+/**
+ * @param {number} x
+ * @param {number} y
+ * @param {number} [margin]
+ */
+export function isInBuilding(x, y, margin = 0) {
+  const [{ house, sheds }] = LY,
+    office = { x: house[0] - HOUSE.left, y: house[1] - HOUSE.up, w: HOUSE.w, h: HOUSE.h };
+  return [office, ...sheds].some(
+    each =>
+      x > each.x - margin &&
+      x < each.x + each.w + margin &&
+      y > each.y - margin &&
+      y < each.y + each.h + margin,
+  );
+}
+// Where to go to see something: right there, or if it is in a building, outside it.
+/**
+ * @param {{ x: number, y: number }} it
+ * @returns {Point}
+ */
+export const placeToSee = ({ x, y }) => (isInBuilding(x, y) ? placeToStand({ x, y }) : [x, y]);
+// dry ground, off the road and not in a building
 /** @param {Point} spot */
 export const canStandAt = ([x, y]) =>
-  x > EDGE && y > EDGE && x < W - EDGE && y < H - EDGE && !water(x, y) && !inRoad(x, y);
-// where someone can wait out of the way of cars and out of the water: here, or
+  x > EDGE &&
+  y > EDGE &&
+  x < W - EDGE &&
+  y < H - EDGE &&
+  !water(x, y) &&
+  !inRoad(x, y) &&
+  !isInBuilding(x, y);
+// where someone can wait out of the way of cars, the water, and buildings: here, or
 // else the nearest such place on this side of the water
 /**
  * @param {{ x: number, y: number }} here

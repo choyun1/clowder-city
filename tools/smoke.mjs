@@ -161,6 +161,7 @@ try {
   assert.match(await placing.innerText(), /where the trap should go/);
   await page.mouse.move(map.width * 0.5, map.height * 0.5);
   assert.match(await placing.innerText(), /spot/, 'it says how good the spot under the pointer is');
+  assert.ok(await page.locator('#crew').isHidden(), 'nothing lies over the map meanwhile');
   await shoot('4-placing-a-trap');
   await clickUntil(() => placing.isHidden());
   await says(/Trap 1\. \w+ starts at 9 am/);
@@ -191,9 +192,8 @@ try {
 
   // staff have faces, and a click on them on the map opens their card
   await page.locator('#fastest').click();
-  await page.locator('#notes button').waitFor();
+  await page.locator('#staff .chip:not(.off)').waitFor(); // their face lights up at work
   await page.locator('#pause').click();
-  assert.ok(!/came to work/.test(await text('#news')), 'arrivals are not kept in the list of news');
   // the list says what they are doing
   await page
     .locator('#staff small', { hasNotText: 'Starts at' })
@@ -309,20 +309,25 @@ try {
   await says(/next adoption day can start in/);
   await shoot('7-after-adoption-day');
   // the corner has the newest news on top; dismissing it leaves all of it one click away
-  const corner = page.locator('#news [data-line]');
-  assert.ok((await corner.count()) > 1);
-  await page.locator('#news [data-window=news]').click(); // brings the corner up to date too
-  const newest = await corner.first().innerText();
+  const corner = page.locator('#news .notice:not(.leaving)');
+  await page.locator('#history').click(); // brings the corner up to date too
+  const shown = await corner.count();
+  assert.ok(shown > 1 && shown <= 7, `a few notifications are up: ${shown}`);
+  const newest = await corner.first().locator('.full').textContent();
+  assert.ok((await corner.first().locator('b').innerText()).length < 40, 'in a few words');
   const history = page.locator('#content .log li'),
     kept = await history.count(),
     plain = text => text.replace(/\s+/g, '');
-  assert.equal(plain(await history.first().innerText()), plain(newest), 'the newest is on top');
-  await page.locator('[data-dismiss=all]').click();
+  assert.ok(plain(await history.first().innerText()).endsWith(plain(newest)), 'newest on top');
+  await corner.first().click({ button: 'right' });
+  assert.equal(await corner.count(), shown - 1, 'a right click dismisses one');
+  await page.keyboard.press('x');
+  await page.waitForTimeout(600); // they leave one after the other
   assert.equal(await corner.count(), 0, 'the corner is empty');
-  assert.equal(await page.locator('[data-dismiss=all]').count(), 0);
+  assert.ok(await page.locator('#clear').isHidden());
   await shoot('7-news-dismissed');
   await page.locator('#close').click();
-  await page.locator('#news [data-window=news]').click();
+  await page.locator('#history').click();
   assert.equal(await history.count(), kept, 'the news is still there');
   // the mouse shows whom a click will pick, and clicking again goes through a pile
   await page.locator('#close').click();
@@ -338,7 +343,11 @@ try {
           requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 25))),
         ),
     );
-    if ((await pointed.isVisible()) && /\+\d/.test(await pointed.innerText())) {
+    const isPile = async () =>
+      (await pointed.isVisible()) && /\+\d/.test(await pointed.innerText());
+    if (!(await isPile())) continue;
+    await page.waitForTimeout(150); // on a busy computer the name may still be of the last spot
+    if (await isPile()) {
       pile = [x, y];
       break;
     }
@@ -376,7 +385,6 @@ try {
   assert.ok(await page.locator('#window').isHidden());
   await page.waitForTimeout(400); // drawn again at the new size
   await shoot('8-closer');
-  assert.ok((await page.locator('#news li').count()) > 0, 'there is news');
   assert.deepEqual(errors, []);
   console.log('smoke test passed:', await text('#date'), '|', await text('#count'));
 } finally {

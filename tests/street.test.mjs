@@ -47,7 +47,7 @@ test('a second complaint within 14 days brings animal control the next morning',
   runDays(program, 0.2);
   assert.equal(program.confidence, before + RULES.complaint);
   let news = program.collectNews().map(({ text }) => text);
-  assert.ok(news.includes(say.PROGRAM.complained(first.name)));
+  assert.ok(news.includes(say.PROGRAM.complained(first.name).text));
   assert.ok(!news.some(text => /^Animal control/.test(text)), 'not after only one');
   assert.ok(program.neighbors.mood(first) < 1, 'they calm down for now');
 
@@ -55,7 +55,7 @@ test('a second complaint within 14 days brings animal control the next morning',
   annoy(second, 2);
   runDays(program, 0.2);
   news = program.collectNews().map(({ text }) => text);
-  assert.ok(news.includes(say.PROGRAM.controlComing(second.name)), 'the player is told first');
+  assert.ok(news.includes(say.PROGRAM.controlComing(second.name).text), 'the player is told first');
   assert.equal(colony.catsTaken(), 0);
   // the cats animal control catches cost confidence, and are really gone
   const cats = colony.livingCats().length;
@@ -81,7 +81,7 @@ test('neighbors are warned about before they complain, once', () => {
   }
   const warnings = program
     .collectNews()
-    .filter(({ text }) => text === say.PROGRAM.closeToComplaining(resident.name));
+    .filter(({ text }) => text === say.PROGRAM.closeToComplaining(resident.name).text);
   assert.equal(warnings.length, 1);
 });
 
@@ -210,7 +210,7 @@ test('the news tells of a trap that stays shut or empty for 3 days, not of each 
   runDays(program, 3); // the day it was placed does not count
   assert.deepEqual(news(), []);
   runDays(program, 1);
-  assert.deepEqual(news(), [say.PROGRAM.trapShut(1, 3)]);
+  assert.deepEqual(news(), [say.PROGRAM.trapShut(1, 3).text]);
 
   // no cat may go in, so that it is empty every day
   const keepAfraid = () => {
@@ -220,7 +220,7 @@ test('the news tells of a trap that stays shut or empty for 3 days, not of each 
   while (place.emptyRun < 2) (keepAfraid(), program.step());
   assert.deepEqual(news(), []);
   while (place.emptyRun < 3) (keepAfraid(), program.step());
-  assert.deepEqual(news(), [say.PROGRAM.trapEmpty(1, 3, false)]);
+  assert.deepEqual(news(), [say.PROGRAM.trapEmpty(1, 3, false).text]);
   program.traps.put(place, [bowl.x, bowl.y + 40]);
   assert.equal(place.emptyRun, 0, 'a new spot starts afresh');
 });
