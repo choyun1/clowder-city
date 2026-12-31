@@ -8,6 +8,7 @@ const CLOSEST = 3, // times the size at which the map just fills the window
   MOST_PIXELS = 3200, // widest canvas; beyond this the picture is stretched for good
   SETTLED_MS = 180,
   ABOVE_BUTTONS = 60, // px between the bottom of the map and of the window at the start
+  BELOW_PANELS = 130, // px between the top of the window and what must be seen at the start
   DRAG = 5, // px; a shorter move is a click
   SHAPE = 0.65, // height of the map for a width of 1
   // how far the map can be dragged past each edge, so that nothing stays under the panels
@@ -53,11 +54,15 @@ export function createMapView(frame, map, repaint) {
     clearTimeout(settle);
     settle = setTimeout(draw, SETTLED_MS);
   }
-  function center() {
+  // `inView` is how far down the map something is that must be seen, from 0 to 1
+  function center(inView = 1) {
     zoom = 1;
     x = (frame.clientWidth - width()) / 2;
-    // when it does not all fit, the lower part is shown: the office is there
-    y = frame.clientHeight - ABOVE_BUTTONS - width() * SHAPE;
+    // when it does not all fit, the lower part is shown, or more of the upper part if needed
+    y = Math.max(
+      frame.clientHeight - ABOVE_BUTTONS - width() * SHAPE,
+      BELOW_PANELS - inView * width() * SHAPE,
+    );
     draw();
   }
 
