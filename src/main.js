@@ -17,6 +17,7 @@ import { faceOf, drawFromAbove, throughLayers, PLAYER_LOOK } from './people-look
 import { icon } from './icons.js';
 import { bowlSign, isOnSign } from './bowl-sign.js';
 import { createMapView } from './map-view.js';
+import { roofLift } from '../vendor/cat-colony-sim/src/ui/buildings.js';
 import { draw } from '../vendor/cat-colony-sim/src/ui/draw.js';
 import {
   catView,
@@ -290,10 +291,15 @@ function drawPeople() {
   for (const { person, doing } of program.staff)
     if (doing?.play && doing.near && colony.isOut(person)) drawToy(pen, person, doing.cat, layers);
 }
+// Where someone is drawn. The simulator shows a cat resting inside a building up on its roof.
+function seenAt(body) {
+  const { x, y } = colony.positionOf(body);
+  return { x, y: colony.livingCats().includes(body) ? y - roofLift(body) : y };
+}
 // a feather on a string, held out to the cat someone is playing with
 function drawToy(pen, person, cat, layers) {
   const from = colony.positionOf(person),
-    to = colony.positionOf(cat),
+    to = seenAt(cat),
     swing = frames * 0.25,
     x = to.x + Math.cos(swing) * 6,
     y = to.y - 4 + Math.sin(swing * 1.7) * 3;
@@ -328,7 +334,7 @@ function placeTags() {
   while (tags.children.length > shown.length) tags.lastChild.remove();
   while (tags.children.length < shown.length) tags.append(document.createElement('span'));
   shown.forEach((life, i) => {
-    const { x, y } = colony.positionOf(life.cat),
+    const { x, y } = seenAt(life.cat),
       tag = tags.children[i];
     if (tag.textContent !== life.name) tag.textContent = life.name;
     const half = tag.offsetWidth / 2, // kept inside the map at its edges
@@ -425,7 +431,7 @@ function showMarks() {
     html += circle(x.toFixed(1), y.toFixed(1), 17, 'fill="none" stroke="#fff" stroke-width="3"');
   }
   if (pointedAt) {
-    const { x, y } = colony.positionOf(pointedAt);
+    const { x, y } = seenAt(pointedAt);
     html += circle(
       x.toFixed(1),
       y.toFixed(1),
@@ -489,7 +495,7 @@ function whoIsAt({ clientX, clientY }) {
   const [x, y] = spotUnder({ clientX, clientY }),
     near = [],
     consider = (body, name, open, employee = false) => {
-      const at = colony.positionOf(body),
+      const at = seenAt(body),
         away = Math.hypot(at.x - x, at.y - y);
       if (away < CLICK_RANGE) near.push({ body, name, open, employee, away });
     };
@@ -520,7 +526,7 @@ function showPointed() {
   tag.hidden = !picked;
   if (!picked) return;
   setText(tag, count > 1 ? `${picked.name} +${count - 1}` : picked.name);
-  const { x, y } = colony.positionOf(picked.body),
+  const { x, y } = seenAt(picked.body),
     scale = map.clientWidth / colony.mapWidth();
   tag.style.transform = `translate(${x * scale}px, ${(y + 24) * scale}px) translate(-50%, 0)`;
 }

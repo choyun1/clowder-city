@@ -1293,7 +1293,7 @@ dialog .log {
 </footer>
 <dialog id="card"></dialog>
 <script>
-// Includes cat-colony-sim (MIT, Adrian Cho) at commit a99eacc.
+// Includes cat-colony-sim (MIT, Adrian Cho) at commit d552de1.
 "use strict";
 (() => {
   // vendor/cat-colony-sim/src/sim/constants.js
@@ -3771,13 +3771,13 @@ dialog .log {
       if (cat.badW) {
         for (const [spotKey, until] of cat.badW) if (until <= S.tick) cat.badW.delete(spotKey);
       }
-      for (const [place2, seenAt] of cat.kn) if (seenAt < forgetBefore) cat.kn.delete(place2);
+      for (const [place2, seenAt2] of cat.kn) if (seenAt2 < forgetBefore) cat.kn.delete(place2);
       for (const place2 of cat.mem.keys()) if (!cat.kn.has(place2)) cat.mem.delete(place2);
       const mom = cat.mom;
       if (mom && !mom.dead && mom.kn && cat.age >= NEST_A && cat.age < ADULT && Math.hypot(mom.x - cat.x, mom.y - cat.y) < 400) {
-        for (const [place2, seenAt] of mom.kn)
+        for (const [place2, seenAt2] of mom.kn)
           if (!/** @type {number} */
-          (cat.kn.get(place2) >= seenAt)) cat.kn.set(place2, seenAt);
+          (cat.kn.get(place2) >= seenAt2)) cat.kn.set(place2, seenAt2);
       }
     }
     S.recPruned = (S.recPruned || 0) + recordsDropped;
@@ -4065,7 +4065,7 @@ dialog .log {
   var threatRange = (cat, night2) => Math.max(sightRange(cat, night2) * 0.6, hearingRange(cat)) * (0.5 + cat.tr.cau) * (hasPlotArmor(cat) ? 1.4 : 1) * (1 - 0.3 * tiredness(cat));
   var napLen = () => Math.round(rnd(0.04, 0.09) * DAY);
   function napTry(cat) {
-    if ((safeSpot(cat) || cat.perchOn || !night() && underCover(cat)) && roomAt(cat, cat.x, cat.y)) {
+    if (!inRoad(cat.x, cat.y) && (safeSpot(cat) || cat.perchOn || !night() && underCover(cat)) && roomAt(cat, cat.x, cat.y)) {
       cat.sleep = true;
       cat.napT = S.tick + napLen();
       cat.pose = poseFor(cat, false);
@@ -7802,6 +7802,7 @@ dialog .log {
   }
   var NURSE_ENERGY = 30;
   var STRESSED_FULL = 50;
+  var NOT_FREE_TO_PLAY = ["play", "prey", "stn", "defend", "fetch", "den"];
   function choose(cat, night2) {
     if (cat.tgt && cat.tgt.k === "bed" && S.tick - (cat.tgt.t0 || 0) < 240 && (cat.hyd ?? 1) >= 0.3 && cat.E > 25 && !(cat.tgt.with && !cat.tgt.with.sleep) && !cat.inTrap)
       return;
@@ -8037,7 +8038,7 @@ dialog .log {
         null
       ), bestLiking = -1;
       near(catGrid, cat.x, cat.y, 110, (o) => {
-        if (o === cat || o.sleep || wantsToHide(o) || o.E < 50 || o.pcool > 0 || o.sp > 0.8 || o.tgt && (o.tgt.k === "play" || o.tgt.k === "prey" || o.tgt.k === "stn"))
+        if (o === cat || o.sleep || wantsToHide(o) || o.E < 50 || o.pcool > 0 || o.sp > 0.8 || o.inTrap || o.tgt && NOT_FREE_TO_PLAY.includes(o.tgt.k))
           return;
         const liking = friend(cat, o) + (o.mom === cat || cat.mom === o || o.mom && o.mom === cat.mom ? 0.5 : 0) + (o.age < ADULT * 2 && cat.age < ADULT * 2 ? 0.3 : 0) + 0.3 * o.tr.play;
         if (liking > 0.25 && liking > bestLiking && !crossesRoad(cat.x, cat.y, o.x, o.y) && !crossesWater(cat.x, cat.y, o.x, o.y)) {
@@ -8960,6 +8961,7 @@ dialog .log {
         goalX = animal.hx;
         goalY = animal.hy;
         speed2 = species.sp * 1.3;
+        animal.chase = null;
         if (Math.hypot(animal.x - animal.hx, animal.y - animal.hy) < 14) {
           animal.gone = 1;
           if (raider && animal.full >= species.need * 0.6) S.wweek[animal.ti].fed++;
@@ -10068,6 +10070,11 @@ dialog .log {
               person.wx = person.x;
               person.wy = person.y;
             }
+          } else if (person.av) {
+            person.wx = person.x;
+            person.wy = person.y;
+            person.av = 0;
+            person.avH = null;
           }
         } else {
           let weightTotal = 0;
@@ -10347,6 +10354,7 @@ dialog .log {
       return true;
     }
   }
+  var staysForKittens = (c) => c.fem && (c.preg > 0 || S.cats.some((kitten) => kitten.mom === c && kitten.age < WEAN_A));
   function moveOrLeaveWhenHungry(c) {
     c.hungT = c.E < 15 ? (c.hungT || 0) + 1 : Math.max(0, (c.hungT || 0) - 2);
     if (c.pushedOut && (S.tick + c.id) % 60 === 0) {
@@ -10378,7 +10386,7 @@ dialog .log {
             "pushed",
             "Kept getting chased off by " + catName(bully) + " and the others and moved to the edge of the colony"
           );
-        } else if (P.gens && c.age < 2 * ADULT && !c.neut && (!c.fem && SR() < (city ? 0.2 : 0.6) || c.fem && c.bc < 0.85 && SR() < 0.25)) {
+        } else if (P.gens && c.age < 2 * ADULT && !c.neut && !staysForKittens(c) && (!c.fem && SR() < (city ? 0.2 : 0.6) || c.fem && c.bc < 0.85 && SR() < 0.25)) {
           const edgeDists = [c.x, W - c.x, c.y, H - c.y], edge = edgeDists.indexOf(Math.min(...edgeDists));
           c.leaving = true;
           c.emi = 1;
@@ -10422,7 +10430,7 @@ dialog .log {
         }
       }
     }
-    if (P.gens && c.hungT > 0.8 * DAY && c.age >= ADULT && !c.hero && !c.leaving && !(c.fem && S.cats.some((kitten) => kitten.mom === c && kitten.age < WEAN_A)) && SR() < 0.5 / DAY * (c.neut ? 0.5 : 1) * (c.age < 2 * ADULT ? 1.3 : 0.8) && !S.act.some((bowl) => bowl.ti === tileOf(c.hx, c.hy) && bowl.stock > 100 && c.kn.has(bowl))) {
+    if (P.gens && c.hungT > 0.8 * DAY && c.age >= ADULT && !c.hero && !c.leaving && !staysForKittens(c) && SR() < 0.5 / DAY * (c.neut ? 0.5 : 1) * (c.age < 2 * ADULT ? 1.3 : 0.8) && !S.act.some((bowl) => bowl.ti === tileOf(c.hx, c.hy) && bowl.stock > 100 && c.kn.has(bowl))) {
       const edgeDists = [c.x, W - c.x, c.y, H - c.y], edge = edgeDists.indexOf(Math.min(...edgeDists));
       c.leaving = true;
       c.emi = 1;
@@ -10432,7 +10440,7 @@ dialog .log {
       c.dec = 0;
       S.famLeft = (S.famLeft || 0) + 1;
       logEvent(c, "disperse", "Went hungry too long with empty bowls and left to look for food");
-    } else if (P.gens && c.bc < 0.6 && c.age >= ADULT && !c.hero && !c.leaving && !c.neut && !(c.fem && S.cats.some((kitten) => kitten.mom === c && kitten.age < WEAN_A)) && SR() < 0.12 / DAY * (c.age < 2 * ADULT ? 1.6 : 0.4) * (c.fem ? 0.5 : 1.5)) {
+    } else if (P.gens && c.bc < 0.6 && c.age >= ADULT && !c.hero && !c.leaving && !c.neut && !staysForKittens(c) && SR() < 0.12 / DAY * (c.age < 2 * ADULT ? 1.6 : 0.4) * (c.fem ? 0.5 : 1.5)) {
       const edgeDists = [c.x, W - c.x, c.y, H - c.y], edge = edgeDists.indexOf(Math.min(...edgeDists));
       c.leaving = true;
       c.emi = 1;
@@ -10753,7 +10761,12 @@ dialog .log {
       c.dec = 0;
       S.spotsFull = (S.spotsFull || 0) + 1;
     }
-    if (c.tgt && c.tgt.k === "bed" && Math.hypot(c.tgt.x - c.x, c.tgt.y - c.y) < (c.tgt.room ? 2 : 6) && !(P.gens && !c.neut && c.E > 85 && c.age > ADULT && c.cool <= 0 && !/** @type {number} */
+    if (c.tgt && c.tgt.k === "bed" && inRoad(c.x, c.y)) {
+      const dist = Math.hypot(c.tgt.x - c.x, c.tgt.y - c.y);
+      if (dist < 1.5 || dist < 6 && inRoad(c.tgt.x, c.tgt.y))
+        [c.tgt.x, c.tgt.y] = nearestDry(c.x, c.y);
+    }
+    if (c.tgt && c.tgt.k === "bed" && !inRoad(c.x, c.y) && Math.hypot(c.tgt.x - c.x, c.tgt.y - c.y) < (c.tgt.room ? 2 : 6) && !(P.gens && !c.neut && c.E > 85 && c.age > ADULT && c.cool <= 0 && !/** @type {number} */
     (c.sd > 0.3))) {
       c.sleep = true;
       c.napT = c.tgt.nap ? S.tick + napLen() : 0;
@@ -10942,7 +10955,7 @@ dialog .log {
         c.tgt = /** @type {any} */
         null;
         c.dec = 0;
-        if (c.sp > 0.6 && c.E > 40) {
+        if (c.sp > 0.6 && c.E > 40 && !inRoad(c.x, c.y)) {
           c.sleep = true;
           c.pose = "curl";
           c.naps = (c.naps || 0) + 1;
@@ -16824,12 +16837,18 @@ dialog .log {
       leaf: kfAt(seasonNow.L.leaf, yp)
     };
   }
-  function drawTree(g, x, y, s, u, v, seasonNow, evergreen) {
+  var treeNumbers = (x, y) => ({
+    u: Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1,
+    v: Math.abs(Math.sin(x * 39.3468 + y * 11.135) * 24634.6345) % 1
+  });
+  function drawTree(g, x, y, s, u, v, seasonNow, evergreen, shadow = true) {
     if (!seasonNow) {
-      g.fillStyle = "rgba(0,0,0,.25)";
-      g.beginPath();
-      g.arc(x + 5, y + 6, s, 0, 7);
-      g.fill();
+      if (shadow) {
+        g.fillStyle = "rgba(0,0,0,.25)";
+        g.beginPath();
+        g.arc(x + 5, y + 6, s, 0, 7);
+        g.fill();
+      }
       g.fillStyle = u < 0.5 ? "#24492b" : "#2c5733";
       g.beginPath();
       g.arc(x, y, s, 0, 7);
@@ -16842,10 +16861,12 @@ dialog .log {
     }
     const snow = seasonNow.snow;
     if (evergreen) {
-      g.fillStyle = "rgba(0,0,0,.25)";
-      g.beginPath();
-      g.arc(x + 5, y + 6, s, 0, 7);
-      g.fill();
+      if (shadow) {
+        g.fillStyle = "rgba(0,0,0,.25)";
+        g.beginPath();
+        g.arc(x + 5, y + 6, s, 0, 7);
+        g.fill();
+      }
       g.fillStyle = cssColor(mixC(seasonNow.L.evc, [0, 0, 0], u * 0.15));
       g.beginPath();
       g.arc(x, y, s, 0, 7);
@@ -16918,10 +16939,12 @@ dialog .log {
         AUTUMN_LEAF_COLORS[Math.floor(v * AUTUMN_LEAF_COLORS.length) % AUTUMN_LEAF_COLORS.length],
         seasonNow.aut
       ), crown = s * (0.55 + 0.45 * leafDensity);
-      g.fillStyle = `rgba(0,0,0,${0.25 * leafDensity})`;
-      g.beginPath();
-      g.arc(x + 5, y + 6, crown, 0, 7);
-      g.fill();
+      if (shadow) {
+        g.fillStyle = `rgba(0,0,0,${0.25 * leafDensity})`;
+        g.beginPath();
+        g.arc(x + 5, y + 6, crown, 0, 7);
+        g.fill();
+      }
       if (leafDensity >= 0.7) {
         g.fillStyle = cssColor(mixC(leafColor, [0, 0, 0], u * 0.12));
         g.beginPath();
@@ -16941,6 +16964,530 @@ dialog .log {
       g.arc(x - crown * 0.3, y - crown * 0.3, crown * 0.42, 0, 7);
       g.fill();
     }
+  }
+
+  // vendor/cat-colony-sim/src/ui/buildings.js
+  var CARETAKER = { w: 140, h: 86, left: 70, top: 44 };
+  var EAVE = 2.5;
+  var SUNRISE = 0.92;
+  var SHADOW_STRENGTH = 0.36;
+  var FENCE_HEIGHT = 8;
+  var TREE_HEIGHT = 24;
+  var CROWN = 17;
+  var HOUSE_ROOFS = [
+    ["#5b6a7a", "#6f7f90", "#3d4855"],
+    ["#7a5d48", "#8f6d55", "#4d3a2c"],
+    ["#4f5a4a", "#636f5d", "#333b30"],
+    ["#6d6a66", "#84807b", "#47443f"],
+    ["#7b4b45", "#925a52", "#4f2f2b"]
+  ];
+  var HOUSE_WALLS = ["#d9d3c4", "#e3d3b4", "#d8d6c6", "#cfc6ba", "#e0cfc0"];
+  var BLOCK_ROOFS = [
+    ["#b5583a", "#c56a45", "#7d3a26"],
+    ["#a64e34", "#bd6244", "#6e3322"],
+    ["#c27a52", "#d38b63", "#7f4b31"],
+    ["#cfc5b0", "#ddd4c1", "#8f8774"],
+    ["#b9ae98", "#c8bea9", "#7c7363"],
+    ["#9c8f80", "#ada192", "#6a6055"]
+  ];
+  var BLOCK_WALLS = ["#dcc9a6", "#d9c3a8", "#e2d2b5", "#b3a88f", "#a0957f", "#85796b"];
+  var lookOfShed = {
+    house: (s) => ({
+      roof: "hip",
+      colors: HOUSE_ROOFS[s.col || 0],
+      wallColor: HOUSE_WALLS[s.col || 0],
+      wall: 15,
+      height: 26,
+      windows: [0.16, 0.84],
+      door: 0.5,
+      chimney: true
+    }),
+    barn: () => ({
+      roof: "gable",
+      colors: ["#8e2f25", "#a8392d", "#5e1d17"],
+      wallColor: "#93382c",
+      wall: 19,
+      height: 34,
+      barnDoor: true
+    }),
+    wh: () => ({
+      roof: "flat",
+      colors: ["#b4b8bc", "#b4b8bc", "#7f8489"],
+      wallColor: "#8f959b",
+      wall: 17,
+      height: 30,
+      skylights: true,
+      gates: true
+    }),
+    cathouse: () => ({
+      roof: "gable",
+      colors: ["#6b3f25", "#7a4a2c", "#4a2a18"],
+      wallColor: "#a27d52",
+      wall: 7,
+      height: 8,
+      hole: true
+    }),
+    shed: () => ({
+      roof: "gable",
+      colors: ["#7a6a55", "#958368", "#4d4232"],
+      wallColor: "#8d7656",
+      wall: 9,
+      height: 15,
+      door: 0.5
+    })
+  };
+  var HOUSE_OF = {
+    city: { roof: "flat", colors: ["#d6c7a6", "#e2d5b8", "#8f8166"], wallColor: "#c9b48d" },
+    ind: { roof: "flat", colors: ["#9ba2a8", "#9ba2a8", "#6a7177"], wallColor: "#c3c9cd" },
+    suburb: { roof: "hip", colors: ["#4f6378", "#627890", "#33414f"], wallColor: "#d5dbe0" },
+    farm: { roof: "hip", colors: ["#8a4b3a", "#a65a44", "#5e3126"], wallColor: "#e6ddca" }
+  };
+  function caretakerHouse(layout) {
+    const [x, y] = layout.house, colors = HOUSE_OF[layout.kind] || HOUSE_OF.farm;
+    return {
+      x: x - CARETAKER.left,
+      y: y - CARETAKER.top,
+      w: CARETAKER.w,
+      h: CARETAKER.h,
+      look: {
+        ...colors,
+        wall: 19,
+        height: 32,
+        windows: [0.1, 0.24, 0.46, 0.88],
+        door: 0.74,
+        // at the doormat
+        doorColor: "#2f5d50",
+        chimney: colors.roof === "hip",
+        vents: colors.roof === "flat",
+        alwaysLit: true
+      }
+    };
+  }
+  var shedBuilding = (s) => ({
+    x: s.x,
+    y: s.y,
+    w: s.w,
+    h: s.h,
+    look: (lookOfShed[s.k] || lookOfShed.shed)(s)
+  });
+  function blockBuilding(q) {
+    const windowCount = Math.max(1, Math.round(q.w / 22));
+    return {
+      x: q.x,
+      y: q.y,
+      w: q.w,
+      h: q.h,
+      look: {
+        roof: q.c < 3 ? "hip" : "flat",
+        colors: BLOCK_ROOFS[q.c],
+        wallColor: BLOCK_WALLS[q.c],
+        wall: Math.min(16, q.h * 0.3),
+        height: 22,
+        // low, so that evening shadows do not fill the narrow streets
+        windows: Array.from({ length: windowCount }, (_, i) => (i + 0.5) / windowCount),
+        vents: q.c >= 3
+      }
+    };
+  }
+  var buildingsByLayout = /* @__PURE__ */ new WeakMap();
+  function buildingsOn(layout) {
+    let buildings = buildingsByLayout.get(layout);
+    if (!buildings) {
+      buildings = [
+        ...(layout.blocks || []).map(blockBuilding),
+        ...layout.sheds.map(shedBuilding),
+        caretakerHouse(layout)
+      ];
+      buildingsByLayout.set(layout, buildings);
+    }
+    return buildings;
+  }
+  var wallTop = (b) => b.y + b.h - b.look.wall;
+  function windowsOf(b) {
+    const height = Math.min(b.look.wall * 0.5, 10), top = wallTop(b) + b.look.wall * 0.27, width = 10;
+    return (b.look.windows || []).map((share2) => ({
+      x: b.x + 2 + (b.w - 4) * share2 - width / 2,
+      y: top,
+      w: width,
+      h: height
+    }));
+  }
+  function fillShape(g, points, color, tint) {
+    g.beginPath();
+    points.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+    g.closePath();
+    g.fillStyle = color;
+    g.fill();
+    if (!tint) return;
+    g.fillStyle = tint;
+    g.fill();
+  }
+  function roofLines(g, points, gap, upright) {
+    const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]), [left, right, top, bottom] = [
+      Math.min(...xs),
+      Math.max(...xs),
+      Math.min(...ys),
+      Math.max(...ys)
+    ];
+    g.save();
+    g.beginPath();
+    points.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+    g.clip();
+    g.strokeStyle = "rgba(0,0,0,.14)";
+    g.lineWidth = 0.7;
+    g.beginPath();
+    if (upright)
+      for (let x = left + gap; x < right; x += gap) {
+        g.moveTo(x, top);
+        g.lineTo(x, bottom);
+      }
+    else
+      for (let y = top + gap; y < bottom; y += gap) {
+        g.moveTo(left, y);
+        g.lineTo(right, y);
+      }
+    g.stroke();
+    g.restore();
+  }
+  function paintWall(g, b, fewDetails) {
+    const { look: look2 } = b, x = b.x + 2, y = wallTop(b), w = b.w - 4, h = look2.wall;
+    g.fillStyle = look2.wallColor;
+    g.fillRect(x, y, w, h);
+    if (!fewDetails) {
+      g.fillStyle = "rgba(40,30,30,.13)";
+      for (let line = y + 3; line < y + h; line += 3) g.fillRect(x, line, w, 0.7);
+      if (look2.door) {
+        const doorHeight = Math.min(h - 2, 17), doorWidth = h < 12 ? 8 : 10;
+        g.fillStyle = look2.doorColor || "#5d3b2c";
+        g.fillRect(b.x + b.w * look2.door - doorWidth / 2, y + h - doorHeight, doorWidth, doorHeight);
+      }
+      if (look2.barnDoor) {
+        const doorX = b.x + b.w / 2 - 13;
+        g.fillStyle = "#6d241b";
+        g.fillRect(doorX, y + 3, 26, h - 3);
+        g.strokeStyle = "rgba(255,255,255,.6)";
+        g.lineWidth = 1.2;
+        g.strokeRect(doorX, y + 3, 26, h - 3);
+        g.beginPath();
+        g.moveTo(doorX, y + 3);
+        g.lineTo(doorX + 26, y + h);
+        g.moveTo(doorX + 26, y + 3);
+        g.lineTo(doorX, y + h);
+        g.stroke();
+      }
+      if (look2.gates)
+        for (const share2 of [0.2, 0.5, 0.8]) {
+          g.fillStyle = "#5f666c";
+          g.fillRect(b.x + b.w * share2 - 9, y + 4, 18, h - 4);
+          g.fillStyle = "rgba(255,255,255,.15)";
+          for (let line = y + 6; line < y + h; line += 3)
+            g.fillRect(b.x + b.w * share2 - 9, line, 18, 0.8);
+        }
+      if (look2.hole) {
+        g.fillStyle = "#2a1d14";
+        g.beginPath();
+        g.arc(b.x + b.w / 2, y + h * 0.58, 2.6, 0, 7);
+        g.fill();
+      }
+      for (const pane of windowsOf(b)) {
+        g.fillStyle = "#f4f1e8";
+        g.fillRect(pane.x - 1, pane.y - 1, pane.w + 2, pane.h + 2);
+        g.fillStyle = "#4b6474";
+        g.fillRect(pane.x, pane.y, pane.w, pane.h);
+        g.fillStyle = "#f4f1e8";
+        g.fillRect(pane.x + pane.w / 2 - 0.4, pane.y, 0.8, pane.h);
+      }
+    }
+    const depth = Math.min(7, h * 0.6), shade = g.createLinearGradient(0, y, 0, y + depth);
+    shade.addColorStop(0, "rgba(15,15,30,.5)");
+    shade.addColorStop(1, "rgba(15,15,30,0)");
+    g.fillStyle = shade;
+    g.fillRect(x, y, w, depth);
+    g.strokeStyle = "rgba(30,24,20,.7)";
+    g.lineWidth = 1;
+    g.strokeRect(x, y, w, h);
+  }
+  function paintSlopedRoof(g, b, fewDetails) {
+    const { look: look2 } = b, left = b.x - EAVE, right = b.x + b.w + EAVE, top = b.y, bottom = wallTop(b), depth = bottom - top, along = b.w >= b.h, span = along ? depth : right - left, rise = Math.min(look2.wall * 0.85, depth * 0.36), inset = look2.roof === "hip" ? span * 0.5 : 0, middle = (left + right) / 2, [backColor, frontColor, outline3] = look2.colors, ridge = along ? [
+      [left + inset, top + depth / 2 - rise],
+      [right - inset, top + depth / 2 - rise]
+    ] : [
+      [middle, Math.max(top, top + inset - rise)],
+      [middle, Math.max(top + 1, bottom - inset - rise)]
+    ], corners = { a: [left, top], b: [right, top], c: [right, bottom], d: [left, bottom] };
+    const slopes = along ? [
+      [[corners.a, corners.b, ridge[1], ridge[0]], backColor, "rgba(0,0,0,.25)", 2.4],
+      [[corners.a, ridge[0], corners.d], backColor, "rgba(255,255,255,.03)", 5],
+      [[corners.b, ridge[1], corners.c], backColor, "rgba(0,0,0,.14)", 5],
+      [[ridge[0], ridge[1], corners.c, corners.d], frontColor, "rgba(255,255,255,.06)", 5]
+    ] : [
+      [[corners.a, corners.b, ridge[0]], backColor, "rgba(0,0,0,.25)", 2.4],
+      [[corners.a, ridge[0], ridge[1], corners.d], frontColor, null, 5, true],
+      [[corners.b, ridge[0], ridge[1], corners.c], backColor, "rgba(0,0,0,.14)", 5, true],
+      [[ridge[1], corners.c, corners.d], frontColor, "rgba(255,255,255,.08)", 5]
+    ];
+    for (const [points, color, tint, gap, upright] of slopes) {
+      fillShape(g, points, color, tint);
+      if (!fewDetails) roofLines(g, points, gap, upright);
+    }
+    g.lineJoin = "round";
+    g.strokeStyle = "rgba(255,255,255,.2)";
+    g.lineWidth = 1;
+    g.beginPath();
+    if (inset)
+      for (const [corner, end] of along ? [
+        [corners.a, 0],
+        [corners.d, 0],
+        [corners.b, 1],
+        [corners.c, 1]
+      ] : [
+        [corners.a, 0],
+        [corners.b, 0],
+        [corners.c, 1],
+        [corners.d, 1]
+      ]) {
+        g.moveTo(...corner);
+        g.lineTo(...ridge[end]);
+      }
+    g.stroke();
+    g.strokeStyle = "rgba(255,255,255,.38)";
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(...ridge[0]);
+    g.lineTo(...ridge[1]);
+    g.stroke();
+    g.fillStyle = "rgba(240,235,225,.75)";
+    g.fillRect(left, bottom - 1.6, right - left, 1.6);
+    g.strokeStyle = outline3;
+    g.lineWidth = 1.2;
+    g.strokeRect(left, top, right - left, depth);
+    if (look2.barnDoor) {
+      g.strokeStyle = "rgba(255,255,255,.55)";
+      g.lineWidth = 1.6;
+      g.strokeRect(left + 1.6, top + 1.6, right - left - 3.2, depth - 3.2);
+    }
+    if (look2.chimney && !fewDetails) {
+      const x = b.x + b.w * 0.68, foot = ridge[0][1] + 8, tall = 15;
+      fillShape(
+        g,
+        [
+          [x, foot],
+          [x + 9, foot],
+          [x + 15, foot + 5],
+          [x + 6, foot + 5]
+        ],
+        "rgba(0,0,0,.25)"
+      );
+      g.fillStyle = "#86503f";
+      g.fillRect(x, foot - tall + 4, 9, tall - 4);
+      g.fillStyle = "#b07a6a";
+      g.fillRect(x - 1, foot - tall, 11, 4.5);
+      g.fillStyle = "#2a1c18";
+      g.fillRect(x + 1.5, foot - tall + 1.2, 6, 2);
+    }
+  }
+  function paintFlatRoof(g, b, fewDetails) {
+    const { look: look2 } = b, [roofColor, , outline3] = look2.colors, depth = b.h - look2.wall;
+    g.fillStyle = roofColor;
+    g.fillRect(b.x, b.y, b.w, depth);
+    g.fillStyle = "rgba(0,0,0,.16)";
+    g.fillRect(b.x + 3, b.y + 3, b.w - 6, Math.min(4, depth * 0.2));
+    g.strokeStyle = outline3;
+    g.lineWidth = 1.2;
+    g.strokeRect(b.x + 3, b.y + 3, b.w - 6, depth - 6);
+    g.lineWidth = 1.5;
+    g.strokeRect(b.x, b.y, b.w, depth);
+    if (fewDetails) return;
+    const box = (x, y, w, h) => {
+      g.fillStyle = "rgba(0,0,0,.25)";
+      g.fillRect(x + 2, y + 3, w + 2, h + 2);
+      g.fillStyle = outline3;
+      g.fillRect(x, y, w, h + 2);
+      g.fillStyle = "rgba(255,255,255,.22)";
+      g.fillRect(x, y, w, h * 0.55);
+    };
+    if (look2.skylights) {
+      g.strokeStyle = "rgba(0,0,0,.12)";
+      g.lineWidth = 1;
+      g.beginPath();
+      for (let x = b.x + 20; x < b.x + b.w; x += 20) {
+        g.moveTo(x, b.y + 3);
+        g.lineTo(x, b.y + depth - 3);
+      }
+      g.stroke();
+      for (const share2 of [0.2, 0.5, 0.8]) box(b.x + b.w * share2 - 7, b.y + depth * 0.42 - 6, 14, 10);
+    }
+    if (look2.vents) {
+      box(b.x + b.w * 0.3, b.y + depth * 0.35, 8, 7);
+      if (b.w > 110) box(b.x + b.w * 0.6, b.y + depth * 0.5, 18, 11);
+    }
+  }
+  function paintBuilding(g, b, fewDetails) {
+    paintWall(g, b, fewDetails);
+    if (b.look.roof === "flat") paintFlatRoof(g, b, fewDetails);
+    else paintSlopedRoof(g, b, fewDetails);
+  }
+  function darknessNow() {
+    const share2 = S.tick % DAY / DAY, dusk = nightStart() - 0.07;
+    return share2 < SUNRISE ? clamp((share2 - dusk) / 0.1, 0, 1) : 1 - (share2 - SUNRISE) / (1 - SUNRISE);
+  }
+  var sunShare = () => {
+    const share2 = (S.tick % DAY / DAY - SUNRISE + 1) % 1 / (nightStart() + 0.03 - SUNRISE + 1);
+    return clamp(share2, 0.02, 0.98);
+  };
+  function shadowOf(height, share2) {
+    const low = 1 - Math.sin(Math.PI * share2);
+    return [-Math.cos(Math.PI * share2) * height * (0.75 + 1.1 * low), height * 0.5];
+  }
+  function addOutline(path, points) {
+    let area = 0;
+    points.forEach(([x, y], i) => {
+      const [nextX, nextY] = points[(i + 1) % points.length];
+      area += x * nextY - nextX * y;
+    });
+    (area < 0 ? [...points].reverse() : points).forEach(
+      ([x, y], i) => i ? path.lineTo(x, y) : path.moveTo(x, y)
+    );
+    path.closePath();
+  }
+  function addBoxShadow(path, b, [dx, dy]) {
+    const { x, y } = b, right = x + b.w, bottom = y + b.h;
+    addOutline(
+      path,
+      dx < 0 ? [
+        [x, y],
+        [right, y],
+        [right, bottom],
+        [right + dx, bottom + dy],
+        [x + dx, bottom + dy],
+        [x + dx, y + dy]
+      ] : [
+        [x, y],
+        [right, y],
+        [right + dx, y + dy],
+        [right + dx, bottom + dy],
+        [x + dx, bottom + dy],
+        [x, bottom]
+      ]
+    );
+  }
+  function addTreeShadow(path, x, y, crown, [dx, dy]) {
+    const length = Math.hypot(dx, dy), acrossX = -dy / length * 2, acrossY = dx / length * 2;
+    if (length > crown) {
+      const startX = x + dx / length * crown, startY = y + dy / length * crown;
+      addOutline(path, [
+        [startX + acrossX, startY + acrossY],
+        [x + dx + acrossX, y + dy + acrossY],
+        [x + dx - acrossX, y + dy - acrossY],
+        [startX - acrossX, startY - acrossY]
+      ]);
+    }
+    if (!crown) return;
+    path.moveTo(x + dx * 0.8 + crown, y + dy * 0.8);
+    path.arc(x + dx * 0.8, y + dy * 0.8, crown, 0, 2 * Math.PI);
+    path.moveTo(x + crown, y);
+    path.arc(x, y, crown, 0, 2 * Math.PI, true);
+  }
+  var shadowPath = null;
+  var groundPath = null;
+  var shadowKey = "";
+  var shadowMap = null;
+  var forgetShadows = () => shadowKey = "";
+  function makeGround() {
+    groundPath = new Path2D();
+    groundPath.rect(0, 0, W, H);
+    LY.forEach((layout, tileIndex) => {
+      const [originX, originY] = tileOrigin(tileIndex);
+      for (const b of buildingsOn(layout)) groundPath.rect(originX + b.x, originY + b.y, b.w, b.h);
+    });
+    shadowMap = LY;
+  }
+  function makeShadows(share2) {
+    shadowPath = new Path2D();
+    const seasonNow = seasonLook(), tree = shadowOf(TREE_HEIGHT, share2), fence = shadowOf(FENCE_HEIGHT, share2);
+    LY.forEach((layout, tileIndex) => {
+      const [originX, originY] = tileOrigin(tileIndex), path = new Path2D();
+      for (const b of buildingsOn(layout)) addBoxShadow(path, b, shadowOf(b.look.height, share2));
+      for (const wall of layout.walls)
+        for (let i = 1; i < wall.length; i++) {
+          const [a, b] = [wall[i - 1], wall[i]];
+          addOutline(path, [
+            a,
+            b,
+            [b[0] + fence[0], b[1] + fence[1] + 3],
+            [a[0] + fence[0], a[1] + fence[1] + 3]
+          ]);
+        }
+      for (const [x, y] of layout.trees) {
+        const { u, v } = treeNumbers(x, y), evergreen = !seasonNow || v < seasonNow.L.ever, leaves = evergreen ? 1 : treeLook(seasonNow, u, v).den;
+        addTreeShadow(path, x, y, leaves > 0.25 ? CROWN * (0.55 + 0.45 * leaves) : 0, tree);
+      }
+      shadowPath.addPath(path, new DOMMatrix([1, 0, 0, 1, originX, originY]));
+    });
+  }
+  function drawShadows(g) {
+    const strength = SHADOW_STRENGTH * (1 - darknessNow()) * (1 - 0.7 * Math.min(1, S.wet || 0));
+    if (strength < 0.01) return;
+    if (shadowMap !== LY) {
+      makeGround();
+      shadowKey = "";
+    }
+    const share2 = Math.round(sunShare() * 400) / 400, key = String(share2);
+    if (key !== shadowKey) {
+      makeShadows(share2);
+      shadowKey = key;
+    }
+    g.save();
+    g.clip(groundPath, "evenodd");
+    g.fillStyle = `rgba(10,16,32,${strength})`;
+    g.fill(shadowPath);
+    g.restore();
+  }
+  var isLit = (b, i) => b.look.alwaysLit || Math.abs(Math.sin(b.x * 12.9898 + b.y * 78.233 + i * 37.7) * 43758.5) % 1 < 0.7;
+  var GLOW = 30;
+  function drawWindowLight(g, darkness) {
+    const share2 = clamp((darkness - 0.3) / 0.35, 0, 1);
+    if (!share2) return;
+    g.save();
+    for (let tileIndex = 0; tileIndex < K * K; tileIndex++) {
+      const [originX, originY] = tileOrigin(tileIndex);
+      g.save();
+      g.translate(originX, originY);
+      for (const b of buildingsOn(LY[tileIndex])) {
+        const lit = windowsOf(b).filter((_, i) => isLit(b, i));
+        if (!lit.length) continue;
+        const foot = b.y + b.h, light = g.createLinearGradient(0, foot, 0, foot + GLOW);
+        light.addColorStop(0, "rgba(255,205,115,.38)");
+        light.addColorStop(1, "rgba(255,205,115,0)");
+        g.globalAlpha = share2;
+        g.fillStyle = light;
+        for (const pane of lit)
+          fillShape(
+            g,
+            [
+              [pane.x, foot],
+              [pane.x + pane.w, foot],
+              [pane.x + pane.w + 9, foot + GLOW],
+              [pane.x - 9, foot + GLOW]
+            ],
+            light
+          );
+        g.fillStyle = "#ffd98a";
+        for (const pane of lit) g.fillRect(pane.x, pane.y, pane.w, pane.h);
+        g.fillStyle = "rgba(120,80,30,.6)";
+        for (const pane of lit) g.fillRect(pane.x + pane.w / 2 - 0.4, pane.y, 0.8, pane.h);
+      }
+      g.restore();
+    }
+    g.restore();
+  }
+  function roofLift(cat) {
+    if (cat.moving) return 0;
+    const tile2 = tileOf(cat.x, cat.y), layout = LY[tile2], [originX, originY] = tileOrigin(tile2), x = cat.x - originX, y = cat.y - originY;
+    for (const b of buildingsOn(layout))
+      if (x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h)
+        return (y - b.y) / b.h * b.look.wall;
+    return 0;
   }
 
   // vendor/cat-colony-sim/src/ui/paint.js
@@ -17167,6 +17714,18 @@ dialog .log {
       if (h.k === "fence" || h.k === "chain") {
         const chainLink = h.k === "chain";
         g.lineCap = "butt";
+        if (!chainLink) {
+          g.fillStyle = "#5e472d";
+          for (let i = 1; i < h.length; i++) {
+            const [[ax, ay], [bx, by]] = [h[i - 1], h[i]];
+            g.beginPath();
+            g.moveTo(ax, ay);
+            g.lineTo(bx, by);
+            g.lineTo(bx, by + 7);
+            g.lineTo(ax, ay + 7);
+            g.fill();
+          }
+        }
         g.strokeStyle = chainLink ? "#a3a9ae" : "#8a6a45";
         g.lineWidth = chainLink ? 1.6 : 3;
         g.beginPath();
@@ -17378,43 +17937,21 @@ dialog .log {
     const [originX, originY] = tileOrigin(tileIndex), layout = LY[tileIndex];
     g.save();
     g.translate(originX, originY);
-    for (const q of layout.blocks || []) {
-      const palette = [
-        ["#b5583a", "#c56a45", "#7d3a26"],
-        ["#a64e34", "#bd6244", "#6e3322"],
-        ["#c27a52", "#d38b63", "#7f4b31"],
-        ["#cfc5b0", "#ddd4c1", "#8f8774"],
-        ["#b9ae98", "#c8bea9", "#7c7363"],
-        ["#9c8f80", "#ada192", "#6a6055"]
-      ][q.c];
-      g.fillStyle = "rgba(0,0,0,.32)";
-      g.fillRect(q.x + 5, q.y + 6, q.w, q.h);
-      g.fillStyle = palette[0];
-      g.fillRect(q.x, q.y, q.w, q.h);
-      const horizontal = q.w >= q.h;
-      if (q.c < 3) {
-        g.fillStyle = palette[1];
-        horizontal ? g.fillRect(q.x, q.y, q.w, q.h / 2) : g.fillRect(q.x, q.y, q.w / 2, q.h);
-        g.strokeStyle = palette[2];
-        g.lineWidth = 1.3;
-        g.strokeRect(q.x, q.y, q.w, q.h);
-        g.beginPath();
-        if (horizontal) {
-          g.moveTo(q.x, q.y + q.h / 2);
-          g.lineTo(q.x + q.w, q.y + q.h / 2);
-        } else {
-          g.moveTo(q.x + q.w / 2, q.y);
-          g.lineTo(q.x + q.w / 2, q.y + q.h);
-        }
-        g.stroke();
-      } else {
-        g.strokeStyle = palette[2];
-        g.lineWidth = 1.5;
-        g.strokeRect(q.x + 3, q.y + 3, q.w - 6, q.h - 6);
-        g.fillStyle = palette[2];
-        g.fillRect(q.x + q.w * 0.3, q.y + q.h * 0.3, 8, 8);
-      }
-    }
+    const [houseX, houseY] = layout.house;
+    g.strokeStyle = "rgba(200,180,130,.35)";
+    g.lineWidth = 10;
+    g.lineCap = "round";
+    g.beginPath();
+    g.moveTo(houseX + 33, houseY + 50);
+    g.quadraticCurveTo(
+      (houseX + layout.stn[0][0]) / 2,
+      houseY + 60,
+      layout.stn[0][0],
+      layout.stn[0][1]
+    );
+    g.stroke();
+    const buildings = buildingsOn(layout);
+    for (const building of buildings.slice(0, -1)) paintBuilding(g, building, fewDetails);
     for (const [x, y, k] of layout.scraps || []) {
       if (k === "stall") {
         g.fillStyle = "rgba(0,0,0,.3)";
@@ -17460,83 +17997,10 @@ dialog .log {
         g.stroke();
       }
     }
-    for (const s of layout.sheds) {
-      g.fillStyle = "rgba(0,0,0,.3)";
-      g.fillRect(s.x + 5, s.y + 6, s.w, s.h);
-      if (s.k === "cathouse") {
-        g.fillStyle = "#a27d52";
-        g.fillRect(s.x, s.y, s.w, s.h);
-        g.fillStyle = "#7a4a2c";
-        g.fillRect(s.x, s.y, s.w, s.h * 0.45);
-        g.fillStyle = "#2a1d14";
-        g.beginPath();
-        g.arc(s.x + s.w / 2, s.y + s.h * 0.72, 3.5, 0, 7);
-        g.fill();
-        continue;
-      }
-      if (s.k === "wh") {
-        g.fillStyle = "#b4b8bc";
-        g.fillRect(s.x, s.y, s.w, s.h);
-        g.strokeStyle = "#7f8489";
-        g.lineWidth = 2;
-        g.strokeRect(s.x, s.y, s.w, s.h);
-        g.fillStyle = "#8d9297";
-        for (let i = 0; i < 3; i++)
-          g.fillRect(s.x + s.w * (0.2 + 0.3 * i) - 7, s.y + s.h * 0.45 - 6, 14, 12);
-        g.strokeStyle = "rgba(0,0,0,.12)";
-        g.lineWidth = 1;
-        g.beginPath();
-        if (s.w > s.h)
-          for (let x = s.x + 20; x < s.x + s.w; x += 20) {
-            g.moveTo(x, s.y);
-            g.lineTo(x, s.y + s.h);
-          }
-        else
-          for (let y = s.y + 20; y < s.y + s.h; y += 20) {
-            g.moveTo(s.x, y);
-            g.lineTo(s.x + s.w, y);
-          }
-        g.stroke();
-        continue;
-      }
-      const roof = s.k === "barn" ? ["#8e2f25", "#a8392d", "#5e1d17"] : s.k === "house" ? [
-        ["#5b6a7a", "#6f7f90", "#3d4855"],
-        ["#7a5d48", "#8f6d55", "#4d3a2c"],
-        ["#4f5a4a", "#636f5d", "#333b30"],
-        ["#6d6a66", "#84807b", "#47443f"],
-        ["#7b4b45", "#925a52", "#4f2f2b"]
-      ][s.col || 0] : ["#7a6a55", "#958368", "#4d4232"];
-      const horizontal = s.w >= s.h;
-      g.fillStyle = roof[0];
-      g.fillRect(s.x, s.y, s.w, s.h);
-      g.fillStyle = roof[1];
-      horizontal ? g.fillRect(s.x, s.y, s.w, s.h / 2) : g.fillRect(s.x, s.y, s.w / 2, s.h);
-      g.strokeStyle = roof[2];
-      g.lineWidth = 1.5;
-      g.strokeRect(s.x, s.y, s.w, s.h);
-      g.beginPath();
-      if (horizontal) {
-        g.moveTo(s.x, s.y + s.h / 2);
-        g.lineTo(s.x + s.w, s.y + s.h / 2);
-      } else {
-        g.moveTo(s.x + s.w / 2, s.y);
-        g.lineTo(s.x + s.w / 2, s.y + s.h);
-      }
-      g.stroke();
-      if (s.k === "barn") {
-        g.strokeStyle = "rgba(255,255,255,.55)";
-        g.lineWidth = 2;
-        g.strokeRect(s.x + 2, s.y + 2, s.w - 4, s.h - 4);
-      }
-    }
     {
       const seasonNow = seasonLook();
       for (const [x, y] of layout.trees) {
         if (!seasonNow) {
-          g.fillStyle = "rgba(0,0,0,.28)";
-          g.beginPath();
-          g.arc(x + 6, y + 7, 17, 0, 7);
-          g.fill();
           g.fillStyle = "#2f6234";
           g.beginPath();
           g.arc(x, y, 17, 0, 7);
@@ -17547,54 +18011,24 @@ dialog .log {
           g.fill();
           continue;
         }
-        const treeU = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1, treeV = Math.abs(Math.sin(x * 39.3468 + y * 11.135) * 24634.6345) % 1;
+        const { u, v } = treeNumbers(x, y);
         drawTree(
           g,
           x,
           y,
           17,
-          treeU,
-          treeV,
-          treeLook(seasonNow, treeU, treeV),
-          treeV < seasonNow.L.ever
+          u,
+          v,
+          treeLook(seasonNow, u, v),
+          v < seasonNow.L.ever,
+          false
+          // its shadow moves
         );
       }
     }
-    const [houseX, houseY] = layout.house;
-    g.strokeStyle = "rgba(200,180,130,.35)";
-    g.lineWidth = 10;
-    g.lineCap = "round";
-    g.beginPath();
-    g.moveTo(houseX + 33, houseY + 50);
-    g.quadraticCurveTo(
-      (houseX + layout.stn[0][0]) / 2,
-      houseY + 60,
-      layout.stn[0][0],
-      layout.stn[0][1]
-    );
-    g.stroke();
-    g.fillStyle = "rgba(0,0,0,.3)";
-    g.fillRect(houseX - 62, houseY - 34, 136, 88);
-    const houseColors = layout.kind === "city" ? ["#d6c7a6", "#e2d5b8", "#8f8166"] : layout.kind === "ind" ? ["#9ba2a8", "#9ba2a8", "#6a7177"] : layout.kind === "suburb" ? ["#4f6378", "#627890", "#33414f"] : ["#8a4b3a", "#a65a44", "#5e3126"];
-    g.fillStyle = houseColors[0];
-    g.fillRect(houseX - 70, houseY - 44, 140, 86);
-    g.fillStyle = houseColors[1];
-    g.fillRect(houseX - 70, houseY - 44, 140, 43);
-    g.strokeStyle = houseColors[2];
-    g.lineWidth = 2;
-    if (layout.kind === "ind" || layout.kind === "city") {
-      g.strokeRect(houseX - 70, houseY - 44, 140, 86);
-      g.fillStyle = "#7c838a";
-      g.fillRect(houseX - 30, houseY - 20, 22, 16);
-      g.fillRect(houseX + 14, houseY - 8, 18, 14);
-    } else {
-      g.beginPath();
-      g.moveTo(houseX - 70, houseY - 1);
-      g.lineTo(houseX + 70, houseY - 1);
-      g.stroke();
-    }
     g.fillStyle = "#c9b48d";
-    g.fillRect(houseX + 20, houseY + 42, 26, 10);
+    g.fillRect(houseX + 20, houseY + 42, 26, 8);
+    paintBuilding(g, buildings.at(-1), fewDetails);
     if (!fewDetails) {
       g.font = "600 15px Inter,system-ui,sans-serif";
       g.fillStyle = "rgba(255,255,255,.75)";
@@ -17723,6 +18157,7 @@ dialog .log {
     noteRepaint(now);
   }
   function paintLand(canvas) {
+    forgetShadows();
     canvas = canvas || document.createElement("canvas");
     canvas.width = map.width;
     canvas.height = map.height;
@@ -18862,7 +19297,7 @@ dialog .log {
     g.fill();
     g.restore();
   }
-  function draw() {
+  function drawMap() {
     const g = mapContext, viewScale = scale, zoomedOut = viewScale < 0.3, markerSize = (v) => Math.max(v, v * 0.45 / viewScale);
     g.setTransform(1, 0, 0, 1, 0, 0);
     if (bg) drawBg(g);
@@ -18871,6 +19306,7 @@ dialog .log {
       g.fillRect(0, 0, map.width, map.height);
     }
     g.setTransform(dpr * viewScale, 0, 0, dpr * viewScale, 0, 0);
+    drawShadows(g);
     if (!zoomedOut)
       for (const t of S.traps) {
         g.save();
@@ -19416,26 +19852,11 @@ dialog .log {
       }
       g.stroke();
     }
-    const dayPoint = S.tick % DAY / DAY;
-    let darkness = 0;
-    {
-      const duskTime = nightStart();
-      if (dayPoint > duskTime - 0.07 && dayPoint < duskTime + 0.03)
-        darkness = (dayPoint - (duskTime - 0.07)) / 0.1;
-      else if (dayPoint >= duskTime + 0.03 && dayPoint < 0.92) darkness = 1;
-      else if (dayPoint >= 0.92) darkness = 1 - (dayPoint - 0.92) / 0.08;
-    }
+    const darkness = darknessNow();
     if (darkness > 0) {
       g.fillStyle = `rgba(8,14,40,${0.5 * darkness})`;
       g.fillRect(0, 0, W, H);
-      if (darkness > 0.6 && !zoomedOut)
-        for (let ti = 0; ti < K * K; ti++) {
-          const [ox, oy] = tileOrigin(ti), L = LY[ti];
-          g.fillStyle = "rgba(255,210,120,.18)";
-          g.beginPath();
-          g.arc(ox + L.house[0] + 33, oy + L.house[1] + 20, 60, 0, 7);
-          g.fill();
-        }
+      if (!zoomedOut) drawWindowLight(g, darkness);
       if (!zoomedOut)
         for (const car of S.cars) {
           g.save();
@@ -19585,6 +20006,17 @@ dialog .log {
   }
   view.say = say;
   view.scuffle = scuffle;
+  function draw() {
+    const lifted = [];
+    for (const cat of S.cats) {
+      const lift = roofLift(cat);
+      if (!lift) continue;
+      lifted.push([cat, cat.y]);
+      cat.y -= lift;
+    }
+    drawMap();
+    for (const [cat, y] of lifted) cat.y = y;
+  }
 
   // src/main.js
   var MOST_SEEDS = 99999;
@@ -19806,8 +20238,12 @@ dialog .log {
     for (const { person, doing } of program.staff)
       if (doing?.play && doing.near && isOut(person)) drawToy(pen, person, doing.cat, layers);
   }
+  function seenAt(body) {
+    const { x, y } = positionOf(body);
+    return { x, y: livingCats().includes(body) ? y - roofLift(body) : y };
+  }
   function drawToy(pen, person, cat, layers) {
-    const from = positionOf(person), to = positionOf(cat), swing = frames * 0.25, x = to.x + Math.cos(swing) * 6, y = to.y - 4 + Math.sin(swing * 1.7) * 3;
+    const from = positionOf(person), to = seenAt(cat), swing = frames * 0.25, x = to.x + Math.cos(swing) * 6, y = to.y - 4 + Math.sin(swing * 1.7) * 3;
     pen.save();
     pen.strokeStyle = throughLayers("#f4ead2", layers);
     pen.lineWidth = 1;
@@ -19835,7 +20271,7 @@ dialog .log {
     while (tags.children.length > shown.length) tags.lastChild.remove();
     while (tags.children.length < shown.length) tags.append(document.createElement("span"));
     shown.forEach((life, i) => {
-      const { x, y } = positionOf(life.cat), tag = tags.children[i];
+      const { x, y } = seenAt(life.cat), tag = tags.children[i];
       if (tag.textContent !== life.name) tag.textContent = life.name;
       const half = tag.offsetWidth / 2, left = Math.max(half, Math.min(map2.clientWidth - half, x * scale2));
       tag.style.transform = `translate(${left}px, ${y * scale2 - 16}px) translate(-50%, -100%)`;
@@ -19908,7 +20344,7 @@ dialog .log {
       html += circle(x.toFixed(1), y.toFixed(1), 17, 'fill="none" stroke="#fff" stroke-width="3"');
     }
     if (pointedAt) {
-      const { x, y } = positionOf(pointedAt);
+      const { x, y } = seenAt(pointedAt);
       html += circle(
         x.toFixed(1),
         y.toFixed(1),
@@ -19960,7 +20396,7 @@ dialog .log {
       pickedHere.clear();
     }
     const [x, y] = spotUnder({ clientX, clientY }), near2 = [], consider = (body, name, open2, employee = false) => {
-      const at = positionOf(body), away = Math.hypot(at.x - x, at.y - y);
+      const at = seenAt(body), away = Math.hypot(at.x - x, at.y - y);
       if (away < CLICK_RANGE) near2.push({ body, name, open: open2, employee, away });
     };
     for (const employee of program.staff)
@@ -19987,7 +20423,7 @@ dialog .log {
     tag.hidden = !picked;
     if (!picked) return;
     setText(tag, count > 1 ? `${picked.name} +${count - 1}` : picked.name);
-    const { x, y } = positionOf(picked.body), scale2 = map2.clientWidth / mapWidth();
+    const { x, y } = seenAt(picked.body), scale2 = map2.clientWidth / mapWidth();
     tag.style.transform = `translate(${x * scale2}px, ${(y + 24) * scale2}px) translate(-50%, 0)`;
   }
   map2.addEventListener("pointermove", (event) => {
