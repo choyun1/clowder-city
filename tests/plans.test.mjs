@@ -246,3 +246,19 @@ test('the same seed and choices give the same game with plans', () => {
   };
   assert.equal(play(), play());
 });
+
+test('a trap waits for money only below the price of the vet partner', () => {
+  const program = newGame(),
+    [trap] = program.traps.places;
+  program.hire(program.applicants[0]);
+  program.setJobs(program.staff[0], ['trap']);
+  program.traps.put(trap, [400, 400]);
+  program.startPlan('permit');
+  program.startPlan('vet');
+  program.startPlan('houses');
+  program.orderFood(23); // leaves $50, between the two prices
+  assert.equal(program.money, 50);
+  assert.equal(program.trapState(trap).kind, 'money');
+  finish(program, 'vet');
+  assert.notEqual(program.trapState(trap).kind, 'money');
+});

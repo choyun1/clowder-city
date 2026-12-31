@@ -9,7 +9,9 @@ import { createProgram, wageFor, JOBS, RULES, TASK_DAYS } from './program.js';
 import { LENDERS, toPayBack } from './loans.js';
 import { NEIGHBORS } from './neighbors.js';
 import { BRANCHES, PLANS } from './plans.js';
-import { TRAPS } from './traps.js';
+import { TRAPS, spotFor } from './traps.js';
+import { rattle } from './rattle.js';
+import { trapSign, alertHtml, ALERT, hasHint, hintClear } from './trap-sign.js';
 import { HOMES } from './homes.js';
 import { wearOf } from './scars.js';
 import { faceOf, drawFromAbove, throughLayers, PLAYER_LOOK } from './people-looks.js';
@@ -243,19 +245,42 @@ function openNews({ place, about, ids }) {
   openWindow(place);
 }
 
+// How a trap with a cat in it moves now. It holds still at a pause, and for players who have
+// asked their computer for less movement.
+let playedFor = 0; // seconds, not counting pauses
+const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const shake = id =>
+  lessMotion.matches
+    ? { x: 0, tilt: 0 }
+    : rattle(playedFor - (trapHints.get(id)?.since ?? playedFor) - ALERT, id);
+
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden || now - lastFrame < FRAME_MS - 3) return;
   const elapsed = Math.min(250, now - lastFrame);
   lastFrame = now;
-  if (running) advance(elapsed);
-  colony.drawBetween(Math.min(1, stepsOwed), () => {
-    colony.withoutPeople(draw);
-    drawPeople();
-    showPointed();
-    placeTags(); // the name moves with its cat
-    showMarks(); // and the ring with its animal
-  });
+  if (running) {
+    advance(elapsed);
+    playedFor += elapsed / 1000;
+  }
+  colony.drawBetween(
+    Math.min(1, stepsOwed),
+    () => {
+      colony.withoutPeople(draw);
+      drawPeople();
+      showPointed();
+      placeTags(); // the name moves with its cat
+      showMarks(); // and the ring with its animal
+    },
+    trap => {
+      const place = program.traps.places.find(({ open }) => open === trap);
+      return place ? shake(place.id).x : 0;
+    },
+  );
+  for (const cage of $('marks').querySelectorAll('[data-rattle]')) {
+    const { x, tilt } = shake(Number(cage.dataset.rattle));
+    cage.setAttribute('transform', `translate(${x.toFixed(2)} 0) rotate(${tilt.toFixed(2)})`);
+  }
   if (++frames % 16 === 0) {
     seasonRepaint();
     showPanels();
@@ -350,6 +375,49 @@ function placeTags() {
 // The bowls, the traps, the houses of annoyed neighbors, a bowl about to be moved, and
 // what helps the player choose a spot. Drawn over the simulator's own map.
 let shownMarks = '';
+// The words by a trap whose state has just changed. They fade while the game is playing.
+const HINT_SIZE = 12, // px on the screen
+  HINT_OPACITY = 0.7;
+const trapHints = new Map(); // by trap id: { kind, text, since }
+function trapHtml(trap, taken) {
+  const size = HINT_SIZE * mapPxPerPx();
+  const { id, spot } = trap;
+  if (!spot) {
+    trapHints.delete(id);
+    return '';
+  }
+  const state = program.trapState(trap),
+    { kind } = state,
+    [x, y] = spot;
+  if (trapHints.get(id)?.kind !== kind)
+    trapHints.set(id, {
+      kind,
+      text: hasHint(kind) && say.STREET.trapSign(state),
+      since: playedFor,
+    });
+  const { text, since } = trapHints.get(id),
+    clear = text ? hintClear(playedFor - since) : 0,
+    words = (down, what, more = '') =>
+      `<text x="${inside(String(what))}" y="${y + down}" font-size="${size.toFixed(1)}"${more}>${escapeHtml(what)}</text>`,
+    // the middle of the words, moved so that they stay on the map; a letter is about 0.6 of its height wide
+    inside = what => {
+      const half = what.length * size * 0.3;
+      return Math.max(half, Math.min(colony.mapWidth() - half, x));
+    };
+  let html = trapSign(spot, id, kind, mapPxPerPx());
+  if (kind === 'caught') html += alertHtml(spot, playedFor - since, mapPxPerPx());
+  if (clear) {
+    // below the words of a trap close by, which would cover these
+    let down = 16 + size;
+    while (taken.some(([a, b]) => Math.abs(a - x) < 14 * size && Math.abs(b - y - down) < size))
+      down += size * 1.2;
+    taken.push([x, y + down]);
+    html += words(down, text, ` class="hint" opacity="${(clear * HINT_OPACITY).toFixed(2)}"`);
+  }
+  // its number matters only beside the list of traps
+  else if (open.name === 'traps') html += words(16 + size, id, ' class="hint"');
+  return html;
+}
 const mapPxPerPx = () => colony.mapWidth() / map.clientWidth; // on the screen
 function showMarks() {
   const width = colony.mapWidth(),
@@ -376,13 +444,22 @@ function showMarks() {
     html += circle(placing.bowl.x, placing.bowl.y, RULES.bowlRange, `fill="none" ${line}`);
   } else if (placing && 'bowl' in placing)
     for (const { x, y } of colony.bowlsOut()) html += circle(x, y, 30, `fill="none" ${line}`);
+  if (placing?.trap)
+    for (const { x, y } of colony.bowlsOut())
+      html +=
+        circle(x, y, TRAPS.fair, `fill="#fff" fill-opacity="0.1" ${line}`) +
+        circle(
+          x,
+          y,
+          TRAPS.good,
+          'fill="#3f9b57" fill-opacity="0.35" stroke="#fff" stroke-width="3"',
+        );
   if (bowlMove) {
     const { bowl, spot } = bowlMove;
     html += `<line x1="${bowl.x}" y1="${bowl.y}" x2="${spot[0]}" y2="${spot[1]}" ${line}/>${circle(...spot, 9, `fill="#3d7cc9" fill-opacity="0.6" ${line}`)}`;
   }
-  for (const { id, spot, open } of program.traps.places)
-    if (spot)
-      html += `<rect x="${spot[0] - 13}" y="${spot[1] - 8}" width="26" height="16" rx="3" fill="${open ? 'none' : '#28303466'}" stroke="${open ? '#fff' : '#d5dde2'}" stroke-width="3"/>${label(spot[0], spot[1] - 14, `Trap ${id}`)}`;
+  const taken = []; // where there are words already
+  for (const trap of program.traps.places) html += trapHtml(trap, taken);
   for (const resident of residents)
     if (isAnnoyed(resident))
       html += label(resident.neighbor.x, resident.neighbor.y - 12, `${resident.name} !`);
@@ -464,10 +541,7 @@ function whoIsAt({ clientX, clientY }) {
     spotPicked = [clientX, clientY];
     pickedHere.clear();
   }
-  const box = map.getBoundingClientRect(),
-    scale = colony.mapWidth() / box.width,
-    x = (clientX - box.left) * scale,
-    y = (clientY - box.top) * scale,
+  const [x, y] = spotUnder({ clientX, clientY }),
     near = [],
     consider = (body, name, open, employee = false) => {
       const at = colony.positionOf(body),
@@ -509,11 +583,20 @@ map.addEventListener('pointermove', event => {
   pointer = event.pointerType === 'mouse' ? event : null;
 });
 map.addEventListener('pointerleave', () => (pointer = null));
-map.addEventListener('click', event => {
+// where on the map the pointer is, in map px
+function spotUnder(event) {
   const box = map.getBoundingClientRect(),
-    scale = colony.mapWidth() / box.width,
-    x = (event.clientX - box.left) * scale,
-    y = (event.clientY - box.top) * scale;
+    scale = colony.mapWidth() / box.width;
+  return [(event.clientX - box.left) * scale, (event.clientY - box.top) * scale];
+}
+map.addEventListener('pointermove', event => {
+  if (!placing?.trap) return;
+  const spot = spotUnder(event),
+    { spots, ground, stop } = say.STREET;
+  $('placing').textContent = `${colony.canStandAt(spot) ? spots[spotFor(spot)] : ground} ${stop}.`;
+});
+map.addEventListener('click', event => {
+  const [x, y] = spotUnder(event);
   if (view.wasDragged()) return;
   if (placing) return over || putDown(x, y);
   const { picked } = whoIsAt(event);
@@ -1029,9 +1112,10 @@ function housesHtml() {
 }
 function trapsHtml() {
   const rows = program.traps.places
-    .map(({ id, spot, open }, i) => {
-      const which = `data-trap="${i}"`;
-      return `<p><b>Trap ${id}.</b> ${open ? 'Open now.' : spot ? 'On the street.' : 'In the storeroom.'}</p>${choice('place', spot ? 'Move it' : 'Place it on the map', '', open, which)}${spot ? choice('store', 'Take it in', '', open, which) : ''}`;
+    .map((trap, i) => {
+      const { id, spot, open } = trap,
+        which = `data-trap="${i}"`;
+      return `<p><b>Trap ${id}.</b> ${spot ? `${escapeHtml(say.STREET.trapSign(program.trapState(trap)))}.` : 'In the storeroom.'}</p>${choice('place', spot ? 'Move it' : 'Place it on the map', '', open, which)}${spot ? choice('store', 'Take it in', '', open, which) : ''}`;
     })
     .join('');
   return `<section><h2>Traps</h2><p>${say.STREET.neutered(program.neutered, program.tripPrice('neuter'))}</p>${rows}<p class="known">${say.STREET.traps}</p></section>`;
@@ -1430,6 +1514,7 @@ function setUp() {
 
 function start() {
   over = false;
+  trapHints.clear();
   viewed = null;
   inspected = null;
   open.name = null;
