@@ -321,8 +321,11 @@ function placeTags() {
 // what helps the player choose a spot. Drawn over the simulator's own map.
 let shownMarks = '';
 // The words by a trap whose state has just changed. They fade while the game is playing.
+const HINT_SIZE = 12, // px on the screen
+  HINT_OPACITY = 0.7;
 const trapHints = new Map(); // by trap id: { kind, text, since }
-function trapHtml(trap, size, taken) {
+function trapHtml(trap, taken) {
+  const size = HINT_SIZE * mapPxPerPx();
   const { id, spot } = trap;
   if (!spot) {
     trapHints.delete(id);
@@ -354,10 +357,10 @@ function trapHtml(trap, size, taken) {
     while (taken.some(([a, b]) => Math.abs(a - x) < 14 * size && Math.abs(b - y - down) < size))
       down += size * 1.2;
     taken.push([x, y + down]);
-    html += words(down, text, ` class="hint" opacity="${clear}"`);
+    html += words(down, text, ` class="hint" opacity="${(clear * HINT_OPACITY).toFixed(2)}"`);
   }
   // its number matters only beside the list of traps
-  else if (open.name === 'traps') html += words(16 + size, id);
+  else if (open.name === 'traps') html += words(16 + size, id, ' class="hint"');
   return html;
 }
 const mapPxPerPx = () => colony.mapWidth() / map.clientWidth; // on the screen
@@ -393,7 +396,7 @@ function showMarks() {
     html += `<line x1="${bowl.x}" y1="${bowl.y}" x2="${spot[0]}" y2="${spot[1]}" ${line}/>${circle(...spot, 16, `fill="#3d7cc9" fill-opacity="0.6" ${line}`)}`;
   }
   const taken = []; // where there are words already
-  for (const trap of program.traps.places) html += trapHtml(trap, size, taken);
+  for (const trap of program.traps.places) html += trapHtml(trap, taken);
   for (const resident of residents)
     if (isAnnoyed(resident))
       html += label(resident.neighbor.x, resident.neighbor.y - 12, `${resident.name} !`);

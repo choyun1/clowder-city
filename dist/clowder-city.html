@@ -407,6 +407,12 @@ canvas {
   stroke-width: 0.25em;
   paint-order: stroke;
 }
+/* the words by a trap, which should not stand out more than the trap itself */
+#marks .hint {
+  font-weight: 600;
+  stroke-width: 0.14em;
+  stroke-opacity: 0.55;
+}
 #placing {
   position: fixed;
   z-index: 2;
@@ -19427,8 +19433,11 @@ dialog .log {
     });
   }
   var shownMarks = "";
+  var HINT_SIZE = 12;
+  var HINT_OPACITY = 0.7;
   var trapHints = /* @__PURE__ */ new Map();
-  function trapHtml(trap, size, taken) {
+  function trapHtml(trap, taken) {
+    const size = HINT_SIZE * mapPxPerPx();
     const { id, spot } = trap;
     if (!spot) {
       trapHints.delete(id);
@@ -19452,8 +19461,8 @@ dialog .log {
       while (taken.some(([a, b]) => Math.abs(a - x) < 14 * size && Math.abs(b - y - down) < size))
         down += size * 1.2;
       taken.push([x, y + down]);
-      html += words2(down, text, ` class="hint" opacity="${clear}"`);
-    } else if (open.name === "traps") html += words2(16 + size, id);
+      html += words2(down, text, ` class="hint" opacity="${(clear * HINT_OPACITY).toFixed(2)}"`);
+    } else if (open.name === "traps") html += words2(16 + size, id, ' class="hint"');
     return html;
   }
   var mapPxPerPx = () => mapWidth() / map2.clientWidth;
@@ -19480,7 +19489,7 @@ dialog .log {
       html += `<line x1="${bowl.x}" y1="${bowl.y}" x2="${spot[0]}" y2="${spot[1]}" ${line}/>${circle(...spot, 16, `fill="#3d7cc9" fill-opacity="0.6" ${line}`)}`;
     }
     const taken = [];
-    for (const trap of program.traps.places) html += trapHtml(trap, size, taken);
+    for (const trap of program.traps.places) html += trapHtml(trap, taken);
     for (const resident of residents)
       if (isAnnoyed(resident))
         html += label(resident.neighbor.x, resident.neighbor.y - 12, `${resident.name} !`);
