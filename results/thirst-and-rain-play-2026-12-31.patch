@@ -1,0 +1,92 @@
+diff -ruN a/tools/play-check.mjs b/tools/play-check.mjs
+--- a/tools/play-check.mjs	2026-12-31 21:19:58.612353818 +0000
++++ b/tools/play-check.mjs	2026-12-31 21:19:58.618285896 +0000
+@@ -33,6 +33,7 @@
+ // Prints one JSON line. Money is in dollars.
+ import * as colony from '../src/colony.js';
+ import { createProgram, RULES } from '../src/program.js';
++import {hook,result as thirst} from './thirst-tally.mjs';
+ import * as say from '../src/messages.js';
+ import { createStories } from '../src/stories.js';
+ import { createTally } from './bodies-and-homes.mjs';
+@@ -243,6 +244,7 @@
+     const complained = program.neighbors.residents.map(({ lastComplaint }) => lastComplaint);
+     tally.beforeStep();
+     program.step();
++    hook();
+     program.neighbors.residents.forEach(({ lastComplaint }, i) => {
+       if (lastComplaint !== complained[i]) tally.complained(i);
+     });
+@@ -335,6 +337,7 @@
+     finished,
+     vetTrips,
+     catsInHouses: Number((inHouses / (looks || 1)).toFixed(1)),
++    thirst: thirst(),
+     ...tally.result(),
+     ...colony.tallies(),
+     seasons: seasons.map(({ cats, money, confidence }) => [cats, money, confidence]),
+diff -ruN a/tools/thirst-tally.mjs b/tools/thirst-tally.mjs
+--- a/tools/thirst-tally.mjs	1970-01-01 00:00:00.000000000 +0000
++++ b/tools/thirst-tally.mjs	2026-12-31 21:19:58.620511584 +0000
+@@ -0,0 +1,61 @@
++// Counts trips to water during a game: how far each drink was from where the cat set out, how far it walked,
++// and how much water it had left. Added to play-check.mjs by results/thirst-and-rain-play-2026-12-31.patch.
++import { S } from "../vendor/cat-colony-sim/src/sim/shared-state.js";
++import { DAY } from "../vendor/cat-colony-sim/src/sim/constants.js";
++import { WEAN_A } from "../vendor/cat-colony-sim/src/sim/disease-and-life-cycle.js";
++const st = new Map(),
++  t = {
++    ticks: 0,
++    hyd: 0,
++    low: 0,
++    dry: 0,
++    going: 0,
++    trips: [],
++    lost: 0,
++    lostWalk: 0,
++  };
++export function hook() {
++  for (const c of S.cats) {
++    if (c.dead || c.age < WEAN_A || c.held) {
++      st.delete(c.id);
++      continue;
++    }
++    t.ticks++;
++    t.hyd += c.hyd ?? 1;
++    if (c.hyd < 0.15) t.low++;
++    if (c.hyd <= 0) t.dry++;
++    let p = st.get(c.id);
++    if (!p) st.set(c.id, (p = { x: c.x, y: c.y, hyd: c.hyd, trip: null }));
++    const step = Math.hypot(c.x - p.x, c.y - p.y),
++      going = c.tgt && c.tgt.k === "drink";
++    if (p.trip) {
++      p.trip.walk += step;
++      t.going++;
++    }
++    if (p.trip && c.hyd >= 0.99 && p.hyd < 0.95) {
++      t.trips.push([
++        Math.round(Math.hypot(c.x - p.trip.x, c.y - p.trip.y)),
++        Math.round(p.trip.walk),
++        +p.trip.h.toFixed(2),
++      ]);
++      p.trip = null;
++    } else if (p.trip && !going) {
++      t.lost++;
++      t.lostWalk += p.trip.walk;
++      p.trip = null;
++    }
++    if (going && !p.trip) p.trip = { x: c.x, y: c.y, walk: 0, h: c.hyd };
++    p.x = c.x;
++    p.y = c.y;
++    p.hyd = c.hyd;
++  }
++}
++export function result() {
++  return {
++    ...t,
++    catDays: t.ticks / DAY,
++    simDeaths: S.deaths,
++    kills: S.kills,
++    DAY,
++  };
++}
