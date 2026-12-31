@@ -116,7 +116,7 @@ At 26 px, the size in the list of all cats, two black cats still look much alike
 
 ## 6. How people and cats move on the map
 
-Cho asked on 2026-12-31 for animation in phases, for people too, "like when they're filling the bowl" ([#44](https://github.com/choyun1/clowder-city/issues/44)). The first two phases are built. Cho looked at a moving sample first, asked for arms and legs that stay closer to the body, and then approved it.
+Cho asked on 2026-12-31 for animation in phases, for people too, "like when they're filling the bowl" ([#44](https://github.com/choyun1/clowder-city/issues/44)). The first three phases are built. Cho looked at a moving sample of each first. For walking, Cho asked for arms and legs that stay closer to the body. For people's other jobs, Cho asked for people to come closer to a cat they play with, for a yard to take about 1.2 seconds, and for a look at a cat to take 0.8 seconds. Cho approved both.
 
 - **Cats** step with their paws, sway their tails, and turn smoothly. This is drawn by the simulator's own file, so it is described there (`notes/2026-12-31-cats-walk.md` in cat-colony-sim).
 - **People** swing their legs and arms as they walk, and turn smoothly (`src/people-walk.js`).
@@ -124,9 +124,45 @@ Cho asked on 2026-12-31 for animation in phases, for people too, "like when they
 - **Closer to the bowl.** The bowls are drawn smaller than they were, but people still stop 23 px away. They are drawn up to 8 px closer, so that they reach it. Their real place stays the same.
 - **While the game is paused,** everybody stands still in mid-step.
 
+- **At their other jobs,** people take up a pose (`src/people-jobs.js`):
+
+| Job | What the map shows |
+| --- | --- |
+| Opening a trap | They kneel at its door, slide a can of food in, and lift the door |
+| Cleaning a yard | They sweep, and litter between them and the house goes bit by bit |
+| Burying a cat | They cover it with earth. A small mound with a white flower stays for about 2 seconds |
+| Checking on a cat | They kneel and hold out a hand |
+| Guarding a bowl | They look away from the bowl and around them, with a flashlight in the dark |
+| Playing | They kneel and swing a toy on a string, and the cat runs after it |
+
+- **Beside a trap or a dead cat.** In the game, people walk right onto these. They are drawn at the trap's door, or 25 px from the cat on the side they came from.
+- **A name moves below someone** who works on something above them, so that it does not cover the cat.
+
 People take at most 2.7 strides a second, since quicker legs would only flicker. At Normal speed they walk faster than that, so their feet slide a little. Strides, reach, and sway are guesses, set by eye. Staff spend a quarter of an hour at a bowl, which is about 1 second at Normal speed.
 
-None of this changes a game. A test feeds the cats for a day with and without drawing and compares the cats' places and energy and the food in the bowls.
+The drawing does not change a game. One test feeds the cats for a day with and without drawing, and compares the cats' places and energy and the food in the bowls. Another has two people work for 3 days, and compares the cats, the people, the money, and the confidence.
+
+Three things that Cho asked for do change it:
+
+| | Before | Now |
+| --- | --- | --- |
+| Checking on a cat | 5 minutes (0.3 seconds at Normal speed) | about 13 minutes (0.8 seconds) |
+| Cleaning a yard | 30 minutes (1.9 seconds) | about 19 minutes (1.2 seconds) |
+| How far people are from a cat they play with, half of the time | 36 px or less | 17 px or less |
+
+The distances come from 3 streets over 20 days with two people. People now walk up to 22 px from the cat instead of 40, and the cat runs to and fro before them instead of up to 55 px away.
+
+I played a year on 16 streets (1002 to 1017) with the code before and after, with two people hired, one of whom cleans up first (`node tools/play-check.mjs <seed> 2c+`; `results/people-at-work-2026-12-31.jsonl`). The ranges are two standard errors of the difference.
+
+| In a year | Before | Now | Difference |
+| --- | --- | --- | --- |
+| Checks on cats | 1,485 | 1,132 | −352 ± 80 |
+| Times someone played | 189 | 147 | −42 ± 13 |
+| Things known about each cat | 1.1 | 0.8 | −0.3 ± 0.2 |
+| Confidence at the end | 65 | 70 | +6 ± 13 |
+| Money at the end | $1,120 | $918 | −$202 ± $323 |
+
+So the longer checks mean about a quarter fewer checks, and the player gets to know cats about a quarter more slowly. The differences in confidence and money are too small to tell from chance. No yard was cleaned in these games, since the plan never talks to neighbors, so the effect of quicker yards was not measured.
 
 ## 7. What stays the same
 

@@ -137,7 +137,7 @@ After seeing the new screen, Cho asked for every job to be optional and in any o
 
 **Short checks, and playing with cats (2026-12-30).** Cho said that a real person could check on a cat in about 5 minutes, and asked for playing with cats, depending on the temperament of both.
 
-- A check takes 5 minutes, and each cat is checked once a day (not again for 16 hours). A check teaches a sixth of what a half-hour check did.
+- A check takes 5 minutes (about 13 since 2026-12-31, so that the player can see it), and each cat is checked once a day (not again for 16 hours). A check teaches a sixth of what a half-hour check did.
 - After a check, or with nothing else to do, someone may play with a cat for 10 to 30 minutes. The chance grows with how much the person likes cats, how playful the cat is, and how tame it is toward that person. Someone who likes cats least never plays.
 - A cat plays only when it is awake, out, not nursing, not tired, and not busy. Nobody plays while a bowl they could fill is empty. The map shows a feather on a string.
 - Playing shows first how playful the cat is. The first time, and the fifth time with the same person, go into the cat's story.

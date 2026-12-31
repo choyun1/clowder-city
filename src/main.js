@@ -13,8 +13,9 @@ import { rattle } from './rattle.js';
 import { trapSign, alertHtml, ALERT, hasHint, hintClear } from './trap-sign.js';
 import { HOMES } from './homes.js';
 import { wearOf } from './scars.js';
-import { faceOf, drawFromAbove, throughLayers, PLAYER_LOOK } from './people-looks.js';
+import { faceOf, drawFromAbove, PLAYER_LOOK } from './people-looks.js';
 import { walkOf } from './people-walk.js';
+import { jobShown, drawToy, drawLitter, drawGrave, GRAVE_SECONDS } from './people-jobs.js';
 import { icon } from './icons.js';
 import { bowlSign, isOnSign } from './bowl-sign.js';
 import { createMapView } from './map-view.js';
@@ -292,7 +293,7 @@ function frame(now) {
     Math.min(1, stepsOwed),
     () => {
       colony.withoutPeople(draw);
-      drawPeople(running ? elapsed / 1000 : 0);
+      drawPeople(running ? elapsed / 1000 : 0, Math.min(1, stepsOwed));
       showPointed();
       placeTags(); // the name moves with its cat
       showMarks(); // and the ring with its animal
@@ -334,51 +335,62 @@ Object.assign(catView, {
 });
 // Staff look like their portraits too, so the game draws people itself, on the
 // canvas as the simulator leaves it: in map px.
-function drawPeople(seconds) {
+const graves = []; // where someone has just buried a cat, and for how many seconds
+let opening = new Map(); // traps that someone is opening, and how far they are
+function drawPeople(seconds, share) {
   const layers = colony.layersOverMap(),
     pen = map.getContext('2d'),
-    placeOf = person =>
-      walkOf(
+    player = colony.playerOut(),
+    toDraw = [],
+    helpers = program.helpers.filter(({ person }) => colony.isOut(person)),
+    show = (worker, look, name, isChosen) => {
+      const { person, doing } = worker,
+        job = jobShown(worker, share);
+      if (job?.kind === 'yard') drawLitter(pen, job, layers);
+      if (job?.kind === 'trap' && job.isThere) opening.set(doing.opens, job.done);
+      if (job?.kind === 'bury' && job.isThere) {
+        drawGrave(pen, job.target, job.done, 0, layers);
+        digging.set(person, { body: doing.buries, spot: colony.positionOf(doing.buries) });
+      } else if (digging.has(person)) {
+        // the cat is gone once they are done; if they had to leave early, it still lies there
+        const { body, spot } = digging.get(person);
+        if (!colony.isLying(body)) graves.push({ ...spot, age: 0 });
+        digging.delete(person);
+      }
+      const shown = walkOf(
         person,
         { ...colony.positionOf(person), facing: colony.facingOf(person) },
-        { pouring: colony.poursInto(person), beside: colony.bowlBeside(person) },
+        {
+          ...{ pouring: colony.poursInto(person), beside: colony.bowlBeside(person), job },
+          toy: job?.kind === 'play' && job.isThere ? colony.toyOf(doing.cat) : null,
+        },
         seconds,
         speed,
-      ),
-    player = colony.playerOut();
-  if (player) drawFromAbove(pen, { ...placeOf(player), name: 'You' }, PLAYER_LOOK, layers, false);
-  for (const employee of program.staff)
-    if (colony.isOut(employee.person))
-      drawFromAbove(
-        pen,
-        { ...placeOf(employee.person), name: employee.name },
-        employee.look,
-        layers,
-        employee === chosen && open.name === 'staff',
       );
-  for (const { person, doing } of program.staff)
-    if (doing?.play && doing.near && colony.isOut(person)) drawToy(pen, person, doing.cat, layers);
+      toDraw.push(() => {
+        drawFromAbove(pen, { ...shown, name }, look, layers, isChosen);
+        drawToy(pen, shown, layers);
+      });
+    };
+  opening = new Map();
+  if (player)
+    show(
+      helpers.find(({ person }) => person === player) ?? { person: player, doing: null },
+      PLAYER_LOOK,
+      'You',
+      false,
+    );
+  for (const employee of program.staff)
+    if (helpers.includes(employee))
+      show(employee, employee.look, employee.name, employee === chosen && open.name === 'staff');
+  for (const grave of graves) {
+    grave.age += seconds;
+    drawGrave(pen, grave, 1, grave.age, layers);
+  }
+  while (graves[0]?.age > GRAVE_SECONDS) graves.shift();
+  for (const drawOne of toDraw) drawOne(); // over the litter and the graves
 }
-// a feather on a string, held out to the cat someone is playing with
-function drawToy(pen, person, cat, layers) {
-  const from = colony.positionOf(person),
-    to = colony.positionOf(cat),
-    swing = frames * 0.25,
-    x = to.x + Math.cos(swing) * 6,
-    y = to.y - 4 + Math.sin(swing * 1.7) * 3;
-  pen.save();
-  pen.strokeStyle = throughLayers('#f4ead2', layers);
-  pen.lineWidth = 1;
-  pen.beginPath();
-  pen.moveTo(from.x, from.y);
-  pen.quadraticCurveTo((from.x + x) / 2, Math.min(from.y, y) - 9, x, y);
-  pen.stroke();
-  pen.fillStyle = throughLayers('#e8503f', layers);
-  pen.beginPath();
-  pen.ellipse(x, y, 3, 1.5, swing, 0, 7);
-  pen.fill();
-  pen.restore();
-}
+const digging = new Map(); // who is burying which cat, and where
 // Opens someone's card.
 function showEmployee(employee) {
   viewed = null;
@@ -437,7 +449,7 @@ function trapHtml(trap, taken) {
       const half = what.length * size * 0.3;
       return Math.max(half, Math.min(colony.mapWidth() - half, x));
     };
-  let html = trapSign(spot, id, kind, mapPxPerPx());
+  let html = trapSign(spot, id, kind, mapPxPerPx(), opening.get(trap) ?? null);
   if (kind === 'caught') html += alertHtml(spot, playedFor - since, mapPxPerPx());
   if (clear) {
     // below the words of a trap close by, which would cover these
@@ -1424,6 +1436,7 @@ function finish({ title, text }) {
 // Everything that follows from the seed, on day 1 with nothing done yet.
 function setUp() {
   colony.startColony(seed);
+  graves.length = 0;
   stories = createStories(seed);
   program = createProgram(seed, { balanced });
   animals = createAnimals(
