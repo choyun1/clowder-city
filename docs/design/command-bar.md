@@ -137,7 +137,7 @@ The changes after the review were tried in the browser but not reviewed again. T
 - An interview shows five lines with an end on each side, such as "Misses days" and "Shows up". The truth is in the striped part. Cho liked these lines but could not tell what they meant (2026-12-31), so a ? now wanders through the stripes, one short line below says what the stripes mean, and that line shows the old sentence for the trait under the mouse. A part shorter than 14% of the line, which is a guess, is a plain dot. A line nobody has asked about yet is dashed and empty.
 - Two of those lines are not better on one side: how much food someone puts out, and whether they prefer bowls or cats.
 - A cat's card shows what is known as labels, and a ? for each thing still to find out.
-- The opening card has three pictures and one line. Its longer story is the first page of the guide.
+- The opening card has three pictures and one line. Its longer story is the first page of the guide. Cho liked the earlier card with its paragraphs better, at least for now (2026-12-31), so it is back. The guide keeps its first page.
 - Other animals have a few words on their card. The rest is in the guide.
 - Stories, news, and what neighbors say are still sentences, since they tell what happened.
 

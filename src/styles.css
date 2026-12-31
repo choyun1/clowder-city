@@ -1914,28 +1914,6 @@ dialog .log {
 .alarm {
   color: var(--bad);
 }
-/* what you find on the first day */
-.brief {
-  display: flex;
-  gap: 12px;
-  margin: 0 0 14px;
-  padding: 0;
-  list-style: none;
-}
-.brief li {
-  flex: 1;
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  padding: 12px;
-  border-radius: 14px;
-  background: var(--blush);
-  text-align: center;
-}
-.brief .icon {
-  width: 40px;
-  height: 40px;
-}
 
 /* for people who have asked their computer for less movement */
 @media (prefers-reduced-motion: reduce) {
