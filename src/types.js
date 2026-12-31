@@ -46,8 +46,18 @@
 /** @typedef {{ tail: number, nicks: number, broken: boolean, droop: number }} Wear how its scars and age look today */
 
 /**
+ * How a piece of news looks on the map. info: good to know. good: it went well. ask: the
+ * player may want to act. bad: trouble. grave: a death.
+ * @typedef {'info' | 'good' | 'ask' | 'bad' | 'grave'} NewsLook
+ */
+/**
+ * Something that happened: the whole sentence, and a few words for the notification.
+ * A newer notification takes the place of an older one with the same subject.
+ * @typedef {{ text: string, short: string, look: NewsLook, picture: import('./icons.js').IconName, subject: string }} Message
+ */
+/**
  * A line of news. ids and names are the cats it is about.
- * @typedef {{ day: number, text: string, kind: string, ids: number[], names: string[], place?: string, about?: Employee | Applicant }} NewsEntry
+ * @typedef {Message & { day: number, kind: string, ids: number[], names: string[], place?: string, about?: Employee | Applicant }} NewsEntry
  */
 
 /**
@@ -57,6 +67,7 @@
  * @property {boolean} [news] told even if the player does not follow the cat
  * @property {(who: Life) => string} [text] replaces the simulator's words
  * @property {'won' | 'lost'} [versus] counted against the other cat
+ * @property {(who: Life, text: string) => Message} [message] its news, which begins with the cat's name; text is the whole sentence
  * @property {string} [noisy] what someone may have heard if nobody saw it
  * @property {(who: Life) => string} [trace] what shows later if nobody saw it
  */
@@ -234,9 +245,7 @@
 
 /**
  * News from the program. place is what a click on it should open.
- * arrived is set when it only says that this person came to work, which happens
- * too often to be kept in the list of news.
- * @typedef {{ text: string, place: 'you' | 'staff' | 'food' | 'traps' | 'neighbors' | 'money' | 'cats', arrived?: Employee, about?: Employee | Applicant }} Notice
+ * @typedef {Message & { place: 'you' | 'staff' | 'food' | 'traps' | 'neighbors' | 'money' | 'cats', about?: Employee | Applicant }} Notice
  */
 /** @typedef {'fund' | 'bank' | 'quick'} LenderId */
 /**
