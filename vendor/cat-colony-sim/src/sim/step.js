@@ -1211,6 +1211,9 @@ function moveWildAnimals(isNight) {
       goalX = animal.hx;
       goalY = animal.hy;
       speed = species.sp * 1.3;
+      // a dog that goes home lets the cat go: until 2026-12-31 the cat went on
+      // running from it (notes/2026-12-31-smaller-bugs.md)
+      animal.chase = null;
       if (Math.hypot(animal.x - animal.hx, animal.y - animal.hy) < 14) {
         animal.gone = 1;
         if (raider && animal.full >= species.need * 0.6) S.wweek[animal.ti].fed++;
@@ -2795,6 +2798,15 @@ function moveCaretakersAndAdopters(dayShare) {
             person.wx = person.x;
             person.wy = person.y;
           }
+        } else if (person.av) {
+          // Water in the way after all: the line from the last spot ran clear of
+          // it, but they walked a little beside that line. They stop here and
+          // pick another spot, since following the shore led one of them
+          // away from the road until after dark (notes/2026-12-31-smaller-bugs.md).
+          person.wx = person.x;
+          person.wy = person.y;
+          person.av = 0;
+          person.avH = null;
         }
       } else {
         let weightTotal = 0;
@@ -3222,6 +3234,13 @@ function burnReserves(c) {
     return true;
   }
 }
+// Whether a queen has kittens to stay for: unweaned ones, or a litter on the
+// way. She does not leave the map then. Females mostly stay where they were
+// born (Liberg 2000). Until 2026-12-31 pregnant queens could leave
+// (notes/2026-12-31-smaller-bugs.md).
+/** @param {Cat} c */
+const staysForKittens = c =>
+  c.fem && (c.preg > 0 || S.cats.some(kitten => kitten.mom === c && kitten.age < WEAN_A));
 // Moving house and leaving: c.hungT counts hungry ticks (energy under
 // 15; it falls 2 a tick otherwise). A cat that keeps losing contests is
 // pushed to the edge of the colony or leaves; a hungry cat moves its
@@ -3235,7 +3254,8 @@ function moveOrLeaveWhenHungry(c) {
   // away from where it was harried, trying 5 directions, to a spot in the
   // same patch with a known bowl within 450 px. With nowhere to go, a young
   // intact tom leaves the map with chance 60% (20% in the old city) and a
-  // young female in poor condition (reserves under 0.85) with chance 25%.
+  // young female in poor condition (reserves under 0.85) with chance 25%,
+  // unless she is pregnant.
   // It is then left alone for 10 days (2 if it stays).
   if (c.pushedOut && (S.tick + c.id) % 60 === 0) {
     const bully = c.pushedOut;
@@ -3293,6 +3313,7 @@ function moveOrLeaveWhenHungry(c) {
         P.gens &&
         c.age < 2 * ADULT &&
         !c.neut &&
+        !staysForKittens(c) &&
         ((!c.fem && SR() < (city ? 0.2 : 0.6)) || (c.fem && c.bc < 0.85 && SR() < 0.25))
       ) {
         const edgeDists = [c.x, W - c.x, c.y, H - c.y],
@@ -3349,8 +3370,8 @@ function moveOrLeaveWhenHungry(c) {
       }
     }
   }
-  // Leaving the map. A grown cat (not a hero, not a mother of unweaned
-  // kittens) that has been hungry for 0.8 of a day with no known bowl over
+  // Leaving the map. A grown cat (not a hero, not pregnant or a mother of
+  // unweaned kittens) that has been hungry for 0.8 of a day with no known bowl over
   // 100 in its patch leaves with chance 0.5 per day (x0.5 if neutered, x1.3
   // if under 2x adult age, else x0.8). A thin intact one (reserves under
   // 0.6) leaves with chance 0.12 per day (x1.6 young, x0.4 older; x0.5
@@ -3361,7 +3382,7 @@ function moveOrLeaveWhenHungry(c) {
     c.age >= ADULT &&
     !c.hero &&
     !c.leaving &&
-    !(c.fem && S.cats.some(kitten => kitten.mom === c && kitten.age < WEAN_A)) &&
+    !staysForKittens(c) &&
     SR() < (0.5 / DAY) * (c.neut ? 0.5 : 1) * (c.age < 2 * ADULT ? 1.3 : 0.8) &&
     !S.act.some(bowl => bowl.ti === tileOf(c.hx, c.hy) && bowl.stock > 100 && c.kn.has(bowl))
   ) {
@@ -3382,7 +3403,7 @@ function moveOrLeaveWhenHungry(c) {
     !c.hero &&
     !c.leaving &&
     !c.neut &&
-    !(c.fem && S.cats.some(kitten => kitten.mom === c && kitten.age < WEAN_A)) &&
+    !staysForKittens(c) &&
     SR() < (0.12 / DAY) * (c.age < 2 * ADULT ? 1.6 : 0.4) * (c.fem ? 0.5 : 1.5)
   ) {
     const edgeDists = [c.x, W - c.x, c.y, H - c.y],
@@ -3824,11 +3845,20 @@ function checkTargetAndGroom(c, isNight) {
     c.dec = 0;
     S.spotsFull = (S.spotsFull || 0) + 1;
   }
+  // A place to sleep can lie on the edge of a road: beside its mother or the
+  // nest, or a step short of the spot it picked. Then it goes to the nearest
+  // dry spot off the road first (notes/2026-12-31-smaller-bugs.md).
+  if (c.tgt && c.tgt.k === 'bed' && inRoad(c.x, c.y)) {
+    const dist = Math.hypot(c.tgt.x - c.x, c.tgt.y - c.y);
+    if (dist < 1.5 || (dist < 6 && inRoad(c.tgt.x, c.tgt.y)))
+      [c.tgt.x, c.tgt.y] = nearestDry(c.x, c.y);
+  }
   // At its bed (within 6 px, or 2 px if it picked a place between other cats)
   // it lies down, unless it is an intact, well fed adult in the mood for mating.
   if (
     c.tgt &&
     c.tgt.k === 'bed' &&
+    !inRoad(c.x, c.y) &&
     Math.hypot(c.tgt.x - c.x, c.tgt.y - c.y) < (c.tgt.room ? 2 : 6) &&
     !(
       P.gens &&
@@ -4130,7 +4160,7 @@ function actOnTarget(c, move) {
       c.lastNurse = S.tick;
       c.tgt = /** @type {any} */ (null);
       c.dec = 0;
-      if (c.sp > 0.6 && c.E > 40) {
+      if (c.sp > 0.6 && c.E > 40 && !inRoad(c.x, c.y)) {
         c.sleep = true;
         c.pose = 'curl';
         c.naps = (c.naps || 0) + 1;
@@ -4618,10 +4648,12 @@ function reactToThreats(c, move, isNight) {
       }
     }
 }
+const ROUTE_STALE = 64; // px; once the target (another cat, say) has moved this far, the route is planned again
 // A cat that flees stops grooming or nursing. To reach a target across
 // water it follows a route over a bridge (route() in routing.js; checked
 // again every 40 ticks), or heads for the nearest bridge within 1,600 px
-// of total travel.
+// of total travel. A target across a road, or along one, also gets a route,
+// so that the cat crosses straight. Not so when it is after prey or a playmate.
 /**
  * @param {Cat} c
  * @param {Move} move
@@ -4655,19 +4687,25 @@ function followRoute(c, move) {
     c.via = null;
     if (c.rt) {
       const waypoint = c.rt.p[c.rt.i];
-      if (!waypoint || crossesWater(c.x, c.y, waypoint[0], waypoint[1])) c.rt = null;
+      const [endX, endY] = c.rt.p[c.rt.p.length - 1];
+      if (
+        !waypoint ||
+        crossesWater(c.x, c.y, waypoint[0], waypoint[1]) ||
+        Math.hypot(endX - move.x, endY - move.y) > ROUTE_STALE
+      )
+        c.rt = null;
     }
     if (
       !c.rt &&
       Math.hypot(move.x - c.x, move.y - c.y) > 30 &&
-      crossesWater(c.x, c.y, move.x, move.y)
+      (crossesWater(c.x, c.y, move.x, move.y) || (P.road && crossesRoad(c.x, c.y, move.x, move.y)))
     ) {
       const found =
         c.tgt.k === 'prey' || c.tgt.k === 'play' ? null : route(c.x, c.y, move.x, move.y);
       if (found && found.pts.length > 1) {
         c.rt = { p: found.pts, i: 0 };
         S.routed = (S.routed || 0) + 1;
-      } else if (BRIDGES.length) {
+      } else if (BRIDGES.length && crossesWater(c.x, c.y, move.x, move.y)) {
         let best = null,
           bestDist = 1e9;
         for (const bridge of BRIDGES) {
@@ -4685,11 +4723,17 @@ function followRoute(c, move) {
   }
   if (c.rt && !c.fl) {
     const points = c.rt.p;
-    while (
-      c.rt.i < points.length &&
-      Math.hypot(points[c.rt.i][0] - c.x, points[c.rt.i][1] - c.y) < 12
-    )
+    // It turns toward the next point from 12 px away, but only once the way
+    // there is dry. When it turned too early at a corner of the water, it ran
+    // into the bank and followed it back, again and again
+    // (notes/2026-12-31-cats-stuck-at-water.md).
+    while (c.rt.i < points.length) {
+      const [turnX, turnY] = points[c.rt.i],
+        next = points[c.rt.i + 1],
+        away = Math.hypot(turnX - c.x, turnY - c.y);
+      if (away >= 12 || (next && away >= 2 && crossesWater(c.x, c.y, next[0], next[1]))) break;
       c.rt.i++;
+    }
     if (c.rt.i >= points.length - 1) c.rt = null;
     else {
       move.x = points[c.rt.i][0];
@@ -4703,6 +4747,8 @@ function followRoute(c, move) {
     }
   }
 }
+/** @type {(x: number, y: number) => boolean} */
+const waterOrRoad = (x, y) => water(x, y) || inRoad(x, y);
 // Roads and the step itself. Returns the distance to the goal (before the
 // step), which the pounce uses.
 /**
@@ -4736,7 +4782,9 @@ function takeStep(c, move, isNight) {
   if (goalDist > 1 && move.speed > 0) {
     let nextX = c.x + (dx / goalDist) * Math.min(move.speed, goalDist),
       nextY = c.y + (dy / goalDist) * Math.min(move.speed, goalDist);
-    [nextX, nextY] = moveAround(c.x, c.y, nextX, nextY, move.x, move.y, c);
+    // a cat that keeps clear of a person goes along the curb, not into the road
+    const blocked = c.fl === 'hum' ? waterOrRoad : water;
+    [nextX, nextY] = moveAround(c.x, c.y, nextX, nextY, move.x, move.y, c, blocked);
     // Stepping onto a road: once per crossing it decides whether to look
     // (chance 0.45 + 0.55 x caution + road fear; always with plot armor). A
     // cat that looked waits at the curb while a car within its detection

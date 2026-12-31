@@ -39,6 +39,8 @@
  * @property {Scars} scars
  * @property {() => number} luck random numbers for this cat's scars alone
  * @property {{ day: number, wound: 'open' | 'deep' | 'infected' } | null} wound what the last check on it found
+ * @property {number | null} flu day somebody last saw it with cat flu, null if it seemed well since
+ * @property {VetTrip | null} atVet why it is at the vet now
  */
 
 /** @typedef {LifeRecord & Pronouns} Life */
@@ -81,8 +83,20 @@
  * @typedef {{ x: number, y: number, eye: number }} Onlooker
  */
 
-/** @typedef {'interview' | 'feed' | 'watch' | 'fundraiser' | 'inspector' | 'trap' | 'talk' | 'adoption'} TaskKind */
-/** @typedef {'feed' | 'watch' | 'guard' | 'trap' | 'clean'} Job */
+/** @typedef {'interview' | 'feed' | 'watch' | 'fundraiser' | 'inspector' | 'trap' | 'talk' | 'adoption' | 'help'} TaskKind */
+/** @typedef {'vet' | 'foster' | 'houses' | 'lights' | 'permit' | 'returns' | 'records' | 'sponsors'} PlanId */
+/** @typedef {'care' | 'street' | 'city' | 'supporters'} BranchId */
+/** @typedef {'treat' | 'neuter'} VetTrip */
+/**
+ * A cat the player wants taken to the vet.
+ * @typedef {{ cat: Cat, trip: VetTrip }} VetCall
+ */
+/**
+ * A cat house the player owns. spot is its middle.
+ * standing is the house on the map.
+ * @typedef {{ id: number, spot: Point, standing: object }} CatHouse
+ */
+/** @typedef {'feed' | 'watch' | 'guard' | 'trap' | 'clean' | 'plan'} Job */
 /** @typedef {'missed' | 'rain' | 'food' | 'eye' | 'likes'} Trait */
 /** @typedef {[number, number]} Span */
 
@@ -174,6 +188,38 @@
  * @property {number} gait 0 when they stand, 1 when they walk
  * @property {number} pour 0, or up to 1 when they hold out a bag of food and pour from it
  * @property {number} clock seconds for which they have been watched, for what moves while they stand
+ * @property {Act | null} [act] what they do at work
+ */
+/**
+ * How someone holds themselves at work, in the units of drawFromAbove (people-looks.js).
+ * @typedef {object} Pose
+ * @property {number} turn how far they turn from what they look at, in radians
+ * @property {number} kneel 1 when they kneel
+ * @property {number} lean how far they lean ahead
+ * @property {[number, number][]} hands where the left and the right hand are
+ * @property {((g: CanvasRenderingContext2D, pens: Pens) => unknown) | null} tool draws what they hold
+ */
+/**
+ * @typedef {object} Pens
+ * @property {(from: [number, number], to: [number, number], width: number, color: string) => void} limb
+ * @property {(color: string, ellipses: number[][]) => void} shape
+ * @property {(color: string) => string} tint the color seen through the rain and the dark
+ * @property {number} dark 0 by day, 1 in the middle of the night
+ */
+/**
+ * @typedef {Pose & { much: number, time: number, side: number, toy: { x: number, y: number } | null }} Act
+ *   much: 0 to 1, how far they are into the pose; time: seconds they have been at it; side: where the
+ *   toy is that they play with, from -1 for left to 1 for right
+ */
+/**
+ * A job as the map shows it.
+ * @typedef {object} JobShown
+ * @property {'trap' | 'yard' | 'bury' | 'check' | 'guard' | 'play'} kind
+ * @property {{ x: number, y: number }} target what they look at
+ * @property {boolean} isThere whether they have got there
+ * @property {number} done 0 to 1, how much of the job is behind them
+ * @property {{ x: number, y: number }} [stand] where they are drawn, if not where they are
+ * @property {number} [apart] px; they are not drawn closer to it than this
  */
 /** @typedef {[number, number, number, number]} Layer red, green, and blue from 0 to 255, opacity from 0 to 1 */
 /** @typedef {'working' | 'missed' | 'unpaid' | 'off'} Attendance */
@@ -203,6 +249,7 @@
  * @property {Bowl | null} fills the bowl they are filling
  * @property {Remains | null} [buries] the dead cat they are on their way to
  * @property {Resident | null} [yard] whose yard they are cleaning
+ * @property {VetCall | null} [vet] why they are fetching the cat, if it is to go to the vet
  * @property {number} began
  * @property {number} until the step at which they give up on getting there
  * @property {'near' | 'likes' | 'nothing' | null} why
@@ -238,6 +285,7 @@
  * @property {number} trap traps opened
  * @property {number} bury dead cats buried
  * @property {number} yards yards cleaned
+ * @property {number} plan hours of work on plans
  */
 /** @typedef {Applicant & Helper & Employment} Employee */
 
@@ -253,7 +301,7 @@
 
 /**
  * News from the program. place is what a click on it should open.
- * @typedef {Message & { place: 'you' | 'staff' | 'food' | 'traps' | 'neighbors' | 'money' | 'cats', about?: Employee | Applicant }} Notice
+ * @typedef {Message & { place: 'you' | 'staff' | 'food' | 'traps' | 'neighbors' | 'money' | 'cats' | 'plans' | 'houses', about?: Employee | Applicant }} Notice
  */
 /** @typedef {'fund' | 'bank' | 'quick'} LenderId */
 /**

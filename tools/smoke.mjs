@@ -49,7 +49,7 @@ try {
   await page.waitForFunction(old => document.getElementById('map').toDataURL() !== old, first);
   await shoot('1-opening');
   assert.ok(await page.locator('#balanced').isChecked());
-  await page.locator('#card button').click();
+  await page.locator('#card .main').click();
   await shoot('2-first-choice');
   assert.equal(await text('#confidence'), '50');
   assert.ok(await page.locator('#window').isHidden(), 'nothing covers the map to begin with');
@@ -118,12 +118,44 @@ try {
   await page.locator('#showCity').click();
   await says(/What the city noticed/);
 
+  // a ? opens the guide at its subject, over the tray
+  await openWindow('money');
+  await page.locator('#content [data-guide=loans]').first().click();
+  const guide = page.locator('#guide');
+  assert.match(await guide.locator('article').innerText(), /with 3% on top/);
+  await shoot('2-guide');
+  const subjects = await guide.locator('nav button').count();
+  for (let i = 0; i < subjects; i++) {
+    await guide.locator('nav button').nth(i).click();
+    const text = await guide.locator('article').innerText();
+    assert.ok(text.length > 80 && !/undefined|NaN|\[object/.test(text), text);
+  }
+  await page.keyboard.press('Escape');
+  assert.ok(await guide.isHidden());
+  await page.keyboard.press('?');
+  assert.ok(await guide.isVisible());
+  await guide.locator('[data-shut]').click();
+  assert.ok(await page.locator('#paused').isVisible(), 'the guide does not start the clock');
+  await page.keyboard.press('Escape');
+
   // a sign shows where each bowl is and that it is empty, and a click on it opens the bowls
   const signs = page.locator('#marks .bowlSign');
   assert.equal(await signs.count(), 2);
   assert.equal(await signs.first().getAttribute('data-food'), '0');
+  // it swells and shrinks, and is always less wide than its bowl, about 17 of the map's 1000 px
+  const widths = await page.evaluate(async () => {
+    const seen = [];
+    for (let i = 0; i < 26; i++) {
+      const sign = document.querySelector('#marks .bowlSign .mapSign').getBoundingClientRect();
+      seen.push((1000 * sign.width) / document.getElementById('map').getBoundingClientRect().width);
+      await new Promise(done => setTimeout(done, 90));
+    }
+    return seen;
+  });
+  assert.ok(Math.max(...widths) < 16.8, `the sign is ${Math.max(...widths)} px wide`);
+  assert.ok(Math.max(...widths) - Math.min(...widths) > 1, 'the sign swells and shrinks');
   const sign = await signs.first().boundingBox();
-  await page.mouse.click(sign.x + sign.width / 2, sign.y + 8);
+  await page.mouse.click(sign.x + sign.width / 2, sign.y + 5);
   assert.equal(await page.locator('[data-do=bowl]').count(), 1);
 
   // an interview takes a day, and the game goes on when it is over
@@ -145,7 +177,11 @@ try {
     'a click on the news opens the applicant',
   );
   await page.locator('#you.free').waitFor({ timeout: 5000 }); // a sign says that you are free
-  assert.equal(await page.locator('#content .person .known').count(), 5);
+  assert.equal(await page.locator('#content .range:not(.unknown)').count(), 5);
+  const means = () => page.locator('#content .means').textContent();
+  assert.match(await means(), /stripes/, 'the stripes are explained');
+  await page.locator('#content .trait').first().hover();
+  assert.match(await means(), /miss/i, 'a trait under the mouse is told in a sentence');
   await shoot('3-interviewed');
   await page.locator('#pause').click(); // no days pass while the buttons are tried
   await page.locator('[data-do=hire]').first().click();
@@ -216,7 +252,7 @@ try {
   await clickUntil(async () => /inside the circle/.test(await placing.innerText()));
   await shoot('4-moving-a-bowl');
   await clickUntil(() => placing.isHidden());
-  await says(/moved the next time someone fills it/);
+  await says(/Moves at the next filling/);
   await page.locator('[data-do=bowl]').click();
   await page.keyboard.press('Escape');
   assert.ok(await placing.isHidden(), 'Escape stops placing');
@@ -225,6 +261,27 @@ try {
   await page.locator('[data-home]').first().click();
   assert.equal(await page.locator('[data-do=talk]').count(), 1);
   await shoot('4-neighbors');
+  // the button in the bar asks for a plan; choosing one takes two clicks, and help is a task
+  assert.ok(await page.locator('#plansButton.free').isVisible(), 'no plan is under way');
+  await openWindow('plans');
+  assert.equal(await page.locator('[data-plan]').count(), 8);
+  assert.ok(await page.locator('[data-plan=foster]').isDisabled(), 'the second steps come later');
+  await page.locator('[data-plan=houses]').click();
+  await shoot('4-plans');
+  await page.locator('[data-do=startPlan]').click();
+  assert.equal(await page.locator('#plansButton.free').count(), 1, 'nobody works on it yet');
+  assert.equal(await text('#planSymbol'), '🏠');
+  assert.match(await text('.plansSide'), /It waits until someone does/);
+  await page.locator('[data-do=help]').click();
+  assert.match(await text('#yourTask'), /Working on the plan/);
+  assert.match(await text('.plansSide'), /Speed 100%/);
+  await page.locator('[data-do=planner]').first().click();
+  assert.match(await text('.plansSide'), /Speed 130%/);
+  await page.locator('[data-do=planner]').first().click(); // back to the cats for now
+  assert.equal(await page.locator('#plansButton.helped').count(), 1);
+  await shoot('4-plan-under-way');
+  await page.locator('#you').click();
+  await page.locator('[data-do=stop]').click();
   // borrow from the one lender who asks no questions, and pay it back
   await openWindow('money');
   const money = async () => Number((await text('#money')).replace(/\D/g, ''));
@@ -238,13 +295,16 @@ try {
   assert.equal(await page.locator('[data-do=repay]').count(), 0);
 
   // staff have faces, and a click on them on the map opens their card
-  await page.locator('#fastest').click();
-  // their face lights up at work; a workday is short at this speed, so the page itself pauses then
-  await page.waitForFunction(() => {
-    const atWork = document.querySelector('#staff .chip:not(.off)');
-    if (atWork) document.getElementById('pause').click();
-    return Boolean(atWork);
-  });
+  const pauseAtWork = async () => {
+    await page.locator('#fastest').click();
+    // their face lights up at work; a workday is short at this speed, so the page itself pauses then
+    await page.waitForFunction(() => {
+      const atWork = document.querySelector('#staff .chip:not(.off)');
+      if (atWork) document.getElementById('pause').click();
+      return Boolean(atWork);
+    });
+  };
+  await pauseAtWork();
   // the list says what they are doing
   await page
     .locator('#staff small', { hasNotText: 'Starts at' })
@@ -264,11 +324,20 @@ try {
     if (await page.locator('#window').isVisible()) await page.keyboard.press('Escape');
     await page.mouse.click(...spot);
   };
-  for (const spot of spots) {
-    await clickMap(spot);
-    if (await page.locator('[data-person]').count()) break;
+  const card = page.locator('[data-person]');
+  // they may be going home by now, or stand under the faces, so it plays on and tries again
+  for (let tries = 0; tries < 6 && !(await card.count()); tries++) {
+    if (tries) {
+      await page.locator('#fastest').click();
+      await page.waitForTimeout(400);
+      await pauseAtWork();
+    }
+    for (const spot of spots) {
+      await clickMap(spot);
+      if (await card.count()) break;
+    }
   }
-  assert.ok(await page.locator('[data-person]').isVisible(), 'a click on someone opens their card');
+  assert.ok(await card.isVisible(), 'a click on someone opens their card');
   await page.locator('[data-tab=Work]').click();
   await says(/Their work so far/);
   await shoot('5-staff');
@@ -282,7 +351,7 @@ try {
   await page.locator('#pause').click();
   // every other animal has a card too, and those that come back are listed beside the cats
   const animal = page.locator('#content h2', {
-    hasText: /^(Rat|Rabbit|Bird|Hawk|Owl)$/,
+    hasText: /^(Rat|Rabbit|Bird|Hawk|Owl) ?\?$/,
   });
   const isAnimal = async () =>
     (await animal.count()) || (await page.locator('[data-animal=all]').count());
@@ -295,7 +364,7 @@ try {
   await shoot('5-animal');
   await page.locator('#count').click();
   await page.locator('[data-tab="Other animals"]').click();
-  await says(/dogs or night visitors|Other animals/);
+  await says(/None seen yet|Other animals/);
   await shoot('5-animals');
   await page.locator('[data-tab=All]').click();
   // the space bar pauses and plays, also right after a button was clicked
@@ -354,18 +423,25 @@ try {
   }
   await page.locator('[data-do=adoption]').click();
   assert.match(await text('#yourTask'), /adoption day/i);
+  await page.keyboard.press('x'); // older news would leave no room for the news of the day
   await page.locator('#fastest').click();
   await page.locator('#news button', { hasText: /adoption day/i }).waitFor({ timeout: 60000 });
   await page.locator('#pause').click();
-  await says(/next adoption day can start in/);
+  await says(/Next one in \d+ days/);
   await shoot('7-after-adoption-day');
   // the corner has the newest news on top; dismissing it leaves all of it one click away
   const corner = page.locator('#news .notice:not(.leaving)');
   await page.locator('#history').click(); // brings the corner up to date too
   const shown = await corner.count();
-  assert.ok(shown > 1 && shown <= 7, `a few notifications are up: ${shown}`);
+  const inSight = await page.locator('#news .notice:not(.leaving):not([hidden])').count();
+  assert.ok(shown > 1 && inSight <= 7, `a few notifications are up: ${inSight}`);
   const newest = await corner.first().locator('.full').textContent();
-  assert.ok((await corner.first().locator('b').innerText()).length < 40, 'in a few words');
+  // news of a followed cat is a whole sentence, which the page cuts off at the end of the line
+  const lines = await corner
+    .first()
+    .locator('b')
+    .evaluate(words => words.offsetHeight / parseFloat(getComputedStyle(words).fontSize));
+  assert.ok(lines < 2, `it takes one line on the map: ${lines} times the size of its letters`);
   const history = page.locator('#content .log li'),
     kept = await history.count(),
     plain = text => text.replace(/\s+/g, '');
@@ -421,6 +497,29 @@ try {
     );
   }
   assert.notEqual(picks[0], picks[1], 'a second click picks the next one');
+  // the news of a finished plan leads to what it made available, here cat houses
+  const note = page.locator('.notice', { hasText: 'You can buy cat houses' });
+  await openWindow('plans');
+  await page.locator('[data-do=planner]').first().click();
+  // the player works on it too, unless busy with something else
+  if (await page.locator('[data-do=help]').isEnabled())
+    await page.locator('[data-do=help]').click();
+  await page.keyboard.press('Escape');
+  await page.locator('#fastest').click();
+  await note.waitFor({ timeout: 120000 }); // several days, and longer on a busy computer
+  await page.locator('#pause').click();
+  await page.waitForTimeout(800); // it has stopped bouncing
+  await shoot('7-plan-finished');
+  const before2 = await money();
+  await note.locator('.read').click();
+  await shoot('7-buy-a-cat-house');
+  await page.locator('#content [data-do=buyHouse]').click();
+  assert.match(await placing.innerText(), /where the cat house should go/);
+  await clickUntil(() => placing.isHidden());
+  assert.equal(await money(), before2 - 100, 'a cat house is paid for once it stands');
+  assert.equal(await page.locator('[data-do=house]').count(), 1);
+  await shoot('7-cat-houses');
+  await page.locator('#close').click();
   // the map gets closer with the wheel, and a drag moves it without opening anything
   const sheet = () => page.locator('#sheet').boundingBox(),
     far = await sheet();
@@ -438,6 +537,11 @@ try {
   await shoot('8-closer');
   assert.deepEqual(errors, []);
   console.log('smoke test passed:', await text('#date'), '|', await text('#count'));
+} catch (error) {
+  // a picture of what went wrong
+  const page = browser.contexts()[0]?.pages()[0];
+  if (shots) await page?.screenshot({ path: join(shots, 'failed.png') });
+  throw error;
 } finally {
   await browser.close();
 }

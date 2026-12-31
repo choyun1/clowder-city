@@ -192,7 +192,7 @@ test('a trap says why it is shut or empty', () => {
   Object.assign(trapper, { stayedAway: false });
   place.last = null;
   assert.match(sign(), /starts at 9 am/);
-  program.orderFood(Math.floor(program.money / RULES.bagPrice));
+  program.orderFood(program.money / RULES.bagPrice); // a part of a bag too, so that nothing is left
   assert.equal(sign(), 'No money to neuter a cat');
 });
 

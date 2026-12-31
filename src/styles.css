@@ -474,7 +474,7 @@ button:focus-visible {
 }
 #content {
   display: flex;
-  max-height: min(276px, 44vh);
+  max-height: min(282px, 44vh);
   overflow: auto;
   padding: 12px 46px 12px 0;
   font-size: 14px;
@@ -753,6 +753,7 @@ button:focus-visible {
 }
 /* how much a number changed, rising from it */
 .float {
+  white-space: nowrap;
   position: absolute;
   left: 50%;
   top: -26px;
@@ -1100,11 +1101,6 @@ canvas {
   display: none;
 }
 
-summary {
-  margin: 8px 0;
-  cursor: pointer;
-  font-weight: 700;
-}
 .ledger,
 .changes {
   list-style: none;
@@ -1338,7 +1334,7 @@ dialog .log {
 }
 
 /* a small window: the pictures stand for the commands, and the numbers get less room */
-@media (max-width: 1340px) {
+@media (max-width: 1490px) {
   #bar {
     gap: 6px;
     padding: 0 6px;
@@ -1358,11 +1354,11 @@ dialog .log {
     width: 186px;
   }
 }
-@media (max-width: 1180px) {
+@media (max-width: 1270px) {
   #bar #dock button {
     width: 44px;
   }
-  #dock span {
+  #dock span:not(.ring) {
     display: none;
   }
   .clock {
@@ -1414,7 +1410,7 @@ dialog .log {
   white-space: normal;
   text-align: right;
 }
-@media (max-width: 1180px) {
+@media (max-width: 1270px) {
   #content .tile {
     width: 108px;
   }
@@ -1434,6 +1430,478 @@ dialog .log {
   }
 }
 
+/* ---------- plans ---------- */
+/* fills like a clock around the symbol */
+.ring {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: conic-gradient(var(--marmalade) var(--share, 0%), #7d5c82 0);
+}
+#plansButton[aria-pressed='true'] .ring {
+  background: conic-gradient(var(--plum) var(--share, 0%), var(--blush) 0);
+}
+.ring i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--plum);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 900;
+  line-height: 1;
+}
+#plansButton.free .ring {
+  background: var(--marmalade);
+  animation: wiggle 5s infinite;
+}
+#plansButton.helped .ring {
+  animation: pulse 1.2s infinite;
+}
+@keyframes wiggle {
+  0%,
+  86%,
+  100% {
+    transform: none;
+  }
+  88%,
+  94% {
+    transform: rotate(-16deg) scale(1.12);
+  }
+  91%,
+  97% {
+    transform: rotate(16deg) scale(1.12);
+  }
+}
+@keyframes pulse {
+  50% {
+    transform: scale(1.12);
+  }
+}
+#content .go {
+  width: auto;
+  margin: 0;
+  padding: 6px 14px;
+  background: var(--marmalade);
+  white-space: nowrap;
+}
+#content .go:disabled {
+  opacity: 0.5;
+}
+.tree {
+  display: grid;
+  gap: 6px;
+}
+#content > .plansSide {
+  width: 196px;
+}
+.branch {
+  display: grid;
+  grid-template-columns: 84px 290px 12px 252px 12px 54px;
+  align-items: center;
+}
+.branch h3 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--branch);
+}
+[data-branch='care'] {
+  --branch: #3a8570;
+}
+[data-branch='street'] {
+  --branch: #4a6fb5;
+}
+[data-branch='city'] {
+  --branch: #97497c;
+}
+[data-branch='supporters'] {
+  --branch: #b65a17;
+}
+.branch hr {
+  width: 100%;
+  height: 4px;
+  margin: 0;
+  border: 0;
+  background: #e4d9e2;
+}
+.branch hr.on {
+  background: var(--branch);
+}
+.plan {
+  position: relative;
+  height: 56px;
+  border: 2.5px solid #e4d9e2;
+  border-radius: 12px;
+  background: var(--paper);
+  overflow: hidden;
+}
+.plan > button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0 9px;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+}
+.plan > button > i,
+.later i {
+  font-size: 23px;
+  font-style: normal;
+  line-height: 1;
+}
+.plan > button > span {
+  flex: 1;
+}
+.plan b {
+  display: block;
+  font-size: 14px;
+  font-weight: 900;
+}
+.plan small {
+  font-size: 12px;
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+.plan small.short {
+  color: #b3202c;
+}
+.plan .fill {
+  display: block;
+  height: 5px;
+  margin-top: 3px;
+  border-radius: 3px;
+  background: #fff;
+  overflow: hidden;
+}
+.plan .fill i {
+  display: block;
+  height: 100%;
+  background: var(--marmalade);
+}
+.plan.open {
+  border-color: var(--branch);
+}
+.plan.open:hover {
+  background: var(--blush);
+}
+.plan.picked {
+  box-shadow: 0 0 0 3px rgb(240 132 58 / 0.4);
+}
+#content .plan .go {
+  position: absolute;
+  right: 6px;
+  top: 10px;
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.plan.current {
+  border-color: var(--marmalade);
+  background: var(--blush);
+}
+.plan.done {
+  border-color: var(--branch);
+  background: var(--branch);
+  color: #fff;
+}
+.plan.done small {
+  font-size: 16px;
+}
+.plan.soon,
+.plan.later {
+  color: var(--plum-soft);
+}
+.plan.soon i,
+.plan.later i {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.plan.later {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  border-style: dashed;
+}
+.plan.later small {
+  font-size: 11px;
+}
+.cats i.plain {
+  padding: 0;
+  background: none;
+}
+.cats i.dots {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: var(--plum-soft);
+}
+.planners {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#content .planners button {
+  display: grid;
+  justify-content: center;
+  justify-items: center;
+  gap: 1px;
+  width: 54px;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 2px;
+  border: 2.5px solid #e4d9e2;
+  background: var(--paper);
+  overflow: hidden;
+}
+#content .planners button[aria-pressed='true'] {
+  border-color: var(--marmalade);
+  background: var(--blush);
+}
+.planners svg,
+.planners canvas,
+.planners img {
+  width: 34px;
+  height: 34px;
+}
+.planners small {
+  font-size: 11px;
+}
+.plansSide p {
+  margin: 4px 0;
+}
+.plansSide p.short {
+  color: #b3202c;
+}
+.gives {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.gives i {
+  display: inline-block;
+  width: 26px;
+  font-style: normal;
+}
+
+/* ---------- the guide, and the ? that opens it ---------- */
+.help {
+  width: 19px;
+  min-height: 19px;
+  margin-left: 2px;
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  color: var(--plum-soft);
+  font-size: 11.5px;
+  font-weight: 900;
+  line-height: 1;
+  vertical-align: 2px;
+}
+#guide {
+  width: min(760px, calc(100vw - 32px));
+  height: min(560px, calc(100vh - 32px));
+  padding: 0;
+  overflow: hidden;
+}
+#guide[open] {
+  display: grid;
+  grid-template-columns: 208px 1fr;
+}
+#guide nav {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 16px;
+  overflow-y: auto;
+  border-right: 1.5px solid var(--line);
+}
+#guide nav button {
+  min-height: 29px;
+  padding: 0 12px;
+  border: 1.5px solid var(--line);
+  background: none;
+  font-size: 14px;
+  text-align: left;
+}
+#guide nav button:hover {
+  background: var(--blush);
+}
+#guide nav [aria-pressed='true'] {
+  background: var(--marmalade);
+}
+#guide article {
+  padding: 24px;
+  overflow-y: auto;
+}
+#guide h2 {
+  font-size: 28px;
+}
+#guide .main {
+  margin-top: 8px;
+}
+
+/* what an interview showed: the truth is in the colored part of the line */
+.ranges {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  margin-top: 4px;
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+.trait {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 0;
+}
+.trait span:first-child {
+  text-align: right;
+}
+.range {
+  position: relative;
+  min-width: 70px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--blush);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+/* the amount of food you ask for */
+.range.middle::before {
+  content: '';
+  position: absolute;
+  inset: -2px auto -2px calc(50% - 1px);
+  width: 2px;
+  background: var(--plum-soft);
+}
+/* the part the truth is in, and the ? that wanders through it */
+.range u {
+  position: absolute;
+  inset-block: 0;
+  min-width: 14px;
+  border-radius: 7px;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--marmalade) 0 3px,
+    color-mix(in srgb, var(--marmalade) 45%, #fff) 3px 7px
+  );
+  box-shadow: inset 0 0 0 1.5px var(--marmalade);
+}
+.range b {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 7px);
+  width: 14px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--plum);
+  color: #fff;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 900;
+  line-height: 14px;
+  text-align: center;
+}
+.range u b {
+  animation: wander 3s ease-in-out infinite alternate;
+}
+@keyframes wander {
+  from {
+    left: 0;
+  }
+  to {
+    left: calc(100% - 14px);
+  }
+}
+.range u.sure {
+  background: var(--marmalade);
+}
+.range.unknown {
+  background: none;
+  box-shadow: none;
+  outline: 1px dashed var(--plum-soft);
+  outline-offset: -1px;
+}
+.range.unknown b {
+  background: var(--paper);
+  color: var(--plum-soft);
+}
+/* what the stripes mean, or the trait under the mouse; two lines, so that nothing jumps */
+.means {
+  min-height: 2.5em;
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.25;
+}
+/* what is known about a cat, with a ? for each thing still to find out */
+.traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.traits li {
+  padding: 1px 9px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--blush);
+  font-size: 13px;
+  font-weight: 700;
+}
+.traits .unknown {
+  min-width: 32px;
+  border-style: dashed;
+  background: none;
+  color: var(--plum-soft);
+  text-align: center;
+}
+.alarm {
+  color: var(--bad);
+}
+/* what you find on the first day */
+.brief {
+  display: flex;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.brief li {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--blush);
+  text-align: center;
+}
+.brief .icon {
+  width: 40px;
+  height: 40px;
+}
+
 /* for people who have asked their computer for less movement */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -1442,5 +1910,8 @@ dialog .log {
     animation-duration: 1ms !important;
     animation-delay: 0s !important;
     transition: none !important;
+  }
+  .range u b {
+    animation: none;
   }
 }

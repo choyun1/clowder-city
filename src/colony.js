@@ -41,6 +41,7 @@ import {
   litterOf,
 } from '../vendor/cat-colony-sim/src/sim/disease-and-life-cycle.js';
 import { WILD } from '../vendor/cat-colony-sim/src/sim/wildlife.js';
+import { stressEvent } from '../vendor/cat-colony-sim/src/sim/stress.js';
 import { standing } from '../vendor/cat-colony-sim/src/sim/contests.js';
 import { W, H, LY } from '../vendor/cat-colony-sim/src/sim/map/tiles.js';
 
@@ -351,6 +352,23 @@ export function daylight() {
   return [MIDDAY - half, MIDDAY + half];
 }
 
+/**
+ * Where the shadow of something this high ends, from its foot, and how dark it is. This is the
+ * simulator's rule for buildings and bowls (shadowOf in its buildings.js, which is not shared).
+ * @param {number} height
+ * @param {number} darkness 0 by day to 1 at night
+ */
+export function shadowOf(height, darkness) {
+  const [from, to] = daylight(),
+    share = Math.max(0.02, Math.min(0.98, (hourNow() - from) / (to - from))),
+    low = 1 - Math.sin(Math.PI * share); // how low the sun is
+  return {
+    x: -Math.cos(Math.PI * share) * height * (0.75 + 1.1 * low),
+    y: height * 0.5,
+    strength: 0.36 * (1 - darkness) * (1 - 0.7 * Math.min(1, wetNow())),
+  };
+}
+
 /** @returns {Caretaker} */
 export function yourself() {
   if (!you) {
@@ -644,6 +662,18 @@ function walkEveryone(runSimulator) {
 export const isFree = person => person.wait <= 0 && person.route.length <= 1;
 /** @param {Caretaker} person */
 export const isOnTheWay = person => person.route.length > 1;
+/** Where someone is going, or is. @param {Caretaker} person */
+export const headedFor = person =>
+  isOnTheWay(person) ? { x: person.route[0][0], y: person.route[0][1] } : positionOf(person);
+/**
+ * How much of their time at the place they were sent to is over, from 0 to 1.
+ * @param {Caretaker} person
+ * @param {number} share how far along the last step, 0 to 1
+ */
+export const partDone = (person, share) =>
+  isOnTheWay(person) || !person.pat
+    ? 0
+    : Math.max(0, Math.min(1, (person.pat - person.wait + share) / person.pat));
 /** @param {Caretaker} person */
 export function sendHome(person) {
   if (isOut(person)) standStill(person, 0); // the last stop on every route is home
@@ -813,15 +843,18 @@ export function drawBetween(share, drawAll, shakeOf = () => 0) {
   for (const [mover, values] of real.reverse()) Object.assign(mover, values);
 }
 // The simulator's own figures of people are all alike and larger than the game's,
-// so the page draws the street without them and then its own people on top.
+// so the page draws the street without them and then its own people on top. The same goes
+// for the game's traps, but not for those of animal control.
 /** @param {() => void} draw */
-export function withoutPeople(draw) {
-  const people = S.hum;
+export function withoutOwnDrawings(draw) {
+  const { hum: people, traps } = S;
   S.hum = [];
+  S.traps = traps.filter(trap => trap.kind !== 'tnr');
   try {
     draw();
   } finally {
     S.hum = people;
+    S.traps = traps;
   }
 }
 /** @param {Cat} cat */
@@ -1178,6 +1211,8 @@ export const isKitten = cat => cat.age < ADULT;
 export const GROWN_AGE = ADULT; // in steps
 /** @param {Cat} cat */
 export const yearsOf = cat => cat.age / YEAR;
+/** @param {Cat} cat */
+export const hasCatFlu = cat => cat.uri > 0;
 /** @param {Cat} cat @returns {'open' | 'deep' | 'infected' | null} */
 export const woundOf = cat =>
   cat.wound <= 0.15 ? null : cat.abscess ? 'infected' : cat.wound > 0.5 ? 'deep' : 'open';
@@ -1231,15 +1266,42 @@ export const canPlay = cat =>
  * @param {Caretaker} person
  */
 export const playsWith = (cat, person) => characterOf(cat).play * share(tameTo(cat, person));
-// Keeps a cat playing for one more step, in the simulator's own way of playing:
-// it bats at spots around it. False once it has had enough.
-/** @param {Cat} cat */
-export function keepPlaying(cat) {
+// Keeps a cat playing for one more step, in the simulator's own way of playing: it runs
+// to a spot and bats at it. The simulator picks spots up to 55 px off, which took the cat
+// away from the person. Here the spot is where they hold the toy: ahead of them, and on the
+// other side each time the cat gets there. False once the cat has had enough.
+const TOY = { away: 18, side: 0.42, caught: 7 }; // px from the person, radians to each side, and px from the cat; guesses
+/** @type {WeakMap<Cat, { spot: Point, side: number }>} */
+const toys = new WeakMap();
+/**
+ * @param {Cat} cat
+ * @param {Caretaker} person
+ */
+export function keepPlaying(cat, person) {
   if (!canPlay(cat)) return false;
   if (cat.tgt?.k !== 'play') cat.tgt = { k: 'play', x: cat.x, y: cat.y };
+  let toy = toys.get(cat);
+  if (
+    !toy ||
+    Math.hypot(toy.spot[0] - cat.x, toy.spot[1] - cat.y) < TOY.caught ||
+    Math.hypot(toy.spot[0] - person.x, toy.spot[1] - person.y) > TOY.away + 1
+  ) {
+    const side = toy ? -toy.side : 1,
+      ahead = Math.atan2(cat.y - person.y, cat.x - person.x) + side * TOY.side * (toy ? 2 : 1);
+    toy = {
+      side,
+      spot: [person.x + Math.cos(ahead) * TOY.away, person.y + Math.sin(ahead) * TOY.away],
+    };
+    toys.set(cat, toy);
+  }
+  // in the road, the water, or a house, the simulator's own spot is better
+  if (canStandAt(toy.spot)) [cat.tgt.x, cat.tgt.y] = toy.spot;
+  cat.gr = 0; // it stops washing itself, which would keep it in one place
   cat.pl = Math.max(cat.pl || 0, 2);
   return true;
 }
+/** Where the toy is that this cat plays with. @param {Cat} cat @returns {{ x: number, y: number }} */
+export const toyOf = cat => (cat.tgt?.k === 'play' ? { x: cat.tgt.x, y: cat.tgt.y } : cat);
 /** @param {Cat} cat */
 export const kittensInNest = cat =>
   litterOf(cat).filter(kitten => kitten.age < WEAN_A && !kitten.dead).length;
@@ -1261,6 +1323,100 @@ export function findHome(cat) {
   }
   cat.dead = 'Adopted'; // the simulator takes it off the map in its next step
 }
+
+// ---------- the vet ----------
+// The simulator's caretakers carry cats that trust them to the vet. These rules and
+// numbers are its own (carerHands in trust.js), but here the player picks the cat.
+const TRUSTS = 0.65, // how much a cat must trust someone to let them pick it up
+  OLD_ENOUGH = 0.8, // share of the way to being grown at which it can be neutered
+  VET = {
+    treat: { days: 2, trust: 0.12 }, // away for days; it trusts whoever took it less by this much
+    neuter: { days: 0.6, trust: 0.15 },
+  };
+/**
+ * @param {Cat} cat
+ * @param {Caretaker} person
+ */
+export const letsCarry = (cat, person) => (person.mem.get(cat.id)?.tr ?? 0) >= TRUSTS;
+/** @param {Cat} cat */
+export const isOldEnoughToNeuter = cat => cat.age >= ADULT * OLD_ENOUGH;
+// Someone leaves for the vet with a cat. It comes back to the same place.
+/**
+ * @param {Cat} cat
+ * @param {Caretaker} person
+ * @param {VetTrip} trip
+ */
+export function takeToVet(cat, person, trip) {
+  const memory = person.mem.get(cat.id);
+  if (memory) {
+    memory.tr -= VET[trip].trust;
+    memory.vet = dayNumber(); // the simulator does not take it again right away
+  }
+  cat.vacc = true;
+  if (trip === 'treat') {
+    cat.uri = 0;
+    cat.wound = 0;
+    cat.abscess = false;
+  } else {
+    cat.neut = true;
+    cat.dom *= 0.5;
+    cat.estrus = 0;
+    cat.preg = 0;
+    cat.suitors = null;
+    S.neutered[cat.t]++;
+  }
+  S.held.push({
+    c: cat,
+    until: S.tick + Math.floor(VET[trip].days * DAY),
+    x: person.x,
+    y: person.y,
+    why: trip === 'treat' ? 'vet' : 'hand',
+  });
+  cat.held = true;
+  stressEvent(cat, 'vet');
+}
+// ---------- cat houses ----------
+// Cats sleep in a building of this kind, as in the simulator's old city.
+const CAT_HOUSE = { w: 22, h: 16 }, // px, the simulator's size
+  HOUSE_CLEAR = 8; // px between it and any other building or bowl; a guess
+// whether a cat house can stand with its middle here
+/** @param {Point} spot */
+export function canPutHouse([x, y]) {
+  const { w, h } = CAT_HOUSE,
+    corners = [-1, 1].flatMap(i => [-1, 1].map(j => [x + (i * w) / 2, y + (j * h) / 2])),
+    [officeX, officeY] = LY[0].house;
+  return (
+    canStandAt([x, y]) &&
+    corners.every(([cornerX, cornerY]) => canStandAt([cornerX, cornerY])) &&
+    (Math.abs(x - officeX) > 72 + w / 2 || Math.abs(y - officeY) > 46 + h / 2) &&
+    LY[0].sheds.every(
+      shed =>
+        Math.abs(shed.x + shed.w / 2 - x) > (shed.w + w) / 2 + HOUSE_CLEAR ||
+        Math.abs(shed.y + shed.h / 2 - y) > (shed.h + h) / 2 + HOUSE_CLEAR,
+    ) &&
+    S.stn.every(bowl => Math.hypot(bowl.x - x, bowl.y - y) > w / 2 + HOUSE_CLEAR)
+  );
+}
+/**
+ * @param {Point} spot its middle
+ * @returns {object} the house, for removeHouse()
+ */
+export function putHouse([x, y]) {
+  /** @type {Shed} */
+  const house = { ...CAT_HOUSE, x: x - CAT_HOUSE.w / 2, y: y - CAT_HOUSE.h / 2, k: 'cathouse' };
+  LY[0].sheds.push(house);
+  return house;
+}
+/** @param {object} house */
+export function removeHouse(house) {
+  LY[0].sheds = LY[0].sheds.filter(shed => shed !== house);
+}
+// how many cats are in the house whose middle is here
+/** @param {Point} spot */
+export const catsInHouse = ([x, y]) =>
+  S.cats.filter(
+    cat => Math.abs(cat.x - x) < CAT_HOUSE.w / 2 && Math.abs(cat.y - y) < CAT_HOUSE.h / 2,
+  ).length;
 
 /** @param {Cat} cat */
 const hasUnweaned = cat => kittensInNest(cat) > 0;

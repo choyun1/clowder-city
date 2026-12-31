@@ -51,6 +51,7 @@
     <button type="button" data-window="cats" aria-label="Cats"><i data-icon="cats"></i><span>Cats</span><kbd>5</kbd></button>
     <button type="button" data-window="neighbors" aria-label="Neighbors"><i data-icon="neighbors"></i><span>Neighbors</span><kbd>6</kbd></button>
     <button type="button" data-window="money" aria-label="Money"><i data-icon="money"></i><span>Money</span><kbd>7</kbd></button>
+    <button type="button" data-window="plans" id="plansButton" aria-label="Plans"><span class="ring" aria-hidden="true"><i id="planSymbol"></i></span><span>Plans</span><kbd>8</kbd></button>
   </nav>
   <div class="clock">
     <p><b id="time"></b><span id="date"></span></p>
@@ -75,9 +76,11 @@
     <button id="closer" type="button" aria-label="Closer" data-tip="Closer (+)">+</button>
     <button id="farther" type="button" aria-label="Farther" data-tip="Farther (−)">−</button>
     <button id="history" type="button" data-window="news" aria-label="Everything that happened" data-tip="Everything that happened (H)"><i data-icon="history"></i></button>
+    <button id="openGuide" type="button" data-guide="start" aria-label="Guide" data-tip="Guide (?)">?</button>
   </div>
 </footer>
 <dialog id="card"></dialog>
+<dialog id="guide" aria-label="Guide"></dialog>
 <script>
 // @include script
 </script>
