@@ -257,6 +257,30 @@ try {
   }
   await page.waitForFunction(() => document.querySelectorAll('#tags span').length === 1);
   await shoot('7-following');
+  // put cats up for adoption, and spend two days finding them homes
+  const isCat = page.locator('#content .cats button');
+  for (const row of [1, 3, 4]) {
+    await isCat.nth(row).click();
+    const list = page.locator('[data-do=list]');
+    if (await list.isEnabled()) await list.click();
+    if (row === 4) await shoot('7-put-up-for-adoption');
+    await page.locator('#back').click();
+  }
+  await page.locator('[data-tab=Adoption]').click();
+  assert.ok((await isCat.count()) > 0, 'the cats that are up for adoption are listed');
+  await shoot('7-adoption');
+  if (await page.locator('#you:not(.free)').count()) {
+    await page.locator('#you').click();
+    await page.locator('[data-do=stop]').click();
+    await openWindow('cats', 'Adoption');
+  }
+  await page.locator('[data-do=adoption]').click();
+  assert.match(await text('#yourTask'), /adoption day/i);
+  await page.locator('#fastest').click();
+  await page.locator('#news button', { hasText: /adoption day/i }).waitFor({ timeout: 60000 });
+  await page.locator('#pause').click();
+  await says(/next adoption day can start in/);
+  await shoot('7-after-adoption-day');
   // the map gets closer with the wheel, and a drag moves it without opening anything
   await page.locator('#close').click();
   const sheet = () => page.locator('#sheet').boundingBox(),

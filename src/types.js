@@ -65,7 +65,7 @@
  * @typedef {{ x: number, y: number, eye: number }} Onlooker
  */
 
-/** @typedef {'interview' | 'feed' | 'watch' | 'fundraiser' | 'inspector' | 'trap' | 'talk'} TaskKind */
+/** @typedef {'interview' | 'feed' | 'watch' | 'fundraiser' | 'inspector' | 'trap' | 'talk' | 'adoption'} TaskKind */
 /** @typedef {'feed' | 'watch' | 'guard' | 'trap' | 'clean'} Job */
 /** @typedef {'missed' | 'rain' | 'food' | 'eye' | 'likes'} Trait */
 /** @typedef {[number, number]} Span */
@@ -174,7 +174,7 @@
  * News from the program. place is what a click on it should open.
  * arrived is set when it only says that this person came to work, which happens
  * too often to be kept in the list of news.
- * @typedef {{ text: string, place: 'you' | 'staff' | 'food' | 'traps' | 'neighbors' | 'money', arrived?: Employee, about?: Employee | Applicant }} Notice
+ * @typedef {{ text: string, place: 'you' | 'staff' | 'food' | 'traps' | 'neighbors' | 'money' | 'cats', arrived?: Employee, about?: Employee | Applicant }} Notice
  */
 /** @typedef {'fund' | 'bank' | 'quick'} LenderId */
 /**
@@ -233,9 +233,9 @@
  * @property {number} openedDay the last day it was opened
  */
 /**
- * What became of the cat in a trap: neutered, already neutered before, a
- * nursing mother let go, or a kitten that found a home.
- * @typedef {'empty' | 'neutered' | 'before' | 'nursing' | 'home'} Catch
+ * What became of the cat in a trap: neutered, already neutered before, or
+ * a nursing mother let go.
+ * @typedef {'empty' | 'neutered' | 'before' | 'nursing'} Catch
  */
 
 // ---------- animals other than cats ----------

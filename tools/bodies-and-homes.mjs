@@ -1,8 +1,7 @@
 // Counts what docs/design/cleanup-and-adoption.md needs to know, during a game
 // played by tools/play-check.mjs: what becomes of dead cats, how tame the cats
-// get, who finds a home, and what staff spend their shifts on. It can also hold
-// trial `drive`s, which find homes for the tamest cats at no cost in time.
-// Until commit b0e73bb it also tried out rules for cleaning up, before the game had any.
+// get, who finds a home, and what staff spend their shifts on. Until commit b0e73bb
+// it also tried out rules for both, before the game had any.
 import { S } from '../vendor/cat-colony-sim/src/sim/shared-state.js';
 import { tameTo } from '../vendor/cat-colony-sim/src/sim/trust.js';
 import {
@@ -68,15 +67,6 @@ export function createTally(program) {
     complained(i) {
       complaints.push({ ...beforeLook[i], total: annoyanceTotal({ c: beforeLook[i] }) });
     },
-    // Finds homes for up to `most` of the tamest cats that are at least this tame.
-    drive(most, least) {
-      const cats = adoptable()
-        .filter(cat => tameTo(cat, null) >= least)
-        .sort((a, b) => tameTo(b, null) - tameTo(a, null))
-        .slice(0, most);
-      for (const cat of cats) cat.dead = 'Adopted';
-      return cats.length;
-    },
     result() {
       const done = what =>
         program.staff.reduce(
@@ -100,10 +90,7 @@ export function createTally(program) {
           Object.entries(shift).map(([key, steps]) => [key, Number((steps / total).toFixed(3))]),
         ),
         tame,
-        rehomed: S.rehomed || 0,
         deaths: Object.fromEntries(Object.entries(S.deaths).filter(([, n]) => n)),
-        kittensHomed: S.kitAdopted,
-        adopted: S.adopted.reduce((sum, n) => sum + n, 0),
         complaintCauses: complaints.map(causes =>
           Object.fromEntries(Object.entries(causes).map(([key, n]) => [key, Math.round(n)])),
         ),

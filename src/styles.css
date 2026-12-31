@@ -764,6 +764,9 @@ h2 {
   font-size: 14px;
   color: var(--plum-soft);
 }
+.cats.listed small {
+  display: block;
+}
 .mine {
   font-weight: 900;
 }

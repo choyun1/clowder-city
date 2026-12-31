@@ -773,6 +773,9 @@ h2 {
   font-size: 14px;
   color: var(--plum-soft);
 }
+.cats.listed small {
+  display: block;
+}
 .mine {
   font-weight: 900;
 }
@@ -11695,6 +11698,8 @@ dialog .log {
       land: "Suburban edge",
       season0: "Spring",
       adopt: false,
+      kitadopt: false,
+      // a tame kitten in a trap is neutered like the others
       tnrMode: "Off",
       tnr: 0,
       life: false,
@@ -11888,7 +11893,9 @@ dialog .log {
       clk: 0,
       treats: 25,
       seenToday: /* @__PURE__ */ new Set(),
-      seen2: /* @__PURE__ */ new Set()
+      seen2: /* @__PURE__ */ new Set(),
+      rehomeT: Infinity
+      // they give no cats away; the player finds homes (homes.js)
     });
     standStill(person, 1);
     if (!isOut(person)) S.hum.push(person);
@@ -12196,7 +12203,7 @@ dialog .log {
     if (!done) return null;
     if (!caught) return "empty";
     if (caught.held) return "neutered";
-    if (caught.dead) return caught.dead === "Adopted" ? "home" : "empty";
+    if (caught.dead) return "empty";
     return caught.neut ? "before" : "nursing";
   }
   var isNeutered = (cat) => cat.neut;
@@ -12278,6 +12285,17 @@ dialog .log {
     return true;
   }
   var kittensInNest = (cat) => litterOf(cat).filter((kitten) => kitten.age < WEAN_A && !kitten.dead).length;
+  var isUnweaned = (cat) => cat.age < WEAN_A;
+  var tamenessToStrangers = (cat) => share(tameTo(cat, null));
+  var FRIENDLY = 0.45;
+  var isFriendlyKitten = (cat) => isKitten(cat) && cat.tr.tame > FRIENDLY;
+  function findHome(cat) {
+    if (!cat.neut) {
+      cat.neut = true;
+      S.neutered[cat.t]++;
+    }
+    cat.dead = "Adopted";
+  }
   var hasUnweaned = (cat) => kittensInNest(cat) > 0;
   var latestEvents = (cat) => cat.lg || [];
   var friendIds = (cat) => [...cat.fr].filter(([, strength]) => strength > 0.15).sort((a, b) => b[1] - a[1]).map(([id]) => id);
@@ -12665,6 +12683,8 @@ dialog .log {
     askedNeighbors: (annoyed, calm2) => `The city asked your neighbors about the cats. ${annoyed} of ${annoyed + calm2} ${annoyed === 1 ? "was" : "were"} annoyed.`,
     /** @param {Resident} resident */
     talked: ({ name, reason }) => `You talked with ${name}. ${THEY_SAY[reason ?? "nothing"]}`,
+    /** @param {number} homes */
+    adoptionDay: (homes) => homes ? `${homes === 1 ? "One cat" : `${homes} cats`} found a home on the adoption day.` : "The adoption day is over. No cat found a home this time.",
     trapped: "You spent the day with the traps.",
     nothingCaught: "The traps are closed. No cat went in today.",
     outOfFood: "The storeroom is out of food.",
@@ -12691,6 +12711,7 @@ dialog .log {
       fundraiser: () => "Running a fundraiser",
       inspector: () => "Showing the inspector round",
       trap: () => "Trapping cats",
+      adoption: () => "Holding an adoption day",
       talk: (name) => `Talking with ${name}`
     },
     notMet: "You have not talked with them yet.",
@@ -12800,6 +12821,49 @@ dialog .log {
     yard: (day) => `Staff with “Clean up” on their list clean this yard until day ${day}, while it still bothers them.`,
     notAsked: "You do not know why. Talk to them to find out."
   };
+  var HOMES_TEXT = {
+    title: "Find homes",
+    /**
+     * @param {number} visitors
+     * @param {number} price dollars
+     */
+    about: (visitors, price) => `${visitors} people come to an adoption day, and each looks at one cat. The more a cat likes people, the likelier it is to be taken. Kittens get more visitors. A cat that is not neutered goes to the clinic first, for ${dollars(price)}.`,
+    none: "No cat is up for adoption. Open a cat’s card to put it on the list.",
+    notKnown: "You do not know yet how it is with people",
+    /** @param {number} days */
+    wait: (days) => `The next adoption day can start in ${days} ${days === 1 ? "day" : "days"}.`,
+    /** @type {Record<'young' | 'nursing' | 'full', string>} */
+    refused: {
+      young: "too young to leave its mother",
+      nursing: "has kittens to nurse",
+      full: "the list is full"
+    }
+  };
+  var friendly = ({ she }) => ` ${cap(she)} was friendly at the clinic, and might do well in a home.`;
+  var LETTERS = [
+    { text: ({ name }) => `${name} sleeps on the windowsill.` },
+    { text: ({ name, hers }) => `${name} has a chair of ${hers} own now.` },
+    { text: ({ name, she }) => `${name} waits by the kitchen door, and ${she} is always on time.` },
+    { text: ({ name }) => `${name} watches the birds from the back door.` },
+    {
+      fits: ({ people }) => people > 2 / 3,
+      text: ({ name }) => `${name} follows them from room to room.`
+    },
+    {
+      fits: ({ people }) => people < 1 / 3,
+      text: ({ name, she }) => `${name} lives under the bed, and ${she} comes out at night to eat.`
+    },
+    {
+      fits: ({ play: play2 }) => play2 > 2 / 3,
+      text: ({ name }) => `${name} has carried off three socks.`
+    },
+    {
+      fits: ({ company }) => company > 2 / 3,
+      text: ({ name }) => `${name} sleeps beside their old cat.`
+    }
+  ];
+  var letterStory = (text) => `A letter came. ${text}`;
+  var letterNews = (name, text) => `A letter came about ${name}. ${text}`;
   var LOANS = {
     title: "Borrow money",
     /** @param {Lender} lender */
@@ -12865,6 +12929,8 @@ dialog .log {
     catsTaken: (cats) => `animal control took ${cats === 1 ? "a cat" : `${cats} cats`}`,
     /** @param {number} cats */
     neutered: (cats) => `${cats} cats have been neutered`,
+    /** @param {number} homes */
+    homes: (homes) => `${homes === 1 ? "a cat" : `${homes} cats`} found a home`,
     quietSeason: "a season without complaints",
     askedNeighbors: "what the neighbors told the city",
     council: "you asked for emergency money",
@@ -13027,6 +13093,10 @@ dialog .log {
       }
       if (!rule.known) life.attention += EVENT_SEEN;
       let text = rule.text ? rule.text(life) : plainWords(withNames(event.text), life);
+      if (event.k === "tnr" && isFriendlyKitten(life.cat)) {
+        text += friendly(life);
+        if (learnNext(life, "people")) life.attention += FACT_COST;
+      }
       if (!/[.!?]$/.test(text)) text += ".";
       if (rule.versus) {
         const opponents = [...event.text.matchAll(SIMULATOR_NAME)].map(
@@ -13097,6 +13167,12 @@ dialog .log {
     look2();
     begun = true;
     const knownFacts = (life) => life.facts.slice(0, Math.floor(life.attention / FACT_COST + 1e-6));
+    function learnNext(life, fact) {
+      const known = knownFacts(life).length, place2 = life.facts.indexOf(fact);
+      if (place2 < known) return false;
+      life.facts.splice(known, 0, ...life.facts.splice(place2, 1));
+      return true;
+    }
     return {
       news,
       // what happened between cats and other animals in the last step
@@ -13148,8 +13224,7 @@ dialog .log {
       playedWith(cat, eye, name) {
         const life = lives.get(cat.id);
         if (!life) return;
-        const known = knownFacts(life).length, place2 = life.facts.indexOf("play");
-        if (place2 >= known) life.facts.splice(known, 0, ...life.facts.splice(place2, 1));
+        learnNext(life, "play");
         life.attention += PLAYED * eye;
         const key = `played${name}`, times = life.met[key] = (life.met[key] || 0) + 1;
         if (times === 1) remember(life, playedFirst(name));
@@ -13157,6 +13232,15 @@ dialog .log {
           remember(life, playedOften(name, life));
           tell(life, `${life.name} ${playsOften(name)}`);
         }
+      },
+      // A letter from the family that took a cat in, about something it does.
+      /** @param {Cat} cat */
+      letterAbout(cat) {
+        const life = lives.get(cat.id);
+        if (!life) return;
+        const character = characterOf(cat), fitting = LETTERS.filter(({ fits }) => !fits || fits(character)), text = fitting[Math.floor(random() * fitting.length)].text(life);
+        remember(life, letterStory(text));
+        tell(life, letterNews(life.name, text));
       },
       // Someone has buried a cat, which ends its story.
       /**
@@ -13591,6 +13675,73 @@ dialog .log {
     };
   }
 
+  // src/homes.js
+  var HOMES = {
+    most: 6,
+    // cats that can be up for adoption at once
+    visitors: 6,
+    // people who come to an adoption day, each to look at one cat
+    rest: 14,
+    // days from one adoption day to the next, at least
+    takes: 0.59,
+    // chance that a visitor takes a fully tame cat; the simulator's (ADOPTER_TAKES)
+    kitten: 2,
+    // how much likelier a visitor is to look at a kitten than at a grown cat
+    confidence: 2,
+    // for each cat that finds a home
+    letter: [3, 10]
+    // days until its new family writes, at random
+  };
+  function createHomes() {
+    let listed = [];
+    const current = () => listed = listed.filter((cat) => !howGone(cat));
+    return {
+      get listed() {
+        return [...current()];
+      },
+      /** @param {Cat} cat */
+      isListed: (cat) => current().includes(cat),
+      // Why a cat cannot be put up for adoption, or null if it can.
+      /**
+       * @param {Cat} cat
+       * @returns {'young' | 'nursing' | 'full' | null}
+       */
+      refusal(cat) {
+        if (isUnweaned(cat)) return "young";
+        if (kittensInNest(cat)) return "nursing";
+        return current().length >= HOMES.most ? "full" : null;
+      },
+      /** @param {Cat} cat */
+      list(cat) {
+        if (!howGone(cat) && !this.isListed(cat) && !this.refusal(cat)) listed.push(cat);
+      },
+      /** @param {Cat} cat */
+      unlist(cat) {
+        listed = listed.filter((other) => other !== cat);
+      },
+      // The visitors come one after another. Each looks at one of the cats that are
+      // left, and the tamer it is, the likelier they take it. `canGo` says if a cat
+      // could leave today. Calls `leaves` for each cat that is taken.
+      /**
+       * @param {() => number} random
+       * @param {(cat: Cat) => boolean} canGo
+       * @param {(cat: Cat) => void} leaves
+       */
+      holdDay(random, canGo, leaves) {
+        for (let visitor = 0; visitor < HOMES.visitors; visitor++) {
+          const cats = current().filter(
+            (cat2) => !cat2.held && !cat2.inTrap && !kittensInNest(cat2) && canGo(cat2)
+          ), weights = cats.map((cat2) => isKitten(cat2) ? HOMES.kitten : 1);
+          let pick = random() * weights.reduce((sum, weight) => sum + weight, 0);
+          const cat = cats.find((_, i) => (pick -= weights[i]) < 0), chance = random();
+          if (!cat || chance >= HOMES.takes * tamenessToStrangers(cat)) continue;
+          this.unlist(cat);
+          leaves(cat);
+        }
+      }
+    };
+  }
+
   // src/neighbors.js
   var NEIGHBORS = {
     hears: 110,
@@ -13875,7 +14026,8 @@ dialog .log {
     fundraiser: 3,
     inspector: 1,
     trap: 1,
-    talk: 1
+    talk: 1,
+    adoption: 2
   };
   var JOBS = ["feed", "watch", "guard", "trap", "clean"];
   var LOOK_AT = Math.round(STEPS_PER_DAY * 0.3) + 2;
@@ -13915,9 +14067,12 @@ dialog .log {
     const buried2 = [];
     const playRandom = randomFrom(seed2 * 31 + people);
     const lastChecked = /* @__PURE__ */ new Map();
-    const loans = createLoans(), neighbors2 = createNeighbors(), traps = createTraps();
+    const loans = createLoans(), neighbors2 = createNeighbors(), traps = createTraps(), homes = createHomes();
+    const homeRandom = randomFrom(seed2 * 37 + people);
+    let letters = [];
+    const lettersCame = [];
     const caught = [];
-    let money = RULES.money, confidence = RULES.confidence, steps = 0, peopleSeen = people * 1e3, nextApplicantDay = 0, stock = RULES.bag * RULES.bags, ordered = 0, portion = RULES.portion, outToday = 0, emptyDays = 0, fundraiserDay = -Infinity, outDay = 0, approvalUntil = 0, visitDay = 0, lastVisit = -Infinity, askedCouncil = false, ruined = false, worried = false, complaints = 0, askedNeighbors = false, neutered = 0, caughtToday = 0, taken = 0, bowlDay = -Infinity;
+    let money = RULES.money, confidence = RULES.confidence, steps = 0, peopleSeen = people * 1e3, nextApplicantDay = 0, stock = RULES.bag * RULES.bags, ordered = 0, portion = RULES.portion, outToday = 0, emptyDays = 0, fundraiserDay = -Infinity, outDay = 0, approvalUntil = 0, visitDay = 0, lastVisit = -Infinity, askedCouncil = false, ruined = false, worried = false, complaints = 0, askedNeighbors = false, neutered = 0, caughtToday = 0, taken = 0, adoptionDay = -Infinity, bowlDay = -Infinity;
     let controlAt = null;
     let bowlMove = null;
     let task = null;
@@ -14286,12 +14441,7 @@ dialog .log {
         if (!cat || what === "empty") continue;
         caughtToday++;
         caught.push({ cat, what });
-        if (what !== "neutered") continue;
-        const price = Math.min(money, TRAPS.surgery);
-        money -= price;
-        ledger.clinic += price;
-        if (++neutered % RULES.neuteredEach === 0)
-          changeConfidence(RULES.neutered, REASONS.neutered(neutered));
+        if (what === "neutered") payForNeutering();
       }
       if (traps.anyOpen()) return;
       if (!caughtToday) tell(PROGRAM.nothingCaught, "traps");
@@ -14335,6 +14485,31 @@ dialog .log {
         REASONS.askedNeighbors
       );
     }
+    function holdAdoptionDay() {
+      let found = 0;
+      homes.holdDay(
+        homeRandom,
+        (cat) => isNeutered(cat) || money >= TRAPS.surgery,
+        (cat) => {
+          if (!isNeutered(cat)) payForNeutering();
+          findHome(cat);
+          found++;
+          const [soonest, latest] = HOMES.letter, wait = soonest + Math.floor(homeRandom() * (latest - soonest + 1));
+          letters.push({ cat, day: today() + wait });
+        }
+      );
+      adoptionDay = today();
+      tell(PROGRAM.adoptionDay(found), "cats");
+      if (found) changeConfidence(found * HOMES.confidence, REASONS.homes(found));
+    }
+    function payForNeutering() {
+      const price = Math.min(money, TRAPS.surgery);
+      money -= price;
+      ledger.clinic += price;
+      if (++neutered % RULES.neuteredEach === 0)
+        changeConfidence(RULES.neutered, REASONS.neutered(neutered));
+    }
+    const adoptionWait = () => Math.max(0, adoptionDay + HOMES.rest - today());
     function receive(amount, kind) {
       const claimed = loans.claim(amount);
       money += amount - claimed;
@@ -14422,6 +14597,8 @@ dialog .log {
           tell(PROGRAM.grant(grant), "money");
         }
       }
+      lettersCame.push(...letters.filter((letter) => letter.day <= day + 1).map(({ cat }) => cat));
+      letters = letters.filter((letter) => letter.day > day + 1);
       settleLoans(day);
       if (day === YEAR_DAYS) endLoans();
       countBowls();
@@ -14470,7 +14647,8 @@ dialog .log {
           pleased ? RULES.inspectorPleased : RULES.inspectorDispleased,
           pleased ? REASONS.inspectorPleased : REASONS.inspectorDispleased
         );
-      } else if (done.kind === "talk" && done.resident) {
+      } else if (done.kind === "adoption") holdAdoptionDay();
+      else if (done.kind === "talk" && done.resident) {
         neighbors2.talk(done.resident, today());
         tell(PROGRAM.talked(done.resident), "neighbors");
       } else {
@@ -14510,6 +14688,7 @@ dialog .log {
     }
     function begin(kind, applicant, resident) {
       if (task || kind === "inspector" && visitDay !== today()) return;
+      if (kind === "adoption" && (adoptionWait() || !homes.listed.length)) return;
       task = {
         kind,
         began: steps,
@@ -14584,6 +14763,8 @@ dialog .log {
       collectPlayed: () => played.splice(0),
       // dead cats someone has buried since the last call
       collectBuried: () => buried2.splice(0),
+      // cats whose new family has written since the last call
+      collectLetters: () => lettersCame.splice(0),
       // what the traps caught since the last call
       collectCaught: () => caught.splice(0),
       // everyone who is out on the street and could see something happen
@@ -14710,6 +14891,9 @@ dialog .log {
       setJobs,
       neighbors: neighbors2,
       traps,
+      homes,
+      // days until another adoption day can begin
+      adoptionWait,
       get neutered() {
         return neutered;
       },
@@ -17348,6 +17532,7 @@ dialog .log {
       for (const { cat, eye } of program.collectChecked()) stories.checkedOn(cat, eye);
       for (const { cat, eye, name } of program.collectPlayed()) stories.playedWith(cat, eye, name);
       for (const { id, name } of program.collectBuried()) stories.buriedBy(id, name);
+      for (const cat of program.collectLetters()) stories.letterAbout(cat);
       tellNews();
       stepsOwed--;
       if (program.dismissed) return finish(CLOSING.dismissed);
@@ -17592,7 +17777,7 @@ dialog .log {
     traps: () => tabbed("traps", { Traps: trapsHtml, Bowls: bowlsHtml }),
     neighbors: () => neighborsHtml(),
     money: () => tabbed("money", { Yesterday: ledgerHtml, Loans: loansHtml, "The city": cityHtml }),
-    cats: () => viewed ? catHtml(viewed) : tabbed("cats", { Cats: listHtml, "Other animals": animalsHtml }),
+    cats: () => viewed ? catHtml(viewed) : tabbed("cats", { Cats: listHtml, Adoption: adoptionHtml, "Other animals": animalsHtml }),
     animal: () => animalHtml(),
     news: () => `<h2>On the street</h2><p class="known">${STREET.seed(seed)}</p>${logHtml(stories.news)}`
   };
@@ -17640,9 +17825,20 @@ dialog .log {
       (a, b) => (b === stories.followed) - (a === stories.followed) || a.name.localeCompare(b.name)
     ), row = (life) => {
       const note = life.to ? `until day ${life.to}` : conditionOf(life.cat);
-      return `<li><button type="button" data-cat="${Number(life.id)}">${portrait(coatOf2(life.cat))}<b>${escapeHtml(life.name)}</b>${stories.followed === life ? "<i>following</i>" : ""}<small>${note}</small></button></li>`;
+      return `<li><button type="button" data-cat="${Number(life.id)}">${portrait(coatOf2(life.cat))}<b>${escapeHtml(life.name)}</b>${stories.followed === life ? "<i>following</i>" : ""}${!life.to && program.homes.isListed(life.cat) ? "<i>for adoption</i>" : ""}<small>${note}</small></button></li>`;
     }, here = lives.filter((life) => !life.to), gone = lives.filter((life) => life.to);
     return `<h2>The cats</h2><ul class="cats many">${here.map(row).join("")}</ul>${gone.length ? `<h2>No longer here</h2><ul class="cats">${gone.map(row).join("")}</ul>` : ""}`;
+  }
+  function adoptionHtml() {
+    const { listed } = program.homes, rows = listed.map((cat) => {
+      const life = stories.lifeOf(cat.id), known = stories.knownFacts(life).includes("people");
+      return `<li><button type="button" data-cat="${Number(life.id)}">${portrait(coatOf2(cat))}<span><b>${escapeHtml(life.name)}</b><small>${known ? describeFact("people", characterOf(cat).people) : HOMES_TEXT.notKnown}</small></span></button></li>`;
+    });
+    return `<section><h2>${HOMES_TEXT.title}</h2>${rows.length ? `<ul class="cats listed">${rows.join("")}</ul>` : `<p>${HOMES_TEXT.none}</p>`}${adoptionChoice()}<p class="known">${HOMES_TEXT.about(HOMES.visitors, TRAPS.surgery)}</p></section>`;
+  }
+  function adoptionChoice() {
+    const wait = program.adoptionWait(), count = program.homes.listed.length;
+    return `${wait ? `<p>${HOMES_TEXT.wait(wait)}</p>` : ""}${choice("adoption", "Hold an adoption day", `${plural(TASK_DAYS.adoption, "day")}, ${count ? `${plural(count, "cat")} listed` : "no cat listed yet"}`, program.task || wait || !count)}`;
   }
   function catHtml(life) {
     const { cat } = life, gone = life.to !== null;
@@ -17660,6 +17856,14 @@ dialog .log {
       if (known.includes("temper"))
         html += tie("Has been losing to", rival && stories.lifeOf(rival.id));
       html += `<button id="follow" type="button" aria-pressed="${stories.followed === life}">${stories.followed === life ? "Stop following" : "Follow"} ${escapeHtml(life.name)}</button>`;
+      const { homes } = program, listed = homes.isListed(cat), refused = !listed && homes.refusal(cat);
+      html += choice(
+        listed ? "unlist" : "list",
+        listed ? "Take off the adoption list" : "Put up for adoption",
+        refused ? HOMES_TEXT.refused[refused] : `${homes.listed.length} of ${HOMES.most} listed`,
+        refused,
+        `data-life="${Number(life.id)}"`
+      );
     }
     return html + `<h3>${escapeHtml(life.name)}'s story</h3>` + logHtml([...life.story].reverse());
   }
@@ -17844,6 +18048,7 @@ dialog .log {
       actions2.unshift(
         choice("inspector", "Show the inspector round", plural(TASK_DAYS.inspector, "day"), task)
       );
+    if (program.homes.listed.length && !program.adoptionWait()) actions2.push(adoptionChoice());
     if (!program.askedCouncil) actions2.push(councilHtml());
     const visit = program.visitDay > today() ? `<p>${PROGRAM.inspectorComing(program.visitDay)}</p>` : "";
     return `${now}<section><h2>${task ? "Your time after this" : PANEL.idle}</h2>${visit}${actions2.join("")}</section>`;
@@ -17889,6 +18094,8 @@ dialog .log {
       employee.jobs.filter((other) => other !== job)
     ),
     talk: ({ resident }) => program.begin("talk", void 0, resident),
+    list: ({ life }) => program.homes.list(life.cat),
+    unlist: ({ life }) => program.homes.unlist(life.cat),
     place: ({ trap }) => place({ trap }),
     store: ({ trap }) => program.traps.put(trap, null),
     bowl: () => place({ bowl: null }),
@@ -17941,7 +18148,8 @@ dialog .log {
       lender,
       amount,
       trap,
-      resident
+      resident,
+      life
     } = dataset;
     if (actions[action])
       actions[action]({
@@ -17952,6 +18160,7 @@ dialog .log {
         loan: program.loans.open[Number(loan)],
         trap: program.traps.places[Number(trap)],
         resident: program.neighbors.residents[Number(resident)],
+        life: stories.lifeOf(Number(life)),
         lender,
         amount: Number(amount),
         job
