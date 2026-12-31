@@ -976,7 +976,7 @@ dialog .log {
 </footer>
 <dialog id="card"></dialog>
 <script>
-// Includes cat-colony-sim (MIT, Adrian Cho) at commit 6741610.
+// Includes cat-colony-sim (MIT, Adrian Cho) at commit bcfc1ec.
 "use strict";
 (() => {
   // vendor/cat-colony-sim/src/sim/constants.js
@@ -1609,6 +1609,10 @@ dialog .log {
       const row = clamp(item.y / CELL | 0, 0, gridRows - 1), col = clamp(item.x / CELL | 0, 0, gridCols - 1);
       grid[row * gridCols + col].push(item);
     }
+  }
+  function removeFromGrid(grid, item) {
+    const row = clamp(item.y / CELL | 0, 0, gridRows - 1), col = clamp(item.x / CELL | 0, 0, gridCols - 1), cell = grid[row * gridCols + col], index = cell.indexOf(item);
+    if (index >= 0) cell.splice(index, 1);
   }
   function near(grid, x, y, radius, visit) {
     const firstCol = clamp((x - radius) / CELL | 0, 0, gridCols - 1), lastCol = clamp((x + radius) / CELL | 0, 0, gridCols - 1), firstRow = clamp((y - radius) / CELL | 0, 0, gridRows - 1), lastRow = clamp((y + radius) / CELL | 0, 0, gridRows - 1), radiusSquared = radius * radius;
@@ -3403,11 +3407,16 @@ dialog .log {
     S.sensed = (S.sensed || 0) + found;
     return found;
   }
+  function isExploring(cat) {
+    const goal = cat.tgt;
+    return !!goal && goal.k === "explore" && S.tick - /** @type {number} */
+    goal.t0 < 400 && Math.hypot(goal.x - cat.x, goal.y - cat.y) > 15;
+  }
   function exploreTo(cat) {
-    const current = cat.tgt;
-    if (current && current.k === "explore" && S.tick - /** @type {number} */
-    current.t0 < 400 && Math.hypot(current.x - cat.x, current.y - cat.y) > 15)
-      return current;
+    if (isExploring(cat)) return (
+      /** @type {Goal} */
+      cat.tgt
+    );
     for (let attempt = 0; attempt < 12; attempt++) {
       const angle = rnd(0, 6.28), distance = rnd(180, 380), x = clamp(cat.x + Math.cos(angle) * distance, 15, W - 15), y = clamp(cat.y + Math.sin(angle) * distance, 15, H - 15);
       if (water(x, y) || inRoad(x, y)) continue;
@@ -3978,11 +3987,8 @@ dialog .log {
     tileIndex = tileIndex ?? Math.floor(rnd(0, K * K));
     const [originX, originY] = tileOrigin(tileIndex), layout = LY[tileIndex];
     if (TY[type].soc > 0.3 && layout.sheds.length && SR() < 0.4) {
-      const shed = layout.sheds[Math.floor(rnd(0, layout.sheds.length))];
-      return [
-        originX + shed.x + shed.w / 2 + rnd(-50, 50),
-        originY + shed.y + shed.h / 2 + rnd(-40, 40)
-      ];
+      const shed = layout.sheds[Math.floor(rnd(0, layout.sheds.length))], x = originX + shed.x + shed.w / 2 + rnd(-50, 50), y = originY + shed.y + shed.h / 2 + rnd(-40, 40);
+      if (!water(x, y) && !inRoad(x, y)) return [x, y];
     }
     for (let attempt = 0; attempt < 30; attempt++) {
       const [x, y] = fieldSpot(tileIndex);
@@ -4102,6 +4108,7 @@ dialog .log {
       age: cat.age
     };
     S.arch.set(cat.id, entry);
+    archivedLooks.set(entry, { id: cat.id, coat: cat.coat, hero: cat.hero });
     for (const parentId of [entry.momId, entry.dadId])
       if (parentId != null) {
         const parent = S.arch.get(parentId);
@@ -4109,6 +4116,7 @@ dialog .log {
       }
     return entry;
   }
+  var archivedLooks = /* @__PURE__ */ new WeakMap();
   function leaveBody(cat) {
     if (!S.bodies) S.bodies = [];
     const hidden = ["Disease", "Cat flu", "FeLV", "Old age", "Starved", "Dehydration", "Fight injury"].includes(
@@ -4454,6 +4462,7 @@ dialog .log {
         /** @type {Cat} */
         intruder
       );
+      startleAwake(tom);
       tom.tgt = {
         k: "wander",
         x: clamp(tom.x + awayX * 140, 8, W - 8),
@@ -4616,6 +4625,17 @@ dialog .log {
       (cat.wound || 0) + rnd(0.15, 0.45) * Math.min(1.5, cost / prize / 2) * (armored ? 0.5 : 1)
     );
     if (SR() < 15e-4 * cost / prize * (armored ? 0.1 : 1)) cat.dead = "Fight injury";
+    startleAwake(cat);
+  }
+  function startleAwake(cat) {
+    if (!cat.sleep || cat.nest || cat.dead) return;
+    cat.sleep = false;
+    cat.napT = 0;
+    cat.woke = S.tick;
+    cat.tgt = null;
+    cat.dec = 0;
+    cat.pile = 0;
+    cat.grq = "tense";
   }
   var STOCK_CAP = 1500;
 
@@ -7931,7 +7951,7 @@ dialog .log {
       cat.huntSpot[2] *= 0.6;
     if (!best && cat.sp > 0.9 && cat.E > 15 && cat.age >= WEAN_A && !nursing && (cat.hyd ?? 1) >= 0.3 && SR() < 0.5 + 0.5 * sleepDebt(cat) && napTry(cat))
       return;
-    if (!best && cat.E >= 15 && cat.E < 50 && cat.age >= WEAN_A * 1.5 && !nursing && !cat.nestPos && SR() < 0.5) {
+    if (!best && cat.E >= 15 && cat.E < 50 && cat.age >= WEAN_A * 1.5 && !nursing && !cat.nestPos && (isExploring(cat) || SR() < 0.5)) {
       const trip = exploreTo(cat);
       if (trip) {
         cat.tgt = trip;
@@ -8559,7 +8579,7 @@ dialog .log {
     if (!isNight && S.wildOut) {
       for (const bowl of S.act)
         if (bowl.stash) {
-          bowl.stock = Math.min(STOCK_CAP, bowl.stock + bowl.stash);
+          bowl.stock += bowl.stash;
           bowl.stash = 0;
         }
     }
@@ -8583,7 +8603,7 @@ dialog .log {
       near(catGrid, animal.x, animal.y, range, (cat, d2) => {
         if (cat.dead || cat.nest || safeSpot(cat) || crossesWater(animal.x, animal.y, cat.x, cat.y) || wallBetween(animal.x, animal.y, cat.x, cat.y) || animal.scared > S.tick && cat.age < WEAN_A * 1.5)
           return;
-        const dist = Math.sqrt(d2), running2 = cat.fl || cat.v > cat.tr.spd * 1.2, trigger = running2 ? 1 : cat.sleep ? 0.03 : cat.moving ? dist < 50 ? 0.5 : 0.12 : 0.05;
+        const dist = Math.sqrt(d2), running2 = cat.fl === "hum" || cat.fl === "coy" || cat.fl === "wild" || cat.v > cat.tr.spd * 1.2, trigger = running2 ? 1 : cat.sleep ? 0.03 : cat.moving ? dist < 50 ? 0.5 : 0.12 : 0.05;
         let chaseChance = drive * trigger * (1 - 0.85 * (animal.known?.get(cat.id) || 0)) * (pack ? 1.4 : 1);
         if (guard) chaseChance = Math.max(chaseChance, 0.25 + 0.6 * drive);
         if (SR() < chaseChance * 0.6) {
@@ -8703,6 +8723,7 @@ dialog .log {
               cat.sprayed = S.tick + 2.5 * DAY;
               S.sprayed++;
               cat.E -= 5;
+              startleAwake(cat);
               logEvent(
                 cat,
                 "skunk",
@@ -8820,7 +8841,7 @@ dialog .log {
           }
         } else if (animal.chase) {
           const cat = animal.chase;
-          if (cat.dead || safeSpot(cat) || ++animal.ct > 160 || Math.hypot(cat.x - animal.x, cat.y - animal.y) > 200 || (S.tick + animal.id) % 5 === 0 && wallBetween(animal.x, animal.y, cat.x, cat.y) && (S.wallSaves = (S.wallSaves || 0) + 1)) {
+          if (cat.dead || cat.held || safeSpot(cat) || ++animal.ct > 160 || Math.hypot(cat.x - animal.x, cat.y - animal.y) > 200 || (S.tick + animal.id) % 5 === 0 && wallBetween(animal.x, animal.y, cat.x, cat.y) && (S.wallSaves = (S.wallSaves || 0) + 1)) {
             animal.chase = null;
           } else {
             goalX = cat.x;
@@ -9074,6 +9095,28 @@ dialog .log {
       }
     }
   }
+  function leaveOffWith(gone) {
+    gone.gr = 0;
+    gone.grO = null;
+    for (const cat of S.cats) {
+      if (cat.court === gone) {
+        cat.court = null;
+        if (cat.tgt && cat.tgt.k === "court") {
+          cat.tgt = null;
+          cat.dec = 0;
+        }
+      }
+      if (cat.tgt && cat.tgt.k === "play" && cat.tgt.o === gone) {
+        cat.tgt = null;
+        cat.dec = 0;
+        cat.pl = 0;
+      }
+      if (cat.grO === gone) {
+        cat.gr = 0;
+        cat.grO = null;
+      }
+    }
+  }
   function checkTraps() {
     for (const trap of S.traps) {
       if (S.tick < trap.until) continue;
@@ -9152,10 +9195,18 @@ dialog .log {
     if (S.held.length) {
       S.held = S.held.filter((stay) => !stay.c.dead);
       S.cats = S.cats.filter((cat) => !cat.held || cat.dead);
+      for (const stay of S.held) {
+        removeFromGrid(catGrid, stay.c);
+        if (!stay.away) {
+          stay.away = true;
+          leaveOffWith(stay.c);
+        }
+      }
       for (const stay of S.held)
         if (S.tick >= stay.until) {
           const cat = stay.c;
           cat.held = false;
+          cat.court = null;
           cat.x = stay.x;
           cat.y = stay.y;
           cat.tgt = null;
@@ -9219,9 +9270,9 @@ dialog .log {
         const [homeX, homeY] = homeSpot(type, tileIndex);
         newcomer.hx = (homeX + x) / 2;
         newcomer.hy = (homeY + y) / 2;
-        if (water(newcomer.hx, newcomer.hy)) {
-          newcomer.hx = x;
-          newcomer.hy = y;
+        if (water(newcomer.hx, newcomer.hy) || inRoad(newcomer.hx, newcomer.hy)) {
+          newcomer.hx = homeX;
+          newcomer.hy = homeY;
         }
         for (const sibling of siblings) {
           newcomer.fr.set(sibling.id, 0.7);
@@ -9589,7 +9640,8 @@ dialog .log {
                 memory.aff = Math.min(1, memory.aff + 0.04 * tameness);
               }
               const weight = typePreference[cat.t] * person.taste[cat.t] * tameness * (cat.E < 85 ? 1 : 0.3) * Math.pow(1 + 3 * memory.aff, person.fav);
-              if (weight > 0 && person.treats > 0) {
+              const canEat = !cat.sleep && !cat.nest && !cat.inTrap && !cat.held && !cat.dead;
+              if (canEat && weight > 0 && person.treats > 0) {
                 candidates.push([cat, weight, memory]);
                 weightTotal += weight;
               }
@@ -10303,6 +10355,14 @@ dialog .log {
             break;
           }
       }
+      if (!startle && S.wild.length)
+        for (const animal of nearList(wildGrid, c.x, c.y, 60)) {
+          if (animal.gone) continue;
+          if (animal.kind === "dog" && animal.chase === c) startle = "a dog";
+          else if (animal.kind === "raccoon" && Math.hypot(c.x - animal.x, c.y - animal.y) < 45 * 0.3)
+            startle = "a raccoon";
+          if (startle) break;
+        }
       if (!startle && c.tr.tame < 0.5 && S.hum.length)
         for (const person of nearList(peopleGrid, c.x, c.y, 35)) {
           startle = "a person";
@@ -10652,7 +10712,8 @@ dialog .log {
         /** @type {any} */
         c.tgt.o
       );
-      if (!other || other.dead || other.scared > S.tick && other.t == null || ++/** @type {number} */
+      if (!other || other.dead || other.held || // a tom taken to the vet or clinic: there is nobody to drive off
+      other.scared > S.tick && other.t == null || ++/** @type {number} */
       c.tgt.t > 80 || Math.hypot(
         other.x - /** @type {number} */
         c.tgt.kx,
@@ -10761,7 +10822,7 @@ dialog .log {
       move.speed = Math.min(move.speed * 1.1, traits.spd * 1.2);
     } else if (c.tgt.k === "carry") {
       const kitten = c.carryK;
-      if (!kitten || kitten.dead || kitten.age >= WEAN_A || ++c.carryT > 400) {
+      if (!kitten || kitten.dead || kitten.held || kitten.age >= WEAN_A || ++c.carryT > 400) {
         gain(c, c.carryV || 0, c.carryP || PALATABILITY.mouse);
         c.carryK = null;
         c.tgt = /** @type {any} */
@@ -10867,7 +10928,8 @@ dialog .log {
   }
   function reactToThreats(c, move, isNight) {
     const traits = c.tr;
-    if (S.hum.length)
+    const chasedByDog = S.wild.length > 0 && !c.nest && nearList(wildGrid, c.x, c.y, 200).some((animal) => animal.chase === c && !animal.gone);
+    if (S.hum.length && !chasedByDog)
       for (const person of nearList(peopleGrid, c.x, c.y, 260)) {
         const dist = Math.hypot(c.x - person.x, c.y - person.y) || 1, tameness = tameTo(c, person);
         if (tameness < 0.5 && dist < (40 + (1 - tameness) * 110) * (1 - 0.6 * desperation(c)) * ((c.hyd ?? 1) < 0.3 ? 0.4 : 1)) {
@@ -10886,7 +10948,7 @@ dialog .log {
           break;
         }
       }
-    if (!c.fl && S.walk.length && !c.sleep) {
+    if (!c.fl && S.walk.length && !c.sleep && !chasedByDog) {
       const tameness = tameTo(c, null);
       for (const walker of nearList(walkerGrid, c.x, c.y, 120)) {
         const dist = Math.hypot(c.x - walker.x, c.y - walker.y) || 1;
@@ -11301,19 +11363,20 @@ dialog .log {
       view.say(c, "yowl");
     }
   }
+  var canCourt = (tom) => !tom.sleep && !tom.inTrap && !tom.held;
   function heatAndPregnancy(c) {
     if (c.estrus > 0) {
       c.estrus--;
       if ((S.tick + c.id) % clockTicks(15) === 0) {
         near(catGrid, c.x, c.y, 320, (tom) => {
-          if (isTom(tom) && !tom.court && !(tom.courtCool > S.tick) && !tom.leaving) {
+          if (isTom(tom) && canCourt(tom) && !tom.court && !(tom.courtCool > S.tick) && !tom.leaving) {
             tom.court = c;
             tom.dec = 0;
           }
         });
         const close = [];
         near(catGrid, c.x, c.y, 30, (tom) => {
-          if (isTom(tom) && tom.court === c) close.push(tom);
+          if (isTom(tom) && canCourt(tom) && tom.court === c) close.push(tom);
         });
         for (const tom of close)
           c.suitors.set(tom, (c.suitors.get(tom) || 0) + 1 + 0.3 * clamp(tom.dom, 0, 5));
@@ -11399,7 +11462,7 @@ dialog .log {
         const [homeX, homeY] = homeSpot(momType, tileOf(c.hx, c.hy));
         kitten.hx = (c.hx + homeX) / 2;
         kitten.hy = (c.hy + homeY) / 2;
-        if (water(kitten.hx, kitten.hy)) {
+        if (water(kitten.hx, kitten.hy) || inRoad(kitten.hx, kitten.hy)) {
           kitten.hx = c.hx;
           kitten.hy = c.hy;
         }
@@ -11734,6 +11797,7 @@ dialog .log {
     mixed = Math.imul(mixed ^ mixed >>> 13, 3266489909);
     return (mixed ^ mixed >>> 16) >>> 0;
   }
+  var randomForLook = (seed2, cat) => randomFrom(scatter(seed2 * 107 + cat.id));
   var empty;
   var you = null;
   var daysWorked = 0;
@@ -12083,37 +12147,6 @@ dialog .log {
     drawAll();
     for (const [mover, values] of real) Object.assign(mover, values);
   }
-  function drawWithout(cats, drawMap) {
-    const marked = cats.filter((cat) => !cat.mc);
-    const wounds = marked.map((cat) => cat.wound);
-    for (const cat of marked) {
-      cat.mc = /** @type {any} */
-      {};
-      cat.wound = 0;
-    }
-    drawMap();
-    marked.forEach((cat, i) => {
-      cat.mc = null;
-      cat.wound = wounds[i];
-    });
-  }
-  function coverAt(x, y) {
-    if (inPile(x, y) || inHedge(x, y) || inShed(x, y)) return 1;
-    if (inWoods(x, y)) return woodsCoverNow();
-    return inMeadow(x, y) ? seasonValue([0.85, 1, 0.45, 0], 0.85) / 2 : inCrop(x, y) && !S.harvested ? 0.5 : 0;
-  }
-  function bodyOf(cat) {
-    const isRaised = !!cat.perchOn && !cat.moving;
-    return {
-      ...{ x: cat.x, y: cat.y, facing: cat.head },
-      pose: !cat.sleep ? "awake" : cat.pose === "sprawl" || cat.pose === "loaf" ? cat.pose : "curled",
-      size: isKitten(cat) ? 5.5 : cat.fem ? 8 : 8.64,
-      thin: 0.6 + 0.4 * (cat.bc ?? 1),
-      raised: isRaised,
-      opacity: cat === SEL || cat.perchOn ? 1 : 1 - 0.45 * coverAt(cat.x, cat.y)
-    };
-  }
-  var catsOnMap = () => S.cats;
   var outlineOnMap = (cat) => setSEL(cat);
   function layersOverMap() {
     const share2 = S.tick % DAY / DAY, dusk = nightStart() - 0.07, dark = share2 < 0.92 ? (share2 - dusk) / 0.1 : 1 - (share2 - 0.92) / 0.08, layers = [[8, 14, 40, 0.5 * Math.max(0, Math.min(1, dark))]];
@@ -12294,6 +12327,7 @@ dialog .log {
   var SIMULATOR_NAME = new RegExp(`\\b(?:${TY.map((type) => type.k).join("|")}) #(\\d+)`, "g");
   var isFemale = (cat) => cat.fem;
   var isKitten = (cat) => cat.age < ADULT;
+  var GROWN_AGE = ADULT;
   var yearsOf = (cat) => cat.age / YEAR;
   var woundOf = (cat) => cat.wound <= 0.15 ? null : cat.abscess ? "infected" : cat.wound > 0.5 ? "deep" : "open";
   var isThin = (cat) => cat.bc < THIN;
@@ -13169,6 +13203,454 @@ dialog .log {
     // whiskers of older cats bend; a cat here is at most about 6
   });
 
+  // src/stories.js
+  var SIGHT = 160;
+  var LEAST_SEEN = 0.4;
+  var HEARD = 0.3;
+  var FACT_COST = 20;
+  var FOLLOWING = 5 / STEPS_PER_DAY;
+  var EVENT_SEEN = 4;
+  var CHECKED = 2.5;
+  var PLAYED = 10;
+  var OFTEN = 5;
+  function randomFrom2(seed2) {
+    let state = seed2 >>> 0;
+    return () => {
+      state = Math.imul(state, 1664525) + 1013904223 >>> 0;
+      return state / 4294967296;
+    };
+  }
+  function createStories(seed2) {
+    const random = randomFrom2(seed2 + 1), names = [...CAT_NAMES], timesUsed = /* @__PURE__ */ new Map();
+    for (let i = names.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [names[i], names[j]] = [names[j], names[i]];
+    }
+    const place2 = randomFrom(scatter(seed2 * 113));
+    for (const name of MORE_CAT_NAMES)
+      names.splice(Math.floor(place2() * (names.length + 1)), 0, name);
+    const lives = /* @__PURE__ */ new Map();
+    let followed = null;
+    const news = [];
+    let encounters = [];
+    let begun = false;
+    function nameFor(cat) {
+      const fitting = names.filter((name2) => nameFits(name2, isFemale(cat), coatOf2(cat))), uses = (name2) => timesUsed.get(name2) ?? 0, least = Math.min(...fitting.map(uses)), name = (
+        /** @type {string} */
+        fitting.find((name2) => uses(name2) === least)
+      );
+      timesUsed.set(name, least + 1);
+      return least ? `${name} ${least + 1}` : name;
+    }
+    function shuffledFacts() {
+      const facts = (
+        /** @type {Fact[]} */
+        Object.keys(FACTS)
+      );
+      for (let i = facts.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [facts[i], facts[j]] = [facts[j], facts[i]];
+      }
+      return facts;
+    }
+    const nameOf = (id) => lives.get(id)?.name ?? "another cat";
+    const withNames = (text) => text.replace(
+      SIMULATOR_NAME,
+      (_, id) => nameOf(Number(id))
+    );
+    function tell(life, text, kind = "event") {
+      const day = today(), latest = news[0];
+      if (kind === "left" && latest && latest.kind === "left" && latest.day === day) {
+        latest.names.push(life.name);
+        latest.ids.push(life.id);
+        latest.text = manyLeft(latest.names);
+        return;
+      }
+      news.unshift({ day, text, kind, ids: [life.id], names: [life.name] });
+      if (news.length > 80) news.pop();
+    }
+    const remember = (life, text) => life.story.push({ day: today(), text });
+    function enter(cat) {
+      const mother = motherOf(cat), luck = randomFrom(scatter(seed2 * 127 + cat.id)), pronouns = isFemale(cat) ? PRONOUNS.female : PRONOUNS.male, life = {
+        id: cat.id,
+        cat,
+        name: nameFor(cat),
+        ...pronouns,
+        from: today(),
+        to: null,
+        ending: null,
+        story: [],
+        attention: 0,
+        facts: shuffledFacts(),
+        met: {},
+        seen: null,
+        motherId: mother ? mother.id : null,
+        luck,
+        scars: firstScars(luck, yearsOf(cat), isFemale(cat)),
+        wound: null
+      };
+      lives.set(cat.id, life);
+      if (mother) remember(life, born(life, nameOf(mother.id)));
+      else if (!begun) remember(life, wasHere);
+      else {
+        remember(life, arrived(life));
+        tell(life, arrived(life));
+      }
+      return life;
+    }
+    function newEvents(life) {
+      const events = latestEvents(life.cat);
+      if (!events.length || events[0] === life.seen) return [];
+      const known = events.findIndex((event) => event === life.seen);
+      life.seen = events[0];
+      return events.slice(0, known < 0 ? events.length : known).reverse();
+    }
+    function wasSeen(life, onlookers) {
+      if (life === followed) return true;
+      const { x, y } = positionOf(life.cat);
+      return onlookers.some(
+        (person) => Math.hypot(person.x - x, person.y - y) < SIGHT && random() < LEAST_SEEN + (1 - LEAST_SEEN) * person.eye
+      );
+    }
+    function meet({ cat, name }, { k, text }, seen) {
+      const [kind, what] = MEETINGS[k] ?? [];
+      if (what) encounters.push({ kind, what, cat, name, seen });
+      const intruder = k === "defend" && /^Drove an? (\w+) away/.exec(text);
+      if (intruder) encounters.push({ kind: intruder[1], what: "drivenOff", cat, name, seen });
+    }
+    function take(life, event, onlookers) {
+      const rule = EVENTS[event.k];
+      if (!rule || event.k === "raptor" && event.text.startsWith("Lost")) return;
+      const seen = rule.known || wasSeen(life, onlookers);
+      meet(life, event, seen);
+      const scar = scarFrom(life.scars, event.k, today(), life.luck);
+      tellEvent(life, event, rule, seen);
+      if (scar) add(life, NEW_SCAR[scar](life, seen), rule);
+    }
+    function tellEvent(life, event, rule, seen) {
+      if (!seen) {
+        const found = rule.noisy && random() < HEARD ? rule.noisy : rule.trace ? rule.trace(life) : null;
+        if (found) add(life, found, rule);
+        return;
+      }
+      if (!rule.known) life.attention += EVENT_SEEN;
+      let text = rule.text ? rule.text(life) : plainWords(withNames(event.text), life);
+      if (event.k === "tnr" && isFriendlyKitten(life.cat)) {
+        text += friendly(life);
+        if (learnNext(life, "people")) life.attention += FACT_COST;
+      }
+      if (!/[.!?]$/.test(text)) text += ".";
+      if (rule.versus) {
+        const opponents = [...event.text.matchAll(SIMULATOR_NAME)].map(
+          (match) => Number(match[1])
+        );
+        if (opponents.length === 1 && event.k !== "tomwin") {
+          const key = rule.versus + opponents[0];
+          life.met[key] = (life.met[key] || 0) + 1;
+          if (life.met[key] > 1)
+            text += again(nameOf(opponents[0]), life.met[key], rule.versus === "won");
+        }
+      }
+      const waiting = ["starve", "trapped", "raccoon", "dog", "carhurt", "carx"].includes(event.k) ? kittensInNest(life.cat) : 0;
+      if (waiting) text += kittensWaiting(waiting, life);
+      add(life, text, rule);
+    }
+    function add(life, text, rule) {
+      const day = today();
+      if (life.story.some((entry) => entry.day === day && entry.text === text)) return;
+      remember(life, text);
+      const rest = `${text[0].toLowerCase()}${text.slice(1)}`;
+      if (rule.news) tell(life, `${life.name} ${rest}`);
+      else if (life === followed) tell(life, `${life.name}: ${rest}`);
+    }
+    function end(life, cause) {
+      const left = cause === "Dispersed", [kind, what] = KILLERS[cause] ?? [];
+      if (what)
+        encounters.push({
+          kind,
+          what,
+          cat: life.cat,
+          name: life.name,
+          seen: life === followed || null
+        });
+      life.to = today();
+      if (left) {
+        const reason = latestEvents(life.cat).find((event) => event.k === "disperse" || event.k === "pushed"), hungry = !reason || /food|hungry/i.test(reason.text);
+        life.ending = hungry ? leftHungry(life) : reason.k === "pushed" ? leftChased(life) : leftHome(life);
+        tell(life, life.ending, hungry ? "left" : "event");
+      } else {
+        life.ending = ending(cause, life);
+        tell(life, life.ending, "gone");
+      }
+      remember(life, life.ending);
+      if (life === followed) followed = null;
+      if (left) return;
+      for (const other of livingCats()) {
+        const survivor = lives.get(other.id);
+        if (!survivor || survivor.to || other === life.cat) continue;
+        if (survivor.id === life.motherId) remember(survivor, lostKitten(life.name));
+        else if (survivor.motherId === life.id)
+          remember(survivor, lostMother(survivor, life.name));
+        else if (friendIds(other)[0] === life.id)
+          remember(survivor, lostFriend(life.name));
+      }
+    }
+    function look2(onlookers = []) {
+      encounters = [];
+      if (followed) followed.attention += FOLLOWING;
+      for (const cat of livingCats()) if (!lives.has(cat.id)) enter(cat);
+      for (const life of lives.values()) {
+        if (life.to) continue;
+        for (const event of newEvents(life)) take(life, event, onlookers);
+        const cause = howGone(life.cat);
+        if (cause) end(life, cause);
+      }
+    }
+    look2();
+    begun = true;
+    const knownFacts = (life) => life.facts.slice(0, Math.floor(life.attention / FACT_COST + 1e-6));
+    function learnNext(life, fact) {
+      const known = knownFacts(life).length, place3 = life.facts.indexOf(fact);
+      if (place3 < known) return false;
+      life.facts.splice(known, 0, ...life.facts.splice(place3, 1));
+      return true;
+    }
+    return {
+      news,
+      // what happened between cats and other animals in the last step
+      get encounters() {
+        return encounters;
+      },
+      get followed() {
+        return followed;
+      },
+      // Follows this cat and no other; null follows nobody.
+      /** @param {Life | null} life */
+      follow(life) {
+        followed = life && !life.to ? life : null;
+      },
+      // news that is not about a cat
+      /**
+       * @param {string} text
+       * @param {string} place the window it is about
+       * @param {Employee | Applicant} [about] and whose card
+       */
+      announce(text, place3, about) {
+        news.unshift({
+          day: today(),
+          text,
+          kind: "program",
+          ids: [],
+          names: [],
+          place: place3,
+          about
+        });
+        if (news.length > 80) news.pop();
+      },
+      look: look2,
+      // Someone with this eye for cats has looked the cat over.
+      /**
+       * @param {Cat} cat
+       * @param {number} eye
+       */
+      checkedOn(cat, eye) {
+        const life = lives.get(cat.id);
+        if (!life) return;
+        life.attention += CHECKED * eye;
+        const wound = woundOf(cat);
+        life.wound = wound && { day: today(), wound };
+      },
+      // Someone has played with the cat. The first thing that shows is how playful it is.
+      /**
+       * @param {Cat} cat
+       * @param {number} eye
+       * @param {string} name who played with it, or "you"
+       */
+      playedWith(cat, eye, name) {
+        const life = lives.get(cat.id);
+        if (!life) return;
+        learnNext(life, "play");
+        life.attention += PLAYED * eye;
+        const key = `played${name}`, times = life.met[key] = (life.met[key] || 0) + 1;
+        if (times === 1) remember(life, playedFirst(name));
+        if (times === OFTEN) {
+          remember(life, playedOften(name, life));
+          tell(life, `${life.name} ${playsOften(name)}`);
+        }
+      },
+      // A letter from the family that took a cat in, about something it does.
+      /** @param {Cat} cat */
+      letterAbout(cat) {
+        const life = lives.get(cat.id);
+        if (!life) return;
+        const character = characterOf(cat), fitting = LETTERS.filter(({ fits }) => !fits || fits(character)), text = fitting[Math.floor(random() * fitting.length)].text(life);
+        remember(life, letterStory(text));
+        tell(life, letterNews(life.name, text));
+      },
+      // Someone has buried a cat, which ends its story.
+      /**
+       * @param {number} id
+       * @param {string} by
+       */
+      buriedBy(id, by) {
+        const life = lives.get(id);
+        if (!life) return;
+        remember(life, buried(by, life.her));
+        tell(life, buried(by, life.name));
+      },
+      nameOf,
+      lifeOf: (id) => lives.get(id),
+      allLives: () => [...lives.values()],
+      knownFacts,
+      // what you know about the cat, in sentences
+      /** @param {Life} life */
+      impressions(life) {
+        const character = characterOf(life.cat);
+        return knownFacts(life).map((fact) => describeFact(fact, character[fact]));
+      }
+    };
+  }
+
+  // src/animals.js
+  var REGULARS = {
+    dogs: 4,
+    // how many there are to begin with; a guess. The others start with none
+    sees: 160,
+    // px within which someone notices an animal, as for cats (stories.js); a guess
+    nearby: 80
+    // px; what happens to a cat is put down to the nearest animal of that kind this close
+  };
+  function createAnimals(seed2, owners) {
+    const random = randomFrom(seed2 + 21), pick = (list2) => list2[Math.floor(random() * list2.length)], regulars = [], visits = /* @__PURE__ */ new Map(), names = [...ANIMAL_NAMES], homes = [...owners];
+    let watched = null;
+    const draw2 = (list2) => list2.splice(Math.floor(random() * list2.length), 1)[0];
+    function meet(kind) {
+      const regular = {
+        id: regulars.length,
+        kind,
+        name: draw2(names) ?? `${ANIMALS[kind].name} ${regulars.length + 1}`,
+        mark: pick(MARKS[kind]),
+        owner: kind === "dog" && draw2(homes) || null,
+        drive: null,
+        days: [],
+        story: []
+      };
+      regulars.push(regular);
+      return regular;
+    }
+    for (let i = 0; i < REGULARS.dogs; i++) meet("dog");
+    function arrive(body, kind) {
+      const here = new Set([...visits.values()].map((visit2) => visit2.regular)), away = regulars.filter((regular2) => regular2.kind === kind && !here.has(regular2)), regular = away.length ? (
+        /** @type {Regular} */
+        pick(away)
+      ) : meet(kind);
+      if (kind === "dog") regular.drive = keepDrive(body, regular.drive);
+      const visit = {
+        regular,
+        lastSeen: null,
+        told: false,
+        chasing: null,
+        chaseTold: false,
+        chased: null
+      };
+      visits.set(body, visit);
+      return visit;
+    }
+    function notice(visit) {
+      const { regular } = visit, day = today();
+      if (regular.days.at(-1) !== day) regular.days.push(day);
+      visit.lastSeen = day;
+      if (regular.story.length) return;
+      regular.story.push({ day, text: FIRST_SEEN });
+      visit.told = true;
+    }
+    function tell(visit, text) {
+      notice(visit);
+      visit.told = true;
+      const { story } = visit.regular, day = today();
+      if (!story.some((entry) => entry.day === day && entry.text === text)) story.push({ day, text });
+    }
+    function tellChase(visit, name) {
+      notice(visit);
+      visit.told = true;
+      const day = today();
+      if (visit.chased?.entry.day !== day) {
+        const entry2 = { day, text: "" };
+        visit.chased = { names: [], entry: entry2 };
+        visit.regular.story.push(entry2);
+      }
+      const { names: chased, entry } = visit.chased;
+      if (!chased.includes(name)) chased.push(name);
+      entry.text = chasedCats(chased);
+    }
+    const inSight = (place2, onlookers) => onlookers.some((person) => Math.hypot(person.x - place2.x, person.y - place2.y) < REGULARS.sees);
+    function nearest(kind, cat) {
+      const place2 = positionOf(cat);
+      let found = null, distance = REGULARS.nearby;
+      for (const [body, visit] of visits) {
+        const away = Math.hypot(body.x - place2.x, body.y - place2.y);
+        if (visit.regular.kind !== kind || away >= REGULARS.nearby) continue;
+        if (visit.chasing === cat) return visit;
+        if (away < distance) [found, distance] = [visit, away];
+      }
+      return found;
+    }
+    return {
+      // Call after every step, after stories.look(), with what that found out.
+      /**
+       * @param {Onlooker[]} onlookers
+       * @param {Encounter[]} encounters
+       * @param {(id: number) => string} nameOf a cat's name
+       */
+      look(onlookers, encounters, nameOf) {
+        const here = regularsAbout(), bodies = new Set(here.map(({ body }) => body));
+        for (const { body, kind } of here) {
+          const visit = visits.get(body) ?? arrive(body, kind), seen = visit.regular === watched || inSight(body, onlookers);
+          if (seen) notice(visit);
+          const cat = chasedBy(body);
+          if (cat && cat !== visit.chasing) {
+            visit.chasing = cat;
+            visit.chaseTold = false;
+          }
+          if (!cat) visit.chaseTold = false;
+          if (cat && seen && !visit.chaseTold) {
+            tellChase(visit, nameOf(cat.id));
+            visit.chaseTold = true;
+          }
+          if (seen && isEatingFromBowl(body)) tell(visit, ATE);
+          const by = scaredOffBy(body);
+          if (by) tell(visit, scaredOff(by));
+        }
+        for (const { kind, what, cat, name, seen } of encounters) {
+          const place2 = positionOf(cat), visit = nearest(kind, cat);
+          if (visit && ((seen ?? inSight(place2, onlookers)) || visit.regular === watched))
+            tell(visit, ENCOUNTERS[what](name));
+        }
+        for (const [body, visit] of visits) {
+          if (bodies.has(body)) continue;
+          if (visit.lastSeen !== null && !visit.told)
+            visit.regular.story.push({ day: visit.lastSeen, text: CAME_BY });
+          visits.delete(body);
+        }
+      },
+      // The player looks at this one from now on; null for none.
+      /** @param {Regular | null} regular */
+      watch(regular) {
+        watched = regular;
+        for (const visit of visits.values()) if (visit.regular === regular) notice(visit);
+      },
+      /** @param {AnimalBody} body */
+      regularOf: (body) => visits.get(body)?.regular ?? null,
+      // the regular's body on the map, or null while it is away
+      /** @param {Regular} regular */
+      bodyOf: (regular) => [...visits].find(([, visit]) => visit.regular === regular)?.[0] ?? null,
+      // those somebody has seen
+      known: () => regulars.filter((regular) => regular.days.length),
+      /** @param {number} id */
+      byId: (id) => regulars[id] ?? null
+    };
+  }
+
   // src/people-names.js
   var COMMON_WOMEN = [
     [
@@ -13992,7 +14474,7 @@ dialog .log {
       wide: { rx: 9.4, ry: 5.8, corner: 4.5, line: 1.7 },
       thin: { rx: 8.4, ry: 6.2, corner: 5.5, line: 1 }
     }[look2.glasses ?? "round"], lensX = clamp2(eyes.apart, frame2.rx + 0.8, 14), lens = (side) => `<rect x="${n(50 + side * lensX - frame2.rx)}" y="${n(eyeY + 0.6 - frame2.ry)}" width="${n(frame2.rx * 2)}" height="${n(frame2.ry * 2)}" rx="${frame2.corner}"/>`, glasses = look2.glasses ? `<g fill="#fff" fill-opacity="0.12" stroke="${INK}" stroke-width="${frame2.line}">${lens(-1)}${lens(1)}<path d="M${n(50 - lensX + frame2.rx)} ${n(eyeY - 0.8)}Q50 ${n(eyeY - 2.4)} ${n(50 + lensX - frame2.rx)} ${n(eyeY - 0.8)}M${n(50 - lensX - frame2.rx)} ${n(eyeY - 1)}L${n(50 - cheek)} ${n(eyeY - 1.6)}M${n(50 + lensX + frame2.rx)} ${n(eyeY - 1)}L${n(50 + cheek)} ${n(eyeY - 1.6)}" fill="none"/></g>` : "";
-    const top = 82 - Math.max(0, full) * 1.5, body = `M${n(50 - wide)} 112C${n(50 - wide)} ${n(top + 9 - full)} ${n(50 - wide * 0.82)} ${n(top + 3.5)} ${n(50 - neck - 3)} ${n(top - 2.5)}Q50 ${n(top + 9)} ${n(50 + neck + 3)} ${n(top - 2.5)}C${n(50 + wide * 0.82)} ${n(top + 3.5)} ${n(50 + wide)} ${n(top + 9 - full)} ${n(50 + wide)} 112z`, collar2 = {
+    const top = 82 - Math.max(0, full) * 1.5, body = `M${n(50 - wide)} 112C${n(50 - wide)} ${n(top + 9 - full)} ${n(50 - wide * 0.82)} ${n(top + 3.5)} ${n(50 - neck - 3)} ${n(top - 2.5)}Q50 ${n(top + 9)} ${n(50 + neck + 3)} ${n(top - 2.5)}C${n(50 + wide * 0.82)} ${n(top + 3.5)} ${n(50 + wide)} ${n(top + 9 - full)} ${n(50 + wide)} 112z`, collar = {
       crew: line(
         `M${n(50 - neck - 2.4)} ${n(top - 1.6)}Q50 ${n(top + 10.5)} ${n(50 + neck + 2.4)} ${n(top - 1.6)}`,
         2.2,
@@ -14002,7 +14484,7 @@ dialog .log {
       shirt: `<path d="M${n(50 - neck - 2)} ${n(top - 3)}L50 ${n(top + 6)} ${n(50 - neck)} ${n(top + 14)} ${n(50 - neck - 7)} ${n(top + 1)}zM${n(50 + neck + 2)} ${n(top - 3)}L50 ${n(top + 6)} ${n(50 + neck)} ${n(top + 14)} ${n(50 + neck + 7)} ${n(top + 1)}z" fill="#fff" fill-opacity="0.55"/>`,
       hood: `<path d="M${n(50 - neck - 9)} ${n(top + 1)}Q50 ${n(top + 23)} ${n(50 + neck + 9)} ${n(top + 1)}Q${n(50 + neck + 5)} ${n(top - 4)} ${n(50 + neck + 1)} ${n(top - 2)}Q50 ${n(top + 11)} ${n(50 - neck - 1)} ${n(top - 2)}Q${n(50 - neck - 5)} ${n(top - 4)} ${n(50 - neck - 9)} ${n(top + 1)}z" fill="#000" fill-opacity="0.16"/>`
     }[look2.collar], under = full > 0.75 ? `<ellipse cx="50" cy="${n(chinY - 1.5)}" rx="${n(jaw * 0.74)}" ry="${n(3 + full * 1.9)}" fill="${mix(skin, shade, 0.2)}"/>` : "";
-    return `<svg class="face" viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(50 100) scale(0.93) translate(-50 -99)"><g fill="${hair}" ${around}>${behind.replaceAll('fill="none"', `fill="none" stroke="${hair}"`)}</g><path d="M${n(50 - neck)} ${n(jawY)}V${n(top + 4)}Q50 ${n(top + 14)} ${n(50 + neck)} ${n(top + 4)}V${n(jawY)}z" fill="${mix(skin, shade, 0.4)}"/><path d="${body}" fill="${look2.clothes}"/>${collar2}${under}${ear(-1)}${ear(1)}<g ${onHead}>${front && !behind ? `<path d="M24.3 47C19.5 10.5 80.5 10.5 75.7 47z" fill="${skin}"/>` : ""}</g><path d="${head}" fill="${skin}"/>${skinDrawn}${look2.beard === "stubble" ? beard : ""}${noseDrawn}${mouthDrawn}${look2.beard === "stubble" ? "" : beard}${moles}${eye(-1)}${eye(1)}<g ${onHead}>${front ? `<path d="${front}" fill="${hair}" ${thin ? 'opacity="0.72"' : ""}/>` : ""}${lines ? line(lines, 1.2, 0.5, "#000") : ""}</g>${look2.earrings ? stud(-1) + stud(1) : ""}${glasses}</g></svg>`;
+    return `<svg class="face" viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(50 100) scale(0.93) translate(-50 -99)"><g fill="${hair}" ${around}>${behind.replaceAll('fill="none"', `fill="none" stroke="${hair}"`)}</g><path d="M${n(50 - neck)} ${n(jawY)}V${n(top + 4)}Q50 ${n(top + 14)} ${n(50 + neck)} ${n(top + 4)}V${n(jawY)}z" fill="${mix(skin, shade, 0.4)}"/><path d="${body}" fill="${look2.clothes}"/>${collar}${under}${ear(-1)}${ear(1)}<g ${onHead}>${front && !behind ? `<path d="M24.3 47C19.5 10.5 80.5 10.5 75.7 47z" fill="${skin}"/>` : ""}</g><path d="${head}" fill="${skin}"/>${skinDrawn}${look2.beard === "stubble" ? beard : ""}${noseDrawn}${mouthDrawn}${look2.beard === "stubble" ? "" : beard}${moles}${eye(-1)}${eye(1)}<g ${onHead}>${front ? `<path d="${front}" fill="${hair}" ${thin ? 'opacity="0.72"' : ""}/>` : ""}${lines ? line(lines, 1.2, 0.5, "#000") : ""}</g>${look2.earrings ? stud(-1) + stud(1) : ""}${glasses}</g></svg>`;
   }
   function throughLayers(color, layers) {
     let mixed = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
@@ -14107,925 +14589,6 @@ dialog .log {
     g.lineWidth = 0.8;
     if (top.length) shape(look2.hair, onHead(top));
     g.restore();
-  }
-
-  // src/portrait.js
-  var INK2 = "#2b1d2e";
-  var WHITE = "#f7f2ea";
-  var EYES = ["#a9bf4a", "#7fae5e", "#e0bb3f", "#d98b2b", "#c9a94a"];
-  var KITTEN_EYES = "#7fb0d0";
-  var BLUE_EYES = "#7fb6dc";
-  var HEADS2 = [
-    { share: 4, top: 26, cheek: 36, jaw: 28, chin: 12, tall: 1 },
-    // usual
-    { share: 3, top: 28.5, cheek: 38, jaw: 32.5, chin: 16, tall: 0.94 },
-    // round
-    { share: 3, top: 27, cheek: 33.5, jaw: 20.5, chin: 8, tall: 1.03 },
-    // wedge
-    { share: 2, top: 29, cheek: 35, jaw: 33, chin: 19, tall: 1 },
-    // square
-    { share: 2, top: 26, cheek: 39.5, jaw: 32, chin: 14, tall: 0.88 },
-    // broad
-    { share: 2, top: 23.5, cheek: 30.5, jaw: 23.5, chin: 11, tall: 1.1 }
-    // long
-  ];
-  function makeCatLook(random, coat) {
-    const pick = (list2) => list2[Math.floor(random() * list2.length)], between = (low, high) => low + random() * (high - low), head = pick(HEADS2.flatMap((kind) => Array(kind.share).fill(kind))), cheek = head.cheek + between(-1.5, 1.5), size = between(0.86, 1.2);
-    return {
-      head: {
-        top: head.top + between(-1.5, 1.5),
-        cheek,
-        jaw: head.jaw + between(-2, 2),
-        chin: head.chin + between(-2, 2),
-        tall: head.tall + between(-0.035, 0.035)
-      },
-      ears: {
-        height: between(11, 22),
-        // above the head
-        inner: between(6, 13),
-        // from the middle to where they start
-        out: between(23, 38),
-        // from the middle to the tip
-        round: between(1.5, 7)
-      },
-      eye: {
-        color: coat.white === 2 && random() < 0.2 ? BLUE_EYES : pick(EYES),
-        size,
-        open: between(0.78, 1.18),
-        // from narrow to round
-        tilt: between(-1, 15),
-        pupil: between(1.7, 5),
-        sleepy: random() < 0.25,
-        apart: clamp2(cheek * between(0.4, 0.5), size * 8.5 + 3.5, 19),
-        y: between(50.5, 57)
-      },
-      nose: {
-        color: pick(["#d9807a", "#c56a68", coat.white ? "#e79a94" : "#4a3338"]),
-        wide: between(0.75, 1.4),
-        y: between(64, 69.5),
-        muzzle: between(0.8, 1.35)
-      },
-      marks: Math.floor(random() * 12),
-      flip: random() < 0.5,
-      shift: {
-        x: between(-6, 6),
-        y: between(-4, 5),
-        size: between(0.82, 1.22),
-        turn: between(-0.24, 0.24)
-      },
-      fluffy: random() < 0.3 ? between(0.4, 1) : 0,
-      // The width varies less, since a narrow cat should mean a thin one.
-      body: {
-        long: between(0.88, 1.16),
-        wide: between(0.93, 1.1),
-        tail: random() < 0.03 ? 0.3 : between(0.75, 1.2),
-        // a few have a short stump
-        curl: between(0.3, 1.5)
-      }
-    };
-  }
-  var FOREHEADS = [
-    "M50 22v15M43 23l2 14M57 23l-2 14M36 26l3 10M64 26l-3 10",
-    "M50 22v10M36 38l3-8 5.5 9L50 33l5.5 6 5.5-9 3 8",
-    "M46 22v17M54 22v17M38 25l2.5 11M62 25l-2.5 11",
-    "M50 22v19M42 23c0 9 3 10 3 15M58 23c0 9-3 10-3 15M34 28l4 8M66 28l-4 8"
-  ];
-  var PATCHES = [
-    "M50-20H120V55C78 62 66 56 62 46 59 38 52 34 50-20zM-20 62C24 64 32 70 34 82L30 120H-20z",
-    "M50-20H-20V120H56C44 74 55 62 47 50 42 42 53 34 50-20z",
-    "M30 28C36 22 44 20 52 18 50 34 42 46 28 44zM120 58C80 74 72 82 62 120 58 76 70 62 120 58zM60-20C64 28 68 34 76 36L120 30V-20z",
-    "M50 50C62 40 78 42 120 46V120H60C52 76 46 62 50 50zM-20 48C20 40 28 34 34-20L-20-20z",
-    "M36 34C42 30 48 34 46 40 42 46 34 42 36 34zM60 24C68 26 72 34 66 38 58 38 54 28 60 24zM68 56C76 54 84 60 78 68 70 70 62 62 68 56zM24 60C32 58 36 66 30 74 22 76 18 66 24 60zM54 76C60 72 68 78 62 88 54 90 50 82 54 76zM16 36C24 38 28 46 20 50L8 46z",
-    "M-20-20H120V40C84 36 74 50 62 44 54 38 48 50 40 44 28 38 20 52-20 50zM40 80C50 76 58 84 56 120H30z"
-  ];
-  var SOME_WHITE = [
-    "M50 40C53 52 61 58 67 66 72 82 66 110 50 110 34 110 28 82 33 66 39 58 47 52 50 40z",
-    "M50 60C60 60 67 67 66 78 64 100 57 110 50 110 43 110 36 100 34 78 33 67 40 60 50 60z",
-    "M47-20C48 40 46 50 34 62 22 80 30 120 50 120 70 120 78 80 66 62 54 50 53 40 54-20z",
-    "M50 50C58 54 76 58 90 62V120H34C30 84 34 76 36 70 38 60 44 52 50 50z",
-    "M50 76C56 75 61 79 62 85L64 120H36L38 85C39 79 44 75 50 76z",
-    "M44 26C50 34 47 50 42 60 30 66 28 84 34 120H62C72 90 70 70 58 62 52 50 56 36 50 24z"
-  ];
-  var MOSTLY_WHITE = [
-    "M50 34C54 50 70 60 120 60V120H-20V60C30 60 46 50 50 34z",
-    "M-20-20H44C52 40 62 56 120 62V120H-20z",
-    "M36-20H64C60 44 74 56 120 54V120H-20V54C26 56 40 44 36-20z",
-    "M-20 34L22 38C32 44 60 46 120 48V120H-20z",
-    "M-20-20H120V120H-20zM58 22C70 20 82 30 78 42 68 46 56 36 58 22z",
-    "M-20-20H120V120H-20zM30 24C38 20 46 26 42 34 34 40 26 34 30 24zM66 28C74 28 78 38 72 42 64 40 62 32 66 28z"
-  ];
-  var UNWORN = { tail: 0, nicks: 0, broken: false, droop: 0 };
-  var nicked = (from, to, inside, nicks) => {
-    const along = (part, deep) => from.map((v, axis) => {
-      const edge = v + (to[axis] - v) * part;
-      return (edge + (inside[axis] - edge) * deep).toFixed(1);
-    }).join(" ");
-    return [0.52, 0.24].slice(0, nicks).reverse().map((at) => `L${along(at - 0.09, 0)}L${along(at + 0.02, 0.5)}L${along(at + 0.1, 0)}`).join("");
-  };
-  function headOf(coat, look2, { kitten, female, neutered, wear = UNWORN }) {
-    const isTom2 = !kitten && !female && !neutered, tall = 33 * look2.head.tall * (kitten ? 0.9 : 1), half = (width, tom = 1) => width * (kitten ? 0.88 : isTom2 ? tom : 1), cheek = half(look2.head.cheek, 1.07), crown = 56 - tall, n = (x2) => Number(x2.toFixed(1)), head = outline([
-      [50, crown],
-      [50 + half(look2.head.top) * 0.6, crown + tall * 0.1],
-      [50 + half(look2.head.top) * 1.08, crown + tall * 0.42],
-      [50 + cheek * 0.975, 51],
-      [50 + cheek * 0.985, 61],
-      [50 + half(look2.head.jaw, 1.12), 56 + tall * 0.6],
-      [50 + half(look2.head.chin), 56 + tall * 0.95],
-      [50, 56 + tall]
-    ]), furColor = coat.white === 2 ? WHITE : coat.base, ears = [], ruff = [], marks = [];
-    for (const side of [-1, 1]) {
-      const { height, inner, out, round } = look2.ears, x2 = (v) => 50 + side * v, outer = [x2(half(look2.head.top) * 1.12), crown + tall * 0.6], tip = [x2(half(Math.min(out, look2.head.top + 9))), Math.max(3, crown - height)], start2 = [x2(half(inner)), crown + 5], toward = (from2, to, part) => from2.map((v, axis) => n(v + (to[axis] - v) * part)).join(" "), color = coat.patch && side < 0 === (look2.marks % 2 === 1 !== look2.flip) ? coat.patch : coat.base, isTipped = neutered && side > 0, cut = isTipped ? 0.17 : round / 30, top = `${toward(tip, outer, cut)}${isTipped ? "L" : `Q${toward(tip, tip, 0)} `}${toward(tip, start2, cut * 1.2)}`, middle = [(outer[0] + start2[0]) / 2, (outer[1] + start2[1]) / 2 - 3], low = [outer, start2].map((end) => end.map((v, axis) => v + (middle[axis] - v) * 0.42)), inside = tip.map((v, axis) => v + (middle[axis] - v) * (isTipped ? 0.32 : 0.24));
-      ears.push(
-        {
-          d: `M${outer.map(n).join(" ")}${side < 0 ? nicked(outer, tip, middle, wear.nicks) : ""}L${top}L${start2.map(n).join(" ")}z`,
-          fill: color
-        },
-        {
-          d: `M${low[0].map(n).join(" ")}L${inside.map(n).join(" ")}L${low[1].map(n).join(" ")}z`,
-          fill: "#e8a7a0"
-        }
-      );
-      if (look2.fluffy > 0.5)
-        ears.push({
-          d: `M${n(start2[0] + side * 2)} ${n(start2[1])}L${toward(start2, inside, 0.75)}M${n(start2[0] + side * 5)} ${n(start2[1])}L${toward(middle, inside, 0.55)}`,
-          stroke: coat.white ? WHITE : "#efe2d2",
-          width: 1.8
-        });
-    }
-    if (look2.fluffy) {
-      const tufts = [
-        [-5, 44],
-        [9, 67],
-        [1, 68],
-        [6, 79],
-        [-3, 78],
-        [-1, 89],
-        [-11, 84]
-      ].map(([out, y2], i) => [cheek + (i % 2 ? out * look2.fluffy : Math.min(out, 0) - 1), y2]);
-      for (const side of [-1, 1])
-        ruff.push({
-          d: `M50 40L${tufts.map(([x2, y2]) => `${n(50 + side * x2)} ${n(y2)}`).join("L")}L50 84z`,
-          fill: furColor
-        });
-    }
-    const wide = cheek / 36 * (look2.flip ? -1 : 1), high = tall / 33, fit = [wide, 0, 0, high, 50 - 50 * wide, 56 - 56 * high], { x, y, size, turn } = look2.shift, [cos, sin] = [Math.cos(turn) * size, Math.sin(turn) * size], moved = [
-      ...[cos * wide, sin * high, -sin * wide, cos * high],
-      50 + (x - 50 * cos + 56 * sin) * wide,
-      56 + (y - 50 * sin - 56 * cos) * high
-    ], from = (list2) => list2[look2.marks % list2.length];
-    if (coat.patch) marks.push({ d: from(PATCHES), fill: coat.patch, matrix: moved });
-    if (coat.stripe) {
-      const stroke = coat.stripe;
-      if (coat.mack)
-        marks.push({
-          d: `${from(FOREHEADS)}M12 55l15 3.5M88 55l-15 3.5M12 64l16 .5M88 64l-16 .5M14 73l16-3M86 73l-16-3`,
-          ...{ stroke, width: 2.1 + look2.marks % 3 * 0.6, matrix: fit }
-        });
-      else
-        marks.push(
-          {
-            d: "M39 37C38 29 43 28 45 34L50 40 55 34C57 28 62 29 61 37",
-            ...{ stroke, width: 3.4 + look2.marks % 3 * 0.7, matrix: fit }
-          },
-          {
-            d: "M12 58C23 57 27 62 24 71M88 58C77 57 73 62 76 71",
-            ...{ stroke, width: 4 + look2.marks % 2, matrix: fit }
-          }
-        );
-    }
-    if (coat.white)
-      marks.push({
-        d: from(coat.white === 2 ? MOSTLY_WHITE : SOME_WHITE),
-        fill: WHITE,
-        matrix: moved
-      });
-    return {
-      ears,
-      ruff,
-      head,
-      marks,
-      crown,
-      tall,
-      top: half(look2.head.top),
-      cheek,
-      jaw: half(look2.head.jaw, 1.12),
-      chin: half(look2.head.chin)
-    };
-  }
-  function portrait(coat, look2, state) {
-    const { eye, nose } = look2, { kitten } = state, { ears, ruff, head, marks } = headOf(coat, look2, state), n = (x) => Number(x.toFixed(2)), isDark2 = coat.base === "#2b2623", isMostlyWhite2 = coat.white === 2, drawn = ({ d, fill, stroke, width, opacity, matrix }) => `<path d="${d}" fill="${fill ?? "none"}"${fill ? ' fill-rule="evenodd"' : ""}${stroke ? ` stroke="${stroke}" stroke-width="${n(width ?? 1)}" stroke-linecap="round"` : ""}${opacity ? ` opacity="${opacity}"` : ""}${matrix ? ` transform="matrix(${matrix.map(n).join(" ")})"` : ""}/>`, line = (d, width, stroke, opacity = 1) => drawn({ d, width, stroke, opacity }), clip = `cat${[...head].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0) >>> 0, 7)}`, rim = isDark2 || coat.patch ? "#0f0b0d" : INK2, grown = kitten ? 0.92 : 1, eyeAt = (side) => `<g transform="translate(${n(50 + side * eye.apart * grown)} ${n(eye.y + (kitten ? 2.5 : 0))}) rotate(${n(-side * eye.tilt)}) scale(${n(eye.size * (kitten ? 1.1 : 1))} ${n(eye.size * eye.open * (kitten ? 1.15 : 1))})"><path d="M-8.5 1C-5-7.5 5-7.5 8.5-.5 5 7.5-5 7.5-8.5 1z" fill="${kitten ? KITTEN_EYES : eye.color}" stroke="${rim}" stroke-width="1.8"/><path d="M-6 3.5C-3 6 3 6 6 3.2 3 4.6-3 4.6-6 3.5z" fill="#fff" opacity="0.3"/><ellipse rx="${n(eye.pupil + (kitten ? 0.6 : 0))}" ry="5.2" fill="#120c10"/><circle cx="2" cy="-2.4" r="1.6" fill="#fff"/>` + (eye.sleepy && !kitten ? `<path d="M-9 0C-5.5-8.5 5.5-8.5 9-.5 5-3.8-5-3.8-9 0z" fill="${rim}"/>` : "") + "</g>", isDarkMuzzle = isDark2 && !coat.white, y = nose.y, w = n(4.5 * nose.wide * grown), m = n(8.5 * nose.muzzle * grown), at = (x, down) => `${n(50 + x)} ${n(y + down)}`, { broken, droop } = state.wear ?? UNWORN, whiskers = [-1, 1].flatMap(
-      (side) => [
-        [4, 1, 20],
-        [7.5, 10, 19]
-      ].map(([from, to, long], i) => {
-        const part = broken && side < 0 ? [0.3, 0.55][i] : 1, start2 = side * m * 2, end = from + (to - from) * part;
-        return `M${at(start2, from)}Q${at(start2 + side * long * part * 0.6, (from + end) / 2 - droop * 2)} ${at(start2 + side * long * part, end + droop * 7)}`;
-      })
-    ).join("");
-    return `<svg viewBox="0 0 100 100" aria-hidden="true"><clipPath id="${clip}"><path d="${head}"/></clipPath>${[...ears, ...ruff].map(drawn).join("")}<path d="${head}" fill="${coat.base}"${isMostlyWhite2 ? ' transform="translate(.75 .84) scale(.985)"' : ""}/><g clip-path="url(#${clip})">${marks.map(drawn).join("")}</g>` + (coat.white ? "" : `<ellipse cx="50" cy="${n(y + 7)}" rx="${n(m * 1.65)}" ry="${n(8 + nose.muzzle * 1.5)}" fill="#fff" opacity="${isDarkMuzzle ? 0.08 : 0.2}"/>`) + `${eyeAt(-1)}${eyeAt(1)}<path d="M${at(-w, 0)}C${at(-w * 0.45, -1)} ${at(w * 0.45, -1)} ${at(w, 0)} ${at(w * 0.9, 3)} ${at(w * 0.3, 5)} ${at(0, 5)} ${at(-w * 0.3, 5)} ${at(-w * 0.9, 3)} ${at(-w, 0)}z" fill="${nose.color}"/>` + line(
-      `M${at(0, 5)}v2.5C${at(-1, 11.5)} ${at(-m * 0.7, 12)} ${at(-m, 9.5)}M${at(0, 7.5)}C${at(1, 11.5)} ${at(m * 0.7, 12)} ${at(m, 9.5)}`,
-      1.8,
-      isDarkMuzzle ? "#0f0b0d" : INK2
-    ) + line(whiskers, 0.9, isDark2 && !isMostlyWhite2 ? "#d8d2cc" : "#fff", 0.8) + "</svg>";
-  }
-  var BODY_PATCHES = [
-    [[-0.4, -0.3, 0.45, 0.5], [0.4, 0.45, 0.4, 0.4]],
-    // prettier-ignore
-    [[0.55, 0, 0.6, 1.1]],
-    // prettier-ignore
-    [[-0.35, 0.5, 0.5, 0.4], [0.35, -0.35, 0.35, 0.3], [0.45, 0.75, 0.25, 0.25]],
-    // prettier-ignore
-    [[0, -0.6, 0.8, 0.4], [-0.3, 0.65, 0.35, 0.35]],
-    // prettier-ignore
-    [[-0.3, -0.5, 0.2, 0.2], [0.3, -0.15, 0.24, 0.2], [-0.25, 0.2, 0.22, 0.26], [0.25, 0.6, 0.2, 0.24], [-0.3, 0.8, 0.18, 0.15]],
-    // prettier-ignore
-    [[0, 0.65, 0.8, 0.5], [-0.4, -0.4, 0.3, 0.25]]
-    // prettier-ignore
-  ];
-  var BODY_WHITE = [
-    [[0, -0.85, 0.42, 0.3]],
-    [[0, -0.95, 0.3, 0.24]],
-    [[0, -0.75, 0.62, 0.42], [0.6, 0.5, 0.25, 0.4]],
-    // prettier-ignore
-    [[0.35, -0.7, 0.5, 0.42]],
-    [[0, -1, 0.22, 0.2]],
-    [[-0.3, -0.7, 0.45, 0.4], [-0.6, 0.3, 0.25, 0.4]]
-    // prettier-ignore
-  ];
-  var BODY_COLOR = [
-    [[0, 0.75, 0.5, 0.4]],
-    [[-0.45, 0.35, 0.4, 0.5]],
-    [[0.25, 0.6, 0.45, 0.4], [-0.4, -0.3, 0.25, 0.25]],
-    // prettier-ignore
-    [[0, 0.3, 0.42, 0.6]],
-    [[0, 1, 0.35, 0.2]],
-    [[0.4, 0.2, 0.28, 0.25], [-0.2, 0.95, 0.3, 0.25]]
-    // prettier-ignore
-  ];
-  var LINE = "#14110e";
-  var HEAD_SCALE = 0.0178;
-  var kept = /* @__PURE__ */ new WeakMap();
-  function pathsOf(look2, coat, state) {
-    const nicks = state.wear?.nicks ?? 0, key = `${state.kitten}${state.female}${state.neutered}${nicks}`, before = kept.get(look2);
-    if (before?.key === key) return before;
-    const { ears, ruff, marks, crown, tall, top, cheek, jaw, chin } = headOf(coat, look2, state), withPath = (shape) => ({ ...shape, path: new Path2D(shape.d) }), above = outline([
-      [50, crown],
-      [50 + top * 0.7, crown + tall * 0.14],
-      [50 + cheek * 0.94, crown + tall * 0.62],
-      [50 + cheek * 0.92, 57],
-      [50 + jaw * 0.76, 56 + tall * 0.52],
-      [50 + 5 + chin * 0.5, 56 + tall * 0.98],
-      [50, 56 + tall * 1.14]
-    ]), earsAbove = [-1, 1].map((side) => {
-      const x = (v) => 50 + side * v, rear = [x(cheek * 0.5), crown + tall * 0.22], ahead = [x(cheek * 0.88), crown + tall * 1.08], tip = [x(cheek * 0.88 + look2.ears.height * 0.98), crown + tall * 0.92], between = (from, to, part) => from.map((v, axis) => v + (to[axis] - v) * part).join(" "), cut = state.neutered && side > 0 ? 0.24 : 0.06;
-      return {
-        color: ears.find(({ d }) => side * (parseFloat(d.slice(1)) - 50) > 0)?.fill ?? coat.base,
-        outer: new Path2D(
-          `M${rear.join(" ")}${side < 0 ? nicked(rear, tip, ahead, nicks) : ""}L${between(tip, rear, cut)}L${between(tip, ahead, cut)}L${ahead.join(" ")}z`
-        ),
-        inner: new Path2D(
-          `M${between(ahead, rear, 0.14)}L${between(tip, ahead, cut + 0.16)}L${between(ahead, rear, 0.5)}z`
-        )
-      };
-    }), paths = { key, head: new Path2D(above), ears: earsAbove, ruff: ruff.map(withPath), marks: marks.map(withPath) };
-    kept.set(look2, paths);
-    return paths;
-  }
-  function drawCatFromAbove(g, body, coat, look2, state, layers) {
-    const { pose, size: s, thin } = body, { long, wide } = look2.body, wear = state.wear ?? UNWORN, { curl } = look2.body, end = 1.2 + (long - 1) * 2, paths = pathsOf(look2, coat, state), color = (from) => throughLayers(from, layers), pattern = (list2) => list2[look2.marks % list2.length], side = look2.flip ? -1 : 1, build = thin * wide * (0.88 + 0.12 * (look2.head.cheek / 36)) * (1 + 0.12 * look2.fluffy), tailColor = coat.patch && look2.marks % 2 ? coat.patch : coat.base, ellipse = ([x, y, rx, ry]) => {
-      g.beginPath();
-      g.ellipse(x, y, rx, ry, 0, 0, 7);
-    }, limb = ([x, y, bendX, bendY, toX, toY], width, fur, then = null) => {
-      g.lineCap = g.lineJoin = "round";
-      g.beginPath();
-      g.moveTo(x * s, y * s);
-      g.quadraticCurveTo(bendX * s, bendY * s, toX * s, toY * s);
-      if (then) g.lineTo(then[0] * s, then[1] * s);
-      g.strokeStyle = color(LINE);
-      g.lineWidth = width * s + 2;
-      g.stroke();
-      g.strokeStyle = color(fur);
-      g.lineWidth = width * s;
-      g.stroke();
-    }, trunk = ([x, y, rx, ry]) => {
-      g.save();
-      g.translate(x * s, y * s);
-      g.scale(rx * s, ry * s);
-      ellipse([0, 0, 1, 1]);
-      g.fillStyle = color(coat.base);
-      g.fill();
-      g.save();
-      g.clip();
-      g.scale(1.43 * side, 1);
-      const spots = (list2, fur) => {
-        g.fillStyle = color(fur);
-        for (const spot of list2) {
-          ellipse(spot);
-          g.fill();
-        }
-      };
-      if (coat.patch) spots(pattern(BODY_PATCHES), coat.patch);
-      if (coat.stripe) {
-        g.strokeStyle = color(coat.stripe);
-        g.lineWidth = 0.13 + look2.marks % 3 * 0.025;
-        g.beginPath();
-        if (coat.mack) {
-          const apart = 0.34 + look2.marks % 4 * 0.035;
-          for (let at = -0.7; at < 1; at += apart) {
-            g.moveTo(-0.8, at + 0.12);
-            g.quadraticCurveTo(0, at - 0.1, 0.8, at + 0.12);
-          }
-          g.moveTo(0, -1);
-          g.lineTo(0, 1);
-        } else {
-          g.ellipse(-0.36, 0.1, 0.17, 0.36, 0, 0, 7);
-          g.moveTo(0.53, 0.1);
-          g.ellipse(0.36, 0.1, 0.17, 0.36, 0, 0, 7);
-          g.moveTo(0, -1);
-          g.lineTo(0, 1);
-        }
-        g.stroke();
-      }
-      if (coat.white === 2) {
-        g.beginPath();
-        g.rect(-2, -2, 4, 4);
-        for (const [cx, cy, a, b] of pattern(BODY_COLOR)) {
-          g.moveTo(cx + a, cy);
-          g.ellipse(cx, cy, a, b, 0, 0, 2 * Math.PI);
-        }
-        g.fillStyle = color(WHITE);
-        g.fill("evenodd");
-      } else if (coat.white) spots(pattern(BODY_WHITE), WHITE);
-      g.restore();
-      ellipse([0, 0, 1, 1]);
-      g.restore();
-      g.strokeStyle = color(LINE);
-      g.lineWidth = 1.2;
-      g.stroke();
-    }, head = (x, y, turn = 0) => {
-      g.save();
-      g.translate(x * s, y * s);
-      g.rotate(turn + Math.PI);
-      g.scale(HEAD_SCALE * s, HEAD_SCALE * s * 0.96);
-      g.translate(-50, -56);
-      g.lineJoin = "round";
-      g.strokeStyle = color(LINE);
-      g.lineWidth = 2.4 / (HEAD_SCALE * s);
-      g.save();
-      g.transform(1, 0, 0, -1, 0, 108);
-      for (const { path } of paths.ruff) g.stroke(path);
-      for (const { path, fill } of paths.ruff) {
-        g.fillStyle = color(fill ?? coat.base);
-        g.fill(path);
-      }
-      g.restore();
-      g.stroke(paths.head);
-      g.fillStyle = color(coat.base);
-      g.fill(paths.head);
-      g.save();
-      g.clip(paths.head);
-      for (const { path, fill, stroke, width, matrix } of paths.marks) {
-        g.save();
-        if (matrix)
-          g.transform(.../** @type {[number, number, number, number, number, number]} */
-          matrix);
-        if (fill) {
-          g.fillStyle = color(fill);
-          g.fill(path, "evenodd");
-        } else {
-          g.strokeStyle = color(stroke ?? LINE);
-          g.lineWidth = (width ?? 1) * 1.7;
-          g.stroke(path);
-        }
-        g.restore();
-      }
-      g.restore();
-      g.lineWidth = 1.1 / (HEAD_SCALE * s);
-      for (const { color: fur, outer, inner } of paths.ears) {
-        g.fillStyle = color(fur);
-        g.fill(outer);
-        g.stroke(outer);
-        g.fillStyle = color("#e8a7a0");
-        g.fill(inner);
-      }
-      const front = 54 + 37 * look2.head.tall * (state.kitten ? 0.9 : 1);
-      g.strokeStyle = color(WHITE);
-      g.lineWidth = 1.8;
-      g.beginPath();
-      for (const at of [-1, 1])
-        for (const lean of [2, 9]) {
-          const long2 = wear.broken && at < 0 ? 8 : 21;
-          g.moveTo(50 + at * 13, front - 9);
-          g.quadraticCurveTo(
-            ...[50 + at * (13 + long2 * 0.6), front - 9 + lean * long2 / 40],
-            50 + at * (13 + long2),
-            front - 9 + lean * long2 / 21 - wear.droop * 9
-          );
-        }
-      g.stroke();
-      ellipse([50, front - 1.5, 5 * look2.nose.wide, 3.6]);
-      g.fillStyle = color(look2.nose.color);
-      g.fill();
-      g.restore();
-    }, tail = ([x, y, bendX, bendY, toX, toY]) => {
-      const length = look2.body.tail * (state.kitten ? 0.85 : 1), reach = (from, to) => from + (to - from) * length, [bx, by, tx, ty] = [reach(x, bendX), reach(y, bendY), reach(x, toX), reach(y, toY)], width = 0.24 + 0.24 * look2.fluffy;
-      if (!wear.tail) return limb([x, y, bx, by, tx, ty], width, tailColor);
-      const [kx, ky] = [0.3 * x + 0.3 * bx + 0.4 * tx, 0.3 * y + 0.3 * by + 0.4 * ty], left = Math.max(0.45, Math.hypot(tx - kx, ty - ky)), turn = Math.atan2(ky - y, kx - x) + wear.tail;
-      limb([x, y, (x + kx) / 2, (y + ky) / 2, kx, ky], width, tailColor, [
-        kx + Math.cos(turn) * left,
-        ky + Math.sin(turn) * left
-      ]);
-    };
-    g.save();
-    g.globalAlpha = body.opacity;
-    g.translate(body.x, body.y);
-    g.fillStyle = "rgba(0,0,0,.28)";
-    if (body.raised) {
-      ellipse([1.5, s * 0.55, s * 0.8, s * 0.28]);
-      g.fill();
-      g.translate(0, -s * 0.55);
-    }
-    g.rotate(body.facing + Math.PI / 2);
-    ellipse([1.5, 2, s * 0.85 * thin, s * 1.15]);
-    g.fill();
-    if (pose === "sprawl") {
-      const paw = coat.white ? WHITE : coat.base;
-      for (const leg of [
-        [-0.3, -0.5, -0.7, -0.7, -0.9, -1.05],
-        [0.3, -0.5, 0.6, -0.8, 0.8, -1.15],
-        [-0.3, 0.7, -0.6, 1, -0.8, 1.4],
-        [0.3, 0.7, 0.6, 1, 0.75, 1.45]
-      ])
-        limb(leg, 0.24, paw);
-      tail([0, end - 0.1, side * 0.15, end + 0.7, side * 0.8 * curl, end + 0.9]);
-      trunk([0, 0.25 + (long - 1), 0.52 * build, 1.05 * long]);
-      head(0, -0.95);
-    } else if (pose === "loaf") {
-      tail([0, 0.9, side * 0.9, 1.1, side * 0.8, 0.3]);
-      trunk([0, 0.25, 0.74 * build, 0.82]);
-      head(0, -0.45);
-    } else if (pose === "curled") {
-      trunk([0, 0.05, 0.9, 0.86]);
-      tail([side * 0.8, 0.35, side * 0.1, 1.15, -side * 0.6, 0.35]);
-      head(-side * 0.3, -0.3, -side * 0.7);
-    } else {
-      tail([0, end, side * 0.1, end + 0.7, side * 0.65 * curl, end + 0.85]);
-      trunk([0, 0.35 + (long - 1), 0.66 * build, long]);
-      head(0, -0.72);
-    }
-    g.restore();
-  }
-
-  // src/stories.js
-  var SIGHT = 160;
-  var LEAST_SEEN = 0.4;
-  var HEARD = 0.3;
-  var FACT_COST = 20;
-  var FOLLOWING = 5 / STEPS_PER_DAY;
-  var EVENT_SEEN = 4;
-  var CHECKED = 2.5;
-  var PLAYED = 10;
-  var OFTEN = 5;
-  function randomFrom2(seed2) {
-    let state = seed2 >>> 0;
-    return () => {
-      state = Math.imul(state, 1664525) + 1013904223 >>> 0;
-      return state / 4294967296;
-    };
-  }
-  function createStories(seed2) {
-    const random = randomFrom2(seed2 + 1), names = [...CAT_NAMES], timesUsed = /* @__PURE__ */ new Map();
-    for (let i = names.length - 1; i > 0; i--) {
-      const j = Math.floor(random() * (i + 1));
-      [names[i], names[j]] = [names[j], names[i]];
-    }
-    const place2 = randomFrom(scatter(seed2 * 113));
-    for (const name of MORE_CAT_NAMES)
-      names.splice(Math.floor(place2() * (names.length + 1)), 0, name);
-    const lives = /* @__PURE__ */ new Map();
-    let followed = null;
-    const news = [];
-    let encounters = [];
-    let begun = false;
-    function nameFor(cat) {
-      const fitting = names.filter((name2) => nameFits(name2, isFemale(cat), coatOf2(cat))), uses = (name2) => timesUsed.get(name2) ?? 0, least = Math.min(...fitting.map(uses)), name = (
-        /** @type {string} */
-        fitting.find((name2) => uses(name2) === least)
-      );
-      timesUsed.set(name, least + 1);
-      return least ? `${name} ${least + 1}` : name;
-    }
-    function shuffledFacts() {
-      const facts = (
-        /** @type {Fact[]} */
-        Object.keys(FACTS)
-      );
-      for (let i = facts.length - 1; i > 0; i--) {
-        const j = Math.floor(random() * (i + 1));
-        [facts[i], facts[j]] = [facts[j], facts[i]];
-      }
-      return facts;
-    }
-    const nameOf = (id) => lives.get(id)?.name ?? "another cat";
-    const withNames = (text) => text.replace(
-      SIMULATOR_NAME,
-      (_, id) => nameOf(Number(id))
-    );
-    function tell(life, text, kind = "event") {
-      const day = today(), latest = news[0];
-      if (kind === "left" && latest && latest.kind === "left" && latest.day === day) {
-        latest.names.push(life.name);
-        latest.ids.push(life.id);
-        latest.text = manyLeft(latest.names);
-        return;
-      }
-      news.unshift({ day, text, kind, ids: [life.id], names: [life.name] });
-      if (news.length > 80) news.pop();
-    }
-    const remember = (life, text) => life.story.push({ day: today(), text });
-    function enter(cat) {
-      const mother = motherOf(cat), luck = randomFrom(scatter(seed2 * 127 + cat.id)), pronouns = isFemale(cat) ? PRONOUNS.female : PRONOUNS.male, life = {
-        id: cat.id,
-        cat,
-        name: nameFor(cat),
-        look: makeCatLook(
-          randomFrom(scatter(seed2 * 107 + cat.id)),
-          coatOf2(cat)
-        ),
-        ...pronouns,
-        from: today(),
-        to: null,
-        ending: null,
-        story: [],
-        attention: 0,
-        facts: shuffledFacts(),
-        met: {},
-        seen: null,
-        motherId: mother ? mother.id : null,
-        luck,
-        scars: firstScars(luck, yearsOf(cat), isFemale(cat)),
-        wound: null
-      };
-      lives.set(cat.id, life);
-      if (mother) remember(life, born(life, nameOf(mother.id)));
-      else if (!begun) remember(life, wasHere);
-      else {
-        remember(life, arrived(life));
-        tell(life, arrived(life));
-      }
-      return life;
-    }
-    function newEvents(life) {
-      const events = latestEvents(life.cat);
-      if (!events.length || events[0] === life.seen) return [];
-      const known = events.findIndex((event) => event === life.seen);
-      life.seen = events[0];
-      return events.slice(0, known < 0 ? events.length : known).reverse();
-    }
-    function wasSeen(life, onlookers) {
-      if (life === followed) return true;
-      const { x, y } = positionOf(life.cat);
-      return onlookers.some(
-        (person) => Math.hypot(person.x - x, person.y - y) < SIGHT && random() < LEAST_SEEN + (1 - LEAST_SEEN) * person.eye
-      );
-    }
-    function meet({ cat, name }, { k, text }, seen) {
-      const [kind, what] = MEETINGS[k] ?? [];
-      if (what) encounters.push({ kind, what, cat, name, seen });
-      const intruder = k === "defend" && /^Drove an? (\w+) away/.exec(text);
-      if (intruder) encounters.push({ kind: intruder[1], what: "drivenOff", cat, name, seen });
-    }
-    function take(life, event, onlookers) {
-      const rule = EVENTS[event.k];
-      if (!rule || event.k === "raptor" && event.text.startsWith("Lost")) return;
-      const seen = rule.known || wasSeen(life, onlookers);
-      meet(life, event, seen);
-      const scar = scarFrom(life.scars, event.k, today(), life.luck);
-      tellEvent(life, event, rule, seen);
-      if (scar) add(life, NEW_SCAR[scar](life, seen), rule);
-    }
-    function tellEvent(life, event, rule, seen) {
-      if (!seen) {
-        const found = rule.noisy && random() < HEARD ? rule.noisy : rule.trace ? rule.trace(life) : null;
-        if (found) add(life, found, rule);
-        return;
-      }
-      if (!rule.known) life.attention += EVENT_SEEN;
-      let text = rule.text ? rule.text(life) : plainWords(withNames(event.text), life);
-      if (event.k === "tnr" && isFriendlyKitten(life.cat)) {
-        text += friendly(life);
-        if (learnNext(life, "people")) life.attention += FACT_COST;
-      }
-      if (!/[.!?]$/.test(text)) text += ".";
-      if (rule.versus) {
-        const opponents = [...event.text.matchAll(SIMULATOR_NAME)].map(
-          (match) => Number(match[1])
-        );
-        if (opponents.length === 1 && event.k !== "tomwin") {
-          const key = rule.versus + opponents[0];
-          life.met[key] = (life.met[key] || 0) + 1;
-          if (life.met[key] > 1)
-            text += again(nameOf(opponents[0]), life.met[key], rule.versus === "won");
-        }
-      }
-      const waiting = ["starve", "trapped", "raccoon", "dog", "carhurt", "carx"].includes(event.k) ? kittensInNest(life.cat) : 0;
-      if (waiting) text += kittensWaiting(waiting, life);
-      add(life, text, rule);
-    }
-    function add(life, text, rule) {
-      const day = today();
-      if (life.story.some((entry) => entry.day === day && entry.text === text)) return;
-      remember(life, text);
-      const rest = `${text[0].toLowerCase()}${text.slice(1)}`;
-      if (rule.news) tell(life, `${life.name} ${rest}`);
-      else if (life === followed) tell(life, `${life.name}: ${rest}`);
-    }
-    function end(life, cause) {
-      const left = cause === "Dispersed", [kind, what] = KILLERS[cause] ?? [];
-      if (what)
-        encounters.push({
-          kind,
-          what,
-          cat: life.cat,
-          name: life.name,
-          seen: life === followed || null
-        });
-      life.to = today();
-      if (left) {
-        const reason = latestEvents(life.cat).find((event) => event.k === "disperse" || event.k === "pushed"), hungry = !reason || /food|hungry/i.test(reason.text);
-        life.ending = hungry ? leftHungry(life) : reason.k === "pushed" ? leftChased(life) : leftHome(life);
-        tell(life, life.ending, hungry ? "left" : "event");
-      } else {
-        life.ending = ending(cause, life);
-        tell(life, life.ending, "gone");
-      }
-      remember(life, life.ending);
-      if (life === followed) followed = null;
-      if (left) return;
-      for (const other of livingCats()) {
-        const survivor = lives.get(other.id);
-        if (!survivor || survivor.to || other === life.cat) continue;
-        if (survivor.id === life.motherId) remember(survivor, lostKitten(life.name));
-        else if (survivor.motherId === life.id)
-          remember(survivor, lostMother(survivor, life.name));
-        else if (friendIds(other)[0] === life.id)
-          remember(survivor, lostFriend(life.name));
-      }
-    }
-    function look2(onlookers = []) {
-      encounters = [];
-      if (followed) followed.attention += FOLLOWING;
-      for (const cat of livingCats()) if (!lives.has(cat.id)) enter(cat);
-      for (const life of lives.values()) {
-        if (life.to) continue;
-        for (const event of newEvents(life)) take(life, event, onlookers);
-        const cause = howGone(life.cat);
-        if (cause) end(life, cause);
-      }
-    }
-    look2();
-    begun = true;
-    const knownFacts = (life) => life.facts.slice(0, Math.floor(life.attention / FACT_COST + 1e-6));
-    function learnNext(life, fact) {
-      const known = knownFacts(life).length, place3 = life.facts.indexOf(fact);
-      if (place3 < known) return false;
-      life.facts.splice(known, 0, ...life.facts.splice(place3, 1));
-      return true;
-    }
-    return {
-      news,
-      // what happened between cats and other animals in the last step
-      get encounters() {
-        return encounters;
-      },
-      get followed() {
-        return followed;
-      },
-      // Follows this cat and no other; null follows nobody.
-      /** @param {Life | null} life */
-      follow(life) {
-        followed = life && !life.to ? life : null;
-      },
-      // news that is not about a cat
-      /**
-       * @param {string} text
-       * @param {string} place the window it is about
-       * @param {Employee | Applicant} [about] and whose card
-       */
-      announce(text, place3, about) {
-        news.unshift({
-          day: today(),
-          text,
-          kind: "program",
-          ids: [],
-          names: [],
-          place: place3,
-          about
-        });
-        if (news.length > 80) news.pop();
-      },
-      look: look2,
-      // Someone with this eye for cats has looked the cat over.
-      /**
-       * @param {Cat} cat
-       * @param {number} eye
-       */
-      checkedOn(cat, eye) {
-        const life = lives.get(cat.id);
-        if (!life) return;
-        life.attention += CHECKED * eye;
-        const wound = woundOf(cat);
-        life.wound = wound && { day: today(), wound };
-      },
-      // Someone has played with the cat. The first thing that shows is how playful it is.
-      /**
-       * @param {Cat} cat
-       * @param {number} eye
-       * @param {string} name who played with it, or "you"
-       */
-      playedWith(cat, eye, name) {
-        const life = lives.get(cat.id);
-        if (!life) return;
-        learnNext(life, "play");
-        life.attention += PLAYED * eye;
-        const key = `played${name}`, times = life.met[key] = (life.met[key] || 0) + 1;
-        if (times === 1) remember(life, playedFirst(name));
-        if (times === OFTEN) {
-          remember(life, playedOften(name, life));
-          tell(life, `${life.name} ${playsOften(name)}`);
-        }
-      },
-      // A letter from the family that took a cat in, about something it does.
-      /** @param {Cat} cat */
-      letterAbout(cat) {
-        const life = lives.get(cat.id);
-        if (!life) return;
-        const character = characterOf(cat), fitting = LETTERS.filter(({ fits }) => !fits || fits(character)), text = fitting[Math.floor(random() * fitting.length)].text(life);
-        remember(life, letterStory(text));
-        tell(life, letterNews(life.name, text));
-      },
-      // Someone has buried a cat, which ends its story.
-      /**
-       * @param {number} id
-       * @param {string} by
-       */
-      buriedBy(id, by) {
-        const life = lives.get(id);
-        if (!life) return;
-        remember(life, buried(by, life.her));
-        tell(life, buried(by, life.name));
-      },
-      nameOf,
-      lifeOf: (id) => lives.get(id),
-      allLives: () => [...lives.values()],
-      knownFacts,
-      // what you know about the cat, in sentences
-      /** @param {Life} life */
-      impressions(life) {
-        const character = characterOf(life.cat);
-        return knownFacts(life).map((fact) => describeFact(fact, character[fact]));
-      }
-    };
-  }
-
-  // src/animals.js
-  var REGULARS = {
-    dogs: 4,
-    // how many there are to begin with; a guess. The others start with none
-    sees: 160,
-    // px within which someone notices an animal, as for cats (stories.js); a guess
-    nearby: 80
-    // px; what happens to a cat is put down to the nearest animal of that kind this close
-  };
-  function createAnimals(seed2, owners) {
-    const random = randomFrom(seed2 + 21), pick = (list2) => list2[Math.floor(random() * list2.length)], regulars = [], visits = /* @__PURE__ */ new Map(), names = [...ANIMAL_NAMES], homes = [...owners];
-    let watched = null;
-    const draw2 = (list2) => list2.splice(Math.floor(random() * list2.length), 1)[0];
-    function meet(kind) {
-      const regular = {
-        id: regulars.length,
-        kind,
-        name: draw2(names) ?? `${ANIMALS[kind].name} ${regulars.length + 1}`,
-        mark: pick(MARKS[kind]),
-        owner: kind === "dog" && draw2(homes) || null,
-        drive: null,
-        days: [],
-        story: []
-      };
-      regulars.push(regular);
-      return regular;
-    }
-    for (let i = 0; i < REGULARS.dogs; i++) meet("dog");
-    function arrive(body, kind) {
-      const here = new Set([...visits.values()].map((visit2) => visit2.regular)), away = regulars.filter((regular2) => regular2.kind === kind && !here.has(regular2)), regular = away.length ? (
-        /** @type {Regular} */
-        pick(away)
-      ) : meet(kind);
-      if (kind === "dog") regular.drive = keepDrive(body, regular.drive);
-      const visit = {
-        regular,
-        lastSeen: null,
-        told: false,
-        chasing: null,
-        chaseTold: false,
-        chased: null
-      };
-      visits.set(body, visit);
-      return visit;
-    }
-    function notice(visit) {
-      const { regular } = visit, day = today();
-      if (regular.days.at(-1) !== day) regular.days.push(day);
-      visit.lastSeen = day;
-      if (regular.story.length) return;
-      regular.story.push({ day, text: FIRST_SEEN });
-      visit.told = true;
-    }
-    function tell(visit, text) {
-      notice(visit);
-      visit.told = true;
-      const { story } = visit.regular, day = today();
-      if (!story.some((entry) => entry.day === day && entry.text === text)) story.push({ day, text });
-    }
-    function tellChase(visit, name) {
-      notice(visit);
-      visit.told = true;
-      const day = today();
-      if (visit.chased?.entry.day !== day) {
-        const entry2 = { day, text: "" };
-        visit.chased = { names: [], entry: entry2 };
-        visit.regular.story.push(entry2);
-      }
-      const { names: chased, entry } = visit.chased;
-      if (!chased.includes(name)) chased.push(name);
-      entry.text = chasedCats(chased);
-    }
-    const inSight = (place2, onlookers) => onlookers.some((person) => Math.hypot(person.x - place2.x, person.y - place2.y) < REGULARS.sees);
-    function nearest(kind, cat) {
-      const place2 = positionOf(cat);
-      let found = null, distance = REGULARS.nearby;
-      for (const [body, visit] of visits) {
-        const away = Math.hypot(body.x - place2.x, body.y - place2.y);
-        if (visit.regular.kind !== kind || away >= REGULARS.nearby) continue;
-        if (visit.chasing === cat) return visit;
-        if (away < distance) [found, distance] = [visit, away];
-      }
-      return found;
-    }
-    return {
-      // Call after every step, after stories.look(), with what that found out.
-      /**
-       * @param {Onlooker[]} onlookers
-       * @param {Encounter[]} encounters
-       * @param {(id: number) => string} nameOf a cat's name
-       */
-      look(onlookers, encounters, nameOf) {
-        const here = regularsAbout(), bodies = new Set(here.map(({ body }) => body));
-        for (const { body, kind } of here) {
-          const visit = visits.get(body) ?? arrive(body, kind), seen = visit.regular === watched || inSight(body, onlookers);
-          if (seen) notice(visit);
-          const cat = chasedBy(body);
-          if (cat && cat !== visit.chasing) {
-            visit.chasing = cat;
-            visit.chaseTold = false;
-          }
-          if (!cat) visit.chaseTold = false;
-          if (cat && seen && !visit.chaseTold) {
-            tellChase(visit, nameOf(cat.id));
-            visit.chaseTold = true;
-          }
-          if (seen && isEatingFromBowl(body)) tell(visit, ATE);
-          const by = scaredOffBy(body);
-          if (by) tell(visit, scaredOff(by));
-        }
-        for (const { kind, what, cat, name, seen } of encounters) {
-          const place2 = positionOf(cat), visit = nearest(kind, cat);
-          if (visit && ((seen ?? inSight(place2, onlookers)) || visit.regular === watched))
-            tell(visit, ENCOUNTERS[what](name));
-        }
-        for (const [body, visit] of visits) {
-          if (bodies.has(body)) continue;
-          if (visit.lastSeen !== null && !visit.told)
-            visit.regular.story.push({ day: visit.lastSeen, text: CAME_BY });
-          visits.delete(body);
-        }
-      },
-      // The player looks at this one from now on; null for none.
-      /** @param {Regular | null} regular */
-      watch(regular) {
-        watched = regular;
-        for (const visit of visits.values()) if (visit.regular === regular) notice(visit);
-      },
-      /** @param {AnimalBody} body */
-      regularOf: (body) => visits.get(body)?.regular ?? null,
-      // the regular's body on the map, or null while it is away
-      /** @param {Regular} regular */
-      bodyOf: (regular) => [...visits].find(([, visit]) => visit.regular === regular)?.[0] ?? null,
-      // those somebody has seen
-      known: () => regulars.filter((regular) => regular.days.length),
-      /** @param {number} id */
-      byId: (id) => regulars[id] ?? null
-    };
   }
 
   // src/loans.js
@@ -17639,217 +17202,642 @@ dialog .log {
   view.resize = resize;
   view.paintBg = fadeToNewBg;
 
-  // vendor/cat-colony-sim/src/ui/draw.js
-  function drawCoatMarkings(g, c, s, path) {
-    const coat = c.coat;
-    if (!coat || !coat.patch && !coat.stripe && !coat.white) return;
-    g.save();
-    path();
-    g.clip();
-    if (coat.patch) {
-      g.fillStyle = coat.patch;
-      g.beginPath();
-      g.ellipse(-s * 0.35, s * 0.05, s * 0.42, s * 0.55, 0.4, 0, 7);
-      g.fill();
-      g.beginPath();
-      g.ellipse(s * 0.38, s * 0.75, s * 0.34, s * 0.38, 0, 0, 7);
-      g.fill();
+  // vendor/cat-colony-sim/src/ui/cat-looks.js
+  function outline2(half) {
+    const points = [
+      ...half,
+      ...half.slice(1, -1).reverse().map(([x, y]) => [100 - x, y])
+    ], at = (i) => points[(i + points.length) % points.length];
+    let path = `M${half[0].join(" ")}`;
+    for (let i = 0; i < points.length; i++) {
+      const [before, from, to, after] = [at(i - 1), at(i), at(i + 1), at(i + 2)], near2 = from.map((x, axis) => x + (to[axis] - before[axis]) / 6), far = to.map((x, axis) => x - (after[axis] - from[axis]) / 6);
+      path += `C${[...near2, ...far, ...to].map((x) => x.toFixed(1)).join(" ")}`;
     }
-    if (coat.stripe) {
-      g.strokeStyle = coat.stripe;
-      g.lineWidth = s * 0.17;
-      g.beginPath();
-      if (coat.mack)
-        for (let i = -1; i <= 3; i++) {
-          g.moveTo(-s * 1.2, i * s * 0.42 - s * 0.05);
-          g.lineTo(s * 1.2, i * s * 0.42 + s * 0.08);
+    return path + "z";
+  }
+  var FACE_INK = "#2b1d2e";
+  var WHITE_FUR = "#f7f2ea";
+  var EYE_COLORS = ["#a9bf4a", "#7fae5e", "#e0bb3f", "#d98b2b", "#c9a94a"];
+  var KITTEN_EYES = "#7fb0d0";
+  var BLUE_EYES = "#7fb6dc";
+  var HEAD_KINDS = [
+    { share: 4, top: 26, cheek: 36, jaw: 28, chin: 12, tall: 1 },
+    // usual
+    { share: 3, top: 28.5, cheek: 38, jaw: 32.5, chin: 16, tall: 0.94 },
+    // round
+    { share: 3, top: 27, cheek: 33.5, jaw: 20.5, chin: 8, tall: 1.03 },
+    // wedge
+    { share: 2, top: 29, cheek: 35, jaw: 33, chin: 19, tall: 1 },
+    // square
+    { share: 2, top: 26, cheek: 39.5, jaw: 32, chin: 14, tall: 0.88 },
+    // broad
+    { share: 2, top: 23.5, cheek: 30.5, jaw: 23.5, chin: 11, tall: 1.1 }
+    // long
+  ];
+  function makeCatLook(random, coat) {
+    const pick = (list2) => list2[Math.floor(random() * list2.length)], between = (low, high) => low + random() * (high - low), head = pick(HEAD_KINDS.flatMap((kind) => Array(kind.share).fill(kind))), cheek = head.cheek + between(-1.5, 1.5), size = between(0.86, 1.2);
+    return {
+      head: {
+        top: head.top + between(-1.5, 1.5),
+        cheek,
+        jaw: head.jaw + between(-2, 2),
+        chin: head.chin + between(-2, 2),
+        tall: head.tall + between(-0.035, 0.035)
+      },
+      ears: {
+        height: between(11, 22),
+        // above the head
+        inner: between(6, 13),
+        // from the middle to where they start
+        out: between(23, 38),
+        // from the middle to the tip
+        round: between(1.5, 7)
+      },
+      eye: {
+        color: coat.white === 2 && random() < 0.2 ? BLUE_EYES : pick(EYE_COLORS),
+        size,
+        open: between(0.78, 1.18),
+        // from narrow to round
+        tilt: between(-1, 15),
+        pupil: between(1.7, 5),
+        sleepy: random() < 0.25,
+        apart: clamp(cheek * between(0.4, 0.5), size * 8.5 + 3.5, 19),
+        y: between(50.5, 57)
+      },
+      nose: {
+        color: pick(["#d9807a", "#c56a68", coat.white ? "#e79a94" : "#4a3338"]),
+        wide: between(0.75, 1.4),
+        y: between(64, 69.5),
+        muzzle: between(0.8, 1.35)
+      },
+      marks: Math.floor(random() * 12),
+      flip: random() < 0.5,
+      shift: {
+        x: between(-6, 6),
+        y: between(-4, 5),
+        size: between(0.82, 1.22),
+        turn: between(-0.24, 0.24)
+      },
+      fluffy: random() < 0.3 ? between(0.4, 1) : 0,
+      // The width varies less, since a narrow cat should mean a thin one.
+      body: {
+        long: between(0.88, 1.16),
+        wide: between(0.93, 1.1),
+        tail: random() < 0.03 ? 0.3 : between(0.75, 1.2),
+        // a few have a short stump
+        curl: between(0.3, 1.5)
+      }
+    };
+  }
+  var FOREHEADS = [
+    "M50 22v15M43 23l2 14M57 23l-2 14M36 26l3 10M64 26l-3 10",
+    "M50 22v10M36 38l3-8 5.5 9L50 33l5.5 6 5.5-9 3 8",
+    "M46 22v17M54 22v17M38 25l2.5 11M62 25l-2.5 11",
+    "M50 22v19M42 23c0 9 3 10 3 15M58 23c0 9-3 10-3 15M34 28l4 8M66 28l-4 8"
+  ];
+  var PATCHES = [
+    "M50-20H120V55C78 62 66 56 62 46 59 38 52 34 50-20zM-20 62C24 64 32 70 34 82L30 120H-20z",
+    "M50-20H-20V120H56C44 74 55 62 47 50 42 42 53 34 50-20z",
+    "M30 28C36 22 44 20 52 18 50 34 42 46 28 44zM120 58C80 74 72 82 62 120 58 76 70 62 120 58zM60-20C64 28 68 34 76 36L120 30V-20z",
+    "M50 50C62 40 78 42 120 46V120H60C52 76 46 62 50 50zM-20 48C20 40 28 34 34-20L-20-20z",
+    "M36 34C42 30 48 34 46 40 42 46 34 42 36 34zM60 24C68 26 72 34 66 38 58 38 54 28 60 24zM68 56C76 54 84 60 78 68 70 70 62 62 68 56zM24 60C32 58 36 66 30 74 22 76 18 66 24 60zM54 76C60 72 68 78 62 88 54 90 50 82 54 76zM16 36C24 38 28 46 20 50L8 46z",
+    "M-20-20H120V40C84 36 74 50 62 44 54 38 48 50 40 44 28 38 20 52-20 50zM40 80C50 76 58 84 56 120H30z"
+  ];
+  var SOME_WHITE = [
+    "M50 40C53 52 61 58 67 66 72 82 66 110 50 110 34 110 28 82 33 66 39 58 47 52 50 40z",
+    "M50 60C60 60 67 67 66 78 64 100 57 110 50 110 43 110 36 100 34 78 33 67 40 60 50 60z",
+    "M47-20C48 40 46 50 34 62 22 80 30 120 50 120 70 120 78 80 66 62 54 50 53 40 54-20z",
+    "M50 50C58 54 76 58 90 62V120H34C30 84 34 76 36 70 38 60 44 52 50 50z",
+    "M50 76C56 75 61 79 62 85L64 120H36L38 85C39 79 44 75 50 76z",
+    "M44 26C50 34 47 50 42 60 30 66 28 84 34 120H62C72 90 70 70 58 62 52 50 56 36 50 24z"
+  ];
+  var MOSTLY_WHITE = [
+    "M50 34C54 50 70 60 120 60V120H-20V60C30 60 46 50 50 34z",
+    "M-20-20H44C52 40 62 56 120 62V120H-20z",
+    "M36-20H64C60 44 74 56 120 54V120H-20V54C26 56 40 44 36-20z",
+    "M-20 34L22 38C32 44 60 46 120 48V120H-20z",
+    "M-20-20H120V120H-20zM58 22C70 20 82 30 78 42 68 46 56 36 58 22z",
+    "M-20-20H120V120H-20zM30 24C38 20 46 26 42 34 34 40 26 34 30 24zM66 28C74 28 78 38 72 42 64 40 62 32 66 28z"
+  ];
+  var UNWORN = { tail: 0, nicks: 0, broken: false, droop: 0 };
+  var nicked = (from, to, inside, nicks) => {
+    const along = (part, deep) => from.map((v, axis) => {
+      const edge = v + (to[axis] - v) * part;
+      return (edge + (inside[axis] - edge) * deep).toFixed(1);
+    }).join(" ");
+    return [0.52, 0.24].slice(0, nicks).reverse().map((at) => `L${along(at - 0.09, 0)}L${along(at + 0.02, 0.5)}L${along(at + 0.1, 0)}`).join("");
+  };
+  function headOf(coat, look2, { kitten, female, neutered, wear }) {
+    const isTom2 = !kitten && !female && !neutered, tall = 33 * look2.head.tall * (kitten ? 0.9 : 1), half = (width, tom = 1) => width * (kitten ? 0.88 : isTom2 ? tom : 1), cheek = half(look2.head.cheek, 1.07), crown = 56 - tall, n = (x2) => Number(x2.toFixed(1)), nicks = wear ? wear.nicks : 0, head = outline2([
+      [50, crown],
+      [50 + half(look2.head.top) * 0.6, crown + tall * 0.1],
+      [50 + half(look2.head.top) * 1.08, crown + tall * 0.42],
+      [50 + cheek * 0.975, 51],
+      [50 + cheek * (look2.head.taper ?? 0.985), 61],
+      [50 + half(look2.head.jaw, 1.12), 56 + tall * 0.6],
+      [50 + half(look2.head.chin), 56 + tall * 0.95],
+      [50, 56 + tall]
+    ]), furColor = coat.white === 2 ? WHITE_FUR : coat.base, ears = [], ruff = [], marks = [];
+    for (const side of [-1, 1]) {
+      const { height, inner, out, round } = look2.ears, x2 = (v) => 50 + side * v, outer = [x2(half(look2.head.top) * 1.12), crown + tall * 0.6], tip = [x2(half(Math.min(out, look2.head.top + 9))), Math.max(3, crown - height)], start2 = [x2(half(inner)), crown + 5], toward = (from2, to, part) => from2.map((v, axis) => n(v + (to[axis] - v) * part)).join(" "), color = coat.patch && side < 0 === (look2.marks % 2 === 1 !== look2.flip) ? coat.patch : coat.base, isTipped = neutered && side > 0, cut = isTipped ? 0.17 : round / 30, top = `${toward(tip, outer, cut)}${isTipped ? "L" : `Q${toward(tip, tip, 0)} `}${toward(tip, start2, cut * 1.2)}`, middle = [(outer[0] + start2[0]) / 2, (outer[1] + start2[1]) / 2 - 3], low = [outer, start2].map((end) => end.map((v, axis) => v + (middle[axis] - v) * 0.42)), inside = tip.map((v, axis) => v + (middle[axis] - v) * (isTipped ? 0.32 : 0.24));
+      ears.push(
+        {
+          d: `M${outer.map(n).join(" ")}${side < 0 ? nicked(outer, tip, middle, nicks) : ""}L${top}L${start2.map(n).join(" ")}z`,
+          fill: color
+        },
+        {
+          d: `M${low[0].map(n).join(" ")}L${inside.map(n).join(" ")}L${low[1].map(n).join(" ")}z`,
+          fill: "#e8a7a0"
         }
-      else {
-        g.ellipse(0, s * 0.4, s * 0.34, s * 0.42, 0, 0, 7);
-        g.moveTo(-s, -s * 0.05);
-        g.lineTo(s, -s * 0.05);
+      );
+      if (look2.fluffy > 0.5)
+        ears.push({
+          d: `M${n(start2[0] + side * 2)} ${n(start2[1])}L${toward(start2, inside, 0.75)}M${n(start2[0] + side * 5)} ${n(start2[1])}L${toward(middle, inside, 0.55)}`,
+          stroke: coat.white ? WHITE_FUR : "#efe2d2",
+          width: 1.8
+        });
+    }
+    if (look2.fluffy) {
+      const tufts = [
+        [-5, 44],
+        [9, 67],
+        [1, 68],
+        [6, 79],
+        [-3, 78],
+        [-1, 89],
+        [-11, 84]
+      ].map(([out, y2], i) => [cheek + (i % 2 ? out * look2.fluffy : Math.min(out, 0) - 1), y2]);
+      for (const side of [-1, 1])
+        ruff.push({
+          d: `M50 40L${tufts.map(([x2, y2]) => `${n(50 + side * x2)} ${n(y2)}`).join("L")}L50 84z`,
+          fill: furColor
+        });
+    }
+    const wide = cheek / 36 * (look2.flip ? -1 : 1), high = tall / 33, fit = [wide, 0, 0, high, 50 - 50 * wide, 56 - 56 * high], { x, y, size, turn } = look2.shift, [cos, sin] = [Math.cos(turn) * size, Math.sin(turn) * size], moved = [
+      ...[cos * wide, sin * high, -sin * wide, cos * high],
+      50 + (x - 50 * cos + 56 * sin) * wide,
+      56 + (y - 50 * sin - 56 * cos) * high
+    ], from = (list2) => list2[look2.marks % list2.length];
+    if (coat.patch) marks.push({ d: from(PATCHES), fill: coat.patch, matrix: moved });
+    if (coat.stripe) {
+      const stroke = coat.stripe;
+      if (coat.mack)
+        marks.push({
+          d: `${from(FOREHEADS)}M12 55l15 3.5M88 55l-15 3.5M12 64l16 .5M88 64l-16 .5M14 73l16-3M86 73l-16-3`,
+          ...{ stroke, width: 2.1 + look2.marks % 3 * 0.6, matrix: fit }
+        });
+      else
+        marks.push(
+          {
+            d: "M39 37C38 29 43 28 45 34L50 40 55 34C57 28 62 29 61 37",
+            ...{ stroke, width: 3.4 + look2.marks % 3 * 0.7, matrix: fit }
+          },
+          {
+            // on a face that narrows, the swirl sits at the edge like a shadow and
+            // makes the cheeks look hollow
+            d: look2.thinCheekStripes ? "M10 54.5L25 58M90 54.5L75 58M10 63.5L25 65M90 63.5L75 65" : "M12 58C23 57 27 62 24 71M88 58C77 57 73 62 76 71",
+            ...{
+              stroke,
+              width: look2.thinCheekStripes ? 2.2 : 4 + look2.marks % 2,
+              matrix: fit
+            }
+          }
+        );
+    }
+    if (coat.white)
+      marks.push({
+        d: from(coat.white === 2 ? MOSTLY_WHITE : SOME_WHITE),
+        fill: WHITE_FUR,
+        matrix: moved
+      });
+    return {
+      ears,
+      ruff,
+      head,
+      marks,
+      crown,
+      tall,
+      top: half(look2.head.top),
+      cheek,
+      jaw: half(look2.head.jaw, 1.12),
+      chin: half(look2.head.chin)
+    };
+  }
+  var portraitsMade = 0;
+  function portrait(coat, look2, state) {
+    const { eye, nose } = look2, { kitten } = state, { ears, ruff, head, marks } = headOf(coat, look2, state), n = (x) => Number(x.toFixed(2)), isDark2 = coat.base === "#2b2623", isMostlyWhite2 = coat.white === 2, drawn = ({ d, fill, stroke, width, opacity, matrix }) => `<path d="${d}" fill="${fill ?? "none"}"${fill ? ' fill-rule="evenodd"' : ""}${stroke ? ` stroke="${stroke}" stroke-width="${n(width ?? 1)}" stroke-linecap="round"` : ""}${opacity ? ` opacity="${opacity}"` : ""}${matrix ? ` transform="matrix(${matrix.map(n).join(" ")})"` : ""}/>`, line = (d, width, stroke, opacity = 1) => drawn({ d, width, stroke, opacity }), clip = `cat-head-${++portraitsMade}`, rim = isDark2 || coat.patch ? "#0f0b0d" : FACE_INK, grown = kitten ? 0.92 : 1, eyeAt = (side) => `<g transform="translate(${n(50 + side * eye.apart * grown)} ${n(eye.y + (kitten ? 2.5 : 0))}) rotate(${n(-side * eye.tilt)}) scale(${n(eye.size * (kitten ? 1.1 : 1))} ${n(eye.size * eye.open * (kitten ? 1.15 : 1))})"><path d="M-8.5 1C-5-7.5 5-7.5 8.5-.5 5 7.5-5 7.5-8.5 1z" fill="${state.blueEyes ? KITTEN_EYES : eye.color}" stroke="${rim}" stroke-width="1.8"/><path d="M-6 3.5C-3 6 3 6 6 3.2 3 4.6-3 4.6-6 3.5z" fill="#fff" opacity="0.3"/><ellipse rx="${n(eye.pupil + (kitten ? 0.6 : 0))}" ry="5.2" fill="#120c10"/><circle cx="2" cy="-2.4" r="1.6" fill="#fff"/>` + (eye.sleepy && !kitten ? `<path d="M-9 0C-5.5-8.5 5.5-8.5 9-.5 5-3.8-5-3.8-9 0z" fill="${rim}"/>` : "") + "</g>", isDarkMuzzle = isDark2 && !coat.white, y = nose.y, w = n(4.5 * nose.wide * grown), m = n(8.5 * nose.muzzle * grown), at = (x, down) => `${n(50 + x)} ${n(y + down)}`, { broken, droop } = state.wear ?? UNWORN, whiskers = [-1, 1].flatMap(
+      (side) => [
+        [4, 1, 20],
+        [7.5, 10, 19]
+      ].map(([from, to, long], i) => {
+        const part = broken && side < 0 ? [0.3, 0.55][i] : 1, start2 = side * m * 2, end = from + (to - from) * part;
+        return `M${at(start2, from)}Q${at(start2 + side * long * part * 0.6, (from + end) / 2 - droop * 2)} ${at(start2 + side * long * part, end + droop * 7)}`;
+      })
+    ).join("");
+    return `<svg viewBox="0 0 100 100" aria-hidden="true"><clipPath id="${clip}"><path d="${head}"/></clipPath>${[...ears, ...ruff].map(drawn).join("")}<path d="${head}" fill="${coat.base}"${isMostlyWhite2 ? ' transform="translate(.75 .84) scale(.985)"' : ""}/><g clip-path="url(#${clip})">${marks.map(drawn).join("")}</g>` + (coat.white ? "" : `<ellipse cx="50" cy="${n(y + 7)}" rx="${n(m * 1.65)}" ry="${n(8 + nose.muzzle * 1.5)}" fill="#fff" opacity="${isDarkMuzzle ? 0.08 : 0.2}"/>`) + `${eyeAt(-1)}${eyeAt(1)}<path d="M${at(-w, 0)}C${at(-w * 0.45, -1)} ${at(w * 0.45, -1)} ${at(w, 0)} ${at(w * 0.9, 3)} ${at(w * 0.3, 5)} ${at(0, 5)} ${at(-w * 0.3, 5)} ${at(-w * 0.9, 3)} ${at(-w, 0)}z" fill="${nose.color}"/>` + line(
+      `M${at(0, 5)}v2.5C${at(-1, 11.5)} ${at(-m * 0.7, 12)} ${at(-m, 9.5)}M${at(0, 7.5)}C${at(1, 11.5)} ${at(m * 0.7, 12)} ${at(m, 9.5)}`,
+      1.8,
+      isDarkMuzzle ? "#0f0b0d" : FACE_INK
+    ) + line(whiskers, 0.9, isDark2 && !isMostlyWhite2 ? "#d8d2cc" : "#fff", 0.8) + "</svg>";
+  }
+  var BODY_PATCHES = [
+    [[-0.4, -0.3, 0.45, 0.5], [0.4, 0.45, 0.4, 0.4]],
+    // prettier-ignore
+    [[0.55, 0, 0.6, 1.1]],
+    // prettier-ignore
+    [[-0.35, 0.5, 0.5, 0.4], [0.35, -0.35, 0.35, 0.3], [0.45, 0.75, 0.25, 0.25]],
+    // prettier-ignore
+    [[0, -0.6, 0.8, 0.4], [-0.3, 0.65, 0.35, 0.35]],
+    // prettier-ignore
+    [[-0.3, -0.5, 0.2, 0.2], [0.3, -0.15, 0.24, 0.2], [-0.25, 0.2, 0.22, 0.26], [0.25, 0.6, 0.2, 0.24], [-0.3, 0.8, 0.18, 0.15]],
+    // prettier-ignore
+    [[0, 0.65, 0.8, 0.5], [-0.4, -0.4, 0.3, 0.25]]
+    // prettier-ignore
+  ];
+  var BODY_WHITE = [
+    [[0, -0.85, 0.42, 0.3]],
+    [[0, -0.95, 0.3, 0.24]],
+    [[0, -0.75, 0.62, 0.42], [0.6, 0.5, 0.25, 0.4]],
+    // prettier-ignore
+    [[0.35, -0.7, 0.5, 0.42]],
+    [[0, -1, 0.22, 0.2]],
+    [[-0.3, -0.7, 0.45, 0.4], [-0.6, 0.3, 0.25, 0.4]]
+    // prettier-ignore
+  ];
+  var BODY_COLOR = [
+    [[0, 0.75, 0.5, 0.4]],
+    [[-0.45, 0.35, 0.4, 0.5]],
+    [[0.25, 0.6, 0.45, 0.4], [-0.4, -0.3, 0.25, 0.25]],
+    // prettier-ignore
+    [[0, 0.3, 0.42, 0.6]],
+    [[0, 1, 0.35, 0.2]],
+    [[0.4, 0.2, 0.28, 0.25], [-0.2, 0.95, 0.3, 0.25]]
+    // prettier-ignore
+  ];
+  var OUTLINE_COLOR = "#14110e";
+  var TAIL_RINGS = [0.3, 0.48, 0.66, 0.84];
+  var LEG_RINGS = [0.45, 0.7];
+  var HEAD_SCALE = 0.0178;
+  var headPaths = /* @__PURE__ */ new WeakMap();
+  function pathsOf(look2, coat, state) {
+    const nicks = state.wear?.nicks ?? 0, key = `${state.kitten}${state.female}${state.neutered}${nicks}`, before = headPaths.get(look2);
+    if (before?.key === key) return before;
+    const { ears, ruff, marks, crown, tall, top, cheek, jaw, chin } = headOf(coat, look2, state), withPath = (shape) => ({ ...shape, path: new Path2D(shape.d) }), above = outline2([
+      [50, crown],
+      [50 + top * 0.7, crown + tall * 0.14],
+      [50 + cheek * 0.94, crown + tall * 0.62],
+      [50 + cheek * 0.92, 57],
+      [50 + jaw * 0.76, 56 + tall * 0.52],
+      [50 + 5 + chin * 0.5, 56 + tall * 0.98],
+      [50, 56 + tall * 1.14]
+    ]), earsAbove = [-1, 1].map((side) => {
+      const x = (v) => 50 + side * v, rear = [x(cheek * 0.5), crown + tall * 0.22], ahead = [x(cheek * 0.88), crown + tall * 1.08], tip = [x(cheek * 0.88 + look2.ears.height * 0.98), crown + tall * 0.92], between = (from, to, part) => from.map((v, axis) => v + (to[axis] - v) * part).join(" "), cut = state.neutered && side > 0 ? 0.24 : 0.06;
+      return {
+        color: ears.find(({ d }) => side * (parseFloat(d.slice(1)) - 50) > 0)?.fill ?? coat.base,
+        outer: new Path2D(
+          `M${rear.join(" ")}${side < 0 ? nicked(rear, tip, ahead, nicks) : ""}L${between(tip, rear, cut)}L${between(tip, ahead, cut)}L${ahead.join(" ")}z`
+        ),
+        inner: new Path2D(
+          `M${between(ahead, rear, 0.14)}L${between(tip, ahead, cut + 0.16)}L${between(ahead, rear, 0.5)}z`
+        )
+      };
+    }), paths = { key, head: new Path2D(above), ears: earsAbove, ruff: ruff.map(withPath), marks: marks.map(withPath) };
+    headPaths.set(look2, paths);
+    return paths;
+  }
+  function drawFromAbove2(g, figure, coat, look2, state, collar) {
+    const { pose, size: s, thin } = figure, { long, wide } = look2.body, wear = state.wear ?? UNWORN, { curl } = look2.body, end = 1.2 + (long - 1) * 2, paths = pathsOf(look2, coat, state), pattern = (list2) => list2[look2.marks % list2.length], side = look2.flip ? -1 : 1, build = thin * wide * (0.88 + 0.12 * (look2.head.cheek / 36)) * (1 + 0.12 * look2.fluffy), tailColor = coat.patch && look2.marks % 2 ? coat.patch : coat.base, ellipse = ([x, y, rx, ry]) => {
+      g.beginPath();
+      g.ellipse(x, y, rx, ry, 0, 0, 7);
+    }, limb = ([x, y, bendX, bendY, toX, toY], width, fur, then = null) => {
+      g.lineCap = g.lineJoin = "round";
+      g.beginPath();
+      g.moveTo(x * s, y * s);
+      g.quadraticCurveTo(bendX * s, bendY * s, toX * s, toY * s);
+      if (then) g.lineTo(then[0] * s, then[1] * s);
+      g.strokeStyle = OUTLINE_COLOR;
+      g.lineWidth = width * s + 2;
+      g.stroke();
+      g.strokeStyle = fur;
+      g.lineWidth = width * s;
+      g.stroke();
+    }, rings = ([x, y, bendX, bendY, toX, toY], width, places) => {
+      if (!coat.stripe) return;
+      g.lineCap = "butt";
+      g.strokeStyle = coat.stripe;
+      g.lineWidth = 0.13 * s;
+      g.beginPath();
+      for (const t of places) {
+        const [px, py] = [
+          (1 - t) ** 2 * x + 2 * t * (1 - t) * bendX + t * t * toX,
+          (1 - t) ** 2 * y + 2 * t * (1 - t) * bendY + t * t * toY
+        ], [dx, dy] = [
+          (1 - t) * (bendX - x) + t * (toX - bendX),
+          (1 - t) * (bendY - y) + t * (toY - bendY)
+        ], half = width / 2 / Math.hypot(dx, dy);
+        g.moveTo((px - dy * half) * s, (py + dx * half) * s);
+        g.lineTo((px + dy * half) * s, (py - dx * half) * s);
       }
       g.stroke();
-    }
-    if (coat.white) {
-      g.fillStyle = "#f3efe6";
-      g.beginPath();
-      if (coat.white === 2) g.rect(-s * 2, -s * 0.45, s * 4, s * 4);
-      else g.ellipse(0, -s * 0.25, s * 0.42, s * 0.36, 0, 0, 7);
+    }, trunk = ([x, y, rx, ry]) => {
+      g.save();
+      g.translate(x * s, y * s);
+      g.scale(rx * s, ry * s);
+      ellipse([0, 0, 1, 1]);
+      g.fillStyle = coat.base;
       g.fill();
-    }
-    g.restore();
-  }
-  function collar(g, c, s, y) {
-    g.strokeStyle = TY[c.t].col;
-    g.lineWidth = Math.max(1.6, s * 0.26);
-    g.lineCap = "round";
-    g.beginPath();
-    g.moveTo(-s * 0.5, y);
-    g.quadraticCurveTo(0, y + s * 0.22, s * 0.5, y);
-    g.stroke();
-    g.lineCap = "butt";
-  }
-  function drawCat(g, c) {
-    const base = c.coat ? c.coat.base : TY[c.t].col, s = (c.mc ? 10 : c.age < ADULT && P.gens ? 5.5 : 8) * (!c.fem && c.age >= ADULT ? 1.08 : 1), thin = 0.6 + 0.4 * (c.bc ?? 1);
-    g.save();
-    g.translate(c.x, c.y);
-    if (c.perchOn && !c.moving) {
-      g.fillStyle = "rgba(0,0,0,.28)";
+      g.save();
+      g.clip();
+      g.scale(1.43 * side, 1);
+      const spots = (list2, fur) => {
+        g.fillStyle = fur;
+        for (const spot of list2) {
+          ellipse(spot);
+          g.fill();
+        }
+      };
+      if (coat.patch) spots(pattern(BODY_PATCHES), coat.patch);
+      if (coat.stripe) {
+        g.strokeStyle = coat.stripe;
+        g.lineWidth = 0.13 + look2.marks % 3 * 0.025;
+        g.beginPath();
+        if (coat.mack) {
+          const apart = 0.34 + look2.marks % 4 * 0.035;
+          for (let at = -0.7; at < 1; at += apart) {
+            g.moveTo(-0.8, at + 0.12);
+            g.quadraticCurveTo(0, at - 0.1, 0.8, at + 0.12);
+          }
+          g.moveTo(0, -1);
+          g.lineTo(0, 1);
+        } else {
+          g.ellipse(-0.36, 0.1, 0.17, 0.36, 0, 0, 7);
+          g.moveTo(0.53, 0.1);
+          g.ellipse(0.36, 0.1, 0.17, 0.36, 0, 0, 7);
+          g.moveTo(0, -1);
+          g.lineTo(0, 1);
+        }
+        g.stroke();
+      }
+      if (coat.white === 2) {
+        g.beginPath();
+        g.rect(-2, -2, 4, 4);
+        for (const [cx, cy, a, b] of pattern(BODY_COLOR)) {
+          g.moveTo(cx + a, cy);
+          g.ellipse(cx, cy, a, b, 0, 0, 2 * Math.PI);
+        }
+        g.fillStyle = WHITE_FUR;
+        g.fill("evenodd");
+      } else if (coat.white) spots(pattern(BODY_WHITE), WHITE_FUR);
+      g.restore();
+      ellipse([0, 0, 1, 1]);
+      g.restore();
+      g.strokeStyle = OUTLINE_COLOR;
+      g.lineWidth = 1.2;
+      g.stroke();
+    }, drawCollar = (x, y, turn) => {
+      const half = 0.5 * (look2.head.cheek / 36), width = Math.max(1.8, s * 0.27);
+      g.save();
+      g.translate(x * s, y * s);
+      g.rotate(turn);
+      g.lineCap = "round";
       g.beginPath();
-      g.ellipse(1.5, s * 0.55, s * 0.8, s * 0.28, 0, 0, 7);
-      g.fill();
-      g.translate(0, -s * 0.55);
-    }
-    g.strokeStyle = "#14110e";
-    g.lineWidth = 1.2;
-    if (c.sleep) {
-      const r = s * 0.88;
-      if (c.pose === "sprawl") {
-        g.rotate(c.head + Math.PI / 2);
-        g.fillStyle = "rgba(0,0,0,.3)";
-        g.beginPath();
-        g.ellipse(1.5, 2, r * 0.6, r * 1.6, 0, 0, 7);
-        g.fill();
-        g.lineCap = "round";
-        g.strokeStyle = base;
-        g.lineWidth = r * 0.32;
-        g.beginPath();
-        g.moveTo(-r * 0.3, -r * 0.6);
-        g.lineTo(-r * 1.05, -r * 1.15);
-        g.moveTo(r * 0.3, -r * 0.6);
-        g.lineTo(r * 0.95, -r * 1.3);
-        g.moveTo(-r * 0.3, r * 0.8);
-        g.lineTo(-r * 0.9, r * 1.55);
-        g.moveTo(r * 0.3, r * 0.8);
-        g.lineTo(r * 0.85, r * 1.6);
-        g.stroke();
-        g.lineWidth = r * 0.22;
-        g.beginPath();
-        g.moveTo(0, r * 1.3);
-        g.quadraticCurveTo(r * 0.2, r * 2.2, r * 0.9, r * 2.4);
-        g.stroke();
-        g.lineCap = "butt";
-        g.strokeStyle = "#14110e";
-        g.lineWidth = 1.2;
-        const body2 = () => {
-          g.beginPath();
-          g.ellipse(0, r * 0.25, r * 0.55 * thin, r * 1.2, 0, 0, 7);
-        };
-        g.fillStyle = base;
-        body2();
-        g.fill();
-        drawCoatMarkings(g, c, r, body2);
-        body2();
-        g.stroke();
-        g.fillStyle = base;
-        g.beginPath();
-        g.arc(0, -r * 1.1, r * 0.55, 0, 7);
-        g.fill();
-        g.stroke();
-        collar(g, c, r, -r * 0.62);
-      } else if (c.pose === "loaf") {
-        g.rotate(c.head + Math.PI / 2);
-        g.fillStyle = "rgba(0,0,0,.3)";
-        g.beginPath();
-        g.ellipse(1.5, 2, r * 0.95, r * 1.05, 0, 0, 7);
-        g.fill();
-        const body2 = () => {
-          g.beginPath();
-          g.ellipse(0, r * 0.15, r * 0.9 * thin, r * 0.95, 0, 0, 7);
-        };
-        g.fillStyle = base;
-        body2();
-        g.fill();
-        drawCoatMarkings(g, c, r, body2);
-        body2();
-        g.stroke();
-        g.fillStyle = base;
-        g.beginPath();
-        g.moveTo(-r * 0.55, -r * 0.6);
-        g.lineTo(-r * 0.42, -r * 1.05);
-        g.lineTo(-r * 0.1, -r * 0.75);
-        g.lineTo(r * 0.1, -r * 0.75);
-        g.lineTo(r * 0.42, -r * 1.05);
-        g.lineTo(r * 0.55, -r * 0.6);
-        g.arc(0, -r * 0.55, r * 0.55, 0, Math.PI);
-        g.closePath();
-        g.fill();
-        g.stroke();
-        g.beginPath();
-        g.moveTo(-r * 0.28, -r * 0.5);
-        g.lineTo(-r * 0.1, -r * 0.5);
-        g.moveTo(r * 0.1, -r * 0.5);
-        g.lineTo(r * 0.28, -r * 0.5);
-        g.stroke();
-        collar(g, c, r, -r * 0.05);
-      } else {
-        g.fillStyle = "rgba(0,0,0,.3)";
-        g.beginPath();
-        g.arc(1.5, 2, r, 0, 7);
-        g.fill();
-        const body2 = () => {
-          g.beginPath();
-          g.arc(0, 0, r, 0, 7);
-        };
-        g.fillStyle = base;
-        body2();
-        g.fill();
-        drawCoatMarkings(g, c, r, body2);
-        body2();
-        g.stroke();
-        g.beginPath();
-        g.arc(0, 0, r * 0.55, 0.6, 3.6);
-        g.stroke();
-        g.fillStyle = TY[c.t].col;
-        g.beginPath();
-        g.arc(r * 0.62, -r * 0.55, Math.max(1.5, r * 0.22), 0, 7);
-        g.fill();
+      g.moveTo(-half * s, 0.52 * s);
+      g.quadraticCurveTo(0, s, half * s, 0.52 * s);
+      g.strokeStyle = OUTLINE_COLOR;
+      g.lineWidth = width + 1.2;
+      g.stroke();
+      g.strokeStyle = /** @type {string} */
+      collar;
+      g.lineWidth = width;
+      g.stroke();
+      g.restore();
+    }, head = (x, y, turn = 0) => {
+      if (collar) drawCollar(x, y, turn);
+      g.save();
+      g.translate(x * s, y * s);
+      g.rotate(turn + Math.PI);
+      g.scale(HEAD_SCALE * s, HEAD_SCALE * s * 0.96);
+      g.translate(-50, -56);
+      g.lineJoin = "round";
+      g.strokeStyle = OUTLINE_COLOR;
+      g.lineWidth = 2.4 / (HEAD_SCALE * s);
+      g.save();
+      g.transform(1, 0, 0, -1, 0, 108);
+      for (const { path } of paths.ruff) g.stroke(path);
+      for (const { path, fill } of paths.ruff) {
+        g.fillStyle = fill ?? coat.base;
+        g.fill(path);
       }
       g.restore();
-      return;
-    }
-    g.rotate(c.head + Math.PI / 2);
-    g.fillStyle = "rgba(0,0,0,.3)";
-    g.beginPath();
-    g.ellipse(1.5, 2, s * 0.85 * thin, s * 1.15, 0, 0, 7);
-    g.fill();
-    const body = () => {
+      g.stroke(paths.head);
+      g.fillStyle = coat.base;
+      g.fill(paths.head);
+      g.save();
+      g.clip(paths.head);
+      for (const { path, fill, stroke, width, matrix } of paths.marks) {
+        g.save();
+        if (matrix)
+          g.transform(.../** @type {[number, number, number, number, number, number]} */
+          matrix);
+        if (fill) {
+          g.fillStyle = fill;
+          g.fill(path, "evenodd");
+        } else {
+          g.strokeStyle = stroke ?? OUTLINE_COLOR;
+          g.lineWidth = (width ?? 1) * 1.7;
+          g.stroke(path);
+        }
+        g.restore();
+      }
+      g.restore();
+      g.lineWidth = 1.1 / (HEAD_SCALE * s);
+      for (const { color: fur, outer, inner } of paths.ears) {
+        g.fillStyle = fur;
+        g.fill(outer);
+        g.stroke(outer);
+        g.fillStyle = "#e8a7a0";
+        g.fill(inner);
+      }
+      const front = 54 + 37 * look2.head.tall * (state.kitten ? 0.9 : 1);
+      g.strokeStyle = WHITE_FUR;
+      g.lineWidth = 1.8;
       g.beginPath();
-      g.ellipse(0, s * 0.35, s * 0.72 * thin, s * 1, 0, 0, 7);
-    };
-    g.fillStyle = base;
-    body();
-    g.fill();
-    drawCoatMarkings(g, c, s, body);
-    body();
-    g.stroke();
-    g.fillStyle = base;
-    g.beginPath();
-    g.moveTo(-s * 0.62, -s * 0.55);
-    g.lineTo(-s * 0.5, c.neut ? -s * 0.95 : -s * 1.35);
-    g.lineTo(-s * 0.08, -s * 0.85);
-    g.lineTo(s * 0.08, -s * 0.85);
-    g.lineTo(s * 0.5, -s * 1.35);
-    g.lineTo(s * 0.62, -s * 0.55);
-    g.arc(0, -s * 0.5, s * 0.64, 0, Math.PI);
-    g.closePath();
-    g.fill();
-    g.stroke();
-    if (c.coat && c.coat.stripe && !c.mc) {
-      g.strokeStyle = c.coat.stripe;
-      g.lineWidth = s * 0.12;
-      g.beginPath();
-      g.moveTo(-s * 0.18, -s * 0.9);
-      g.lineTo(-s * 0.12, -s * 0.6);
-      g.moveTo(s * 0.18, -s * 0.9);
-      g.lineTo(s * 0.12, -s * 0.6);
+      for (const at of [-1, 1])
+        for (const lean of [2, 9]) {
+          const long2 = wear.broken && at < 0 ? 8 : 21;
+          g.moveTo(50 + at * 13, front - 9);
+          g.quadraticCurveTo(
+            ...[50 + at * (13 + long2 * 0.6), front - 9 + lean * long2 / 40],
+            50 + at * (13 + long2),
+            front - 9 + lean * long2 / 21 - wear.droop * 9
+          );
+        }
       g.stroke();
-      g.strokeStyle = "#14110e";
+      ellipse([50, front - 1.5, 5 * look2.nose.wide, 3.6]);
+      g.fillStyle = look2.nose.color;
+      g.fill();
+      g.restore();
+    }, tail = ([x, y, bendX, bendY, toX, toY]) => {
+      const length = look2.body.tail * (state.kitten ? 0.85 : 1), reach = (from, to) => from + (to - from) * length, [bx, by, tx, ty] = [reach(x, bendX), reach(y, bendY), reach(x, toX), reach(y, toY)], width = 0.24 + 0.24 * look2.fluffy;
+      if (!wear.tail) {
+        limb([x, y, bx, by, tx, ty], width, tailColor);
+        return rings([x, y, bx, by, tx, ty], width, TAIL_RINGS);
+      }
+      const [kx, ky] = [0.3 * x + 0.3 * bx + 0.4 * tx, 0.3 * y + 0.3 * by + 0.4 * ty], left = Math.max(0.45, Math.hypot(tx - kx, ty - ky)), turn = Math.atan2(ky - y, kx - x) + wear.tail;
+      limb([x, y, (x + kx) / 2, (y + ky) / 2, kx, ky], width, tailColor, [
+        kx + Math.cos(turn) * left,
+        ky + Math.sin(turn) * left
+      ]);
+      rings([x, y, (x + kx) / 2, (y + ky) / 2, kx, ky], width, TAIL_RINGS);
+    };
+    g.save();
+    g.fillStyle = "rgba(0,0,0,.28)";
+    ellipse([1.5, 2, s * 0.85 * thin, s * 1.15]);
+    g.fill();
+    if (pose === "sprawl") {
+      const paw = coat.white ? WHITE_FUR : coat.base;
+      for (const leg of [
+        [-0.3, -0.5, -0.7, -0.7, -0.9, -1.05],
+        [0.3, -0.5, 0.6, -0.8, 0.8, -1.15],
+        [-0.3, 0.7, -0.6, 1, -0.8, 1.4],
+        [0.3, 0.7, 0.6, 1, 0.75, 1.45]
+      ]) {
+        limb(leg, 0.24, paw);
+        if (!coat.white) rings(leg, 0.24, LEG_RINGS);
+      }
+      tail([0, end - 0.1, side * 0.15, end + 0.7, side * 0.8 * curl, end + 0.9]);
+      trunk([0, 0.25 + (long - 1), 0.52 * build, 1.05 * long]);
+      head(0, -0.95);
+    } else if (pose === "loaf") {
+      tail([0, 0.9, side * 0.9, 1.1, side * 0.8, 0.3]);
+      trunk([0, 0.25, 0.74 * build, 0.82]);
+      head(0, -0.45);
+    } else if (pose === "curled") {
+      trunk([0, 0.05, 0.9, 0.86]);
+      tail([side * 0.8, 0.35, side * 0.1, 1.15, -side * 0.6, 0.35]);
+      head(-side * 0.3, -0.3, -side * 0.7);
+    } else {
+      tail([0, end, side * 0.1, end + 0.7, side * 0.65 * curl, end + 0.85]);
+      trunk([0, 0.35 + (long - 1), 0.66 * build, long]);
+      head(0, -0.72);
     }
-    collar(g, c, s, -s * 0.02);
     g.restore();
   }
+  var FAMOUS_LOOKS = {
+    Noki: {
+      head: { top: 29, cheek: 32, taper: 0.87, jaw: 17.5, chin: 7.5, tall: 1.03 },
+      ears: { height: 21, inner: 12, out: 39, round: 3 },
+      eye: {
+        color: "#a9a878",
+        size: 1.06,
+        open: 1.16,
+        tilt: 5,
+        pupil: 3.2,
+        sleepy: false,
+        apart: 15.4,
+        y: 54
+      },
+      nose: { color: "#d9807a", wide: 1.1, y: 69, muzzle: 0.75 },
+      marks: 1,
+      thinCheekStripes: true,
+      flip: false,
+      shift: { x: 0, y: 7, size: 0.82, turn: 0 },
+      fluffy: 0,
+      body: { long: 1.05, wide: 0.95, tail: 1.1, curl: 0.8 }
+    },
+    Meko: {
+      head: { top: 29, cheek: 31.3, taper: 0.87, jaw: 17.5, chin: 7.5, tall: 1.03 },
+      ears: { height: 22, inner: 12, out: 39, round: 2.5 },
+      eye: {
+        color: "#b98a3e",
+        size: 1,
+        open: 1.12,
+        tilt: 7,
+        pupil: 4.6,
+        sleepy: false,
+        apart: 15,
+        y: 54
+      },
+      nose: { color: "#d9807a", wide: 0.95, y: 69, muzzle: 0.75 },
+      marks: 0,
+      flip: false,
+      shift: { x: 0, y: 0, size: 0.82, turn: 0 },
+      fluffy: 0,
+      body: { long: 1.06, wide: 0.93, tail: 1.15, curl: 1 }
+    }
+  };
+  var catView = {
+    /**
+     * A new cat's look, asked for once for each cat: here by chance from the map's
+     * seed, the batch run, and the cat's number, so the same map always has the same
+     * cats. Large odd multipliers keep the numbers of neighboring cats and seeds apart.
+     * @type {(cat: LookOwner) => CatLook}
+     */
+    newLook: (cat) => makeCatLook(
+      mulberry(P.seed * 107 + (P.rix || 0) * 7777777 + cat.id * 2654435761 >>> 0),
+      cat.coat
+    ),
+    /** Marks of a cat's life, or null. @type {(cat: LookOwner) => CatWear | null} */
+    wearOf: () => null,
+    /** whether the map shows the collars, which give away each cat's personality type */
+    collars: true,
+    /** whether the map shows open wounds */
+    wounds: true,
+    /**
+     * The age in ticks until which a kitten's eyes are blue: weaning, about 8 weeks
+     * (notes/2026-12-31-cat-looks.md).
+     */
+    blueEyesUntil: () => WEAN_A
+  };
+  var looks = /* @__PURE__ */ new WeakMap();
+  function catLookOf(cat, name) {
+    let look2 = looks.get(cat);
+    if (!look2) {
+      look2 = cat.hero && name && FAMOUS_LOOKS[name] || catView.newLook(cat);
+      looks.set(cat, look2);
+    }
+    return look2;
+  }
+  var stateOf = (cat, now) => ({
+    kitten: now.age < ADULT && P.gens,
+    blueEyes: now.age < catView.blueEyesUntil() && P.gens,
+    female: now.fem,
+    neutered: !!now.neut,
+    wear: catView.wearOf(cat)
+  });
+  var pictures = /* @__PURE__ */ new WeakMap();
+  var REACH = 3.4;
+  function drawCat(g, cat, pixels) {
+    const state = stateOf(cat, cat), size = (cat.mc ? 10 : state.kitten ? 5.5 : 8) * (!cat.fem && cat.age >= ADULT ? 1.08 : 1), pose = !cat.sleep ? "awake" : cat.pose === "sprawl" || cat.pose === "loaf" ? cat.pose : "curled", thin = Math.round((0.6 + 0.4 * (cat.bc ?? 1)) * 25) / 25, collar = catView.collars ? TY[cat.t].col : null, key = JSON.stringify([pose, size, thin, collar, pixels, state]);
+    let picture = pictures.get(cat);
+    if (picture?.key !== key) {
+      const reach2 = size * REACH, canvas2 = document.createElement("canvas"), pen = (
+        /** @type {CanvasRenderingContext2D} */
+        canvas2.getContext("2d")
+      );
+      canvas2.width = canvas2.height = Math.ceil(2 * reach2 * pixels);
+      pen.scale(canvas2.width / (2 * reach2), canvas2.width / (2 * reach2));
+      pen.translate(reach2, reach2);
+      drawFromAbove2(pen, { pose, size, thin }, cat.coat, catLookOf(cat, cat.mc?.name), state, collar);
+      picture = { key, canvas: canvas2, reach: reach2 };
+      pictures.set(cat, picture);
+    }
+    const { canvas, reach } = picture;
+    g.save();
+    g.translate(cat.x, cat.y);
+    if (cat.perchOn && !cat.moving) {
+      g.fillStyle = "rgba(0,0,0,.28)";
+      g.beginPath();
+      g.ellipse(1.5, size * 0.55, size * 0.8, size * 0.28, 0, 0, 7);
+      g.fill();
+      g.translate(0, -size * 0.55);
+    }
+    g.rotate(cat.head + Math.PI / 2);
+    g.drawImage(canvas, -reach, -reach, 2 * reach, 2 * reach);
+    g.restore();
+  }
+
+  // vendor/cat-colony-sim/src/ui/draw.js
   function drawDots(g, list2, color, radius) {
     g.fillStyle = color;
     g.beginPath();
@@ -17868,14 +17856,14 @@ dialog .log {
     const cover = mouse.z === 0 ? meadowCover() : mouse.z === 1 ? mouse.hedge ? 1 : woodsCoverNow() : mouse.z === 3 && !S.harvested ? 1 : 0;
     return 1 - SMALL_FADE * cover;
   }
-  function coverAt2(x, y, large) {
+  function coverAt(x, y, large) {
     if (inPile(x, y) || inHedge(x, y) || inShed(x, y)) return 1;
     if (inWoods(x, y)) return woodsCoverNow();
     const growth = inMeadow(x, y) ? meadowCover() : inCrop(x, y) && !S.harvested ? 1 : 0;
     return large ? growth / 2 : growth;
   }
-  var smallOpacity = (animal) => animal.run ? 1 : 1 - SMALL_FADE * coverAt2(animal.x, animal.y, false);
-  var largeOpacity = (animal) => 1 - LARGE_FADE * coverAt2(animal.x, animal.y, true);
+  var smallOpacity = (animal) => animal.run ? 1 : 1 - SMALL_FADE * coverAt(animal.x, animal.y, false);
+  var largeOpacity = (animal) => 1 - LARGE_FADE * coverAt(animal.x, animal.y, true);
   var catOpacity = (cat) => cat.mc || cat === SEL || cat.perchOn ? 1 : largeOpacity(cat);
   function drawFadedDots(g, list2, color, radius, opacityOf) {
     const byOpacity = /* @__PURE__ */ new Map();
@@ -18575,21 +18563,21 @@ dialog .log {
           g.restore();
         }
     }
-    if (zoomedOut)
-      TY.forEach(
-        (t, i) => drawFadedDots(
+    if (zoomedOut) {
+      const colorOf = (cat) => catView.collars ? TY[cat.t].col : cat.coat.base, others = S.cats.filter((c) => !c.mc);
+      for (const color of new Set(others.map(colorOf)))
+        drawFadedDots(
           g,
-          S.cats.filter((c) => c.t === i && !c.mc),
-          t.col,
+          others.filter((cat) => colorOf(cat) === color),
+          color,
           markerSize(5),
           catOpacity
-        )
-      );
-    else
+        );
+    } else
       for (const c of S.cats)
         if (!c.mc) {
           g.globalAlpha = catOpacity(c);
-          drawCat(g, c);
+          drawCat(g, c, dpr * viewScale);
         }
     g.globalAlpha = 1;
     if (!zoomedOut) {
@@ -18612,7 +18600,7 @@ dialog .log {
             g.fill();
           }
         }
-        if (c.wound > 0.15 && !c.sleep) {
+        if (c.wound > 0.15 && !c.sleep && catView.wounds) {
           g.fillStyle = c.abscess ? "#e0a23a" : "#d0342c";
           g.beginPath();
           g.arc(
@@ -18644,7 +18632,8 @@ dialog .log {
       g.globalAlpha = 1;
     }
     for (const c of S.mcs)
-      if (!c.mc.end) zoomedOut ? drawDots(g, [c], c.mc.coat, markerSize(6)) : drawCat(g, c);
+      if (!c.mc.end)
+        zoomedOut ? drawDots(g, [c], c.mc.coat, markerSize(6)) : drawCat(g, c, dpr * viewScale);
     drawScuffles(g, zoomedOut, markerSize);
     drawVocs(g, zoomedOut);
     const labelSize = Math.max(14, 12 / viewScale);
@@ -18879,13 +18868,13 @@ dialog .log {
           drawDog(g, a);
           continue;
         }
-        const look2 = WILD[a.kind], k = a.kind, size = VISITOR_SIZE[k], noseY = k === "fox" || k === "opossum" ? -16 : -14, z = size.body * PX_PER_CM / (13 - noseY), halfWidth = size.halfWidth, tailEnd = 13 + size.tail * PX_PER_CM / z, outline2 = 1.1 / z;
+        const look2 = WILD[a.kind], k = a.kind, size = VISITOR_SIZE[k], noseY = k === "fox" || k === "opossum" ? -16 : -14, z = size.body * PX_PER_CM / (13 - noseY), halfWidth = size.halfWidth, tailEnd = 13 + size.tail * PX_PER_CM / z, outline3 = 1.1 / z;
         g.save();
         g.translate(a.x, a.y);
         g.rotate((a.h || 0) + Math.PI / 2);
         g.scale(z, z);
         g.strokeStyle = "#1a1612";
-        g.lineWidth = outline2;
+        g.lineWidth = outline3;
         g.lineCap = "round";
         g.strokeStyle = k === "opossum" ? "#d9a3a0" : k === "skunk" ? "#1c1c1e" : k === "fox" ? "#c8642a" : look2.col;
         g.lineWidth = k === "skunk" || k === "fox" ? 6 : k === "opossum" ? 2 : 4.5;
@@ -18911,7 +18900,7 @@ dialog .log {
         }
         g.lineCap = "butt";
         g.strokeStyle = "#1a1612";
-        g.lineWidth = outline2;
+        g.lineWidth = outline3;
         g.fillStyle = "rgba(0,0,0,.3)";
         g.beginPath();
         g.ellipse(1.5, 4, halfWidth + 0.5, 11, 0, 0, 7);
@@ -19034,15 +19023,16 @@ dialog .log {
   var frames = 0;
   var escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   var logHtml = (entries) => `<ol class="log">${entries.map(({ day, text, ids }) => `<li${ids && ids.some((id) => stories.followed && stories.followed.id === id) ? ' class="mine"' : ""}><span>Day ${day}</span>${escapeHtml(text)}</li>`).join("")}</ol>`;
-  var stateOf = ({ cat, scars }) => ({
+  var stateOf2 = ({ cat, scars }) => ({
     wear: wearOf(scars, today(), yearsOf(cat)),
     kitten: isKitten(cat),
+    blueEyes: isKitten(cat),
     female: isFemale(cat),
     neutered: isNeutered(cat)
   });
-  var catFace = (life) => portrait(coatOf2(life.cat), life.look, stateOf(life));
+  var catFace = (life) => portrait(coatOf2(life.cat), catLookOf(life.cat), stateOf2(life));
   var looksOf = (life) => {
-    const { kitten, female, wear } = stateOf(life), scars = scarsSeen(wear);
+    const { kitten, female, wear } = stateOf2(life), scars = scarsSeen(wear);
     return `${cap(coatOf2(life.cat).name)}, ${female ? "female" : "male"}${kitten ? " kitten" : ""}${isNeutered(life.cat) ? ", neutered" : ""}${scars ? `, with ${scars}` : ""}`;
   };
   function setRunning(value) {
@@ -19149,12 +19139,7 @@ dialog .log {
     lastFrame = now;
     if (running) advance(elapsed);
     drawBetween(Math.min(1, stepsOwed), () => {
-      const lives = catsOnMap().map((cat) => stories.lifeOf(cat.id)).filter((life) => life && !life.to);
-      drawWithout(
-        lives.map(({ cat }) => cat),
-        draw
-      );
-      drawCats(lives);
+      draw();
       drawStaff();
       placeTags();
       showMarks();
@@ -19164,13 +19149,20 @@ dialog .log {
       showPanels();
     }
   }
-  function drawCats(lives) {
-    const layers = layersOverMap(), pen = map2.getContext("2d");
-    for (const life of lives) {
-      const { cat, look: look2 } = life;
-      drawCatFromAbove(pen, bodyOf(cat), coatOf2(cat), look2, stateOf(life), layers);
-    }
-  }
+  Object.assign(catView, {
+    newLook: (cat) => makeCatLook(randomForLook(seed, cat), coatOf2(cat)),
+    wearOf(cat) {
+      const life = stories.lifeOf(cat.id);
+      return life ? stateOf2(life).wear : null;
+    },
+    collars: false,
+    // they would give away what the player has to find out by watching
+    wounds: false,
+    // only a check on the cat finds those
+    // Until they are grown: a change at weaning would tell the player that the mother
+    // can be trapped again.
+    blueEyesUntil: () => GROWN_AGE
+  });
   function drawStaff() {
     const layers = layersOverMap(), pen = map2.getContext("2d");
     for (const employee of program.staff)

@@ -7,7 +7,6 @@
 import * as colony from './colony.js';
 import { nameFits, MORE_CAT_NAMES } from './cat-names.js';
 import { firstScars, scarFrom } from './scars.js';
-import { makeCatLook } from './portrait.js';
 import * as say from './messages.js';
 
 // How the player gets to know a cat. All guesses. Someone notices an event
@@ -122,10 +121,6 @@ export function createStories(seed) {
         id: cat.id,
         cat,
         name: nameFor(cat),
-        look: makeCatLook(
-          colony.randomFrom(colony.scatter(seed * 107 + cat.id)),
-          colony.coatOf(cat),
-        ),
         ...pronouns,
         from: colony.today(),
         to: null,

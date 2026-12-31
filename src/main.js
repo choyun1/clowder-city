@@ -11,11 +11,16 @@ import { NEIGHBORS } from './neighbors.js';
 import { TRAPS } from './traps.js';
 import { HOMES } from './homes.js';
 import { wearOf } from './scars.js';
-import { portrait, drawCatFromAbove } from './portrait.js';
 import { faceOf, drawFromAbove, throughLayers } from './people-looks.js';
 import { bowlSign, isOnSign } from './bowl-sign.js';
 import { createMapView } from './map-view.js';
 import { draw } from '../vendor/cat-colony-sim/src/ui/draw.js';
+import {
+  catView,
+  catLookOf,
+  makeCatLook,
+  portrait,
+} from '../vendor/cat-colony-sim/src/ui/cat-looks.js';
 import { resize, seasonRepaint } from '../vendor/cat-colony-sim/src/ui/paint.js';
 
 // The seed decides the street, its cats, and who applies: the same seed and the
@@ -64,10 +69,11 @@ const logHtml = entries =>
 const stateOf = ({ cat, scars }) => ({
   wear: wearOf(scars, colony.today(), colony.yearsOf(cat)),
   kitten: colony.isKitten(cat),
+  blueEyes: colony.isKitten(cat),
   female: colony.isFemale(cat),
   neutered: colony.isNeutered(cat),
 });
-const catFace = life => portrait(colony.coatOf(life.cat), life.look, stateOf(life));
+const catFace = life => portrait(colony.coatOf(life.cat), catLookOf(life.cat), stateOf(life));
 const looksOf = life => {
   const { kitten, female, wear } = stateOf(life),
     scars = say.scarsSeen(wear);
@@ -196,15 +202,7 @@ function frame(now) {
   lastFrame = now;
   if (running) advance(elapsed);
   colony.drawBetween(Math.min(1, stepsOwed), () => {
-    const lives = colony
-      .catsOnMap()
-      .map(cat => stories.lifeOf(cat.id))
-      .filter(life => life && !life.to);
-    colony.drawWithout(
-      lives.map(({ cat }) => cat),
-      draw,
-    );
-    drawCats(lives);
+    draw();
     drawStaff();
     placeTags(); // the name moves with its cat
     showMarks(); // and the ring with its animal
@@ -216,17 +214,23 @@ function frame(now) {
 }
 
 // ---------- the map ----------
-// Cats and staff look like their portraits, so the game draws them itself, on
-// the canvas as the simulator leaves it: in map px. Staff are drawn over the
-// simulator's own figures, which are the same for everybody.
-function drawCats(lives) {
-  const layers = colony.layersOverMap(),
-    pen = map.getContext('2d');
-  for (const life of lives) {
-    const { cat, look } = life;
-    drawCatFromAbove(pen, colony.bodyOf(cat), colony.coatOf(cat), look, stateOf(life), layers);
-  }
-}
+// The simulator draws the map with its cats, which look like their portraits. The
+// game decides these things about them:
+Object.assign(catView, {
+  newLook: cat => makeCatLook(colony.randomForLook(seed, cat), colony.coatOf(cat)),
+  wearOf(cat) {
+    const life = stories.lifeOf(cat.id);
+    return life ? stateOf(life).wear : null;
+  },
+  collars: false, // they would give away what the player has to find out by watching
+  wounds: false, // only a check on the cat finds those
+  // Until they are grown: a change at weaning would tell the player that the mother
+  // can be trapped again.
+  blueEyesUntil: () => colony.GROWN_AGE,
+});
+// Staff look like their portraits too. The game draws them over the simulator's
+// own figures, which are the same for everybody, on the canvas as the simulator
+// leaves it: in map px.
 function drawStaff() {
   const layers = colony.layersOverMap(),
     pen = map.getContext('2d');

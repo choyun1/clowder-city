@@ -5,8 +5,8 @@ import { chromium } from 'playwright';
 import { build } from 'esbuild';
 import * as colony from '../src/colony.js';
 import { createStories } from '../src/stories.js';
-import { portrait } from '../src/portrait.js';
 import { makePersona, faceOf } from '../src/people-looks.js';
+import { makeCatLook, portrait } from '../vendor/cat-colony-sim/src/ui/cat-looks.js';
 
 const OUT = new URL('../docs/design/portraits/', import.meta.url).pathname,
   STYLE = `body{margin:0;padding:22px 26px;width:1000px;background:#fff;color:#3a2140;font:15px/1.3 system-ui,sans-serif}
@@ -45,9 +45,14 @@ const MARKS = [
 colony.startColony(1002);
 const cats = createStories(1002)
     .allLives()
-    .map(life => ({ ...life, coat: colony.coatOf(life.cat), female: colony.isFemale(life.cat) })),
+    .map(life => {
+      const coat = colony.coatOf(life.cat),
+        look = makeCatLook(colony.randomForLook(1002, life.cat), coat);
+      return { ...life, coat, look, female: colony.isFemale(life.cat) };
+    }),
   catFigure = ({ name, look, coat, female }, change = {}, pose = 'awake') => {
     const state = { kitten: false, female, neutered: false, ...change };
+    state.blueEyes = state.kitten; // as in the game
     return figure(
       portrait(coat, look, state),
       `<b>${name}</b><br>${coat.name}, ${female ? 'female' : 'male'}`,
@@ -63,7 +68,7 @@ const sheets = {
 const { outputFiles } = await build({
   stdin: {
     contents:
-      "export { drawCatFromAbove } from './src/portrait.js'; export { drawFromAbove } from './src/people-looks.js';",
+      "export { drawCat, catView } from './vendor/cat-colony-sim/src/ui/cat-looks.js'; export { drawFromAbove } from './src/people-looks.js';",
     resolveDir: new URL('..', import.meta.url).pathname,
   },
   ...{ bundle: true, write: false, format: 'iife', globalName: 'game' },
@@ -83,12 +88,14 @@ for (const [name, html] of Object.entries(sheets)) {
       if (person)
         game.drawFromAbove(pen, { x: 19.5, y: 19, facing: -Math.PI / 2 }, person, [], false);
       else {
-        const size = state.kitten ? 5.5 : state.female ? 8 : 8.64;
-        game.drawCatFromAbove(
-          pen,
-          { x: 19.5, y: 16, facing: -Math.PI / 2, pose, size, thin: 1, opacity: 1 },
-          ...[coat, look, state, []],
-        );
+        Object.assign(game.catView, {
+          ...{ newLook: () => look, wearOf: () => state.wear ?? null, collars: false },
+        });
+        const cat = { x: 19.5, y: 16, head: -Math.PI / 2, coat, fem: state.female, pose };
+        cat.age = state.kitten ? 0 : 1e9;
+        cat.neut = state.neutered;
+        cat.sleep = pose !== 'awake';
+        game.drawCat(pen, cat, 4);
       }
     }
   }, corners);

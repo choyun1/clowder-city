@@ -17,7 +17,7 @@ if (!folder || !commit) {
 const target = join(dirname(fileURLToPath(import.meta.url)), '..', 'vendor', 'cat-colony-sim');
 const git = (...args) => execFileSync('git', ['-C', folder, ...args], { maxBuffer: 1 << 26 });
 
-// everything in src/sim/, the three drawing files, and the license
+// everything in src/sim/, the drawing files, and the license
 const files = git(
   'ls-tree',
   '-r',
@@ -27,6 +27,7 @@ const files = git(
   'src/ui/looks.js',
   'src/ui/paint.js',
   'src/ui/draw.js',
+  'src/ui/cat-looks.js',
   'LICENSE',
 )
   .toString()
