@@ -174,6 +174,38 @@
  * @property {number} gait 0 when they stand, 1 when they walk
  * @property {number} pour 0, or up to 1 when they hold out a bag of food and pour from it
  * @property {number} clock seconds for which they have been watched, for what moves while they stand
+ * @property {Act | null} [act] what they do at work
+ */
+/**
+ * How someone holds themselves at work, in the units of drawFromAbove (people-looks.js).
+ * @typedef {object} Pose
+ * @property {number} turn how far they turn from what they look at, in radians
+ * @property {number} kneel 1 when they kneel
+ * @property {number} lean how far they lean ahead
+ * @property {[number, number][]} hands where the left and the right hand are
+ * @property {((g: CanvasRenderingContext2D, pens: Pens) => unknown) | null} tool draws what they hold
+ */
+/**
+ * @typedef {object} Pens
+ * @property {(from: [number, number], to: [number, number], width: number, color: string) => void} limb
+ * @property {(color: string, ellipses: number[][]) => void} shape
+ * @property {(color: string) => string} tint the color seen through the rain and the dark
+ * @property {number} dark 0 by day, 1 in the middle of the night
+ */
+/**
+ * @typedef {Pose & { much: number, time: number, side: number, toy: { x: number, y: number } | null }} Act
+ *   much: 0 to 1, how far they are into the pose; time: seconds they have been at it; side: where the
+ *   toy is that they play with, from -1 for left to 1 for right
+ */
+/**
+ * A job as the map shows it.
+ * @typedef {object} JobShown
+ * @property {'trap' | 'yard' | 'bury' | 'check' | 'guard' | 'play'} kind
+ * @property {{ x: number, y: number }} target what they look at
+ * @property {boolean} isThere whether they have got there
+ * @property {number} done 0 to 1, how much of the job is behind them
+ * @property {{ x: number, y: number }} [stand] where they are drawn, if not where they are
+ * @property {number} [apart] px; they are not drawn closer to it than this
  */
 /** @typedef {[number, number, number, number]} Layer red, green, and blue from 0 to 255, opacity from 0 to 1 */
 /** @typedef {'working' | 'missed' | 'unpaid' | 'off'} Attendance */
