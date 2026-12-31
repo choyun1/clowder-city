@@ -168,6 +168,14 @@
  * @typedef {Pick<PersonLook, 'skin' | 'hair' | 'beardColor' | 'style' | 'beard' | 'full' | 'shoulders' | 'glasses' | 'collar' | 'clothes'>
  *   & { face: Pick<FaceShape, 'cheek' | 'jaw' | 'crown' | 'chinY'>, ears: { out: number }, nose: { width: number } }} FromAbove
  */
+/**
+ * How someone on the map moves.
+ * @typedef {object} PersonMotion
+ * @property {number} step strides taken so far, of two steps each; the part after the point is where they are in this one
+ * @property {number} gait 0 when they stand, 1 when they walk
+ * @property {number} pour 0, or up to 1 when they hold out a bag of food and pour from it
+ * @property {number} clock seconds for which they have been watched, for what moves while they stand
+ */
 /** @typedef {[number, number, number, number]} Layer red, green, and blue from 0 to 255, opacity from 0 to 1 */
 /** @typedef {'working' | 'missed' | 'unpaid' | 'off'} Attendance */
 

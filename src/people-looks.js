@@ -766,17 +766,52 @@ export const PLAYER_LOOK = {
 
 // How large people are on the map, against shoulders about 28 map px across. At
 // that size they looked too large beside the cats. A guess until played.
-const PERSON_SIZE = 0.5;
+const PERSON_SIZE = 0.5,
+  FOOT_REACH = 9.5, // how far ahead and behind a foot goes, against the same shoulders
+  STANDING = { step: 0, gait: 0, pour: 0, clock: 0 };
+/** How far a stride of two steps takes someone, in map px, so that their feet do not slide. */
+export const WALK_STRIDE = 4 * FOOT_REACH * PERSON_SIZE;
+
+/**
+ * A bag of dry food that someone holds out ahead, tipped over and shaken a little, with
+ * the food falling out of it.
+ * @param {CanvasRenderingContext2D} g with the person around (0, 0), and ahead up
+ * @param {PersonMotion} motion
+ * @param {Layer[]} layers
+ */
+function drawFoodBag(g, { pour, clock }, layers) {
+  const fill = (/** @type {string} */ color) => (g.fillStyle = throughLayers(color, layers));
+  g.save();
+  g.translate(Math.sin(clock * 22) * 0.9, -17);
+  g.scale(pour, pour);
+  fill('#e8d9b0');
+  g.beginPath();
+  g.roundRect(-6.5, -7, 13, 15, 2.5);
+  g.fill();
+  g.stroke();
+  fill('#c2513f'); // the label
+  g.fillRect(-5.8, -1, 11.6, 4.5);
+  fill('#6d4a26'); // the open end
+  g.fillRect(-5, -7, 10, 2.6);
+  fill('#a66f38');
+  for (let bit = 0; bit < 9; bit++) {
+    const fallen = (clock * 2.6 + bit / 9) % 1;
+    g.beginPath();
+    g.arc(Math.sin(bit * 5.1) * (3 + 2 * fallen), -7 - 9 * fallen, 1.7, 0, 7);
+    g.fill();
+  }
+  g.restore();
+}
 
 /**
  * Draws someone from above, with their shadow and their name.
  * @param {CanvasRenderingContext2D} g already in map px
- * @param {{ x: number, y: number, facing: number, name?: string }} at
+ * @param {{ x: number, y: number, facing: number, name?: string, motion?: PersonMotion }} at they stand still without a motion
  * @param {FromAbove} look
  * @param {Layer[]} layers what the simulator laid over the map: rain and the dark
  * @param {boolean} chosen
  */
-export function drawFromAbove(g, { x, y, facing, name }, look, layers, chosen) {
+export function drawFromAbove(g, { x, y, facing, name, motion = STANDING }, look, layers, chosen) {
   const shape = (/** @type {string} */ color, /** @type {number[][]} */ ellipses) => {
     g.fillStyle = throughLayers(color, layers);
     for (const [cx, cy, rx, ry] of ellipses) {
@@ -816,7 +851,53 @@ export function drawFromAbove(g, { x, y, facing, name }, look, layers, chosen) {
     long = clamp((chinY - crown) / 58, 0.85, 1.2),
     onHead = (/** @type {number[][]} */ ellipses) =>
       ellipses.map(([cx, cy, rx, ry]) => [cx * broad, cy * long, rx * broad, ry * long]);
-  shape(look.clothes, [[0, 0, 14 + (look.shoulders - 34) * 0.12 + heavy * 1.1, 8 + heavy * 2]]);
+  const shoulders = 14 + (look.shoulders - 34) * 0.12 + heavy * 1.1,
+    ink = throughLayers('#14110e', layers),
+    { gait, pour } = motion,
+    swing = Math.sin(2 * Math.PI * motion.step) * gait,
+    limb = (
+      /** @type {[number, number]} */ from,
+      /** @type {[number, number]} */ to,
+      /** @type {number} */ width,
+      /** @type {string} */ color,
+    ) => {
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(...from);
+      g.lineTo(...to);
+      g.lineWidth = width + 2.6;
+      g.strokeStyle = ink;
+      g.stroke();
+      g.lineWidth = width;
+      g.strokeStyle = throughLayers(color, layers);
+      g.stroke();
+      g.lineWidth = 1.3;
+      g.strokeStyle = ink;
+    };
+  // The legs reach ahead and behind in turn, and each arm goes with the other leg. To
+  // pour food, both hands reach out ahead.
+  if (gait)
+    for (const side of [-1, 1]) {
+      const foot = -FOOT_REACH * swing * side;
+      limb([side * 4.8, 0], [side * 4.8, foot * 0.8], 6, '#3d4654');
+      shape('#2b2523', [[side * 4.8, foot - 1.5 * gait, 3, 4.2]]);
+    }
+  if (gait || pour)
+    for (const side of [-1, 1]) {
+      const between = (/** @type {number} */ walking, /** @type {number} */ pouring) =>
+          walking + (pouring - walking) * pour,
+        /** @type {[number, number]} */
+        hand = [side * between(shoulders - 2.2, 4.5), between(7.5 * swing * side, -13)];
+      limb([side * (shoulders - 3.5), -2 * swing * side], hand, 4.4, look.clothes);
+      shape(look.skin, [[...hand, 2.5, 2.5]]);
+    }
+  g.lineWidth = 1.4;
+  g.save();
+  g.rotate(0.14 * swing);
+  shape(look.clothes, [[0, 0, shoulders, 8 + heavy * 2]]);
+  g.restore();
+  if (pour) drawFoodBag(g, motion, layers);
+  g.translate(0, -3 * pour); // they lean over to look
   const { back = [], top } = FROM_ABOVE[look.style];
   g.lineWidth = 1;
   if (look.collar === 'hood') shape(mix(look.clothes, '#000000', 0.16), [[0, 5.5, 6.5, 4]]);

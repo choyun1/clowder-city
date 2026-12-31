@@ -114,7 +114,21 @@ At 26 px, the size in the list of all cats, two black cats still look much alike
 
 **Fresh wounds** are no longer drawn on the map, which showed them even when nobody had looked. The card now says what the last check found, such as "Had a deep wound when checked on day 5." Cho agreed to this split on 2026-12-31. Showing a badly hurt cat by a limp is an idea for later.
 
-## 6. What stays the same
+## 6. How people and cats move on the map
+
+Cho asked on 2026-12-31 for animation in phases, for people too, "like when they're filling the bowl" ([#44](https://github.com/choyun1/clowder-city/issues/44)). The first two phases are built. Cho looked at a moving sample first, asked for arms and legs that stay closer to the body, and then approved it.
+
+- **Cats** step with their paws, sway their tails, and turn smoothly. This is drawn by the simulator's own file, so it is described there (`notes/2026-12-31-cats-walk.md` in cat-colony-sim).
+- **People** swing their legs and arms as they walk, and turn smoothly (`src/people-walk.js`).
+- **At a bowl,** someone faces it and pours food from a bag, and the bowl fills up little by little. In the game, all of the food counts at once when they arrive, as before.
+- **Closer to the bowl.** The bowls are drawn smaller than they were, but people still stop 23 px away. They are drawn up to 8 px closer, so that they reach it. Their real place stays the same.
+- **While the game is paused,** everybody stands still in mid-step.
+
+People take at most 2.7 strides a second, since quicker legs would only flicker. At Normal speed they walk faster than that, so their feet slide a little. Strides, reach, and sway are guesses, set by eye. Staff spend a quarter of an hour at a bowl, which is about 1 second at Normal speed.
+
+None of this changes a game. A test feeds the cats for a day with and without drawing and compares the cats' places and energy and the food in the bowls.
+
+## 7. What stays the same
 
 New names and looks use random numbers of their own. The simulator's name for an applicant still decides whether that applicant is skipped as a namesake, so the same people with the same traits come in the same order. The name the player sees is the new one everywhere, also in the stories of animals that someone scared off, which use the simulator's name today. No animal may share a name with anybody in the new table. I played two games of 12 days with the code before and after (seeds 1002 and 1003, with two people hired and traps out), and compared the cats' places and energy, staff, applicants' traits, money, confidence, neighbors' moods, and the number of story entries every 200 steps. All were identical. After the marks were added, I compared one of them again without the story entries, since a new mark adds a line there.
 
