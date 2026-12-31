@@ -60,7 +60,7 @@ test('staff work on the plan at the office if it is on their list', () => {
   const [first, second] = program.staff;
   program.togglePlanning(first);
   assert.equal(program.planners, 1);
-  assert.equal(first.jobs[0], 'plan');
+  assert.deepEqual(first.jobs, ['feed', 'plan', 'watch', 'guard'], 'the bowls come first');
   program.startPlan('vet');
   let atDesk = 0,
     before = 0;

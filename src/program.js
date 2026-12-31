@@ -1496,11 +1496,20 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
         staff.filter(({ jobs }) => jobs.includes('plan')).length + (task?.kind === 'help' ? 1 : 0)
       );
     },
-    // Puts the plan first on someone's list, or takes it off.
+    // Puts plans on someone's list, or takes them off. They go before the jobs that never
+    // end, since those would leave no time, and after others such as filling the bowls.
     /** @param {Employee} employee */
     togglePlanning(employee) {
-      const others = employee.jobs.filter(job => job !== 'plan');
-      setJobs(employee, others.length < employee.jobs.length ? others : ['plan', ...others]);
+      const { jobs } = employee,
+        others = jobs.filter(job => job !== 'plan'),
+        endless = others.findIndex(job => job === 'watch' || job === 'guard'),
+        place = endless < 0 ? others.length : endless;
+      setJobs(
+        employee,
+        others.length < jobs.length
+          ? others
+          : [...others.slice(0, place), 'plan', ...others.slice(place)],
+      );
     },
     vetRefusal,
     tripPrice,

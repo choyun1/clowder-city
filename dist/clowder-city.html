@@ -14120,7 +14120,7 @@ dialog .log {
     away: { treat: "2 days", neuter: "1 day" },
     noKittens: "No more kittens",
     /** @param {string | null} trouble */
-    heals: (trouble) => trouble ? `Heals ${trouble}` : "Nothing wrong seen",
+    heals: (trouble) => trouble ? `Heals ${trouble}` : "Looks well",
     waiting: "Waiting for staff",
     callOff: "Call off the vet",
     /** @type {Record<string, string>} */
@@ -17818,11 +17818,15 @@ dialog .log {
       get planners() {
         return staff.filter(({ jobs }) => jobs.includes("plan")).length + (task?.kind === "help" ? 1 : 0);
       },
-      // Puts the plan first on someone's list, or takes it off.
+      // Puts plans on someone's list, or takes them off. They go before the jobs that never
+      // end, since those would leave no time, and after others such as filling the bowls.
       /** @param {Employee} employee */
       togglePlanning(employee) {
-        const others = employee.jobs.filter((job) => job !== "plan");
-        setJobs(employee, others.length < employee.jobs.length ? others : ["plan", ...others]);
+        const { jobs } = employee, others = jobs.filter((job) => job !== "plan"), endless = others.findIndex((job) => job === "watch" || job === "guard"), place2 = endless < 0 ? others.length : endless;
+        setJobs(
+          employee,
+          others.length < jobs.length ? others : [...others.slice(0, place2), "plan", ...others.slice(place2)]
+        );
       },
       vetRefusal,
       tripPrice,
@@ -21771,7 +21775,7 @@ dialog .log {
         "vet",
         "vet",
         VET2.send[trip],
-        refused && refused !== "money" ? VET2.refused[refused] : `${trip === "treat" ? VET2.heals(troubleOf(life)?.text) : VET2.noKittens}, ${VET2.away[trip]}, ${dollars2(program.tripPrice(trip))}`,
+        `${trip === "treat" ? VET2.heals(troubleOf(life)?.text) : VET2.noKittens}, ${refused && refused !== "money" ? VET2.refused[refused] : `${VET2.away[trip]}, ${dollars2(program.tripPrice(trip))}`}`,
         refused,
         `${who} data-trip="${trip}"`
       );
@@ -22056,10 +22060,14 @@ dialog .log {
     hours: ({ employee, by }) => program.setHours(employee, employee.from, employee.hours + by),
     raise: ({ employee, job }) => program.raiseJob(employee, job),
     // Below checking on cats, which never ends, these would not be reached.
-    addJob: ({ employee, job }) => program.setJobs(
-      employee,
-      ["trap", "clean", "plan"].includes(job) ? [job, ...employee.jobs] : [...employee.jobs, job]
-    ),
+    addJob: ({ employee, job }) => {
+      if (job === "plan") program.togglePlanning(employee);
+      else
+        program.setJobs(
+          employee,
+          job === "trap" || job === "clean" ? [job, ...employee.jobs] : [...employee.jobs, job]
+        );
+    },
     dropJob: ({ employee, job }) => program.setJobs(
       employee,
       employee.jobs.filter((other) => other !== job)

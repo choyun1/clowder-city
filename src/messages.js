@@ -963,7 +963,7 @@ export const VET = {
   away: { treat: '2 days', neuter: '1 day' },
   noKittens: 'No more kittens',
   /** @param {string | null} trouble */
-  heals: trouble => (trouble ? `Heals ${trouble}` : 'Nothing wrong seen'),
+  heals: trouble => (trouble ? `Heals ${trouble}` : 'Looks well'),
   waiting: 'Waiting for staff',
   callOff: 'Call off the vet',
   /** @type {Record<string, string>} */

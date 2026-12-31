@@ -909,9 +909,11 @@ function vetChoices(life) {
         'vet',
         'vet',
         say.VET.send[trip],
-        refused && refused !== 'money'
-          ? say.VET.refused[refused]
-          : `${trip === 'treat' ? say.VET.heals(say.troubleOf(life)?.text) : say.VET.noKittens}, ${say.VET.away[trip]}, ${dollars(program.tripPrice(trip))}`,
+        `${trip === 'treat' ? say.VET.heals(say.troubleOf(life)?.text) : say.VET.noKittens}, ${
+          refused && refused !== 'money'
+            ? say.VET.refused[refused]
+            : `${say.VET.away[trip]}, ${dollars(program.tripPrice(trip))}`
+        }`,
         refused,
         `${who} data-trip="${trip}"`,
       );
@@ -1356,11 +1358,14 @@ const actions = {
   hours: ({ employee, by }) => program.setHours(employee, employee.from, employee.hours + by),
   raise: ({ employee, job }) => program.raiseJob(employee, job),
   // Below checking on cats, which never ends, these would not be reached.
-  addJob: ({ employee, job }) =>
-    program.setJobs(
-      employee,
-      ['trap', 'clean', 'plan'].includes(job) ? [job, ...employee.jobs] : [...employee.jobs, job],
-    ),
+  addJob: ({ employee, job }) => {
+    if (job === 'plan') program.togglePlanning(employee);
+    else
+      program.setJobs(
+        employee,
+        job === 'trap' || job === 'clean' ? [job, ...employee.jobs] : [...employee.jobs, job],
+      );
+  },
   dropJob: ({ employee, job }) =>
     program.setJobs(
       employee,

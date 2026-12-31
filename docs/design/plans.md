@@ -57,6 +57,8 @@ Help every day halves these. At normal speed the first plan is a long wait. If y
 
 ## 2. How does a plan move ahead?
 
+_Replaced on 2026-12-31: people work on plans now. See "What came of it"._
+
 **A. By itself, and twice as fast on days you help (recommended).** You pay at the start. The plan moves ahead one day each day. "Help" is a task of one day that adds one more, and you can cancel it like any task.
 
 > Cat houses take 8 days. You start on day 3 and do other things for 4 days, so 4 days are left. Then you help for 2 days in a row: they count as 4, and the plan is done on day 9 instead of day 11.
@@ -218,6 +220,27 @@ Each part is one pull request that you can play.
 - The tree moved into the tray above the new bar ([`command-bar.md`](command-bar.md)), as command 8.
 
 The same 8 streets again, with two houses bought (`results/plans-paid-houses-2026-12-31.jsonl`), against the games without plans above: confidence +15 ± 4, complaints −1.3 ± 0.5, money −$418 ± 159, and 6 of 8 streets at 98 or more. All four plans were done between days 20 and 30. So paying for the houses costs money, but the game is still easier with plans.
+
+**2026-12-31, people work on plans.** Cho asked for researchers: "you could do it, or a staff member, or both, as many as you want but with diminishing returns (see frostpunk for this model of workshops)", and "so plans don't advance on their own". This replaces option A of section 2. Cho also expected that the plans should then take a bit less time.
+
+- **A plan moves only while someone works on it.** "Work on plans" is a job like the others, done at the office. The Plans tray shows you and each of your staff, and a click puts somebody on the plan or takes them off. A click puts the job first on their list.
+- **Each person adds less.** One is 100%, two are 130%, three are 150%, and each one after that adds 10%. These are the shares of the first, second, third, and later workshops in Frostpunk, according to a summary of [its wiki](https://frostpunk.fandom.com/wiki/Workshop).
+- **Your own day** counts as one work day of 8 hours, spread over the whole day, and you count as the first person.
+- **Plans are shorter:** 5 work days for a first step and 8 for a second, instead of 8 and 14 days. With 6 work days, one staff member finished a plan about every 9 days.
+- **Cards say more.** The plan cards, the cat houses tray, and the vet buttons say in a few words what you get. A mark shows cats known to have a wound or cat flu, and news tells you when a cat is back from the vet.
+- Unlocks that make plans faster are for later: [#55](https://github.com/choyun1/clowder-city/issues/55).
+
+The 8 streets once more (`results/plans-researchers-2026-12-31.jsonl`). The differences are from games without plans. The staff member is the last one hired, who also cleans up and feeds.
+
+| Who works on plans       | Days for each plan | Confidence (88 without plans) | Money      | Days with empty bowls (1 without plans) |
+| ------------------------ | ------------------ | ----------------------------- | ---------- | --------------------------------------- |
+| You, on free days        | 12                 | +5 ± 2                        | −$379 ± 183 | 2                                       |
+| One of two staff         | 7                  | −9 ± 6                        | −$447 ± 116 | 6                                       |
+| Both                     | 5                  | −17 ± 6                       | −$500 ± 169 | 6                                       |
+
+- **There is now a choice to make.** Faster plans take somebody away from the bowls. With you alone, the four plans were done between days 32 and 51 on 7 streets, and only two of them on the other.
+- **The script is worse at this than a person.** It never hires a third person or takes the researcher off when bowls are empty.
+- The games without plans end higher here than above (88 against 76), because the game itself has changed since.
 
 ## What this rests on
 
