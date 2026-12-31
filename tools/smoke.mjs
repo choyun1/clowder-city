@@ -145,8 +145,8 @@ try {
   // it swells and shrinks, and is always less wide than its bowl, about 17 of the map's 1000 px
   const widths = await page.evaluate(async () => {
     const seen = [];
-    for (let i = 0; i < 20; i++) {
-      const sign = document.querySelector('#marks .bowlSign').getBoundingClientRect();
+    for (let i = 0; i < 26; i++) {
+      const sign = document.querySelector('#marks .bowlSign .mapSign').getBoundingClientRect();
       seen.push((1000 * sign.width) / document.getElementById('map').getBoundingClientRect().width);
       await new Promise(done => setTimeout(done, 90));
     }
@@ -413,7 +413,12 @@ try {
   const shown = await corner.count();
   assert.ok(shown > 1 && shown <= 7, `a few notifications are up: ${shown}`);
   const newest = await corner.first().locator('.full').textContent();
-  assert.ok((await corner.first().locator('b').innerText()).length < 40, 'in a few words');
+  // news of a followed cat is a whole sentence, which the page cuts off at the end of the line
+  const lines = await corner
+    .first()
+    .locator('b')
+    .evaluate(words => words.offsetHeight / parseFloat(getComputedStyle(words).fontSize));
+  assert.ok(lines < 2, `it takes one line on the map: ${lines} times the size of its letters`);
   const history = page.locator('#content .log li'),
     kept = await history.count(),
     plain = text => text.replace(/\s+/g, '');
