@@ -1818,15 +1818,18 @@ function start() {
   openWindow(null);
   setSpeed(0.66);
   openCard(
-    `<h2>${say.OPENING.title}</h2><ul class="brief">${say.OPENING.facts(
-      colony.livingCats().length,
-      colony.bowlCount(),
-      program.applicants.length,
-    )
-      .map(([picture, text]) => `<li>${icon(picture)}<b>${text}</b></li>`)
-      .join(
-        '',
-      )}</ul><p>${say.OPENING.goal}</p><label class="seed"><b>${say.OPENING.seed}</b><input id="seed" inputmode="numeric" autocomplete="off" maxlength="5" value="${seed}"></label><label class="rule"><input type="checkbox" id="balanced" ${balanced ? 'checked' : ''}><b>${say.OPENING.balanced}</b></label><button class="main" type="button" autofocus>${say.OPENING.begin}</button> <button type="button" data-guide="start">${say.OPENING.guide}</button>`,
+    `<h2>${say.OPENING.title}</h2>
+    ${say.OPENING.paragraphs.map(text => `<p>${text}</p>`).join('')}
+    <label class="seed">
+      <b>${say.OPENING.seed}</b>
+      <input id="seed" inputmode="numeric" autocomplete="off" maxlength="5" value="${seed}">
+      <span>${say.OPENING.seedMeans}</span>
+    </label>
+    <label class="rule">
+      <input type="checkbox" id="balanced" ${balanced ? 'checked' : ''}>
+      <span><b>${say.OPENING.balanced}</b>${say.OPENING.balancedMeans}</span>
+    </label>
+    <button class="main" type="button" autofocus>${say.OPENING.begin}</button>`,
     () => {}, // still paused: the player presses Play
   );
   // the street behind the card changes as soon as another seed is typed
