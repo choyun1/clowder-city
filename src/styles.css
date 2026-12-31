@@ -842,14 +842,6 @@ canvas {
   paint-order: stroke;
 }
 /* the words by a trap, which should not stand out more than the trap itself */
-/* a sign that asks for something, around its tip, which points at its bowl or trap (swell.js) */
-#marks .swell {
-  scale: var(--swell, 1);
-}
-#marks .swell:has(> text) {
-  transform-box: fill-box;
-  transform-origin: center;
-}
 #marks .hint {
   font-weight: 600;
   stroke-width: 0.14em;

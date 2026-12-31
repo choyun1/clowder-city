@@ -146,7 +146,7 @@ try {
   const widths = await page.evaluate(async () => {
     const seen = [];
     for (let i = 0; i < 26; i++) {
-      const sign = document.querySelector('#marks .bowlSign').getBoundingClientRect();
+      const sign = document.querySelector('#marks .bowlSign .mapSign').getBoundingClientRect();
       seen.push((1000 * sign.width) / document.getElementById('map').getBoundingClientRect().width);
       await new Promise(done => setTimeout(done, 90));
     }

@@ -1,6 +1,7 @@
 // @ts-check
 // How a trap looks on the map. Symbols that stay show what needs the player; the reason in
 // words appears for a moment when it changes, and fades (main.js).
+import { mapSign } from './map-sign.js';
 
 const PERSON = '<circle cy="-6" r="4.5"/><path d="M-8.5 8c0-11 17-11 17 0z"/>',
   PAW =
@@ -21,38 +22,83 @@ const SYMBOLS = {
   neutered: CHECK,
 };
 
+// ---------- the cage ----------
+// A long box of wire, seen like the buildings: from the front and a little from above. Its
+// middle on the ground is at 0, 0. Map px, about as long as a cat with its tail.
+const HALF = 9.5,
+  BACK = -4, // where it stands
+  FRONT = 4;
+export const CAGE_HEIGHT = 6;
+const TOP = BACK - CAGE_HEIGHT, // the far edge of its top
+  EDGE = FRONT - CAGE_HEIGHT; // where its top meets its front
+
 /**
- * The trap itself, with its middle at 0, 0: shut, open with its door up, or with a cat
- * inside, which the simulator draws.
+ * @param {number} from
+ * @param {number} to
+ * @param {number} step px between two wires
+ */
+function wires(from, to, step) {
+  let path = '';
+  for (let x = step - HALF; x < HALF - 0.1; x += step) path += `M${x.toFixed(1)} ${from}V${to}`;
+  return path;
+}
+/**
+ * The ground its shadow covers, without what the cage stands on, so that a cat in it is not darkened.
+ * @param {{ x: number, y: number, strength: number }} shadow how far the shadow of its top falls
+ */
+function shadowHtml({ x, y, strength }) {
+  if (strength < 0.01) return '';
+  const side = x < 0 ? -HALF : HALF;
+  return `<path d="M${-side} ${FRONT}L${(x - side).toFixed(1)} ${(FRONT + y).toFixed(1)}H${(x + side).toFixed(1)}V${(BACK + y).toFixed(1)}L${side} ${BACK}V${FRONT}z" fill="#0a1020" fill-opacity="${strength.toFixed(2)}"/>`;
+}
+/**
+ * The trap itself: shut, open with its door up, or with a cat inside, which the simulator draws.
  * @param {number} id
  * @param {TrapState['kind']} kind
  */
 function cage(id, kind) {
-  const bars = (/** @type {number} */ half, /** @type {number} */ tall) =>
-    Array.from({ length: 5 }, (_, i) => `M${((i + 1) / 3 - 1) * half} -${tall}v${2 * tall}`).join(
-      '',
-    );
-  // a little larger and with fewer bars, so that the cat can be seen
-  if (kind === 'caught')
-    return `<g data-rattle="${id}"><rect x="-18" y="-11" width="36" height="22" rx="3" fill="none" stroke="#fff" stroke-width="3"/><path d="M-9-11v22M0-11v22M9-11v22" stroke="#fff" stroke-width="1.2"/></g>`;
-  if (kind === 'open')
-    return '<path d="M-14-9H14V9H-14M-14-9l-9-11" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
-  return `<rect x="-14" y="-9" width="28" height="18" rx="3" fill="#283034aa" stroke="#d5dde2" stroke-width="3"/><path d="${bars(14, 9)}" stroke="#d5dde2" stroke-width="1.4"/>`;
+  const caught = kind === 'caught',
+    shut = kind !== 'open' && !caught,
+    metal = shut ? '#c3ccd2' : '#fff',
+    shaded = shut ? '#87939b' : '#b4bfc6', // the front, which gets less light than the top
+    gap = caught ? HALF / 2 : HALF / 4, // fewer wires, so that the cat can be seen
+    box = `M${-HALF} ${TOP}H${HALF}V${FRONT}H${-HALF}z`,
+    body =
+      // the inside, dark behind the wires, but clear around a cat
+      `<path d="${box}" fill="#1d2428" fill-opacity="${caught ? 0 : 0.35}"/>` +
+      `<path d="M${-HALF} ${EDGE}H${HALF}V${FRONT}H${-HALF}z" fill="#1d2428" fill-opacity="${caught ? 0.12 : 0.4}"/>` +
+      `<path d="${wires(EDGE, FRONT, gap)}M${-HALF} ${EDGE}V${FRONT}H${HALF}V${EDGE}" fill="none" stroke="${shaded}" stroke-width="0.9" stroke-linejoin="round"/>` +
+      `<path d="${wires(TOP, EDGE, gap)}" stroke="${metal}" stroke-width="0.6"/>` +
+      `<path d="M${-HALF} ${TOP}H${HALF}V${EDGE}H${-HALF}z" fill="none" stroke="${metal}" stroke-width="1.1" stroke-linejoin="round"/>` +
+      `<path d="M-3 ${TOP + 4.5}v-2.6h6v2.6" fill="none" stroke="#4b565d" stroke-width="1.1" stroke-linejoin="round"/>`,
+    // the door at the end, swung up and out
+    door =
+      kind === 'open'
+        ? `<path d="M${-HALF} ${EDGE}l-4.5-4v-8l4.5 4z" fill="#c3ccd2" fill-opacity="0.75" stroke="#fff" stroke-width="1.1" stroke-linejoin="round"/>`
+        : '';
+  return `<g${caught ? ` data-rattle="${id}"` : ''}>${body}${door}</g>`;
 }
 
 /**
  * @param {Point} spot
  * @param {number} id
  * @param {TrapState['kind']} kind
- * @param {number} size map px for one px on the screen, so that the symbol is as large at every zoom
+ * @param {{ x: number, y: number, strength: number }} shadow of its top (colony.shadowOf)
  */
-export function trapSign([x, y], id, kind, size) {
-  const symbol = SYMBOLS[kind],
-    badge = symbol
-      ? `<g class="trapBadge" transform="translate(0 -13) scale(${size.toFixed(3)})"><g class="swell"><path d="M0 0l-5-6h-6a5 5 0 0 1-5-5v-20a5 5 0 0 1 5-5h22a5 5 0 0 1 5 5v20a5 5 0 0 1-5 5h-6z" fill="#fff" stroke="var(--plum)" stroke-width="2"/><g transform="translate(0 -21)" fill="var(--plum)">${symbol}</g></g></g>`
-      : '';
-  return `<g class="trap" data-state="${kind}" transform="translate(${x} ${y})">${cage(id, kind)}${badge}</g>`;
+export function trapSign([x, y], id, kind, shadow) {
+  const symbol = SYMBOLS[kind];
+  return `<g class="trap" data-state="${kind}" transform="translate(${x} ${y})">${shadowHtml(shadow)}${cage(id, kind)}${symbol ? mapSign([0, TOP], symbol, `trap ${id}`) : ''}</g>`;
 }
+
+// ---------- an annoyed neighbor ----------
+const FROWN =
+  '<circle r="10" fill="#e0863a"/><path d="M-6.5-5l4.5 2.5M6.5-5l-4.5 2.5M-4.5 5.5q4.5-4.5 9 0" fill="none" stroke="var(--plum)" stroke-width="2" stroke-linecap="round"/><circle cx="-3.8" cy="-0.6" r="1.5"/><circle cx="3.8" cy="-0.6" r="1.5"/>';
+/**
+ * @param {Point} spot
+ * @param {string} name
+ */
+export const annoyedSign = (spot, name) =>
+  `<g class="annoyed">${mapSign(spot, FROWN, `neighbor ${name}`)}</g>`;
 
 // ---------- the hint in words ----------
 const HINT = { stays: 3.5, fades: 1 }; // seconds; guesses
@@ -79,16 +125,16 @@ export const hintClear = seconds =>
 
 // ---------- a cat walks in ----------
 export const ALERT = 1.4; // seconds that the exclamation mark is there; the trap rattles after it
+const ALERT_SCALE = 0.33; // of the drawing below, which is then as tall as a sign
 /**
  * A red exclamation mark that pops up over the trap, stays a moment, and fades.
  * @param {Point} spot
  * @param {number} seconds since the cat went in
- * @param {number} size as for trapSign
  */
-export function alertHtml([x, y], seconds, size) {
+export function alertHtml([x, y], seconds) {
   if (seconds >= ALERT) return '';
   // it grows a little too large and settles
   const grown = seconds < 0.15 ? (seconds / 0.15) * 1.3 : Math.max(1, 1.3 - (seconds - 0.15) * 2),
     clear = Math.min(1, (ALERT - seconds) / 0.5);
-  return `<g class="trapAlert" transform="translate(${x} ${y - 18}) scale(${(size * grown).toFixed(3)})" opacity="${clear.toFixed(2)}" fill="#d62839" stroke="#fff" stroke-width="3" paint-order="stroke"><path d="M-5-40H5L3-14H-3z"/><circle cy="-5" r="4.5"/></g>`;
+  return `<g class="trapAlert" transform="translate(${x} ${y + TOP}) scale(${(ALERT_SCALE * grown).toFixed(3)})" opacity="${clear.toFixed(2)}" fill="#d62839" stroke="#fff" stroke-width="3" paint-order="stroke"><path d="M-5-40H5L3-14H-3z"/><circle cy="-5" r="4.5"/></g>`;
 }

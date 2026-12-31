@@ -1,12 +1,9 @@
 // @ts-check
 // The sign over each food bowl: a picture of a bowl seen from the side, which
-// shows how much food is left. It is a bit smaller than the bowl on the map,
-// which is about 17 map px across, and keeps that size beside it at
-// every zoom. Over an empty bowl it swells and shrinks (swell.js).
+// shows how much food is left. Over an empty bowl it swells and shrinks.
+import { mapSign } from './map-sign.js';
 
-const WIDE = 14, // map px across, a bit less than the bowl
-  DRAWN_WIDE = 32, // of the picture below, with its outline
-  RIM = 6; // map px from the middle of the bowl to its far edge, where the sign points
+const RIM = 6; // map px from the middle of the bowl to its far edge, where the sign points
 export const FOOD_STEPS = 4; // the picture changes this many times between empty and full
 
 /**
@@ -15,6 +12,7 @@ export const FOOD_STEPS = 4; // the picture changes this many times between empt
  */
 export function bowlSign({ x, y }, food) {
   const step = Math.ceil(food * FOOD_STEPS), // a little food never looks like none
-    heap = step && 2 + step * 2;
-  return `<g class="bowlSign" data-food="${step}" transform="translate(${x} ${y - RIM}) scale(${WIDE / DRAWN_WIDE})"><g${step ? '' : ' class="swell"'}><path d="M0 0l-4-5h-6a5 5 0 0 1-5-5v-13a5 5 0 0 1 5-5h20a5 5 0 0 1 5 5v13a5 5 0 0 1-5 5h-6z" fill="#fff" stroke="var(--plum)" stroke-width="2"/><g transform="translate(0 3.5) scale(0.85)"><ellipse cx="0" cy="-24" rx="12" ry="3.5" fill="#204a7c"/>${heap ? `<path d="M-10-23.5C-7 ${-24 - heap * 0.8} 7 ${-24 - heap * 0.8} 10-23.5C6-21 -6-21 -10-23.5z" fill="#b9824a" stroke="#6b431c" stroke-width="1"/>` : ''}<path d="M-12-24c3 4.5 21 4.5 24 0l3 11h-30z" fill="#3d7cc9"/></g></g></g>`;
+    heap = step && 2 + step * 2,
+    picture = `<g transform="translate(0 20) scale(0.85)"><ellipse cx="0" cy="-24" rx="12" ry="3.5" fill="#204a7c"/>${heap ? `<path d="M-10-23.5C-7 ${-24 - heap * 0.8} 7 ${-24 - heap * 0.8} 10-23.5C6-21 -6-21 -10-23.5z" fill="#b9824a" stroke="#6b431c" stroke-width="1"/>` : ''}<path d="M-12-24c3 4.5 21 4.5 24 0l3 11h-30z" fill="#3d7cc9"/></g>`;
+  return `<g class="bowlSign" data-food="${step}">${mapSign([x, y - RIM], picture, step ? undefined : `bowl ${x} ${y}`)}</g>`;
 }
