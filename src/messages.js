@@ -1368,7 +1368,7 @@ export const guide = (rules, lenders) => ({
     [
       'The number keys open the commands in the bar. C opens the cats, H the history, and ? this guide.',
       'The space bar pauses and plays. Shift + > and Shift + < change the speed.',
-      'X clears the notifications. Esc closes what is open.',
+      'X clears the notifications, M turns the sound off and on, and Esc closes what is open.',
       'The arrow keys move the map, and + and − bring it closer or farther.',
     ],
   ],

@@ -283,6 +283,51 @@ button:focus-visible {
 #bar .more #history {
   width: 42px;
 }
+#bar .more #mute {
+  width: 42px;
+}
+/* the two volumes, above the button while the mouse or the keyboard is on it */
+.sound {
+  position: relative;
+}
+.volumes {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 14px);
+  width: 190px;
+  visibility: hidden;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--deep);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+.sound:hover .volumes,
+.sound:has(:focus-visible, :active) .volumes {
+  visibility: visible;
+}
+/* the gap below it, so that it stays open while the mouse crosses */
+.volumes::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 14px;
+}
+.volumes label {
+  display: block;
+}
+.volumes input {
+  display: block;
+  width: 100%;
+  height: 24px;
+  margin: 0 0 6px;
+  accent-color: var(--marmalade);
+}
+.volumes p {
+  margin: 0;
+  font-size: 12px;
+}
 /* what a button without a name means */
 [data-tip]:hover::after,
 [data-tip]:focus-visible::after {
