@@ -181,6 +181,8 @@ test('a trap says why it is shut or empty', () => {
   Object.assign(place, { last: 'empty' });
   assert.equal(program.trapState(place).kind, 'shy');
   place.came.clear();
+  assert.equal(program.trapState(place).kind, 'shy', 'the spot is not to blame beside a bowl');
+  place.spot = [bowl.x + 5000, bowl.y];
   assert.equal(program.trapState(place).kind, 'few');
   runDays(program, 0.9, () => {});
   assert.notEqual(program.trapState(place).kind, 'few');
@@ -192,6 +194,35 @@ test('a trap says why it is shut or empty', () => {
   assert.match(sign(), /starts at 9 am/);
   program.orderFood(Math.floor(program.money / RULES.bagPrice));
   assert.equal(sign(), 'No money to neuter a cat');
+});
+
+test('the news tells of a trap that stays shut or empty for 3 days, not of each day', () => {
+  const program = newGame(),
+    trapper = hireSteady(program),
+    [place] = program.traps.places,
+    [bowl] = colony.bowlsOut(),
+    news = () =>
+      program
+        .collectNews()
+        .map(({ text }) => text)
+        .filter(text => /trap/i.test(text));
+  program.traps.put(place, colony.placeNear([bowl.x, bowl.y], 35));
+  runDays(program, 3); // the day it was placed does not count
+  assert.deepEqual(news(), []);
+  runDays(program, 1);
+  assert.deepEqual(news(), [say.PROGRAM.trapShut(1, 3)]);
+
+  // no cat may go in, so that it is empty every day
+  const keepAfraid = () => {
+    for (const cat of colony.livingCats()) cat.trapShy = true;
+  };
+  program.toggleTrapping(trapper);
+  while (place.emptyRun < 2) (keepAfraid(), program.step());
+  assert.deepEqual(news(), []);
+  while (place.emptyRun < 3) (keepAfraid(), program.step());
+  assert.deepEqual(news(), [say.PROGRAM.trapEmpty(1, 3, false)]);
+  program.traps.put(place, [bowl.x, bowl.y + 40]);
+  assert.equal(place.emptyRun, 0, 'a new spot starts afresh');
 });
 
 test('a spot for a trap is better the nearer it is to a bowl', () => {

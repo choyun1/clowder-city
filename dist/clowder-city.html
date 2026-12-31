@@ -12804,7 +12804,17 @@ dialog .log {
     /** @param {number} homes */
     adoptionDay: (homes) => homes ? `${homes === 1 ? "One cat" : `${homes} cats`} found a home on the adoption day.` : "The adoption day is over. No cat found a home this time.",
     trapped: "You spent the day with the traps.",
-    nothingCaught: "The traps are closed. No cat went in today.",
+    /**
+     * @param {number} id
+     * @param {number} times
+     * @param {boolean} few whether few cats came near it the last time
+     */
+    trapEmpty: (id, times, few) => `Trap ${id} has caught nothing ${times} times in a row.${few ? " Few cats come there." : ""}`,
+    /**
+     * @param {number} id
+     * @param {number} days
+     */
+    trapShut: (id, days) => `Nobody has opened trap ${id} for ${days} days.`,
     outOfFood: "The storeroom is out of food.",
     /** @param {number} days */
     lowFood: (days) => `Food is running low: ${days < 1 ? "not enough for tomorrow" : `about ${days} ${days === 1 ? "day" : "days"} left`}.`,
@@ -12914,7 +12924,7 @@ dialog .log {
     before: "Let go: already neutered",
     nursing: "Let go: nursing kittens",
     few: "Empty: few cats here",
-    shy: "Empty: cats came, none went in",
+    shy: "Empty: no cat went in",
     nobody: "Nobody to open it",
     money: "No money to neuter a cat"
   };
@@ -12922,7 +12932,7 @@ dialog .log {
     /** @param {number} seed */
     seed: (seed2) => `Seed ${seed2}.`,
     traps: "Best beside a bowl. Someone needs “Trap cats” on their list.",
-    // the sign on each trap
+    // in the window, and for a moment on the map
     /** @param {TrapState} state */
     trapSign(state) {
       if (!("who" in state)) return TRAP_SIGNS[state.kind];
@@ -15020,16 +15030,32 @@ dialog .log {
     fair: 300,
     // With fewer cats than this near an open trap, the spot is to blame. In the same runs, 143 of 144 empty
     // traps beside a bowl had more, and 160 of 161 far from any bowl had fewer.
-    few: 10
+    few: 10,
+    newsAfter: 3
+    // empty or shut this many times in a row, and again after as many more
   };
   function spotFor([x, y]) {
     const away = Math.min(...bowlsOut().map((bowl) => Math.hypot(bowl.x - x, bowl.y - y)));
     return away <= TRAPS.good ? "good" : away <= TRAPS.fair ? "fair" : "poor";
   }
+  var isQuiet = ({ spot, came }) => Boolean(spot) && came.size < TRAPS.few && spotFor(
+    /** @type {Point} */
+    spot
+  ) !== "good";
   function createTraps() {
     const places = [];
     for (let id = 1; id <= TRAPS.owned; id++)
-      places.push({ id, spot: null, open: null, openedDay: 0, came: /* @__PURE__ */ new Set(), last: null });
+      places.push({
+        id,
+        spot: null,
+        open: null,
+        openedDay: 0,
+        came: /* @__PURE__ */ new Set(),
+        last: null,
+        emptyRun: 0,
+        placedDay: 0,
+        shutDays: 0
+      });
     const isOpen = (place2) => place2.open !== null;
     return {
       places,
@@ -15044,7 +15070,7 @@ dialog .log {
       put(place2, spot) {
         if (place2.open) return;
         place2.spot = spot;
-        place2.last = null;
+        Object.assign(place2, { last: null, emptyRun: 0, shutDays: 0, placedDay: today() });
       },
       /**
        * @param {TrapPlace} place
@@ -15056,6 +15082,14 @@ dialog .log {
         place2.openedDay = day;
         place2.last = null;
         place2.came.clear();
+      },
+      // At the end of a day: the traps that nobody has opened for some days.
+      /** @param {number} day */
+      leftShut(day) {
+        for (const place2 of places)
+          if (!place2.spot || place2.openedDay === day) place2.shutDays = 0;
+          else if (place2.placedDay < day) place2.shutDays++;
+        return places.filter(({ shutDays }) => shutDays && shutDays % TRAPS.newsAfter === 0);
       },
       // Notes which cats are near the open traps.
       look() {
@@ -15073,7 +15107,8 @@ dialog .log {
           if (!place2.open) continue;
           const what = whatTrapDid(place2.open);
           if (!what) continue;
-          results.push({ cat: place2.open.caught ?? null, what });
+          results.push({ cat: place2.open.caught ?? null, what, place: place2 });
+          place2.emptyRun = what === "empty" ? place2.emptyRun + 1 : 0;
           place2.last = what;
           place2.open = null;
         }
@@ -15261,7 +15296,7 @@ dialog .log {
     let letters = [];
     const lettersCame = [];
     const caught = [];
-    let money = RULES.money, confidence = RULES.confidence, steps = 0, peopleSeen = people * 1e3, nextApplicantDay = 0, stock = RULES.bag * RULES.bags, ordered = 0, portion = RULES.portion, outToday = 0, emptyDays = 0, fundraiserDay = -Infinity, outDay = 0, approvalUntil = 0, visitDay = 0, lastVisit = -Infinity, askedCouncil = false, ruined = false, worried = false, complaints = 0, askedNeighbors = false, neutered = 0, caughtToday = 0, taken = 0, adoptionDay = -Infinity, bowlDay = -Infinity;
+    let money = RULES.money, confidence = RULES.confidence, steps = 0, peopleSeen = people * 1e3, nextApplicantDay = 0, stock = RULES.bag * RULES.bags, ordered = 0, portion = RULES.portion, outToday = 0, emptyDays = 0, fundraiserDay = -Infinity, outDay = 0, approvalUntil = 0, visitDay = 0, lastVisit = -Infinity, askedCouncil = false, ruined = false, worried = false, complaints = 0, askedNeighbors = false, neutered = 0, taken = 0, adoptionDay = -Infinity, bowlDay = -Infinity;
     let controlAt = null;
     let bowlMove = null;
     let task = null;
@@ -15633,11 +15668,12 @@ dialog .log {
       if (employee.owed) return "unpaid";
       return employee.stayedAway && hoursInto(employee) < employee.hours ? "missed" : "off";
     }
-    function trapState({ open: open2, openedDay, last, came }) {
+    function trapState(place2) {
+      const { open: open2, openedDay, last } = place2;
       if (open2) return { kind: open2.caught ? "caught" : "open" };
       if (last && openedDay === today()) {
         if (last !== "empty") return { kind: last };
-        return { kind: came.size < TRAPS.few ? "few" : "shy" };
+        return { kind: isQuiet(place2) ? "few" : "shy" };
       }
       const trappers = staff.filter(({ jobs }) => jobs.includes("trap")), youTrap = you2?.jobs.includes("trap");
       if (!trappers.length && !youTrap) return { kind: "nobody" };
@@ -15655,17 +15691,14 @@ dialog .log {
     }
     function checkTraps2() {
       if (steps % 10 === 0) traps.look();
-      const results = traps.results();
-      if (!results.length) return;
-      for (const { cat, what } of results) {
+      for (const { cat, what, place: place2 } of traps.results()) {
+        const { id, emptyRun } = place2;
+        if (what === "empty" && emptyRun % TRAPS.newsAfter === 0)
+          tell(PROGRAM.trapEmpty(id, emptyRun, isQuiet(place2)), "traps");
         if (!cat || what === "empty") continue;
-        caughtToday++;
         caught.push({ cat, what });
         if (what === "neutered") payForNeutering();
       }
-      if (traps.anyOpen()) return;
-      if (!caughtToday) tell(PROGRAM.nothingCaught, "traps");
-      caughtToday = 0;
     }
     function checkBowlMove() {
       if (!bowlMove) return;
@@ -15804,6 +15837,8 @@ dialog .log {
         ordered = 0;
       }
       outToday = 0;
+      for (const { id, shutDays } of traps.leftShut(day))
+        tell(PROGRAM.trapShut(id, shutDays), "traps");
       if (day % SEASON_DAYS === 0) {
         if (emptyDays <= RULES.emptyDaysAllowed)
           changeConfidence(RULES.fedSeason, REASONS.fedSeason);
@@ -16174,17 +16209,62 @@ dialog .log {
   var FAR = 3;
   var TILT = 5;
   function rattle(seconds, id) {
-    const into = (seconds + id * 0.7) % BOUT2.every;
-    if (into > BOUT2.lasts) return { x: 0, tilt: 0 };
+    const into = seconds % (BOUT2.every + id * 0.2);
+    if (into < 0 || into > BOUT2.lasts) return { x: 0, tilt: 0 };
     const strength = Math.sin(into / BOUT2.lasts * Math.PI);
     return {
       x: FAR * strength * Math.sin(into * 45),
       tilt: TILT * strength * Math.sin(into * 34)
     };
   }
-  function cageHtml(id) {
-    const bars = Array.from({ length: 6 }, (_, i) => `M${-20 + i * 8} -13v26`).join("");
-    return `<g data-rattle="${id}"><rect x="-24" y="-13" width="48" height="26" rx="3" fill="#28303433" stroke="#fff" stroke-width="3"/><path d="${bars}" stroke="#fff" stroke-width="1.6"/></g>`;
+
+  // src/trap-sign.js
+  var PERSON = '<circle cy="-6" r="4.5"/><path d="M-8.5 8c0-11 17-11 17 0z"/>';
+  var PAW = '<ellipse cy="4" rx="5.5" ry="4.5"/><circle cx="-7.5" cy="-2" r="2.4"/><circle cx="-2.7" cy="-6.5" r="2.4"/><circle cx="2.7" cy="-6.5" r="2.4"/><circle cx="7.5" cy="-2" r="2.4"/>';
+  var CROSSED = '<path d="M-10 10L10-10" stroke="#fff" stroke-width="6"/><path d="M-10 10L10-10" stroke="#b3202c" stroke-width="3"/>';
+  var DOLLAR = '<text y="7" font-size="20">$</text>';
+  var CHECK = '<path d="M-7 0l5 6 9-12" fill="none" stroke="#2f7d46" stroke-width="4"/>';
+  var SYMBOLS = {
+    nobody: PERSON + CROSSED,
+    missed: PERSON + CROSSED,
+    unpaid: DOLLAR + CROSSED,
+    money: DOLLAR + CROSSED,
+    few: PAW + CROSSED,
+    neutered: CHECK
+  };
+  function cage(id, kind) {
+    const bars = (half, tall) => Array.from({ length: 5 }, (_, i) => `M${((i + 1) / 3 - 1) * half} -${tall}v${2 * tall}`).join(
+      ""
+    );
+    if (kind === "caught")
+      return `<g data-rattle="${id}"><rect x="-24" y="-13" width="48" height="26" rx="3" fill="#28303433" stroke="#fff" stroke-width="3"/><path d="${bars(24, 13)}" stroke="#fff" stroke-width="1.6"/></g>`;
+    if (kind === "open")
+      return '<path d="M-14-9H14V9H-14M-14-9l-9-11" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+    return `<rect x="-14" y="-9" width="28" height="18" rx="3" fill="#283034aa" stroke="#d5dde2" stroke-width="3"/><path d="${bars(14, 9)}" stroke="#d5dde2" stroke-width="1.4"/>`;
+  }
+  function trapSign([x, y], id, kind, size) {
+    const symbol = SYMBOLS[kind], badge = symbol ? `<g class="trapBadge" transform="translate(0 -13) scale(${size.toFixed(3)})"><path d="M0 0l-5-6h-6a5 5 0 0 1-5-5v-20a5 5 0 0 1 5-5h22a5 5 0 0 1 5 5v20a5 5 0 0 1-5 5h-6z" fill="#fff" stroke="var(--plum)" stroke-width="2"/><g transform="translate(0 -21)" fill="var(--plum)">${symbol}</g></g>` : "";
+    return `<g class="trap" data-state="${kind}" transform="translate(${x} ${y})">${cage(id, kind)}${badge}</g>`;
+  }
+  var HINT = { stays: 3.5, fades: 1 };
+  var HINTED = [
+    "nobody",
+    "missed",
+    "unpaid",
+    "money",
+    "few",
+    "shy",
+    "neutered",
+    "before",
+    "nursing"
+  ];
+  var hasHint = (kind) => HINTED.includes(kind);
+  var hintClear = (seconds) => Math.round(10 * Math.max(0, Math.min(1, (HINT.stays + HINT.fades - seconds) / HINT.fades))) / 10;
+  var ALERT = 1.4;
+  function alertHtml([x, y], seconds, size) {
+    if (seconds >= ALERT) return "";
+    const grown = seconds < 0.15 ? seconds / 0.15 * 1.3 : Math.max(1, 1.3 - (seconds - 0.15) * 2), clear = Math.min(1, (ALERT - seconds) / 0.5);
+    return `<g class="trapAlert" transform="translate(${x} ${y - 18}) scale(${(size * grown).toFixed(3)})" opacity="${clear.toFixed(2)}" fill="#d62839" stroke="#fff" stroke-width="3" paint-order="stroke"><path d="M-5-40H5L3-14H-3z"/><circle cy="-5" r="4.5"/></g>`;
   }
 
   // src/bowl-sign.js
@@ -19251,7 +19331,7 @@ dialog .log {
   }
   var playedFor = 0;
   var lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  var shake = (id) => lessMotion.matches ? { x: 0, tilt: 0 } : rattle(playedFor, id);
+  var shake = (id) => lessMotion.matches ? { x: 0, tilt: 0 } : rattle(playedFor - (trapHints.get(id)?.since ?? playedFor) - ALERT, id);
   function frame(now) {
     requestAnimationFrame(frame);
     if (document.hidden || now - lastFrame < FRAME_MS - 3) return;
@@ -19274,9 +19354,9 @@ dialog .log {
         return place2 ? shake(place2.id).x : 0;
       }
     );
-    for (const cage of $2("marks").querySelectorAll("[data-rattle]")) {
-      const { x, tilt } = shake(Number(cage.dataset.rattle));
-      cage.setAttribute("transform", `translate(${x.toFixed(2)} 0) rotate(${tilt.toFixed(2)})`);
+    for (const cage2 of $2("marks").querySelectorAll("[data-rattle]")) {
+      const { x, tilt } = shake(Number(cage2.dataset.rattle));
+      cage2.setAttribute("transform", `translate(${x.toFixed(2)} 0) rotate(${tilt.toFixed(2)})`);
     }
     if (++frames % 16 === 0) {
       seasonRepaint();
@@ -19347,6 +19427,35 @@ dialog .log {
     });
   }
   var shownMarks = "";
+  var trapHints = /* @__PURE__ */ new Map();
+  function trapHtml(trap, size, taken) {
+    const { id, spot } = trap;
+    if (!spot) {
+      trapHints.delete(id);
+      return "";
+    }
+    const state = program.trapState(trap), { kind } = state, [x, y] = spot;
+    if (trapHints.get(id)?.kind !== kind)
+      trapHints.set(id, {
+        kind,
+        text: hasHint(kind) && STREET.trapSign(state),
+        since: playedFor
+      });
+    const { text, since } = trapHints.get(id), clear = text ? hintClear(playedFor - since) : 0, words2 = (down, what, more = "") => `<text x="${inside(String(what))}" y="${y + down}" font-size="${size.toFixed(1)}"${more}>${escapeHtml(what)}</text>`, inside = (what) => {
+      const half = what.length * size * 0.3;
+      return Math.max(half, Math.min(mapWidth() - half, x));
+    };
+    let html = trapSign(spot, id, kind, mapPxPerPx());
+    if (kind === "caught") html += alertHtml(spot, playedFor - since, mapPxPerPx());
+    if (clear) {
+      let down = 16 + size;
+      while (taken.some(([a, b]) => Math.abs(a - x) < 14 * size && Math.abs(b - y - down) < size))
+        down += size * 1.2;
+      taken.push([x, y + down]);
+      html += words2(down, text, ` class="hint" opacity="${clear}"`);
+    } else if (open.name === "traps") html += words2(16 + size, id);
+    return html;
+  }
   var mapPxPerPx = () => mapWidth() / map2.clientWidth;
   function showMarks() {
     const width = mapWidth(), size = 15 * mapPxPerPx(), label = (x, y, text) => `<text x="${x}" y="${y}" font-size="${size.toFixed(1)}">${escapeHtml(text)}</text>`, circle = (x, y, r, look2) => `<circle cx="${x}" cy="${y}" r="${r}" ${look2}/>`, line = 'stroke="#fff" stroke-width="3" stroke-dasharray="9 7"', { residents, isAnnoyed } = program.neighbors, { bowlMove } = program;
@@ -19370,13 +19479,8 @@ dialog .log {
       const { bowl, spot } = bowlMove;
       html += `<line x1="${bowl.x}" y1="${bowl.y}" x2="${spot[0]}" y2="${spot[1]}" ${line}/>${circle(...spot, 16, `fill="#3d7cc9" fill-opacity="0.6" ${line}`)}`;
     }
-    for (const trap of program.traps.places) {
-      const { id, spot, open: open2 } = trap;
-      if (!spot) continue;
-      const [x, y] = spot;
-      html += open2?.caught ? `<g transform="translate(${x} ${y})">${cageHtml(id)}</g>` : `<rect x="${x - 13}" y="${y - 8}" width="26" height="16" rx="3" fill="${open2 ? "none" : "#28303466"}" stroke="${open2 ? "#fff" : "#d5dde2"}" stroke-width="3"/>`;
-      html += label(x, y - 18, `Trap ${id}`) + label(x, y + 16 + size, STREET.trapSign(program.trapState(trap)));
-    }
+    const taken = [];
+    for (const trap of program.traps.places) html += trapHtml(trap, size, taken);
     for (const resident of residents)
       if (isAnnoyed(resident))
         html += label(resident.neighbor.x, resident.neighbor.y - 12, `${resident.name} !`);
@@ -20001,6 +20105,7 @@ dialog .log {
   }
   function start() {
     over = false;
+    trapHints.clear();
     viewed = null;
     inspected = null;
     open.name = null;

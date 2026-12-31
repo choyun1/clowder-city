@@ -10,7 +10,7 @@ import { makePersona } from './people-looks.js';
 import { createLoans, LATE, COLLECTORS } from './loans.js';
 import { createHomes, HOMES } from './homes.js';
 import { createNeighbors } from './neighbors.js';
-import { createTraps, TRAPS } from './traps.js';
+import { createTraps, isQuiet, TRAPS } from './traps.js';
 
 export const RULES = {
   money: 3000, // dollars at the start
@@ -214,7 +214,6 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     complaints = 0, // this season
     askedNeighbors = false, // this season
     neutered = 0, // cats, by the player's traps
-    caughtToday = 0, // by the traps that are still open or have just closed
     taken = 0, // cats animal control has taken so far
     adoptionDay = -Infinity, // when the last one ended
     bowlDay = -Infinity; // when the last bowl was picked to be moved
@@ -779,11 +778,12 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
    * @param {TrapPlace} place
    * @returns {TrapState}
    */
-  function trapState({ open, openedDay, last, came }) {
+  function trapState(place) {
+    const { open, openedDay, last } = place;
     if (open) return { kind: open.caught ? 'caught' : 'open' };
     if (last && openedDay === colony.today()) {
       if (last !== 'empty') return { kind: last };
-      return { kind: came.size < TRAPS.few ? 'few' : 'shy' };
+      return { kind: isQuiet(place) ? 'few' : 'shy' };
     }
     const trappers = staff.filter(({ jobs }) => jobs.includes('trap')),
       youTrap = you?.jobs.includes('trap');
@@ -799,17 +799,14 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   }
   function checkTraps() {
     if (steps % 10 === 0) traps.look();
-    const results = traps.results();
-    if (!results.length) return;
-    for (const { cat, what } of results) {
+    for (const { cat, what, place } of traps.results()) {
+      const { id, emptyRun } = place;
+      if (what === 'empty' && emptyRun % TRAPS.newsAfter === 0)
+        tell(say.PROGRAM.trapEmpty(id, emptyRun, isQuiet(place)), 'traps');
       if (!cat || what === 'empty') continue;
-      caughtToday++;
       caught.push({ cat, what });
       if (what === 'neutered') payForNeutering();
     }
-    if (traps.anyOpen()) return;
-    if (!caughtToday) tell(say.PROGRAM.nothingCaught, 'traps');
-    caughtToday = 0;
   }
   function checkBowlMove() {
     if (!bowlMove) return;
@@ -977,6 +974,8 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       ordered = 0;
     }
     outToday = 0;
+    for (const { id, shutDays } of traps.leftShut(day))
+      tell(say.PROGRAM.trapShut(id, shutDays), 'traps');
     if (day % colony.SEASON_DAYS === 0) {
       if (emptyDays <= RULES.emptyDaysAllowed)
         changeConfidence(RULES.fedSeason, say.REASONS.fedSeason);

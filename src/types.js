@@ -291,6 +291,9 @@
  * @property {number} openedDay the last day it was opened
  * @property {Set<number>} came ids of the cats that were close enough to smell it that day
  * @property {Catch | null} last what it had in it the last time it closed
+ * @property {number} emptyRun how many times in a row it was empty at this spot
+ * @property {number} placedDay the day it was put there
+ * @property {number} shutDays how many days in a row nobody has opened it there
  */
 /**
  * What a trap is doing, or why it is shut or empty. `who` is the person it waits for.

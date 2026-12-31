@@ -9,7 +9,8 @@ import { createProgram, wageFor, JOBS, RULES, TASK_DAYS } from './program.js';
 import { LENDERS, toPayBack } from './loans.js';
 import { NEIGHBORS } from './neighbors.js';
 import { TRAPS, spotFor } from './traps.js';
-import { rattle, cageHtml } from './rattle.js';
+import { rattle } from './rattle.js';
+import { trapSign, alertHtml, ALERT, hasHint, hintClear } from './trap-sign.js';
 import { HOMES } from './homes.js';
 import { wearOf } from './scars.js';
 import { faceOf, drawFromAbove, throughLayers } from './people-looks.js';
@@ -200,7 +201,10 @@ function openNews({ place, about, ids }) {
 // asked their computer for less movement.
 let playedFor = 0; // seconds, not counting pauses
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const shake = id => (lessMotion.matches ? { x: 0, tilt: 0 } : rattle(playedFor, id));
+const shake = id =>
+  lessMotion.matches
+    ? { x: 0, tilt: 0 }
+    : rattle(playedFor - (trapHints.get(id)?.since ?? playedFor) - ALERT, id);
 
 function frame(now) {
   requestAnimationFrame(frame);
@@ -316,6 +320,46 @@ function placeTags() {
 // The bowls, the traps, the houses of annoyed neighbors, a bowl about to be moved, and
 // what helps the player choose a spot. Drawn over the simulator's own map.
 let shownMarks = '';
+// The words by a trap whose state has just changed. They fade while the game is playing.
+const trapHints = new Map(); // by trap id: { kind, text, since }
+function trapHtml(trap, size, taken) {
+  const { id, spot } = trap;
+  if (!spot) {
+    trapHints.delete(id);
+    return '';
+  }
+  const state = program.trapState(trap),
+    { kind } = state,
+    [x, y] = spot;
+  if (trapHints.get(id)?.kind !== kind)
+    trapHints.set(id, {
+      kind,
+      text: hasHint(kind) && say.STREET.trapSign(state),
+      since: playedFor,
+    });
+  const { text, since } = trapHints.get(id),
+    clear = text ? hintClear(playedFor - since) : 0,
+    words = (down, what, more = '') =>
+      `<text x="${inside(String(what))}" y="${y + down}" font-size="${size.toFixed(1)}"${more}>${escapeHtml(what)}</text>`,
+    // the middle of the words, moved so that they stay on the map; a letter is about 0.6 of its height wide
+    inside = what => {
+      const half = what.length * size * 0.3;
+      return Math.max(half, Math.min(colony.mapWidth() - half, x));
+    };
+  let html = trapSign(spot, id, kind, mapPxPerPx());
+  if (kind === 'caught') html += alertHtml(spot, playedFor - since, mapPxPerPx());
+  if (clear) {
+    // below the words of a trap close by, which would cover these
+    let down = 16 + size;
+    while (taken.some(([a, b]) => Math.abs(a - x) < 14 * size && Math.abs(b - y - down) < size))
+      down += size * 1.2;
+    taken.push([x, y + down]);
+    html += words(down, text, ` class="hint" opacity="${clear}"`);
+  }
+  // its number matters only beside the list of traps
+  else if (open.name === 'traps') html += words(16 + size, id);
+  return html;
+}
 const mapPxPerPx = () => colony.mapWidth() / map.clientWidth; // on the screen
 function showMarks() {
   const width = colony.mapWidth(),
@@ -348,17 +392,8 @@ function showMarks() {
     const { bowl, spot } = bowlMove;
     html += `<line x1="${bowl.x}" y1="${bowl.y}" x2="${spot[0]}" y2="${spot[1]}" ${line}/>${circle(...spot, 16, `fill="#3d7cc9" fill-opacity="0.6" ${line}`)}`;
   }
-  for (const trap of program.traps.places) {
-    const { id, spot, open } = trap;
-    if (!spot) continue;
-    const [x, y] = spot;
-    html += open?.caught
-      ? `<g transform="translate(${x} ${y})">${cageHtml(id)}</g>`
-      : `<rect x="${x - 13}" y="${y - 8}" width="26" height="16" rx="3" fill="${open ? 'none' : '#28303466'}" stroke="${open ? '#fff' : '#d5dde2'}" stroke-width="3"/>`;
-    html +=
-      label(x, y - 18, `Trap ${id}`) +
-      label(x, y + 16 + size, say.STREET.trapSign(program.trapState(trap)));
-  }
+  const taken = []; // where there are words already
+  for (const trap of program.traps.places) html += trapHtml(trap, size, taken);
   for (const resident of residents)
     if (isAnnoyed(resident))
       html += label(resident.neighbor.x, resident.neighbor.y - 12, `${resident.name} !`);
@@ -1187,6 +1222,7 @@ function setUp() {
 
 function start() {
   over = false;
+  trapHints.clear();
   viewed = null;
   inspected = null;
   open.name = null;

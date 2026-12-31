@@ -19,6 +19,7 @@ export const TRAPS = {
   // With fewer cats than this near an open trap, the spot is to blame. In the same runs, 143 of 144 empty
   // traps beside a bowl had more, and 160 of 161 far from any bowl had fewer.
   few: 10,
+  newsAfter: 3, // empty or shut this many times in a row, and again after as many more
 };
 
 // How good a spot is for a trap, by how near a bowl it is.
@@ -31,11 +32,27 @@ export function spotFor([x, y]) {
   return away <= TRAPS.good ? 'good' : away <= TRAPS.fair ? 'fair' : 'poor';
 }
 
+// Whether a trap was empty because hardly any cat came near it. Beside a bowl that is not the
+// spot's fault: the bowl may just have been empty that day.
+/** @param {TrapPlace} place */
+export const isQuiet = ({ spot, came }) =>
+  Boolean(spot) && came.size < TRAPS.few && spotFor(/** @type {Point} */ (spot)) !== 'good';
+
 export function createTraps() {
   /** @type {TrapPlace[]} */
   const places = [];
   for (let id = 1; id <= TRAPS.owned; id++)
-    places.push({ id, spot: null, open: null, openedDay: 0, came: new Set(), last: null });
+    places.push({
+      id,
+      spot: null,
+      open: null,
+      openedDay: 0,
+      came: new Set(),
+      last: null,
+      emptyRun: 0,
+      placedDay: 0,
+      shutDays: 0,
+    });
   const isOpen = (/** @type {TrapPlace} */ place) => place.open !== null;
 
   return {
@@ -51,7 +68,8 @@ export function createTraps() {
     put(place, spot) {
       if (place.open) return;
       place.spot = spot;
-      place.last = null; // what it caught says nothing about the new spot
+      // what it caught says nothing about the new spot
+      Object.assign(place, { last: null, emptyRun: 0, shutDays: 0, placedDay: colony.today() });
     },
     /**
      * @param {TrapPlace} place
@@ -64,6 +82,14 @@ export function createTraps() {
       place.last = null;
       place.came.clear();
     },
+    // At the end of a day: the traps that nobody has opened for some days.
+    /** @param {number} day */
+    leftShut(day) {
+      for (const place of places)
+        if (!place.spot || place.openedDay === day) place.shutDays = 0;
+        else if (place.placedDay < day) place.shutDays++;
+      return places.filter(({ shutDays }) => shutDays && shutDays % TRAPS.newsAfter === 0);
+    },
     // Notes which cats are near the open traps.
     look() {
       for (const { open, came } of places)
@@ -75,13 +101,14 @@ export function createTraps() {
     },
     // What the traps that have closed since the last call had in them.
     results() {
-      /** @type {{ cat: Cat | null, what: Catch }[]} */
+      /** @type {{ cat: Cat | null, what: Catch, place: TrapPlace }[]} */
       const results = [];
       for (const place of places) {
         if (!place.open) continue;
         const what = colony.whatTrapDid(place.open);
         if (!what) continue;
-        results.push({ cat: place.open.caught ?? null, what });
+        results.push({ cat: place.open.caught ?? null, what, place });
+        place.emptyRun = what === 'empty' ? place.emptyRun + 1 : 0;
         place.last = what;
         place.open = null;
       }

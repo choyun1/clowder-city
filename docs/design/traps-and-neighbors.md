@@ -298,10 +298,15 @@ turn up unless the table says otherwise. Results are in `results/trap-spot-check
 
 **What was added**
 
-- While you place a trap, the map shows a good (100 px) and a fair (300 px) circle around each bowl, and the line at the bottom says how good the spot under the pointer is.
-- Each trap has a few words on the map and in its window: whether it is open, who it waits for, that nobody is there to open it, that there is no money, or what came of it today.
-- An empty trap says "few cats here" if fewer than 10 cats came within 200 px while it was open, and otherwise "cats came, none went in". In the runs above, 143 of 144 empty traps by a bowl had at least 10, and 160 of 161 far from any bowl had fewer.
-- One line replaces the long text in the window.
-- A trap with a cat in it says "Cat inside!" and rattles in short bouts, as if the cat were trying to get out (Cho's idea, 2026-12-31). It holds still at a pause, and always for players whose computer is set to show less movement.
+The first version kept words beside every trap. Cho found that too much and asked for symbols, hints that fade, and news of a losing streak (2026-12-31). So:
 
-The edges of the circles are guesses. A cat's own fear or hunger is not shown, since traits stay hidden. This section had no adversarial review.
+- **Placing a trap.** The map shows a good (100 px) and a fair (300 px) circle around each bowl, and the line at the bottom says how good the spot under the pointer is.
+- **Symbols that stay.** A trap is drawn shut, or open with its door up. A sign over it shows a crossed-out person when nobody is there to open it, a crossed-out dollar when there is no money for the clinic or for the person's pay, a crossed-out paw when few cats come there, and a
+  check mark when it caught a cat to neuter that day. The sign is gone when the trap is opened again.
+- **A cat walks in.** A red exclamation mark pops up and fades after 1.4 seconds. Then the trap rattles in short bouts, as if the cat were trying to get out, until it is closed (Cho's idea). It holds still at a pause, and always for players whose computer is set to show less movement.
+- **Words that fade.** When a trap's state changes, a few words appear below it for 4.5 seconds, such as "Empty: few cats here". They are also in the window for as long as they are true.
+- **News.** "Trap 1 has caught nothing 3 times in a row.", with "Few cats come there." if that is so, and "Nobody has opened trap 1 for 3 days." Each comes again after 3 more. They replace the message on every day without a catch.
+- **"Few cats"** means that fewer than 10 came within 200 px while the trap was open, and that it is more than 100 px from every bowl. In the runs above, 160 of 161 empty traps far from any bowl had fewer than 10, and 1 of 144 by a bowl.
+- One line replaces the long text in the window.
+
+The edges of the circles and all the times are guesses. A cat's own fear or hunger is not shown, since traits stay hidden. This section had no adversarial review.

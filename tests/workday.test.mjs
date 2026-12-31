@@ -164,6 +164,7 @@ test('a cat in a trap is shaken while it is drawn, and only then', () => {
 
 test('a trap rattles in bouts, never far, with a rest between them', () => {
   const moves = Array.from({ length: 660 }, (_, i) => rattle(i / 100, 1));
+  assert.deepEqual(rattle(-0.5, 1), { x: 0, tilt: 0 }, 'not before it begins');
   assert.ok(moves.some(({ x }) => Math.abs(x) > 1));
   assert.ok(moves.every(({ x, tilt }) => Math.abs(x) <= 3 && Math.abs(tilt) <= 5));
   assert.ok(moves.filter(({ x, tilt }) => !x && !tilt).length > 200, 'it rests');

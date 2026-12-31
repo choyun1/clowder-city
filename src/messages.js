@@ -545,7 +545,18 @@ export const PROGRAM = {
       ? `${homes === 1 ? 'One cat' : `${homes} cats`} found a home on the adoption day.`
       : 'The adoption day is over. No cat found a home this time.',
   trapped: 'You spent the day with the traps.',
-  nothingCaught: 'The traps are closed. No cat went in today.',
+  /**
+   * @param {number} id
+   * @param {number} times
+   * @param {boolean} few whether few cats came near it the last time
+   */
+  trapEmpty: (id, times, few) =>
+    `Trap ${id} has caught nothing ${times} times in a row.${few ? ' Few cats come there.' : ''}`,
+  /**
+   * @param {number} id
+   * @param {number} days
+   */
+  trapShut: (id, days) => `Nobody has opened trap ${id} for ${days} days.`,
   outOfFood: 'The storeroom is out of food.',
   /** @param {number} days */
   lowFood: days =>
@@ -674,7 +685,7 @@ const TRAP_SIGNS = {
   before: 'Let go: already neutered',
   nursing: 'Let go: nursing kittens',
   few: 'Empty: few cats here',
-  shy: 'Empty: cats came, none went in',
+  shy: 'Empty: no cat went in',
   nobody: 'Nobody to open it',
   money: 'No money to neuter a cat',
 };
@@ -683,7 +694,7 @@ export const STREET = {
   /** @param {number} seed */
   seed: seed => `Seed ${seed}.`,
   traps: 'Best beside a bowl. Someone needs “Trap cats” on their list.',
-  // the sign on each trap
+  // in the window, and for a moment on the map
   /** @param {TrapState} state */
   trapSign(state) {
     if (!('who' in state)) return TRAP_SIGNS[state.kind];
