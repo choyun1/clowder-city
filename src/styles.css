@@ -5,6 +5,8 @@
   --marmalade: #f0843a;
   --paper: #fff;
   --blush: #fbe6da;
+  --deep: #2b1a2f;
+  --bar: 72px; /* the height of the bar along the bottom */
   --line: #dfc3b4; /* around what can be clicked, and between the rows of a list */
 }
 * {
@@ -63,7 +65,7 @@ button:focus-visible {
 /* ---------- the map, which fills the window ---------- */
 .street {
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--bar);
   overflow: hidden;
   touch-action: none;
 }
@@ -79,7 +81,7 @@ button:focus-visible {
   cursor: grabbing !important;
 }
 
-/* ---------- panels over the map ---------- */
+/* ---------- the bar along the bottom ---------- */
 .unseen {
   position: absolute;
   width: 1px;
@@ -87,91 +89,141 @@ button:focus-visible {
   overflow: hidden;
   clip-path: inset(50%);
 }
-.panel {
-  position: fixed;
-  z-index: 1;
-  border-radius: 14px;
-  background: var(--paper);
-  box-shadow: 0 2px 10px rgb(43 29 46 / 0.3);
+.icon {
+  display: block;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.dark {
+#bar {
+  position: fixed;
+  z-index: 4;
+  inset: auto 0 0;
+  height: var(--bar);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 10px;
   background: var(--plum);
   color: #fff;
+  box-shadow: 0 -2px 10px rgb(43 29 46 / 0.35);
 }
-.dark button {
+#bar button {
+  position: relative;
+  flex: none;
+  padding: 0;
+  border: 1.5px solid #7d5c82;
+  border-radius: 10px;
   background: none;
   color: #fff;
 }
-.dark button:hover {
+#bar button:hover {
   background: #57395c;
 }
-.status {
-  left: 12px;
-  top: 12px;
+#bar button[aria-pressed='true'] {
+  border-color: #ffd0a8;
+}
+.numbers,
+.more {
   display: flex;
   gap: 4px;
-  align-items: center;
-  padding: 4px;
 }
-.status button {
-  padding: 4px 12px;
-}
-.status .confidence {
-  width: 200px;
-  text-align: left;
-}
-.confidence > span:first-child {
+#bar .numbers button {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
+  gap: 6px;
+  height: 52px;
+  padding: 0 9px;
+  font-size: 17px;
 }
-#confidence {
-  font-size: 22px;
+.numbers .icon {
+  width: 21px;
+  height: 21px;
+  color: #e2c9d9;
+}
+.numbers b {
   font-weight: 900;
-  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
-#money {
-  font-size: 20px;
-  font-weight: 900;
+.numbers em {
+  font-size: 13px;
+  font-style: normal;
+  color: #ffb27d;
+  white-space: nowrap;
 }
-.bar {
-  display: block;
-  height: 8px;
-  margin-top: 4px;
-  border-radius: 4px;
-  background: #57395c;
-  overflow: hidden;
+.numbers em:empty {
+  display: none;
 }
-.bar i {
-  display: block;
-  height: 100%;
+#bar #showCity {
+  padding: 0 5px;
+}
+/* a ring that fills with the city's confidence */
+.dial {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background:
+    radial-gradient(var(--plum) 60%, transparent 62%),
+    conic-gradient(var(--marmalade) var(--share), #57395c 0);
+}
+#dock {
+  display: flex;
+  gap: 4px;
+}
+#bar #dock button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  width: 82px;
+  height: 58px;
+  font-size: 13px;
+  line-height: 1.2;
+}
+#bar #dock button[aria-pressed='true'] {
   background: var(--marmalade);
+  color: var(--plum);
+}
+#dock kbd {
+  position: absolute;
+  right: 6px;
+  top: 3px;
+  font: inherit;
+  font-size: 11px;
+  opacity: 0.7;
 }
 .clock {
-  right: 12px;
-  top: 12px;
-  width: 268px;
-  padding: 8px 10px;
+  flex: none;
+  width: 214px;
 }
 .clock p {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  white-space: nowrap;
 }
 #time {
-  font-size: 22px;
+  font-size: 16px;
   font-weight: 900;
   line-height: 1.1;
 }
 #date {
+  font-size: 12px;
   font-weight: 700;
 }
 /* night, day and night again, from midnight to midnight */
 #sun {
   position: relative;
-  height: 10px;
-  margin: 6px 0 8px;
-  border-radius: 5px;
+  height: 6px;
+  margin: 3px 0 5px;
+  border-radius: 3px;
   background: linear-gradient(
     to right,
     #1d1230 calc(var(--dawn) - 3%),
@@ -182,30 +234,31 @@ button:focus-visible {
 }
 #sun i {
   position: absolute;
-  top: -3px;
+  top: -2px;
   width: 4px;
-  height: 16px;
+  height: 10px;
   margin-left: -2px;
   border-radius: 2px;
   background: #fff;
-  box-shadow: 0 0 0 2px var(--plum);
+  box-shadow: 0 0 0 1.5px var(--plum);
 }
 .speeds {
   display: flex;
   gap: 4px;
 }
-.speeds button {
+#bar .speeds button {
   flex: 1 1 auto;
   display: grid;
   place-items: center;
-  min-height: 34px;
-  padding: 0 8px;
+  min-height: 28px;
+  padding: 0 4px;
+  border-radius: 8px;
   background: #57395c;
 }
-.speeds button:hover {
+#bar .speeds button:hover {
   background: #6d4b73;
 }
-.speeds button[aria-pressed='true'] {
+#bar .speeds button[aria-pressed='true'] {
   background: var(--marmalade);
   color: var(--plum);
 }
@@ -214,158 +267,302 @@ button:focus-visible {
   box-shadow: inset 0 0 0 2px var(--marmalade);
 }
 .speeds svg {
-  height: 16px;
+  height: 12px;
   fill: currentColor;
 }
-.crew {
-  left: 12px;
-  top: 84px;
-  width: 236px;
-  max-height: calc(100vh - 300px);
-  overflow-y: auto;
-  padding: 6px;
+#bar .more button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-height: 44px;
+  font-size: 19px;
+  line-height: 1;
 }
-.crew button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 4px 8px;
-  background: none;
-  text-align: left;
-  line-height: 1.2;
+#bar .more #history {
+  width: 42px;
 }
-.crew button:hover,
-.crew button[aria-pressed='true'] {
-  background: var(--blush);
-}
-.crew small {
-  display: block;
+/* what a button without a name means */
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 14px);
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--deep);
+  color: #fff;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
 }
-.crew .face {
-  width: 38px;
-  border-radius: 10px;
+.more [data-tip]::after {
+  left: auto !important;
+  right: 0;
 }
-.crew #you {
-  display: block;
-  padding: 8px;
+
+/* ---------- who is working: a face each, with what they do under the mouse ---------- */
+.crew {
+  position: fixed;
+  z-index: 2;
+  left: 12px;
+  top: 12px;
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
 }
-.crew .bar {
-  background: var(--blush);
+#staff {
+  display: flex;
+  gap: 8px;
 }
-.crew #you.free {
+.chip {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  padding: 4px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--plum);
+  color: #fff;
+  box-shadow: 0 2px 8px rgb(43 29 46 / 0.4);
+  pointer-events: auto;
+}
+.chip:hover {
+  background: var(--plum-soft);
+}
+.chip[aria-pressed='true'] {
   background: var(--marmalade);
+}
+.chip .face {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.chip.off .face {
+  filter: grayscale(0.9) brightness(0.75);
+}
+.chip.missed {
+  background: #d2453a;
+}
+.chip .icon {
+  position: absolute;
+  right: -6px;
+  bottom: -5px;
+  width: 23px;
+  height: 23px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--plum);
+  box-shadow: 0 1px 4px rgb(43 29 46 / 0.4);
+}
+.chip .tip {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: calc(100% + 9px);
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--deep);
+  font-size: 13px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.chip:hover .tip,
+.chip:focus-visible .tip {
+  display: block;
+}
+.mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--plum);
+  font-weight: 900;
+}
+/* the ring around you fills as your task goes on */
+#you {
+  background: conic-gradient(var(--marmalade) var(--share), #57395c 0);
+}
+#you.free,
+#you.free .mark {
+  background: var(--marmalade);
+  color: var(--plum);
+}
+#applicants .mark {
+  font-size: 24px;
 }
 #waiting {
-  flex: none;
-  width: 24px;
-  margin-left: 7px;
-  border-radius: 12px;
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  min-width: 22px;
+  border-radius: 11px;
   background: var(--marmalade);
-  text-align: center;
-  line-height: 24px;
-}
-.crew #applicants {
+  color: var(--plum);
   font-size: 13px;
+  font-style: normal;
+  line-height: 22px;
+  text-align: center;
 }
+
+/* ---------- the tray above the bar ---------- */
 #window {
-  right: 12px;
-  top: 138px;
-  width: 348px;
-  max-height: calc(100vh - 212px);
-  display: flex;
-  flex-direction: column;
+  position: fixed;
+  z-index: 3;
+  left: 50%;
+  bottom: calc(var(--bar) + 8px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  border: 2px solid var(--plum);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 4px 18px rgb(43 29 46 / 0.4);
 }
 #content {
-  overflow-y: auto;
-  padding: 14px 16px 16px;
+  display: flex;
+  max-height: min(276px, 44vh);
+  overflow: auto;
+  padding: 12px 46px 12px 0;
+  font-size: 14px;
+}
+#content > section {
+  flex: none;
+  padding: 0 16px;
+}
+#content > section + section {
+  border-left: 1.5px solid var(--line);
+}
+#content > .text {
+  flex: 0 1 auto;
+  width: 290px;
+}
+#content > .buttons {
+  width: 250px;
+}
+#content > .story {
+  flex: 0 1 auto;
+  width: 320px;
+}
+#content > .wide {
+  width: min(1120px, calc(100vw - 80px));
+}
+#content > .hours {
+  width: 272px;
+}
+#content > .sums {
+  width: 230px;
+}
+#content .acts,
+.tiles {
+  display: flex;
+  gap: 8px;
+}
+.split {
+  display: flex;
+  gap: 14px;
+}
+.split > .text {
+  flex: none;
+  width: 320px;
+}
+.split > :first-child {
+  flex: 1;
+}
+#content .tile {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  width: 124px;
+  min-height: 104px;
+  margin: 0;
+  padding: 6px;
+  text-align: center;
+  line-height: 1.2;
+}
+.tile .icon {
+  width: 28px;
+  height: 28px;
+}
+.tile small {
+  font-size: 12px;
+  font-weight: 500;
+}
+.tile[aria-pressed='true'] {
+  background: var(--marmalade);
+}
+.places,
+.lenders {
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.places li {
+  width: 150px;
+}
+.lenders li {
+  width: 214px;
+}
+.lenders h3 {
+  margin-top: 0;
 }
 #close {
   position: absolute;
   z-index: 1;
   right: 8px;
   top: 8px;
-  width: 34px;
-  min-height: 34px;
+  width: 30px;
+  min-height: 30px;
   padding: 0;
-  font-size: 22px;
+  font-size: 19px;
   line-height: 1;
 }
-#content > h2:first-child,
-#content > section:first-child > h2:first-child,
-#content > .tabs,
-#content > .person > .name {
-  padding-right: 38px;
-}
-.dock {
-  left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 5px;
-  padding: 5px;
-}
-.dock button {
-  padding: 0 12px;
-  background: none;
-  white-space: nowrap;
-}
-.dock button,
 .tabs button,
 .faces button,
 [data-do],
+.tile,
 #close,
 #back,
-#follow {
+[data-home='all'],
+[data-animal='all'] {
   border: 1.5px solid var(--line);
 }
-.crew {
-  border: 0;
-}
-.crew button {
-  border: 1.5px solid var(--line);
-}
-.crew button + button,
-.crew #staff,
-.crew #applicants {
-  margin-top: 5px;
-}
-.dark button {
-  border: 1.5px solid #7d5c82;
-}
-.dock button:hover {
-  background: var(--blush);
-}
-.dock button[aria-pressed='true'] {
-  background: var(--marmalade);
-}
+
+/* ---------- the news, at the top right ---------- */
 .corner {
   position: fixed;
-  left: 12px;
-  bottom: 74px;
-  width: 300px;
+  z-index: 2;
+  right: 12px;
+  top: 12px;
+  width: 264px;
+  display: grid;
+  gap: 6px;
   pointer-events: none;
 }
 .corner button {
   pointer-events: auto;
 }
-.news {
-  position: static;
-  background: none;
-  box-shadow: none;
-}
 .news li {
   display: flex;
+  justify-content: flex-end;
   margin-top: 3px;
 }
 .news button {
   min-height: 0;
   padding: 4px 10px;
+  border: 1px solid var(--line);
   border-radius: 9px;
-  background: rgb(255 255 255 / 0.82);
-  font-size: 13px;
+  background: rgb(255 255 255 / 0.86);
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.25;
   text-align: left;
@@ -384,24 +581,6 @@ button:focus-visible {
   background: var(--paper);
   font-weight: 700;
   box-shadow: inset 4px 0 var(--marmalade);
-}
-.zoom {
-  position: fixed;
-  right: 12px;
-  bottom: 12px;
-  display: flex;
-  gap: 4px;
-}
-.zoom button {
-  width: 40px;
-  min-height: 40px;
-  padding: 0;
-  background: var(--paper);
-  font-size: 22px;
-  box-shadow: 0 2px 10px rgb(43 29 46 / 0.3);
-}
-.away {
-  display: none;
 }
 
 canvas {
@@ -436,7 +615,7 @@ canvas {
   position: fixed;
   z-index: 2;
   left: 50%;
-  bottom: 20px;
+  bottom: calc(var(--bar) + 16px);
   transform: translateX(-50%);
   max-width: calc(100% - 40px);
   pointer-events: none;
@@ -521,9 +700,6 @@ canvas {
 }
 .person .tabs {
   margin-top: 12px;
-}
-#content > section + section {
-  margin-top: 18px;
 }
 .faces {
   display: flex;
@@ -771,7 +947,7 @@ h2 {
 }
 .cats {
   list-style: none;
-  margin: 0 -8px 16px;
+  margin: 0;
   padding: 0;
 }
 .cats button {
@@ -796,9 +972,6 @@ h2 {
 }
 .cats li {
   border-bottom: 1px solid var(--line);
-}
-.many li:nth-child(odd) {
-  border-right: 1px solid var(--line);
 }
 .log li + li,
 .ledger li + li,
@@ -909,10 +1082,15 @@ dialog .log {
 #content [data-do] + p {
   margin-top: 8px;
 }
-/* every cat, in two columns so that most of them fit */
+/* every cat, in as many columns as fit */
 .many {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
+  border-left: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+}
+.many li {
+  border-right: 1px solid var(--line);
 }
 .many button {
   min-height: 30px;
@@ -944,28 +1122,102 @@ dialog .log {
   line-height: 1.2;
 }
 
-/* a small window: the names in the row at the bottom may take two lines */
-@media (max-width: 1180px) {
-  .dock {
-    left: 12px;
-    transform: none;
-    max-width: calc(100% - 116px);
+/* a small window: the pictures stand for the commands, and the numbers get less room */
+@media (max-width: 1340px) {
+  #bar {
+    gap: 6px;
+    padding: 0 6px;
   }
-  .dock button {
-    padding: 0 8px;
-    white-space: normal;
-    line-height: 1.1;
+  #bar #dock button {
+    width: 66px;
+    font-size: 12px;
+  }
+  #bar .numbers button {
+    padding: 0 6px;
+    font-size: 15px;
+  }
+  .numbers em {
+    display: none;
+  }
+  .clock {
+    width: 186px;
   }
 }
-@media (max-width: 760px) {
-  .clock {
-    top: 72px;
-    left: 12px;
+@media (max-width: 1180px) {
+  #bar #dock button {
+    width: 44px;
   }
-  .crew {
-    top: 190px;
-  }
-  .corner {
+  #dock span {
     display: none;
+  }
+  .clock {
+    width: 170px;
+  }
+  #date {
+    font-size: 11px;
+  }
+}
+.homes {
+  display: grid;
+  grid-template-columns: repeat(4, 176px);
+  border-left: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+}
+.homes li {
+  border-right: 1px solid var(--line);
+}
+.thin button,
+.hungry button {
+  box-shadow: inset 3px 0 var(--marmalade);
+}
+.wide .log {
+  columns: 2;
+  column-gap: 32px;
+}
+.wide .log li {
+  break-inside: avoid;
+}
+
+.acts .tile,
+.tiles .tile {
+  flex: none;
+}
+#content > .buttons [data-do] {
+  width: 100%;
+}
+#content > section > :first-child {
+  margin-top: 0;
+}
+#content .tile + p,
+#content p + .tile {
+  margin-top: 0;
+}
+/* what a choice costs may take two lines */
+#content > .buttons [data-do] small,
+.lenders [data-do] small {
+  flex: 0 1 auto;
+  white-space: normal;
+  text-align: right;
+}
+#notes {
+  justify-items: end;
+}
+@media (max-width: 1180px) {
+  #content .tile {
+    width: 108px;
+  }
+  .lenders li {
+    width: 176px;
+  }
+  #content .who h2 {
+    font-size: 20px;
+  }
+  #content > section {
+    padding: 0 12px;
+  }
+  /* somebody's hours and work go below their jobs, since four parts do not fit side by side */
+  #content:has(#jobs) {
+    flex-wrap: wrap;
+    row-gap: 12px;
   }
 }

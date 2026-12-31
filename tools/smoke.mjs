@@ -57,12 +57,19 @@ try {
   assert.equal(await row.getAttribute('data-kept'), 'yes', 'the list is left alone while paused');
   await page.keyboard.press('c');
   assert.ok(await page.locator('#window').isHidden(), 'C closes the list of cats');
-  await page.keyboard.press('c');
-  assert.equal(await page.locator('#content .cats button').count(), 36, 'and opens it');
+  await page.keyboard.press('5');
+  assert.equal(await page.locator('#content .cats button').count(), 36, 'and 5 opens it');
+  await page.keyboard.press('h');
+  await says(/This is street 1002|On the street/);
   const before = await text('#date');
   await page.waitForTimeout(400);
   assert.match(before, /day 1 of 56/);
   assert.ok(await page.locator('#paused').isVisible(), 'the game starts paused');
+  // the bar and what opens above it fit in the window
+  const bars = await page.locator('#bar').evaluate(bar => bar.scrollWidth - bar.clientWidth);
+  assert.equal(bars, 0, 'the bar is not wider than the window');
+  await page.locator('#showCity').click();
+  await says(/What the city noticed/);
 
   // a sign shows where each bowl is and that it is empty, and a click on it opens the bowls
   const signs = page.locator('#marks .bowlSign');
@@ -74,6 +81,7 @@ try {
 
   // an interview takes a day, and the game goes on when it is over
   assert.match(await text('#time'), /^\d+:\d0 am$/, 'the time of day is shown');
+  await page.keyboard.press('Escape'); // the tray may lie over the office
   await page.locator('#officeSign').click();
   assert.equal(await page.locator('[data-ask]').count(), 3, 'the office lists the applicants');
   await page.locator('[data-do=interview]').first().click();
@@ -97,11 +105,9 @@ try {
   await page.locator('[data-do=dismiss]').first().click();
   assert.equal(await text('#waiting'), '1');
   await page.locator('#staff button').click();
-  await page.locator('[data-tab=Hours]').click();
   await page.locator('[data-do=hours][data-by="1"]').click();
   await says(/9 hours/);
   await says(/\$142 a day/); // the ninth hour is overtime
-  await page.locator('[data-tab=Priorities]').click();
   // any job can be dropped, added, and dragged to any place
   const jobs = () =>
       page.locator('#jobs li').evaluateAll(cards => cards.map(({ dataset }) => dataset.card)),
@@ -139,17 +145,18 @@ try {
   await says(/1\.75 oz/);
   await shoot('4-food');
   // place a trap and move a bowl, by clicking the map until a spot will do
-  const map = { x: 0, y: 0, ...page.viewportSize() }; // the part in the window
+  const bar = await page.locator('#bar').boundingBox(),
+    map = { x: 0, y: 0, width: bar.width, height: bar.y }; // the part above the bar
   const clickUntil = async done => {
     for (let x = 0.2; x < 0.95; x += 0.03)
-      for (let y = 0.92; y > 0.2; y -= 0.05) {
+      for (let y = 0.96; y > 0.2; y -= 0.05) {
         await page.mouse.click(map.x + map.width * x, map.y + map.height * y);
         if (await done()) return;
       }
     assert.fail('no spot on the map would do');
   };
   const placing = page.locator('#placing');
-  await openWindow('traps', 'Traps');
+  await openWindow('traps');
   await page.locator('[data-do=place]').first().click();
   assert.match(await placing.innerText(), /where the trap should go/);
   await page.mouse.move(map.width * 0.5, map.height * 0.5);
@@ -157,7 +164,6 @@ try {
   await shoot('4-placing-a-trap');
   await clickUntil(() => placing.isHidden());
   await says(/Trap 1\. \w+ starts at 9 am/);
-  await openWindow('traps', 'Bowls');
   await page.locator('[data-do=bowl]').click();
   await clickUntil(async () => /inside the circle/.test(await placing.innerText()));
   await shoot('4-moving-a-bowl');
@@ -172,7 +178,7 @@ try {
   assert.equal(await page.locator('[data-do=talk]').count(), 1);
   await shoot('4-neighbors');
   // borrow from the one lender who asks no questions, and pay it back
-  await openWindow('money', 'Loans');
+  await openWindow('money');
   const money = async () => Number((await text('#money')).replace(/\D/g, ''));
   const before$ = await money();
   await page.locator('[data-lender=quick][data-amount="1000"]').click();
@@ -189,18 +195,26 @@ try {
   await page.locator('#pause').click();
   assert.ok(!/came to work/.test(await text('#news')), 'arrivals are not kept in the list of news');
   // the list says what they are doing
-  await page.locator('#staff small', { hasNotText: 'Starts at' }).waitFor({ timeout: 5000 });
+  await page
+    .locator('#staff small', { hasNotText: 'Starts at' })
+    .waitFor({ state: 'attached', timeout: 5000 });
   await page.locator('#close').click();
   assert.ok(await page.locator('#window').isHidden());
   const spots = [],
     door = await page.locator('#officeSign').boundingBox();
+  // below the faces and the news, which lie over the top of the map
   for (let x = 10; x < map.width; x += 20)
-    for (let y = 10; y < map.height; y += 20) spots.push([map.x + x, map.y + y]);
+    for (let y = 170; y < map.height; y += 20) spots.push([map.x + x, map.y + y]);
   spots.sort(
     (a, b) => Math.hypot(a[0] - door.x, a[1] - door.y) - Math.hypot(b[0] - door.x, b[1] - door.y),
   );
-  for (const spot of spots) {
+  // the tray lies over part of the map, so it is closed before each try
+  const clickMap = async spot => {
+    if (await page.locator('#window').isVisible()) await page.keyboard.press('Escape');
     await page.mouse.click(...spot);
+  };
+  for (const spot of spots) {
+    await clickMap(spot);
     if (await page.locator('[data-person]').count()) break;
   }
   assert.ok(await page.locator('[data-person]').isVisible(), 'a click on someone opens their card');
@@ -223,7 +237,7 @@ try {
     (await animal.count()) || (await page.locator('[data-animal=all]').count());
   let found = false;
   for (const spot of spots) {
-    await page.mouse.click(...spot);
+    await clickMap(spot);
     if ((found = Boolean(await isAnimal()))) break;
   }
   assert.ok(found, 'a click on an animal opens its card');
@@ -232,7 +246,7 @@ try {
   await page.locator('[data-tab="Other animals"]').click();
   await says(/dogs or night visitors|Other animals/);
   await shoot('5-animals');
-  await page.locator('[data-tab=Cats]').click();
+  await page.locator('[data-tab=All]').click();
   // the space bar pauses and plays, also right after a button was clicked
   await page.locator('#fastest').click();
   await page.keyboard.press('Space');
@@ -334,6 +348,8 @@ try {
     const card = await opened.innerText();
     assert.ok(card.startsWith(name), `a click picks the one shown: ${name}, not ${card}`);
     picks.push(name);
+    await page.keyboard.press('Escape'); // the tray may lie over the pile
+    await page.mouse.move(pile[0], pile[1]);
     // the name of the next one appears with the next picture
     await page.waitForFunction(
       old => !document.getElementById('pointed').textContent.startsWith(old),
@@ -342,7 +358,6 @@ try {
   }
   assert.notEqual(picks[0], picks[1], 'a second click picks the next one');
   // the map gets closer with the wheel, and a drag moves it without opening anything
-  await page.locator('#close').click();
   const sheet = () => page.locator('#sheet').boundingBox(),
     far = await sheet();
   await page.mouse.move(640, 380);
