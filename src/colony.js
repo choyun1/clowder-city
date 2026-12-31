@@ -152,7 +152,7 @@ export function runStep(stock = Infinity) {
   const before = new Map(S.stn.map(bowl => [bowl, bowl.stock])),
     gained = (/** @type {Bowl} */ bowl) => bowl.stock - (before.get(bowl) ?? 0),
     total = foodOut();
-  walkEveryone(step);
+  walkEveryone(() => passUnnoticed(step));
   const added = foodOut() - total,
     affordable = stock * ENERGY_PER_OUNCE;
   if (added > FILL) {
@@ -396,13 +396,48 @@ export function sendTo(person, [x, y], wait, bowl = null, ounces = 0) {
     [x, y, bowl],
     [person.home[0], person.home[1], null],
   ];
-  if (bowl) carry(person, ounces);
+  welcoming.delete(person);
+  if (!bowl) return;
+  carry(person, ounces);
+  welcomeCats(person);
+}
+// In the simulator, tame, hungry cats come up to a caretaker who stands still, since
+// there a caretaker only does so at a bowl. Here people also stop for a few minutes
+// beside each cat they look at, and at traps and yards. Cats that set off toward them
+// then turned back as soon as they moved on, over and over. So cats only come up to
+// those listed here, who stand at a bowl.
+/** @type {WeakSet<Caretaker>} */
+const welcoming = new WeakSet();
+// Lets cats come up to someone at the place they were last sent to.
+/** @param {Caretaker} person */
+export const welcomeCats = person => welcoming.add(person);
+// Runs the simulator's step without cats coming up to anyone else. They do so while
+// someone's wait is above 0, which the simulator looks at after it has counted the
+// wait down. So it is given a wait of 1, or of 0 for someone who is just arriving,
+// and the real one is put back afterwards. The person still sees the cats around
+// them and gives them treats, as that comes before the count reaches the cats.
+/** @param {() => void} runSimulator */
+function passUnnoticed(runSimulator) {
+  const passing = /** @type {Caretaker[]} */ (S.hum)
+    .filter(person => person.kind === 'care' && !welcoming.has(person))
+    .map(person => ({ person, wait: person.wait, pat: person.pat, stops: person.route.length }));
+  for (const { person, wait } of passing) {
+    person.wait = Math.min(wait, 1);
+    person.pat = 0;
+  }
+  runSimulator();
+  for (const { person, wait, pat, stops } of passing) {
+    person.pat = pat;
+    if (wait > 0) person.wait = wait - 1;
+    else if (person.route.length < stops && !person.done) person.wait = pat; // just got there
+  }
 }
 /**
  * @param {Caretaker} person
  * @param {number} wait
  */
 export function standStill(person, wait) {
+  welcoming.delete(person);
   Object.assign(person, { age: 0, wait, best: null });
   person.route = [[person.home[0], person.home[1], null]];
 }
@@ -598,6 +633,7 @@ export function feedYourself(ounces) {
   const person = yourself();
   goOut(person);
   carry(person, ounces);
+  welcomeCats(person);
   Object.assign(person, { wait: 0, pat: 20, age: 0 });
   person.route = [
     ...bowlsNow().map(bowl => {
