@@ -47,11 +47,11 @@ merges every change.
 |---|---|
 | `docs/` | The design notes, and the handoff from the simulator project |
 | `src/` | The source code of the game |
-| `dist/` | The page that is built from `src/`. It is not edited by hand |
+| `dist/` | The page that `npm run build` makes from `src/`. It is not kept in the repository |
 | `vendor/cat-colony-sim/` | A copy of the simulator at the commit named in its `VERSION.json`. It is not edited here |
 | `tests/` | The automatic tests of the rules and the colony |
 | `tools/` | The build script, and the scripts that play the game for the design notes |
-| `results/` | The output of those scripts, with a table of the commit that made each file |
+| `results/` | The output of those scripts, with the commit that made each file |
 
 In `src/`, `program.js` holds the rules about time, money, and confidence, and `messages.js` holds the sentences about the
 colony. Only `colony.js` uses the simulator's rules and state. `main.js` handles the page and uses the simulator's drawing code.

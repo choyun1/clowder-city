@@ -1,12 +1,14 @@
 // Builds the game into one self-contained page, dist/clowder-city.html.
 //
-//   npm run build              write the page
-//   npm run build -- --check   fail if the page does not match src/ and vendor/
+//   npm run build
+//
+// The page is not kept in the repository, because every pull request changed it
+// and so they conflicted with each other. GitHub builds it to check and publish it.
 //
 // esbuild joins the modules; the page template and the style sheet are put
 // around the result. Only the lettering (Google Fonts) loads from outside,
 // and the page works without it.
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
@@ -37,14 +39,6 @@ const page = source('index.template.html')
       bundle.outputFiles[0].text.replaceAll('</script', '<\\/script').trim(),
   );
 
-if (process.argv.includes('--check')) {
-  if (!existsSync(out) || readFileSync(out, 'utf8') !== page) {
-    console.error('dist/clowder-city.html is out of date: run npm run build and commit it');
-    process.exit(1);
-  }
-  console.log('dist/clowder-city.html is up to date');
-} else {
-  mkdirSync(dirname(out), { recursive: true });
-  writeFileSync(out, page);
-  console.log(`wrote dist/clowder-city.html (${Math.round(page.length / 1024)} KB)`);
-}
+mkdirSync(dirname(out), { recursive: true });
+writeFileSync(out, page);
+console.log(`wrote dist/clowder-city.html (${Math.round(page.length / 1024)} KB)`);
