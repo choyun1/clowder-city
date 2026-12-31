@@ -4,8 +4,10 @@ import assert from 'node:assert/strict';
 import * as colony from '../src/colony.js';
 import { rattle } from '../src/rattle.js';
 import * as say from '../src/messages.js';
-import { createProgram } from '../src/program.js';
+import { createProgram, RULES } from '../src/program.js';
 import { S } from '../vendor/cat-colony-sim/src/sim/shared-state.js';
+
+RULES.sickChance = 0; // nobody is sick in these tests
 
 const SEED = 1002;
 
@@ -36,8 +38,9 @@ test('everyone has one shift a day, whatever the hour it starts', () => {
     program.hire(applicant);
     const employee = program.staff[0];
     Object.assign(employee, { from });
-    Object.assign(employee.person, { rel: 1, hardy: 1 });
-    const starts = [];
+    Object.assign(employee.truth, { overlooks: 0 });
+    const starts = [],
+      gaps = [];
     let was = false;
     for (let step = 0; step < 10 * colony.STEPS_PER_DAY; step++) {
       program.step();
@@ -45,11 +48,12 @@ test('everyone has one shift a day, whatever the hour it starts', () => {
       if (now && !was) starts.push(colony.clockNow());
       was = now;
     }
-    assert.ok(starts.length >= 8, `${starts.length} shifts from ${from}`);
+    assert.ok(starts.length >= 7, `${starts.length} shifts from ${from}`);
     for (const start of starts)
       assert.ok(Math.abs((start % 24) - from) < 0.3, `started at ${start % 24}, not ${from}`);
-    for (let i = 1; i < starts.length; i++)
-      assert.ok(Math.abs(starts[i] - starts[i - 1] - 24) < 0.6, 'one a day');
+    for (let i = 1; i < starts.length; i++) gaps.push(Math.round((starts[i] - starts[i - 1]) / 24));
+    assert.deepEqual([...new Set(gaps)].sort(), [1, 2], 'one a day, apart from the day off');
+    assert.equal(gaps.filter(gap => gap === 2).length, 1);
   }
 });
 
@@ -60,7 +64,7 @@ test('a shift that starts about when the day changes still has one line a day', 
   program.hire(applicant);
   const [employee] = program.staff;
   Object.assign(employee, { from: 6 });
-  Object.assign(employee.person, { rel: 1, hardy: 1 });
+  Object.assign(employee.truth, { overlooks: 0 });
   // the day change passes 6 in the morning on day 3
   for (let step = 0; step < 8 * colony.STEPS_PER_DAY; step++) program.step();
   const days = employee.history.map(({ day }) => day);
@@ -72,7 +76,7 @@ test('one person can fill both bowls and check on several cats in a day', () => 
   colony.startColony(SEED);
   const program = createProgram(SEED),
     [applicant] = program.applicants;
-  Object.assign(applicant.person, { rel: 1, hardy: 1 });
+  Object.assign(applicant.truth, { overlooks: 0 });
   program.hire(applicant);
   let checks = 0;
   const filled = new Set();
@@ -89,7 +93,7 @@ test("staff walk at a person's pace, and still get round to most cats", () => {
   colony.startColony(SEED);
   const program = createProgram(SEED),
     [applicant] = program.applicants;
-  Object.assign(applicant.person, { rel: 1, hardy: 1 });
+  Object.assign(applicant.truth, { overlooks: 0 });
   program.hire(applicant);
   const { person } = program.staff[0],
     checked = new Set(),
@@ -112,7 +116,7 @@ test('a cat is checked once a day, and only people who like cats play with them'
     colony.startColony(SEED);
     const program = createProgram(SEED),
       [applicant] = program.applicants;
-    Object.assign(applicant.person, { rel: 1, hardy: 1 });
+    Object.assign(applicant.truth, { overlooks: 0 });
     Object.assign(applicant.truth, { likes });
     program.hire(applicant);
     plays[likes] = 0;

@@ -177,20 +177,38 @@ try {
     'a click on the news opens the applicant',
   );
   await page.locator('#you.free').waitFor({ timeout: 5000 }); // a sign says that you are free
-  assert.equal(await page.locator('#content .range:not(.unknown)').count(), 5);
+  assert.equal(await page.locator('#content .range:not(.unknown)').count(), 4);
   const means = () => page.locator('#content .means').textContent();
   assert.match(await means(), /stripes/, 'the stripes are explained');
   await page.locator('#content .trait').first().hover();
-  assert.match(await means(), /miss/i, 'a trait under the mouse is told in a sentence');
+  assert.match(await means(), /overlook/i, 'a trait under the mouse is told in a sentence');
   await shoot('3-interviewed');
   await page.locator('#pause').click(); // no days pass while the buttons are tried
+  // a job ad brings more people tomorrow
+  await page.locator('[data-do=ad]').click();
+  await says(/3 people will come tomorrow/);
   await page.locator('[data-do=hire]').first().click();
   await page.locator('[data-do=dismiss]').first().click();
   assert.equal(await text('#waiting'), '1');
+  // however many people work here, their faces stay clear of the word in the middle and the news
+  const reach = await page.evaluate(() => {
+    const staff = document.getElementById('staff'),
+      extra = Array.from({ length: 24 }, () => staff.firstElementChild.cloneNode(true));
+    staff.append(...extra);
+    const right = Math.max(...extra.map(each => each.getBoundingClientRect().right));
+    for (const each of extra) each.remove();
+    return right - document.getElementById('paused').getBoundingClientRect().left;
+  });
+  assert.ok(reach < 0, `25 faces reach ${reach} px too far`);
   await page.locator('#staff button').click();
   await page.locator('[data-do=hours][data-by="1"]').click();
   await says(/9 hours/);
   await says(/\$142 a day/); // the ninth hour is overtime
+  // the day off is Sunday until another day is picked
+  const dayOff = page.locator('.days [aria-pressed=true]');
+  assert.equal(await dayOff.getAttribute('aria-label'), 'Sunday');
+  await page.locator('.days button', { hasText: 'Fr' }).click();
+  assert.equal(await dayOff.getAttribute('aria-label'), 'Friday');
   // any job can be dropped, added, and dragged to any place
   const jobs = () =>
       page.locator('#jobs li').evaluateAll(cards => cards.map(({ dataset }) => dataset.card)),
@@ -436,12 +454,16 @@ try {
   const inSight = await page.locator('#news .notice:not(.leaving):not([hidden])').count();
   assert.ok(shown > 1 && inSight <= 7, `a few notifications are up: ${inSight}`);
   const newest = await corner.first().locator('.full').textContent();
-  // news of a followed cat is a whole sentence, which the page cuts off at the end of the line
-  const lines = await corner
-    .first()
-    .locator('b')
-    .evaluate(words => words.offsetHeight / parseFloat(getComputedStyle(words).fontSize));
-  assert.ok(lines < 2, `it takes one line on the map: ${lines} times the size of its letters`);
+  // news of a cat that is followed is a whole sentence, which is cut off on the map
+  const words = corner.first().locator('b'),
+    wide = () => words.evaluate(each => each.offsetWidth); // however much it bounces
+  assert.ok((await wide()) <= 221, 'in a few words');
+  const few = await words.textContent();
+  await words.evaluate(
+    each => (each.textContent = 'Fluffy drove a much larger cat away. '.repeat(3)),
+  );
+  assert.ok((await wide()) <= 221, 'a long sentence is cut off');
+  await words.evaluate((each, text) => (each.textContent = text), few);
   const history = page.locator('#content .log li'),
     kept = await history.count(),
     plain = text => text.replace(/\s+/g, '');

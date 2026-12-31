@@ -2,10 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as colony from '../src/colony.js';
-import { createProgram } from '../src/program.js';
+import { createProgram, RULES } from '../src/program.js';
 import { S } from '../vendor/cat-colony-sim/src/sim/shared-state.js';
 import { inRoad } from '../vendor/cat-colony-sim/src/sim/routing.js';
 import { createWays } from '../src/ways.js';
+
+RULES.sickChance = 0; // nobody is sick in these tests
 
 // Runs someone's days of checking on cats, and calls look() after each step they are out.
 function checkOnCats(seed, days, who, look) {
@@ -13,7 +15,7 @@ function checkOnCats(seed, days, who, look) {
   const program = createProgram(seed);
   if (who === 'staff') {
     const [applicant] = program.applicants;
-    Object.assign(applicant.person, { rel: 1, hardy: 1 }); // never stays home
+    Object.assign(applicant.truth, { overlooks: 0 });
     program.hire(applicant);
   }
   for (let step = 0; step < days * colony.STEPS_PER_DAY; step++) {
@@ -73,7 +75,7 @@ test('cats come up to people at bowls, and not to those who only stop for a mome
   colony.startColony(1002);
   const program = createProgram(1002),
     [applicant] = program.applicants;
-  Object.assign(applicant.person, { rel: 1, hardy: 1 });
+  Object.assign(applicant.truth, { overlooks: 0 });
   program.hire(applicant);
   const [employee] = program.staff;
   for (let step = 0; step < 4 * colony.STEPS_PER_DAY; step++) {

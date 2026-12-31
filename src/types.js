@@ -97,7 +97,7 @@
  * @typedef {{ id: number, spot: Point, standing: object }} CatHouse
  */
 /** @typedef {'feed' | 'watch' | 'guard' | 'trap' | 'clean' | 'plan'} Job */
-/** @typedef {'missed' | 'rain' | 'food' | 'eye' | 'likes'} Trait */
+/** @typedef {'overlooks' | 'food' | 'eye' | 'likes'} Trait */
 /** @typedef {[number, number]} Span */
 
 /**
@@ -222,7 +222,8 @@
  * @property {number} [apart] px; they are not drawn closer to it than this
  */
 /** @typedef {[number, number, number, number]} Layer red, green, and blue from 0 to 255, opacity from 0 to 1 */
-/** @typedef {'working' | 'missed' | 'unpaid' | 'off'} Attendance */
+/** @typedef {'working' | 'dayOff' | 'sick' | 'unpaid' | 'off'} Attendance off is before or after work */
+/** @typedef {'dayOff' | 'sick' | 'unpaid' | null} Away why someone did not work on a day */
 
 /**
  * Someone out on the street who picks jobs: a staff member, or the player.
@@ -261,11 +262,15 @@
  * @property {number} from the hour their work begins, 0 to 23
  * @property {number} hours how long they work
  * @property {number} came days they turned up
- * @property {number} missed days they did not
+ * @property {number} sick days they were sick
+ * @property {number} dayOff the day of the week they have off, 0 for Monday to 6 for Sunday
+ * @property {number} inARow days they have worked since they were last away
+ * @property {Map<Bowl, { is: boolean, workDay?: WorkDay }>} overlooked for each bowl they could
+ *   have filled today: whether they overlook it, and the day of work it counts for
  * @property {boolean} working
  * @property {number} shift the day their latest shift began, whether or not they came
  * @property {number} since the hour they came to work in their latest shift
- * @property {boolean} stayedAway they did not come to their latest shift
+ * @property {Away} away why they did not come to their latest shift, if they did not
  * @property {number} earned dollars since their shift began
  * @property {number} owed dollars from days they could not be paid
  * @property {number} unpaidDays
@@ -276,7 +281,8 @@
  * @typedef {object} WorkDay
  * @property {number} day
  * @property {boolean} came
- * @property {boolean} wet it rained or snowed when their work began
+ * @property {Away} away why they did not come, if they did not
+ * @property {number} overlooked bowls they did not fill, and nobody else did that day
  * @property {number} portion how much food they put out, as a share of what was asked
  * @property {number} feed bowls filled
  * @property {number} watch cats they checked on
@@ -368,7 +374,7 @@
 /**
  * What a trap is doing, or why it is shut or empty. `who` is the person it waits for.
  * @typedef {{ kind: 'caught' | 'open' | 'neutered' | 'before' | 'nursing' | 'few' | 'shy' | 'nobody' | 'money' }
- *   | { kind: 'wait' | 'off' | 'missed' | 'unpaid', who: Employee | null }} TrapState
+ *   | { kind: 'wait' | 'off' | 'dayOff' | 'sick' | 'unpaid', who: Employee | null }} TrapState
  */
 /**
  * What became of the cat in a trap: neutered, already neutered before, or

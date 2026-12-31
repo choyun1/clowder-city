@@ -51,9 +51,6 @@ export const STEPS_PER_DAY = DAY,
   STEPS_PER_SECOND = 20, // at 1x, so that a day lasts a minute
   SEASON_DAYS = 14,
   YEAR_DAYS = 4 * SEASON_DAYS;
-// how much likelier someone who minds rain is to stay home in the heaviest
-// rain (runCaretakerDay in the simulator)
-export const RAIN_KEEPS_HOME = 0.6;
 const THIN = 0.8; // body condition: 1 is normal
 
 // The simulator draws each cat's collar in the color of its personality type.
@@ -299,40 +296,21 @@ export function animalActivity(body, kind) {
 
 const NOBODY = -1; // the number of someone not on the street yet
 // Someone who could be hired. Number n on a street is always the same person.
-// The simulator draws their traits; reliability is spread out from its 0.75
-// to 1 down to `leastReliable`, since these are people nobody has vetted.
-/**
- * @param {number} n
- * @param {number} leastReliable share of dry days the worst of them turns up
- */
-export function makePerson(n, leastReliable) {
+/** @param {number} n */
+export function makePerson(n) {
   const nextId = S.nid,
     carer = makeCarer(0, n);
   S.nid = nextId; // they get a number of their own once they go out on the street
   carer.id = NOBODY;
-  carer.rel = 1 - ((1 - carer.rel) / 0.25) * (1 - leastReliable);
   return carer;
 }
-/**
- * @param {Caretaker} carer
- * @param {number} reliability share of dry days they turn up
- * @param {number} hardiness 0 to 1
- */
-export function setTraits(carer, reliability, hardiness) {
-  carer.rel = reliability;
-  carer.hardy = hardiness;
-}
+// What the simulator drew for someone. Its reliability runs from 0.75 to 1. Here it
+// is how careful they are, from 0 to 1, since staff always come when they should.
 /** @param {Caretaker} carer */
 export const traitsOf = carer => ({
-  reliability: carer.rel,
-  hardiness: carer.hardy,
+  care: (carer.rel - 0.75) / 0.25,
   generosity: carer.gen / 1.2,
 });
-
-// The chance that someone turns up for work now, as the simulator has it for
-// its caretaker: less in the rain for those who mind it.
-/** @param {Caretaker} carer */
-export const chanceToCome = carer => carer.rel - wetNow() * RAIN_KEEPS_HOME * (1 - carer.hardy);
 
 // The day changes about dawn.
 const DAY_BEGINS = 6,
@@ -372,7 +350,7 @@ export function shadowOf(height, darkness) {
 /** @returns {Caretaker} */
 export function yourself() {
   if (!you) {
-    you = makePerson(0, 1);
+    you = makePerson(0);
     Object.assign(you, { name: 'You', gen: 1.2 });
   }
   return you;
@@ -718,10 +696,12 @@ export function letGo(person) {
 }
 
 const bowlsNow = () => S.stn.filter(bowl => bowl.q < bowlsInUse(bowl.ti)); // S.act is empty until the first step
+/** @param {Bowl} bowl */
+export const isFilledToday = bowl => filledOn.get(bowl) === dayNumber();
 // the bowls nobody has filled today, each with the place to stand
 export const bowlsToFill = () =>
   bowlsNow()
-    .filter(bowl => filledOn.get(bowl) !== dayNumber())
+    .filter(bowl => !isFilledToday(bowl))
     .map(bowl => ({ bowl, place: besideBowl(bowl) }));
 /**
  * @param {Bowl} bowl
@@ -874,7 +854,7 @@ export function layersOverMap() {
   return layers;
 }
 // whether it is raining or snowing enough to notice
-export const isWet = () => wetNow() > 0.05;
+const isWet = () => wetNow() > 0.05;
 const STORM = 4; // in the simulator's list of skies
 // The weather as the map draws it, which is snow for all wet weather in winter.
 /** @returns {Sky} */
@@ -1220,6 +1200,12 @@ export const woundOf = cat =>
 export const isThin = cat => cat.bc < THIN;
 /** @param {Cat} cat */
 export const isOutOfEnergy = cat => !!cat.starving; // living off its body reserves, though not yet thin
+// Wet enough to see. At this wetness, from 0 to 1, the simulator's cats also start to lick
+// themselves dry. Kittens in the nest are out of sight,
+// and the clinic dries its cats.
+const WET_COAT = 0.35;
+/** @param {Cat} cat */
+export const isWetCat = cat => cat.wc > WET_COAT && !cat.nest && !cat.held;
 /** @param {Cat} cat */
 export const howGone = cat => cat.dead; // null while the cat is here
 /** @param {Cat} cat */

@@ -19,7 +19,8 @@ function runDays(program, days, each = () => {}) {
 }
 function hireSteady(program) {
   const [applicant] = program.applicants;
-  Object.assign(applicant.person, { rel: 1, hardy: 1 });
+  RULES.sickChance = 0;
+  applicant.truth.overlooks = 0;
   program.hire(applicant);
   return program.staff.at(-1);
 }
@@ -189,7 +190,6 @@ test('a trap says why it is shut or empty', () => {
 
   // staff who are away, and no money
   while (trapper.working) program.step();
-  Object.assign(trapper, { stayedAway: false });
   place.last = null;
   assert.match(sign(), /starts at 9 am/);
   program.orderFood(program.money / RULES.bagPrice); // a part of a bag too, so that nothing is left

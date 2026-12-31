@@ -1,0 +1,82 @@
+--- a/src/program.js	2026-12-31 19:14:04.805022239 +0000
++++ b/src/program.js	2026-12-31 19:14:05.004823570 +0000
+@@ -162,7 +162,7 @@
+  * @param {{ people?: number, balanced?: boolean }} [rules]
+  */
+ export function createProgram(seed, { people = 0, balanced = false } = {}) {
+-  const random = colony.randomFrom(seed + 2 + people * 7);
++  const random = colony.randomFrom(seed + 2 + people * 7), trialRandom = colony.randomFrom(seed * 31 + 5);
+   /** @type {Applicant[]} */
+   const applicants = [];
+   /** @type {Employee[]} */
+@@ -400,7 +400,7 @@
+         if (trapping?.opens) add(trapping.place, null, null, { opens: trapping.opens });
+       } else if (job === 'feed') {
+         if (stock < 1) return;
+-        for (const { bowl, place } of colony.bowlsToFill())
++        for (const { bowl, place } of colony.bowlsToFill().filter(({ bowl }) => !worker.blind?.has(bowl)))
+           // a bowl waits while there is a trap open beside it: hungry cats are the ones that walk in
+           if (!colony.isTaken(bowl) && !colony.isTrappedAt(bowl)) add(place, bowl, null);
+       } else if (job === 'clean') {
+@@ -508,7 +508,7 @@
+    */
+   const wantToPlay = (worker, cat) =>
+     colony.canPlay(cat) &&
+-    !(worker.jobs.includes('feed') && stock >= 1 && colony.bowlsToFill().length) &&
++    !(worker.jobs.includes('feed') && stock >= 1 && colony.bowlsToFill().some(({ bowl }) => !worker.blind?.has(bowl))) &&
+     playRandom() < 2 * joyOf(worker) * colony.playsWith(cat, worker.person);
+   // Someone with nothing to do may go and play with the cat nearby that likes it most.
+   /** @param {Helper} worker */
+@@ -712,7 +712,7 @@
+       }
+       return;
+     }
+-    if (random() >= colony.chanceToCome(employee.person)) {
++    if (trialAway(employee, shift)) {
+       employee.missed++;
+       employee.stayedAway = true;
+       tell(say.PROGRAM.missed(employee.name), 'staff', employee);
+@@ -728,6 +728,16 @@
+     Object.assign(today, { came: true, portion: employee.portion });
+     colony.goOut(employee.person);
+   }
++  function trialAway(employee, shift) {
++    const sick = random() < 0.03, off = (shift + staff.indexOf(employee) * 3) % 7 === 0;
++    if (off) employee.offDays = (employee.offDays || 0) + 1;
++    else if (sick) employee.sickDays = (employee.sickDays || 0) + 1;
++    // which bowls they will overlook today
++    const share = process.env.CARE === 'own' ? (employee.truth.missed / 5) * 0.4 : Number(process.env.CARE);
++    employee.blind = new Set(colony.bowlsOut().filter(() => trialRandom() < share).map(b => b));
++    if (!off && !sick) employee.overlooked = (employee.overlooked || 0) + employee.blind.size;
++    return off || sick;
++  }
+   /** @param {Employee} employee */
+   function remove(employee) {
+     leaveTraps(employee);
+--- a/tools/play-check.mjs	2026-12-31 18:55:10.793696393 +0000
++++ b/tools/play-check.mjs	2026-12-31 19:14:04.983909611 +0000
+@@ -175,12 +175,15 @@
+ }
+ 
+ const doing = new Map();
++const unfilled = [0, 0, 0, 0, 0]; let lastDay = 1, leftNow = 0, atWork = false; const nobody = { days: 0 };
+ for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruined; day++) {
+   for (let step = 0; step < colony.STEPS_PER_DAY && !program.dismissed && !program.ruined; step++) {
+     if (step % 100 === 0) decide();
+     const complained = program.neighbors.residents.map(({ lastComplaint }) => lastComplaint);
+     tally.beforeStep();
+     program.step();
++    if (colony.today() !== lastDay) { if (lastDay > 1) { unfilled[leftNow]++; if (!atWork) nobody.days++; } lastDay = colony.today(); atWork = false; }
++    leftNow = colony.bowlsToFill().length; if (program.staff.some(e => e.working)) atWork = true;
+     program.neighbors.residents.forEach(({ lastComplaint }, i) => {
+       if (lastComplaint !== complained[i]) tally.complained(i);
+     });
+@@ -224,7 +227,7 @@
+ console.log(
+   JSON.stringify({
+     seed: Number(seed),
+-    plan: planName,
++    plan: planName, v: process.env.V, unfilled, nobodyDays: nobody.days, off: program.staff.map(e => [e.offDays, e.sickDays, e.overlooked]),
+     people: who,
+     first: Number(first),
+     dismissed: program.dismissed ? colony.today() : null,

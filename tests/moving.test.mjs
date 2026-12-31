@@ -3,10 +3,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as colony from '../src/colony.js';
-import { createProgram } from '../src/program.js';
+import { createProgram, RULES } from '../src/program.js';
 import { walkOf } from '../src/people-walk.js';
 import { jobShown } from '../src/people-jobs.js';
 import { S } from '../vendor/cat-colony-sim/src/sim/shared-state.js';
+
+RULES.sickChance = 0; // nobody is sick in these tests
 
 const FRAME = 1 / 60;
 
@@ -85,7 +87,7 @@ function workForDays(look) {
   colony.startColony(1002);
   const program = createProgram(1002);
   for (let i = 0; i < 2; i++) program.hire(program.applicants[0]);
-  for (const { person } of program.staff) Object.assign(person, { rel: 1, hardy: 1 });
+  for (const { truth } of program.staff) truth.overlooks = 0;
   program.toggleTrapping(program.staff[0]);
   const [bowl] = colony.bowlsOut();
   program.traps.put(program.traps.places[0], colony.placeNear([bowl.x, bowl.y], 35));

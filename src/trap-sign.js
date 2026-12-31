@@ -15,7 +15,8 @@ const PERSON = '<circle cy="-6" r="4.5"/><path d="M-8.5 8c0-11 17-11 17 0z"/>',
 /** @type {Partial<Record<TrapState['kind'], string>>} */
 const SYMBOLS = {
   nobody: PERSON + CROSSED,
-  missed: PERSON + CROSSED,
+  dayOff: PERSON + CROSSED,
+  sick: PERSON + CROSSED,
   unpaid: DOLLAR + CROSSED,
   money: DOLLAR + CROSSED,
   few: PAW + CROSSED,
@@ -122,7 +123,8 @@ const HINT = { stays: 3.5, fades: 1 }; // seconds; guesses
 /** @type {TrapState['kind'][]} */
 const HINTED = [
   'nobody',
-  'missed',
+  'dayOff',
+  'sick',
   'unpaid',
   'money',
   'few',

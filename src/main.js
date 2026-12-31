@@ -32,6 +32,7 @@ import {
   hintClear,
 } from './trap-sign.js';
 import { TRAPS, spotFor } from './traps.js';
+import { drawDrops } from './wet-cats.js';
 import { roofLift, darknessNow } from '../vendor/cat-colony-sim/src/ui/buildings.js';
 import {
   catView,
@@ -456,6 +457,14 @@ function seenAt(body) {
   const { x, y } = colony.positionOf(body);
   return { x, y: colony.livingCats().includes(body) ? y - roofLift(body) : y };
 }
+function drawWetCats() {
+  const pen = map.getContext('2d'),
+    size = mapPxPerPx();
+  for (const cat of colony.livingCats())
+    if (colony.isWetCat(cat))
+      drawDrops(pen, seenAt(cat), cat.id, lessMotion.matches ? 0 : playedFor, size);
+}
+whileDrawing.push(drawWetCats);
 // Opens someone's card.
 function showEmployee(employee) {
   viewed = null;
@@ -543,7 +552,8 @@ function showMarks() {
     { residents, isAnnoyed } = program.neighbors,
     { bowlMove } = program;
   let html = '';
-  for (const bowl of colony.bowlsOut()) html += bowlSign(bowl, colony.howFull(bowl));
+  for (const bowl of colony.bowlsOut())
+    html += bowlSign(bowl, colony.howFull(bowl), colony.isFilledToday(bowl));
   if (placing?.bowl || placing?.house)
     for (const { neighbor } of residents)
       html += circle(neighbor.x, neighbor.y, NEIGHBORS.hears, 'fill="#b3202c" fill-opacity="0.22"');
@@ -920,7 +930,8 @@ const tie = (label, life) =>
 const conditionOf = cat =>
   colony.isThin(cat) ? 'thin' : colony.isOutOfEnergy(cat) ? 'hungry' : '';
 
-// what finished plans add beside a cat's name: whether it trusts the staff, and, as
+// beside a cat's name: what is wrong with it as far as anyone knows, whether its coat is
+// wet, which anyone can see, and what finished plans add: whether it trusts the staff, and, as
 // dots, how much is known about it
 const catMarks = life => {
   const { plans } = program,
@@ -929,6 +940,7 @@ const catMarks = life => {
   const trouble = say.troubleOf(life);
   return markup`
     ${trouble ? `<i class="plain" title="${say.cap(trouble.text)}">${trouble.symbol}</i>` : ''}
+    ${colony.isWetCat(life.cat) ? `<i class="plain" title="${say.WET}">💧</i>` : ''}
     ${plans.has('vet') && program.trustsStaff(life.cat) ? `<i class="plain" title="${say.VET.trusts}">${say.PLANS_TEXT.plans.vet.symbol}</i>` : ''}
     ${
       plans.has('records')
@@ -1042,7 +1054,7 @@ function catHtml(life) {
     condition = gone ? '' : conditionOf(cat),
     state = gone
       ? escapeHtml(life.ending)
-      : `${say.ACTIVITY[colony.activityOf(cat)]}${condition ? `. Looks ${condition}` : ''}`,
+      : `${say.ACTIVITY[colony.activityOf(cat)]}${condition ? `. Looks ${condition}` : ''}${colony.isWetCat(cat) ? `. 💧 ${say.WET}` : ''}`,
     known = stories.knownFacts(life);
   let ties = '',
     acts = '';
@@ -1335,7 +1347,7 @@ function knownHtml({ known, claim }) {
         </div>
       `;
     const [low, high] = SCALES[trait],
-      better = trait === 'missed' || trait === 'rain', // the low end is on the right
+      better = trait === 'overlooks', // the low end is on the right
       [from, to] = known[trait]
         .map(value => (100 * (value - low)) / (high - low))
         .map(share => Math.min(100, Math.max(0, better ? 100 - share : share)))
@@ -1501,6 +1513,23 @@ addEventListener('pointermove', event => {
 });
 addEventListener('pointerup', () => dropCard(true));
 addEventListener('pointercancel', () => dropCard(false));
+// a row of the seven days, with the day off pressed and today underlined
+const daysHtml = ({ dayOff }, who) =>
+  markup`
+    <h4>${say.PANEL.dayOff}</h4>
+    <div class="days">
+      ${say.PANEL.weekdays
+        .map(
+          (name, day) =>
+            markup`
+        <button type="button" data-do="dayOff" data-day="${day}" ${who} aria-label="${name}" aria-pressed="${day === dayOff}"${day === program.weekday ? ' aria-current="date"' : ''}>
+          ${name.slice(0, 2)}
+        </button>
+      `,
+        )
+        .join('')}
+    </div>
+  `;
 const hoursHtml = ({ from, hours }, who) =>
   markup`
     ${head(say.PANEL.workHours, 'pay', 'h4')}
@@ -1511,18 +1540,18 @@ const hoursHtml = ({ from, hours }, who) =>
 function employeeHtml(employee) {
   const i = program.staff.indexOf(employee),
     who = `data-employee="${i}"`,
-    { name, age, came, missed, startsDay } = employee;
+    { name, age, came, sick, startsDay } = employee;
   return markup`
     <section class="text" data-person="${i}">
       <div class="name">
         ${faceOf(employee.look)}
         <div><h2>${escapeHtml(name)}, ${age}</h2><p data-doing></p></div>
       </div>
-      <p>${say.PANEL.record(came, missed, startsDay)}</p>
+      <p>${say.PANEL.record(came, sick, startsDay)}</p>
       ${choice('letGo', `Let ${name} go`, 'free', false, who)}
     </section>
     <section class="person">${jobsHtml(employee, who)}</section>
-    <section class="person hours">${hoursHtml(employee, who)}</section>
+    <section class="person hours">${hoursHtml(employee, who)}${daysHtml(employee, who)}</section>
     <section class="person text">
       ${tabbed('staff', {
         Work: () => shownHtml(employee) + historyHtml(employee) || `<p>${say.PANEL.noWorkYet}</p>`,
@@ -1550,15 +1579,29 @@ function staffHtml() {
             </button>
           `,
       )
-      .join('');
+      .join(''),
+    ad = markup`
+      ${choice(
+        'ad',
+        say.PANEL.ad,
+        dollars(RULES.adPrice),
+        program.loans.collectors || program.money < RULES.adPrice,
+      )}
+      ${program.answering ? `<p>${say.PANEL.answering(program.answering)}</p>` : ''}
+    `;
   return markup`
     <section class="text">
       ${head('Would like to work here', 'staff')}
       ${program.needsApproval ? `<p>${say.PANEL.approval(program.approvalUntil)}</p>` : ''}
       ${
         applicants.length
-          ? `<div class="faces">${faces}</div></section>${applicantHtml(applicants[shown], shown)}`
-          : `<p>${say.PANEL.noApplicants}</p></section>`
+          ? markup`
+        ${ad}
+        <div class="faces${applicants.length > 3 ? ' crowd' : ''}">${faces}</div>
+        </section>
+        ${applicantHtml(applicants[shown], shown)}
+      `
+          : `<p>${say.PANEL.noApplicants}</p>${ad}</section>`
       }
   `;
 }
@@ -1914,10 +1957,12 @@ function cityHtml() {
 // what the buttons in the windows do
 const actions = {
   interview: ({ applicant }) => program.begin('interview', applicant),
+  ad: () => program.placeAd(),
   hire: ({ applicant }) => program.hire(applicant),
   dismiss: ({ applicant }) => program.dismissApplicant(applicant),
   letGo: ({ employee }) => program.letGo(employee),
   from: ({ employee, by }) => program.setHours(employee, employee.from + by, employee.hours),
+  dayOff: ({ employee, day }) => program.setDayOff(employee, day),
   hours: ({ employee, by }) => program.setHours(employee, employee.from, employee.hours + by),
   raise: ({ employee, job }) => program.raiseJob(employee, job),
   // Below checking on cats, which never ends, these would not be reached.
@@ -1997,6 +2042,7 @@ function press(event) {
     applicant,
     employee,
     by,
+    day,
     bags,
     job,
     loan,
@@ -2014,6 +2060,7 @@ function press(event) {
       applicant: program.applicants[Number(applicant)],
       employee: program.staff[Number(employee)],
       by: Number(by),
+      day: Number(day),
       bags: Number(bags),
       loan: program.loans.open[Number(loan)],
       trap: program.traps.places[Number(trap)],
@@ -2101,7 +2148,7 @@ function showCrew() {
     if (!chip) return; // the mouse is down on one of them, so the list is not rebuilt yet
     if (arrivedNow.delete(employee)) bounce(chip);
     chip.classList.toggle('off', there !== 'working');
-    chip.classList.toggle('missed', there === 'missed' || there === 'unpaid');
+    chip.classList.toggle('missed', there === 'sick' || there === 'unpaid');
     setText(
       chip.querySelector('.tip'),
       `${employee.name}: ${say.staffShort(employee, there, doing?.cat && stories.nameOf(doing.cat.id))}`,
@@ -2194,6 +2241,8 @@ const GUIDE = say.guide(
       surgery: TRAPS.surgery,
       visitors: HOMES.visitors,
       councilDays: RULES.councilStrings,
+      mostInARow: RULES.mostInARow,
+      adBrings: RULES.adBrings,
       bowlRest: RULES.bowlRest,
       inspectorBelow: RULES.inspectorBelow,
     },

@@ -357,12 +357,14 @@ button:focus-visible {
   left: 12px;
   top: 12px;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  /* any number of people fits: they go on in a new row before the word "Paused" in the middle */
+  max-width: calc(50vw - 65px);
   pointer-events: none;
 }
 #staff {
-  display: flex;
-  gap: 8px;
+  display: contents;
 }
 .chip {
   position: relative;
@@ -940,6 +942,19 @@ canvas {
   padding: 6px;
   background: none;
 }
+/* more people than fit side by side: smaller, in rows; the window scrolls */
+.faces.crowd {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.faces.crowd button {
+  padding: 4px 0;
+  font-size: 12px;
+}
+.faces.crowd .face {
+  width: 52px;
+  height: 52px;
+}
 .faces button:hover {
   background: var(--blush);
 }
@@ -1012,6 +1027,26 @@ canvas {
   min-height: 36px;
   margin: 0;
   padding: 0;
+}
+/* the days of the week, with the day off pressed and a line under today */
+.days {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+.days button {
+  flex: 1;
+  justify-content: center;
+  min-height: 34px;
+  margin: 0;
+  padding: 0;
+}
+.days [aria-pressed='true'] {
+  background: var(--marmalade);
+}
+.days [aria-current] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 /* each job is a card in an outlined list */
 .jobs {
