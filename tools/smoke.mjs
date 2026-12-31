@@ -125,7 +125,7 @@ try {
   // it swells and shrinks, and is always less wide than its bowl, about 17 of the map's 1000 px
   const widths = await page.evaluate(async () => {
     const seen = [];
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 26; i++) {
       const sign = document.querySelector('#marks .bowlSign').getBoundingClientRect();
       seen.push((1000 * sign.width) / document.getElementById('map').getBoundingClientRect().width);
       await new Promise(done => setTimeout(done, 90));

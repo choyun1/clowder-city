@@ -18,7 +18,8 @@ import { walkOf } from './people-walk.js';
 import { icon } from './icons.js';
 import { createSpeaker } from './speaker.js';
 import { createSoundscape } from './soundscape.js';
-import { bowlSign, swellAt } from './bowl-sign.js';
+import { bowlSign } from './bowl-sign.js';
+import { swellAt } from './swell.js';
 import { createMapView } from './map-view.js';
 import { roofLift } from '../vendor/cat-colony-sim/src/ui/buildings.js';
 import { draw } from '../vendor/cat-colony-sim/src/ui/draw.js';
@@ -503,7 +504,7 @@ function showMarks() {
   for (const trap of program.traps.places) html += trapHtml(trap, taken);
   for (const resident of residents)
     if (isAnnoyed(resident))
-      html += label(resident.neighbor.x, resident.neighbor.y - 12, `${resident.name} !`);
+      html += `<g class="swell">${label(resident.neighbor.x, resident.neighbor.y - 12, `${resident.name} !`)}</g>`;
   const body = open.name === 'animal' && !placing && bodyShown();
   if (body) {
     const { x, y } = colony.spotOf(body);

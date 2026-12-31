@@ -49,7 +49,7 @@ function cage(id, kind) {
 export function trapSign([x, y], id, kind, size) {
   const symbol = SYMBOLS[kind],
     badge = symbol
-      ? `<g class="trapBadge" transform="translate(0 -13) scale(${size.toFixed(3)})"><path d="M0 0l-5-6h-6a5 5 0 0 1-5-5v-20a5 5 0 0 1 5-5h22a5 5 0 0 1 5 5v20a5 5 0 0 1-5 5h-6z" fill="#fff" stroke="var(--plum)" stroke-width="2"/><g transform="translate(0 -21)" fill="var(--plum)">${symbol}</g></g>`
+      ? `<g class="trapBadge" transform="translate(0 -13) scale(${size.toFixed(3)})"><g class="swell"><path d="M0 0l-5-6h-6a5 5 0 0 1-5-5v-20a5 5 0 0 1 5-5h22a5 5 0 0 1 5 5v20a5 5 0 0 1-5 5h-6z" fill="#fff" stroke="var(--plum)" stroke-width="2"/><g transform="translate(0 -21)" fill="var(--plum)">${symbol}</g></g></g>`
       : '';
   return `<g class="trap" data-state="${kind}" transform="translate(${x} ${y})">${cage(id, kind)}${badge}</g>`;
 }
