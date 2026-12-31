@@ -10,7 +10,15 @@ import { LENDERS, toPayBack } from './loans.js';
 import { NEIGHBORS } from './neighbors.js';
 import { TRAPS, spotFor } from './traps.js';
 import { rattle } from './rattle.js';
-import { trapSign, alertHtml, ALERT, hasHint, hintClear } from './trap-sign.js';
+import {
+  trapSign,
+  alertHtml,
+  annoyedSign,
+  CAGE_HEIGHT,
+  ALERT,
+  hasHint,
+  hintClear,
+} from './trap-sign.js';
 import { HOMES } from './homes.js';
 import { wearOf } from './scars.js';
 import { faceOf, drawFromAbove, PLAYER_LOOK } from './people-looks.js';
@@ -19,9 +27,10 @@ import { jobShown, drawToy, drawLitter, drawGrave, GRAVE_SECONDS } from './peopl
 import { icon } from './icons.js';
 import { createSpeaker } from './speaker.js';
 import { createSoundscape } from './soundscape.js';
-import { bowlSign, swellAt } from './bowl-sign.js';
+import { bowlSign } from './bowl-sign.js';
+import { swellAt } from './swell.js';
 import { createMapView } from './map-view.js';
-import { roofLift } from '../vendor/cat-colony-sim/src/ui/buildings.js';
+import { roofLift, darknessNow } from '../vendor/cat-colony-sim/src/ui/buildings.js';
 import { draw } from '../vendor/cat-colony-sim/src/ui/draw.js';
 import {
   catView,
@@ -297,16 +306,15 @@ function frame(now) {
   colony.drawBetween(
     Math.min(1, stepsOwed),
     () => {
-      colony.withoutPeople(draw);
+      colony.withoutOwnDrawings(draw);
       drawPeople(running ? elapsed / 1000 : 0, Math.min(1, stepsOwed));
       showPointed();
       placeTags(); // the name moves with its cat
       showMarks(); // and the ring with its animal
       // a style, so that the signs need not be made again for every frame; it goes on while paused
-      $('marks').style.setProperty(
-        '--swell',
-        lessMotion.matches ? 1 : swellAt(now / 1000).toFixed(3),
-      );
+      if (!lessMotion.matches)
+        for (const sign of $('marks').querySelectorAll('[data-swell]'))
+          sign.style.scale = swellAt(now / 1000, sign.dataset.swell).toFixed(3);
     },
     trap => {
       const place = program.traps.places.find(({ open }) => open === trap);
@@ -473,8 +481,8 @@ function trapHtml(trap, taken) {
       const half = what.length * size * 0.3;
       return Math.max(half, Math.min(colony.mapWidth() - half, x));
     };
-  let html = trapSign(spot, id, kind, mapPxPerPx(), opening.get(trap) ?? null);
-  if (kind === 'caught') html += alertHtml(spot, playedFor - since, mapPxPerPx());
+  let html = trapSign(spot, id, kind, trapShadow(), opening.get(trap) ?? null);
+  if (kind === 'caught') html += alertHtml(spot, playedFor - since);
   if (clear) {
     // below the words of a trap close by, which would cover these
     let down = 16 + size;
@@ -487,12 +495,11 @@ function trapHtml(trap, taken) {
   else if (open.name === 'traps') html += words(16 + size, id, ' class="hint"');
   return html;
 }
+// dark in the sun, weak in rain, and gone at night, like the simulator's own
+const trapShadow = () => colony.shadowOf(CAGE_HEIGHT, darknessNow());
 const mapPxPerPx = () => colony.mapWidth() / map.clientWidth; // on the screen
 function showMarks() {
   const width = colony.mapWidth(),
-    size = 15 * mapPxPerPx(),
-    label = (x, y, text) =>
-      `<text x="${x}" y="${y}" font-size="${size.toFixed(1)}">${escapeHtml(text)}</text>`,
     circle = (x, y, r, look) => `<circle cx="${x}" cy="${y}" r="${r}" ${look}/>`,
     line = 'stroke="#fff" stroke-width="3" stroke-dasharray="9 7"',
     { residents, isAnnoyed } = program.neighbors,
@@ -523,7 +530,7 @@ function showMarks() {
   for (const trap of program.traps.places) html += trapHtml(trap, taken);
   for (const resident of residents)
     if (isAnnoyed(resident))
-      html += label(resident.neighbor.x, resident.neighbor.y - 12, `${resident.name} !`);
+      html += annoyedSign([resident.neighbor.x, resident.neighbor.y - 12], resident.name);
   const body = open.name === 'animal' && !placing && bodyShown();
   if (body) {
     const { x, y } = colony.spotOf(body);

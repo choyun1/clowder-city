@@ -351,6 +351,23 @@ export function daylight() {
   return [MIDDAY - half, MIDDAY + half];
 }
 
+/**
+ * Where the shadow of something this high ends, from its foot, and how dark it is. This is the
+ * simulator's rule for buildings and bowls (shadowOf in its buildings.js, which is not shared).
+ * @param {number} height
+ * @param {number} darkness 0 by day to 1 at night
+ */
+export function shadowOf(height, darkness) {
+  const [from, to] = daylight(),
+    share = Math.max(0.02, Math.min(0.98, (hourNow() - from) / (to - from))),
+    low = 1 - Math.sin(Math.PI * share); // how low the sun is
+  return {
+    x: -Math.cos(Math.PI * share) * height * (0.75 + 1.1 * low),
+    y: height * 0.5,
+    strength: 0.36 * (1 - darkness) * (1 - 0.7 * Math.min(1, wetNow())),
+  };
+}
+
 /** @returns {Caretaker} */
 export function yourself() {
   if (!you) {
@@ -825,15 +842,18 @@ export function drawBetween(share, drawAll, shakeOf = () => 0) {
   for (const [mover, values] of real.reverse()) Object.assign(mover, values);
 }
 // The simulator's own figures of people are all alike and larger than the game's,
-// so the page draws the street without them and then its own people on top.
+// so the page draws the street without them and then its own people on top. The same goes
+// for the game's traps, but not for those of animal control.
 /** @param {() => void} draw */
-export function withoutPeople(draw) {
-  const people = S.hum;
+export function withoutOwnDrawings(draw) {
+  const { hum: people, traps } = S;
   S.hum = [];
+  S.traps = traps.filter(trap => trap.kind !== 'tnr');
   try {
     draw();
   } finally {
     S.hum = people;
+    S.traps = traps;
   }
 }
 /** @param {Cat} cat */

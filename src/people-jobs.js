@@ -10,7 +10,7 @@ import { PERSON_SIZE, throughLayers } from './people-looks.js';
 /** @typedef {{ x: number, y: number }} Spot */
 
 const APART = { bury: 25, check: 18, play: 18 }, // px; people are not drawn closer than this
-  BESIDE_TRAP = 26, // px left of its middle, where its door is
+  BESIDE_TRAP = 21, // px left of its middle, where its door is
   LITTER_AHEAD = 22, // px from someone who cleans a yard to the middle of the mess
   WOOD = '#a9804f',
   METAL = '#c9d0d4',
