@@ -23,6 +23,7 @@ const bundle = await esbuild.build({
   charset: 'utf8',
   write: false,
   legalComments: 'none',
+  loader: { '.mp3': 'base64' }, // the recordings go into the page as text
 });
 const { commit } = JSON.parse(
   readFileSync(join(root, 'vendor/cat-colony-sim/VERSION.json'), 'utf8'),

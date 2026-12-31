@@ -27,7 +27,7 @@ closes, and coins. News stays silent. A mute button and two volumes control it. 
 | Birds and rain | Sparse and quiet |
 | Seasons | Each sounds different: spring is warm, summer vibrant, fall cozy, and winter crystalline |
 | Wind | It comes and goes. A zephyr in spring, hardly any in summer outside thunderstorms, dry rustling in fall, and more in winter |
-| Snow | It muffles the background a bit |
+| Snow | It muffles the background, clearly enough to notice |
 | Winter storms | The wind sometimes howls, not too loudly. Some snowfalls count as storms for the sound, because real winter storms are uncommon (section 3) |
 | Cats | Silent on the map. Perhaps the followed cat makes sounds |
 | Traps and coins | Both make a sound, the coins with a little reverb |
@@ -73,7 +73,7 @@ year on each of 16 streets (`tools/weather-check.mjs`, seeds 1001 to 1016; `resu
 | Winter | 3.9 | 82 | 4 of 16 |
 
 - **Rain is heard for more than a quarter of the time outside winter,** so it has to stay quiet.
-- **Snow has no sound of its own, but it muffles the background while it falls,** as Cho asked. Birds, wind, and the quiet notes all lose their high part and become a little quieter. Clicks and the other sounds stay as they
+- **Snow has no sound of its own, but it muffles the background while it falls,** as Cho asked. Birds, wind, and the quiet notes lose nearly all of their high part and seem far away. (Cho found a first, weaker version too weak.) Clicks and the other sounds stay as they
   are. Snow that only lies on the ground muffles nothing, because otherwise much of the winter would lose its crystalline sound.
 - **The wind howls in every winter storm and in half of the other snowfalls,** which makes about 2 a winter. The seed and the day the snowfall began decide which, so it does not
   change halfway, and a game that is played again sounds the same. The half is a guess.

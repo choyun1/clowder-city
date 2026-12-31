@@ -55,6 +55,8 @@ export function createTraps() {
     });
   const isOpen = (/** @type {TrapPlace} */ place) => place.open !== null;
 
+  /** @type {Set<Trap>} */
+  const shut = new Set(); // every trap that a cat has walked into
   return {
     places,
     anyOpen: () => places.some(isOpen),
@@ -89,6 +91,13 @@ export function createTraps() {
         if (!place.spot || place.openedDay === day) place.shutDays = 0;
         else if (place.placedDay < day) place.shutDays++;
       return places.filter(({ shutDays }) => shutDays && shutDays % TRAPS.newsAfter === 0);
+    },
+    // Whether a cat has walked into a trap since the last call. `results` tells it only when
+    // the trap is checked, hours later.
+    newlyShut() {
+      const before = shut.size;
+      for (const { open } of places) if (open?.caught) shut.add(open);
+      return shut.size > before;
     },
     // Notes which cats are near the open traps.
     look() {
