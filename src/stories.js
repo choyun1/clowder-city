@@ -5,7 +5,7 @@
 // fourth defeat by the same cat), and passes on what is worth telling as news.
 // Only what somebody saw, heard, or found out later gets into a story.
 import * as colony from './colony.js';
-import { nameFits } from './cat-names.js';
+import { nameFits, MORE_CAT_NAMES } from './cat-names.js';
 import { makeCatLook } from './portrait.js';
 import * as say from './messages.js';
 
@@ -45,6 +45,11 @@ export function createStories(seed) {
     const j = Math.floor(random() * (i + 1));
     [names[i], names[j]] = [names[j], names[i]];
   }
+  // The game's own names go anywhere between them, with random numbers of their
+  // own, so that a longer list changes nothing but the names.
+  const place = colony.randomFrom(colony.scatter(seed * 113));
+  for (const name of MORE_CAT_NAMES)
+    names.splice(Math.floor(place() * (names.length + 1)), 0, name);
   /** @type {Map<number, Life>} */
   const lives = new Map(); // by cat id
   /** @type {Life | null} */

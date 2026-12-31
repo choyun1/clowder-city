@@ -5,6 +5,7 @@
 // trait away. How often things such as beards, glasses, and moles appear follows
 // published figures where there were any (docs/design/names-and-portraits.md).
 import { BACKGROUNDS, namesFor } from './people-names.js';
+import { clamp, outline } from './outline.js';
 
 const SKIN = [
     ...['#f8dcc6', '#f0c9a8', '#e4b48c', '#d49e72', '#c0875a'],
@@ -86,8 +87,20 @@ const mix = (/** @type {string} */ from, /** @type {string} */ to, /** @type {nu
         .padStart(2, '0'),
     )
     .join('');
-const clamp = (/** @type {number} */ x, /** @type {number} */ low, /** @type {number} */ high) =>
-  Math.max(low, Math.min(high, x));
+// Kinds of heads, with how common each is. The sizes are those of an average
+// head of that kind: half the width at the cheekbones, then the widths of the
+// temples and the jaw as shares of it, and of the chin as a share of the jaw.
+// "longer" is added to the height of the face and "low" to where the jaw turns.
+// Everybody draws from the same kinds, whatever their background. All guesses.
+const HEADS = [
+  { share: 5, cheek: 23.5, temple: 0.93, jaw: 0.76, chin: 0.42, longer: 0, low: 0 }, // oval
+  { share: 4, cheek: 26.5, temple: 0.9, jaw: 0.87, chin: 0.52, longer: -5, low: 0 }, // round
+  { share: 3, cheek: 24.5, temple: 0.98, jaw: 0.96, chin: 0.6, longer: -1, low: 2.5 }, // square
+  { share: 3, cheek: 20.8, temple: 0.98, jaw: 0.86, chin: 0.5, longer: 7, low: 1.5 }, // long
+  { share: 3, cheek: 24.2, temple: 1.05, jaw: 0.62, chin: 0.3, longer: 0, low: -1 }, // heart
+  { share: 2, cheek: 25, temple: 0.79, jaw: 0.68, chin: 0.34, longer: 2, low: -0.5 }, // diamond
+  { share: 2, cheek: 23.5, temple: 0.82, jaw: 1.03, chin: 0.56, longer: 0, low: 1 }, // pear
+];
 
 /**
  * Draws a person by chance.
@@ -192,17 +205,21 @@ export function makePersona(random, age, taken = [], worn = []) {
     full = clamp((bmi - 26) / 9, -0.8, 2); // 0 is average for the drawing, 2 is very heavy
 
   // ---- the shape of the face, from the same ranges for everybody ----
-  const eyeY = between(45.5, 49.5),
-    noseLength = bell(12, 1.5) + (isMan ? 0.5 : -0.4) + Math.max(0, age - 50) * 0.03,
-    noseY = eyeY + clamp(noseLength, 8.5, 16),
-    mouthY = noseY + between(5.2, 8.2),
-    chinY = mouthY + clamp(bell(10, 1.7) + (isMan ? 0.8 : -0.3), 7, 14.5),
-    cheek = clamp(bell(24, 1.7), 20.5, 28) + full * 1.7,
-    // from a narrow, pointed jaw to one that is wider than the cheekbones
+  const kind = HEADS[Number(weighed(HEADS.map(({ share }) => share)))],
+    longer = kind.longer + bell(0, 1.6),
+    eyeY = between(45, 50),
+    noseLength = bell(12, 1.9) + longer * 0.3 + (isMan ? 0.5 : -0.4) + Math.max(0, age - 50) * 0.03,
+    noseY = eyeY + clamp(noseLength, 7.5, 17.5),
+    mouthY = noseY + clamp(bell(6.7, 1) + longer * 0.12, 4.8, 9),
+    chinY = Math.min(
+      86,
+      mouthY + clamp(bell(10, 1.7) + longer * 0.35 + (isMan ? 0.8 : -0.3), 6.5, 16),
+    ),
+    cheek = clamp(kind.cheek + bell(0, 1.1), 18.5, 28.5) + full * 1.7,
     jaw = clamp(
-      cheek * clamp(bell(isMan ? 0.8 : 0.72, 0.09), 0.52, 1) + full * 1.5,
-      12,
-      cheek * 1.02,
+      cheek * (kind.jaw + bell(isMan ? 0.02 : -0.03, 0.045)) + full * 1.5,
+      11.5,
+      cheek * 1.08,
     );
   const /** @type {FaceShape} */ face = {
       eyeY,
@@ -211,10 +228,12 @@ export function makePersona(random, age, taken = [], worn = []) {
       chinY,
       cheek,
       jaw,
-      temple: clamp(cheek * clamp(bell(0.92, 0.055), 0.8, 1.03) - full * 0.8, 18, 27),
-      jawY: mouthY + between(-3, 3.5),
-      chin: clamp(jaw * between(0.3, 0.62), 5, 14),
-      crown: between(17, 22),
+      temple: clamp(cheek * (kind.temple + bell(0, 0.03)) - full * 0.8, 17.5, 28),
+      jawY: Math.min(chinY - 8, mouthY + kind.low + between(-2.5, 2.5)),
+      chin: clamp(jaw * (kind.chin + between(-0.08, 0.08)), 4, 17),
+      crown: clamp(between(17, 22) - longer * 0.3, 14.5, 24),
+      bone: between(1, 7),
+      dome: between(0.62, 0.84),
     };
   const wear = clamp((age - 36) / 34, 0, 1.2) * between(0.6, 1.25), // how lined the skin is
     spots = (/** @type {number} */ count) =>
@@ -229,6 +248,7 @@ export function makePersona(random, age, taken = [], worn = []) {
           ])
         );
       });
+  const eyeWidth = clamp(bell(6, 0.75), 4.6, Math.min(7.6, cheek * 0.33));
   const freeClothes = CLOTHES.filter(color => !worn.includes(color));
   return {
     name,
@@ -244,34 +264,34 @@ export function makePersona(random, age, taken = [], worn = []) {
       shoulders: (isMan ? between(40, 46) : between(34, 40)) + full * 3.6,
       eyes: {
         color: weighed(background.eyes),
-        width: between(5.1, 7),
-        height: clamp(bell(3.9, 0.65), 2.6, 5.3),
-        tilt: bell(0.4, 1.1),
-        apart: clamp(cheek * between(0.4, 0.49), 9.4, 13),
+        width: eyeWidth,
+        height: clamp(bell(3.9, 0.8), 2.2, 5.7),
+        tilt: bell(0.4, 1.3),
+        apart: clamp(cheek * between(0.39, 0.5), eyeWidth + 2.6, 14),
         crease: between(0, 1),
         lashes: !isMan && chance(0.7), // made up; a guess
       },
       brows: {
         weight: isMan ? between(1.7, 3.6) : between(1, 2.5),
-        lift: between(-1, 1.8),
+        lift: between(-1.4, 2.4),
         arch: between(0.8, 4.2),
         slope: between(-0.4, 1.2),
       },
       nose: {
-        width: clamp(bell(isMan ? 5 : 4.4, 0.95), 2.8, 7.4),
-        bridge: between(-1, 2.2), // how much it bends outward
-        tip: between(-0.8, 1.8), // how far it hangs down
+        width: clamp(bell(isMan ? 5 : 4.4, 1.15), 2.5, 8.2),
+        bridge: between(-1.4, 3), // how much it bends outward
+        tip: between(-1.2, 2.2), // how far it hangs down
         side: chance(0.5) ? 1 : -1,
       },
       mouth: {
-        width: between(5.6, 9.6),
-        upper: clamp(bell(1.5, 0.6), 0.4, 3),
-        lower: clamp(bell(2.3, 0.7), 0.9, 4),
+        width: Math.min(between(5, 10.8), jaw * 0.62),
+        upper: clamp(bell(1.5, 0.7), 0.3, 3.4),
+        lower: clamp(bell(2.3, 0.85), 0.7, 4.6),
         smile: between(0.5, 2.8),
         open: chance(0.2),
         painted: !isMan && chance(0.3), // lipstick; a guess
       },
-      ears: { size: between(4.6, 7.4), out: between(1.4, 4.2) },
+      ears: { size: between(4.2, 8), out: between(1, 5) },
       wear,
       // Nearly everyone has a few small moles on the face, too small to draw. This
       // is for one big enough to notice at this size; the shares are guesses.
@@ -439,34 +459,10 @@ const HAIR = {
   bald: {},
 };
 
-/**
- * A smooth closed outline through these points of the right half of a face,
- * from the crown down to the chin, and the same ones mirrored.
- * @param {number[][]} half
- */
-function outline(half) {
-  const points = [
-      ...half,
-      ...half
-        .slice(1, -1)
-        .reverse()
-        .map(([x, y]) => [100 - x, y]),
-    ],
-    at = (/** @type {number} */ i) => points[(i + points.length) % points.length];
-  let path = `M${half[0].join(' ')}`;
-  for (let i = 0; i < points.length; i++) {
-    const [before, from, to, after] = [at(i - 1), at(i), at(i + 1), at(i + 2)],
-      near = from.map((x, axis) => x + (to[axis] - before[axis]) / 6),
-      far = to.map((x, axis) => x - (after[axis] - from[axis]) / 6);
-    path += `C${[...near, ...far, ...to].map(x => x.toFixed(1)).join(' ')}`;
-  }
-  return path + 'z';
-}
-
 /** @param {PersonLook} look */
 export function faceOf(look) {
   const { skin, hair, beardColor, face, full, eyes, brows, nose, mouth, ears, wear } = look,
-    { eyeY, noseY, mouthY, chinY, cheek, jaw, temple, jawY, chin, crown } = face,
+    { eyeY, noseY, mouthY, chinY, cheek, jaw, temple, jawY, chin, crown, bone, dome } = face,
     { behind = '', front = '', lines = '', thin = false } = HAIR[look.style],
     n = (/** @type {number} */ x) => Number(x.toFixed(1)),
     line = (/** @type {string} */ d, width = 1, opacity = 1, color = INK) =>
@@ -479,11 +475,12 @@ export function faceOf(look) {
     around = fitTo(Math.max(cheek, temple + 1), Math.min(1.12, tall)), // a bun must stay in the picture
     head = outline([
       [50, crown],
-      [50 + temple * 0.72, crown + 5.5],
+      [50 + temple * dome, crown + 5.5],
       [50 + temple, eyeY - 13],
-      [50 + cheek, eyeY + 4],
+      [50 + cheek, eyeY + bone],
       [50 + jaw, jawY],
-      [50 + chin, chinY - 1.6],
+      [50 + jaw * 0.52 + chin * 0.46, jawY + (chinY - jawY) * 0.65],
+      [50 + chin * 0.92, chinY - 1.9],
       [50, chinY],
     ]),
     shade = mix(skin, '#3a1420', 0.32), // lines and shadows in this person's own skin color
@@ -791,12 +788,44 @@ export function drawFromAbove(g, { x, y, facing }, look, layers, chosen) {
   g.strokeStyle = throughLayers('#14110e', layers);
   g.lineWidth = 1.4;
   // nobody is drawn smaller than the simulator's figure, which would show
-  const heavy = Math.max(0, look.full);
-  shape(look.clothes, [[0, 0, 14 + heavy * 1.5, 8 + heavy * 2]]);
+  const heavy = Math.max(0, look.full),
+    { cheek, jaw, crown, chinY } = look.face,
+    // the head is as broad and as long as in the portrait, compared to an average one
+    broad = cheek / 25,
+    long = clamp((chinY - crown) / 58, 0.85, 1.2),
+    onHead = (/** @type {number[][]} */ ellipses) =>
+      ellipses.map(([cx, cy, rx, ry]) => [cx * broad, cy * long, rx * broad, ry * long]);
+  shape(look.clothes, [[0, 0, 14 + (look.shoulders - 34) * 0.12 + heavy * 1.1, 8 + heavy * 2]]);
   const { back = [], top } = FROM_ABOVE[look.style];
-  if (back.length) shape(look.hair, back);
-  shape(look.skin, [[0, 1, 6, 6]]);
+  g.lineWidth = 1;
+  if (look.collar === 'hood') shape(mix(look.clothes, '#000000', 0.16), [[0, 5.5, 6.5, 4]]);
+  if (back.length) shape(look.hair, onHead(back));
+  shape(look.skin, [
+    [-5.9 * broad, 1, 1 + look.ears.out * 0.2, 1.8],
+    [5.9 * broad, 1, 1 + look.ears.out * 0.2, 1.8],
+  ]);
+  // a beard and the nose stick out ahead
+  const chin = -4.2 * long;
+  if (['shortBeard', 'fullBeard', 'chinBeard', 'goatee'].includes(look.beard))
+    shape(look.beardColor, [
+      [
+        0,
+        chin,
+        look.beard === 'goatee' ? 2.6 : (4.4 * jaw) / 20,
+        look.beard === 'fullBeard' ? 4 : 2.8,
+      ],
+    ]);
+  shape(look.skin, [[0, 1, 6 * broad, 6 * long]]);
+  g.lineWidth = 0.7;
+  shape(look.skin, [[0, 1 - 5.9 * long, 0.7 + look.nose.width * 0.12, 1.3]]);
+  if (look.glasses) {
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.moveTo(-5 * broad, 1 - 3.6 * long);
+    g.quadraticCurveTo(0, 1 - 5.6 * long, 5 * broad, 1 - 3.6 * long);
+    g.stroke();
+  }
   g.lineWidth = 0.8;
-  if (top.length) shape(look.hair, top);
+  if (top.length) shape(look.hair, onHead(top));
   g.restore();
 }

@@ -2,6 +2,7 @@
 // in docs/design/names-and-portraits.md.
 //   node tools/portrait-sheet.mjs    writes docs/design/portraits/*.png
 import { chromium } from 'playwright';
+import { build } from 'esbuild';
 import * as colony from '../src/colony.js';
 import { createStories } from '../src/stories.js';
 import { portrait } from '../src/portrait.js';
@@ -13,8 +14,14 @@ h1{font-size:21px;margin:0 0 14px}h2{font-size:16px;margin:18px 0 8px}
 .row{display:grid;grid-template-columns:repeat(8,1fr);gap:12px}figure{margin:0;text-align:center}
 svg{background:#fbe7d8}figure svg{width:100%;border-radius:14px;display:block}
 figcaption{margin-top:4px;font-size:13.5px;line-height:1.25}
+figure canvas{width:62px;border-radius:9px;margin-top:5px}
 .small{display:flex;flex-wrap:wrap;gap:8px}.small svg{width:34px;border-radius:8px}.cats svg{width:26px}`,
-  figure = (svg, text) => `<figure>${svg}<figcaption>${text}</figcaption></figure>`,
+  // the same one as on the map
+  corners = [],
+  onMap = thing =>
+    `<canvas width="156" height="156" data-map="${corners.push(thing) - 1}"></canvas>`,
+  figure = (svg, text, thing) =>
+    `<figure>${svg}${thing ? onMap(thing) : ''}<figcaption>${text}</figcaption></figure>`,
   row = items => `<div class="row">${items.join('')}</div>`,
   // the first ones that come up, not picked
   people = Array.from({ length: 40 }, (_, i) => {
@@ -28,21 +35,52 @@ colony.startColony(1002);
 const cats = createStories(1002)
     .allLives()
     .map(life => ({ ...life, coat: colony.coatOf(life.cat), female: colony.isFemale(life.cat) })),
-  catFigure = ({ name, look, coat, female }, state = {}) =>
-    figure(
-      portrait(coat, look, { kitten: false, female, neutered: false, ...state }),
+  catFigure = ({ name, look, coat, female }, change = {}, pose = 'awake') => {
+    const state = { kitten: false, female, neutered: false, ...change };
+    return figure(
+      portrait(coat, look, state),
       `<b>${name}</b><br>${coat.name}, ${female ? 'female' : 'male'}`,
+      { coat, look, state, pose },
     );
+  };
 
 const sheets = {
-  cats: `<h1>Portraits of cats</h1><p>These are the 36 cats that a street starts with.</p>${row(cats.map(cat => catFigure(cat)))}<h2>Eight of them as neutered cats, with the tip of the left ear cut</h2>${row(cats.slice(0, 8).map(cat => catFigure(cat, { neutered: true })))}<h2>The same eight as kittens</h2>${row(cats.slice(0, 8).map(cat => catFigure(cat, { kitten: true })))}<h2>All of them at 26 px, the smallest size in the game</h2><div class="small cats">${cats.map(({ look, coat, female }) => portrait(coat, look, { kitten: false, female, neutered: false })).join('')}</div>`,
-  people: `<h1>Portraits of people</h1><p>These are the first 40 people that the game draws, aged 25 to 65 like applicants. None were picked by hand.</p>${row(people.map(({ name, age, look }) => figure(faceOf(look), `<b>${name}</b>, ${age}`)))}<h2>The same people at 34 px, the smallest size in the game</h2><div class="small">${people.map(({ look }) => faceOf(look)).join('')}</div>`,
+  cats: `<h1>Portraits of cats</h1><p>These are the 36 cats that a street starts with, each with its figure on the map under the portrait.</p>${row(cats.map(cat => catFigure(cat)))}<h2>Eight of them as neutered cats, with the tip of the left ear cut</h2>${row(cats.slice(0, 8).map(cat => catFigure(cat, { neutered: true })))}<h2>The same eight as kittens</h2>${row(cats.slice(0, 8).map(cat => catFigure(cat, { kitten: true })))}<h2>Eight of them asleep on the map</h2>${row(cats.slice(8, 16).map((cat, i) => catFigure(cat, {}, ['loaf', 'curled', 'sprawl'][i % 3])))}<h2>All of them at 26 px, the smallest size in the game</h2><div class="small cats">${cats.map(({ look, coat, female }) => portrait(coat, look, { kitten: false, female, neutered: false })).join('')}</div>`,
+  people: `<h1>Portraits of people</h1><p>These are the first 40 people that the game draws, aged 25 to 65 like applicants. None were picked by hand. The figure of each on the map is under the portrait.</p>${row(people.map(({ name, age, look }) => figure(faceOf(look), `<b>${name}</b>, ${age}`, { person: look })))}<h2>The same people at 34 px, the smallest size in the game</h2><div class="small">${people.map(({ look }) => faceOf(look)).join('')}</div>`,
 };
 
+const { outputFiles } = await build({
+  stdin: {
+    contents:
+      "export { drawCatFromAbove } from './src/portrait.js'; export { drawFromAbove } from './src/people-looks.js';",
+    resolveDir: new URL('..', import.meta.url).pathname,
+  },
+  ...{ bundle: true, write: false, format: 'iife', globalName: 'game' },
+});
 const browser = await chromium.launch(),
   tab = await browser.newPage({ viewport: { width: 1052, height: 600 }, deviceScaleFactor: 2 });
 for (const [name, html] of Object.entries(sheets)) {
   await tab.setContent(`<!doctype html><meta charset="utf-8"><style>${STYLE}</style>${html}`);
+  await tab.addScriptTag({ content: outputFiles[0].text });
+  await tab.evaluate(things => {
+    for (const canvas of document.querySelectorAll('[data-map]')) {
+      const { person, coat, look, state, pose } = things[canvas.dataset.map],
+        pen = canvas.getContext('2d');
+      pen.fillStyle = '#8fae6b';
+      pen.fillRect(0, 0, 156, 156);
+      pen.scale(4, 4);
+      if (person)
+        game.drawFromAbove(pen, { x: 19.5, y: 19, facing: -Math.PI / 2 }, person, [], false);
+      else {
+        const size = state.kitten ? 5.5 : state.female ? 8 : 8.64;
+        game.drawCatFromAbove(
+          pen,
+          { x: 19.5, y: 16, facing: -Math.PI / 2, pose, size, thin: 1, opacity: 1 },
+          ...[coat, look, state, []],
+        );
+      }
+    }
+  }, corners);
   await tab.screenshot({ path: `${OUT}${name}.png`, fullPage: true });
 }
 await browser.close();

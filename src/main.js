@@ -9,7 +9,7 @@ import { createProgram, wageFor, JOBS, RULES, TASK_DAYS } from './program.js';
 import { LENDERS, toPayBack } from './loans.js';
 import { NEIGHBORS } from './neighbors.js';
 import { TRAPS } from './traps.js';
-import { portrait } from './portrait.js';
+import { portrait, drawCatFromAbove } from './portrait.js';
 import { faceOf, drawFromAbove, throughLayers } from './people-looks.js';
 import { bowlSign, isOnSign } from './bowl-sign.js';
 import { createMapView } from './map-view.js';
@@ -190,7 +190,15 @@ function frame(now) {
   lastFrame = now;
   if (running) advance(elapsed);
   colony.drawBetween(Math.min(1, stepsOwed), () => {
-    draw();
+    const lives = colony
+      .catsOnMap()
+      .map(cat => stories.lifeOf(cat.id))
+      .filter(life => life && !life.to);
+    colony.drawWithout(
+      lives.map(({ cat }) => cat),
+      draw,
+    );
+    drawCats(lives);
     drawStaff();
     placeTags(); // the name moves with its cat
     showMarks(); // and the ring with its animal
@@ -202,8 +210,15 @@ function frame(now) {
 }
 
 // ---------- the map ----------
-// Staff look like their portraits. The simulator draws everyone the same, so
-// they are drawn again on top, on the canvas as it leaves it: in map px.
+// Cats and staff look like their portraits, so the game draws them itself, on
+// the canvas as the simulator leaves it: in map px. Staff are drawn over the
+// simulator's own figures, which are the same for everybody.
+function drawCats(lives) {
+  const layers = colony.layersOverMap(),
+    pen = map.getContext('2d');
+  for (const { cat, look } of lives)
+    drawCatFromAbove(pen, colony.bodyOf(cat), colony.coatOf(cat), look, stateOf(cat), layers);
+}
 function drawStaff() {
   const layers = colony.layersOverMap(),
     pen = map.getContext('2d');

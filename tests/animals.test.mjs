@@ -5,6 +5,7 @@ import * as colony from '../src/colony.js';
 import * as say from '../src/messages.js';
 import { createStories } from '../src/stories.js';
 import { createAnimals, REGULARS } from '../src/animals.js';
+import { MORE_CAT_NAMES } from '../src/cat-names.js';
 import { ALL_NAMES } from '../src/people-names.js';
 
 const SEED = 1002,
@@ -151,11 +152,13 @@ test('the same street gives the same animals and histories', () => {
 });
 
 test('no animal has the name of a cat or a person', () => {
+  const catNames = [...colony.CAT_NAMES, ...MORE_CAT_NAMES];
   assert.deepEqual(
-    colony.CAT_NAMES.filter(name => ALL_NAMES.has(name)),
+    catNames.filter(name => ALL_NAMES.has(name)),
     [],
   );
-  const taken = new Set([...colony.CAT_NAMES, ...ALL_NAMES]);
+  assert.equal(new Set(catNames).size, catNames.length);
+  const taken = new Set([...catNames, ...ALL_NAMES]);
   assert.deepEqual(
     say.ANIMAL_NAMES.filter(name => taken.has(name)),
     [],

@@ -41,17 +41,35 @@
 
 /** @typedef {LifeRecord & Pronouns} Life */
 /**
- * What stays the same about a cat's face for life (portrait.js).
+ * What stays the same about a cat for life, in its portrait and on the map
+ * (portrait.js). Lengths are in hundredths of the portrait's width.
  * @typedef {object} CatLook
- * @property {string} iris
- * @property {number} wide
- * @property {number} tall
- * @property {number} ears how far they stand out
- * @property {{ size: number, tilt: number, pupil: number, sleepy: boolean }} eye
- * @property {number} marks which of the four patterns of stripes, patches, or white, from 0
+ * @property {{ top: number, cheek: number, jaw: number, chin: number, tall: number }} head half its width at four heights, and its height as a share of the usual one
+ * @property {{ height: number, inner: number, out: number, round: number }} ears
+ * @property {{ color: string, size: number, open: number, tilt: number, pupil: number, sleepy: boolean, apart: number, y: number }} eye
+ * @property {{ color: string, wide: number, y: number, muzzle: number }} nose
+ * @property {number} marks which pattern of stripes, patches, or white, from 0 to 11
  * @property {boolean} flip whether the pattern is mirrored
- * @property {string} nose
- * @property {boolean} fluffy
+ * @property {{ x: number, y: number, size: number, turn: number }} shift where the patches and the white are
+ * @property {number} fluffy 0 for short hair, up to 1 for the longest
+ */
+/**
+ * One shape of a cat's head: a path, its colors, and whether it is a marking,
+ * which is moved by "matrix" and only shows inside the head.
+ * @typedef {{ d: string, fill?: string, stroke?: string, width?: number, opacity?: number, matrix?: number[] }} Shape
+ */
+/**
+ * How a cat is on the map right now.
+ * @typedef {object} CatBody
+ * @property {number} x
+ * @property {number} y
+ * @property {number} facing
+ * @property {'awake' | 'sprawl' | 'loaf' | 'curled'} pose
+ * @property {number} size half its width with the fur, in map px
+ * @property {number} thin 1 when well fed, less when thin
+ * @property {boolean} raised up on something
+ * @property {number} opacity less in high grass and under trees
+ * @property {{ size: number, infected: boolean } | null} wound
  */
 /** @typedef {{ kitten: boolean, female: boolean, neutered: boolean }} CatState what its face shows */
 
@@ -129,6 +147,8 @@
  * @property {number} temple
  * @property {number} chin
  * @property {number} crown height of the top of the head
+ * @property {number} bone how far the cheekbones are below the eyes
+ * @property {number} dome how broad the top of the head is, as a share of the temples
  */
 /**
  * What someone looks like, in the office and on the map (people-looks.js).

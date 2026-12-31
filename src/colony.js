@@ -4,7 +4,7 @@
 // cats, so that nothing else in the game needs the simulator's own names.
 // When the simulator is updated, this is the file to fix.
 import { P, DAY, TY, TICK_SCALE, mulberry } from '../vendor/cat-colony-sim/src/sim/constants.js';
-import { S, setSEL, setSpdIx } from '../vendor/cat-colony-sim/src/sim/shared-state.js';
+import { S, SEL, setSEL, setSpdIx } from '../vendor/cat-colony-sim/src/sim/shared-state.js';
 import { reset } from '../vendor/cat-colony-sim/src/sim/reset.js';
 import { step } from '../vendor/cat-colony-sim/src/sim/step.js';
 import {
@@ -14,7 +14,12 @@ import {
   dayNumber,
   wetNow,
   seasonValue,
+  inCrop,
+  inPile,
+  inHedge,
+  inShed,
 } from '../vendor/cat-colony-sim/src/sim/weather.js';
+import { woodsCoverNow } from '../vendor/cat-colony-sim/src/sim/season-looks.js';
 import {
   vacateHouse,
   updateBowls,
@@ -26,7 +31,14 @@ import {
   complaintThreshold,
 } from '../vendor/cat-colony-sim/src/sim/people.js';
 import { tameTo } from '../vendor/cat-colony-sim/src/sim/trust.js';
-import { water, inRoad, crossesWater, route } from '../vendor/cat-colony-sim/src/sim/routing.js';
+import {
+  water,
+  inRoad,
+  crossesWater,
+  route,
+  inMeadow,
+  inWoods,
+} from '../vendor/cat-colony-sim/src/sim/routing.js';
 import { nearestDry } from '../vendor/cat-colony-sim/src/sim/movement.js';
 import {
   ADULT,
@@ -674,6 +686,47 @@ export function drawBetween(share, drawAll) {
   drawAll();
   for (const [mover, values] of real) Object.assign(mover, values);
 }
+/**
+ * Draws the map without these cats, for a page that draws them itself. The
+ * simulator leaves out a cat with "mc", which it draws in another way as one of
+ * its followed cats. The game has none of those. Marks around a cat, such as a
+ * heart or a speech bubble, are still drawn.
+ * @param {Cat[]} cats
+ * @param {() => void} drawMap
+ */
+export function drawWithout(cats, drawMap) {
+  const marked = cats.filter(cat => !cat.mc);
+  for (const cat of marked) cat.mc = /** @type {any} */ ({});
+  drawMap();
+  for (const cat of marked) cat.mc = null;
+}
+/** @param {number} x @param {number} y */
+function coverAt(x, y) {
+  if (inPile(x, y) || inHedge(x, y) || inShed(x, y)) return 1;
+  if (inWoods(x, y)) return woodsCoverNow();
+  return inMeadow(x, y)
+    ? seasonValue([0.85, 1, 0.45, 0], 0.85) / 2
+    : inCrop(x, y) && !S.harvested
+      ? 0.5
+      : 0;
+}
+// How a cat is on the map. The sizes, and how much grass and trees hide it, are
+// those of the simulator's draw.js.
+/** @param {Cat} cat @returns {CatBody} */
+export function bodyOf(cat) {
+  const isRaised = !!cat.perchOn && !cat.moving;
+  return {
+    ...{ x: cat.x, y: cat.y, facing: cat.head },
+    pose: !cat.sleep ? 'awake' : cat.pose === 'sprawl' || cat.pose === 'loaf' ? cat.pose : 'curled',
+    size: isKitten(cat) ? 5.5 : cat.fem ? 8 : 8.64,
+    thin: 0.6 + 0.4 * (cat.bc ?? 1),
+    raised: isRaised,
+    opacity: cat === SEL || cat.perchOn ? 1 : 1 - 0.45 * coverAt(cat.x, cat.y),
+    wound: cat.wound > 0.15 ? { size: cat.wound, infected: !!cat.abscess } : null,
+  };
+}
+/** @returns {Cat[]} those on the map */
+export const catsOnMap = () => S.cats;
 /** @param {Cat} cat */
 export const outlineOnMap = cat => setSEL(cat);
 

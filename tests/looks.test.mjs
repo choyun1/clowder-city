@@ -26,7 +26,7 @@ test('there are enough names for every background, gender, and age', () => {
   for (const background of BACKGROUNDS)
     for (const gender of ['woman', 'man'])
       for (let age = 25; age <= 80; age++)
-        assert.ok(namesFor(background, gender, age).length >= 6, `${gender}, ${age}`);
+        assert.ok(namesFor(background, gender, age).length >= 20, `${gender}, ${age}`);
 });
 
 test("people's names fit their gender and age", () => {
@@ -41,6 +41,18 @@ test('people differ, also those numbered one after the other', () => {
   assert.ok(new Set(people.slice(0, 40).map(({ look }) => look.skin)).size > 5);
   assert.equal(new Set(people.map(({ look }) => faceOf(look))).size, people.length);
   assert.ok(new Set(people.map(({ look }) => look.style)).size >= 30);
+});
+
+test('faces are long and short, and jaws narrow and wide', () => {
+  const spread = measure => {
+    const sorted = people.map(({ look }) => measure(look.face)).sort((a, b) => a - b),
+      at = part => sorted[Math.floor(part * sorted.length)];
+    return at(0.95) / at(0.05);
+  };
+  // the ninety in a hundred in the middle differ at least this much; guesses
+  assert.ok(spread(({ chinY, crown }) => chinY - crown) > 1.25);
+  assert.ok(spread(({ jaw, cheek }) => jaw / cheek) > 1.5);
+  assert.ok(spread(({ cheek }) => cheek) > 1.3);
 });
 
 test('every face can be drawn', () => {
@@ -127,4 +139,18 @@ test('a cat keeps its face, which shows a kitten, a tom, and a tipped ear', () =
     new Set(Array.from({ length: 50 }, () => portrait(coat, makeCatLook(random, coat), {}))).size,
     50,
   );
+});
+
+test('the map is drawn without the cats that the game draws itself', () => {
+  colony.startColony(1002);
+  const cats = colony.catsOnMap().slice(0, 5);
+  let hidden = 0;
+  colony.drawWithout(cats, () => (hidden = colony.catsOnMap().filter(cat => cat.mc).length));
+  assert.equal(hidden, 5);
+  assert.ok(colony.catsOnMap().every(cat => cat.mc === null)); // nothing is left behind
+  for (const cat of colony.catsOnMap()) {
+    const { pose, size, opacity } = colony.bodyOf(cat);
+    assert.ok(['awake', 'sprawl', 'loaf', 'curled'].includes(pose));
+    assert.ok(size > 5 && opacity >= 0.55 && opacity <= 1);
+  }
 });
