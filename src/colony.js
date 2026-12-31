@@ -1273,6 +1273,7 @@ export function keepPlaying(cat, person) {
   }
   // in the road, the water, or a house, the simulator's own spot is better
   if (canStandAt(toy.spot)) [cat.tgt.x, cat.tgt.y] = toy.spot;
+  cat.gr = 0; // it stops washing itself, which would keep it in one place
   cat.pl = Math.max(cat.pl || 0, 2);
   return true;
 }

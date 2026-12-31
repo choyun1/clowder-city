@@ -43,7 +43,15 @@ export function jobShown({ person, doing }, share) {
     const [x, y] = doing.opens.spot;
     return show('trap', { x, y }, { stand: { x: x - BESIDE_TRAP, y } });
   }
-  if (doing.buries) return show('bury', doing.buries, { apart: APART.bury });
+  if (doing.buries) {
+    const { x, y } = doing.buries,
+      [outX, outY] = colony.placeToSee({ x, y });
+    if (outX === x && outY === y) return show('bury', { x, y }, { apart: APART.bury });
+    // a cat that died in a building is buried outside, beside where they stand
+    const from = colony.headedFor(person),
+      [graveX, graveY] = colony.placeNear([from.x, from.y], APART.bury);
+    return show('bury', { x: graveX, y: graveY });
+  }
   if (doing.yard) return show('yard', litterOf(person, doing.yard.neighbor));
   if (doing.cat && doing.play)
     return show('play', colony.positionOf(doing.cat), { apart: APART.play });

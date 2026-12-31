@@ -369,7 +369,7 @@ function drawPeople(seconds, share) {
       if (job?.kind === 'trap' && job.isThere) opening.set(doing.opens, job.done);
       if (job?.kind === 'bury' && job.isThere) {
         drawGrave(pen, job.target, job.done, 0, layers);
-        digging.set(person, { body: doing.buries, spot: colony.positionOf(doing.buries) });
+        digging.set(person, { body: doing.buries, spot: job.target });
       } else if (digging.has(person)) {
         // the cat is gone once they are done; if they had to leave early, it still lies there
         const { body, spot } = digging.get(person);

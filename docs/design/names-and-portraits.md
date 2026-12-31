@@ -135,7 +135,7 @@ Cho asked on 2026-12-31 for animation in phases, for people too, "like when they
 | Guarding a bowl | They look away from the bowl and around them, with a flashlight in the dark |
 | Playing | They kneel and swing a toy on a string, and the cat runs after it |
 
-- **Beside a trap or a dead cat.** In the game, people walk right onto these. They are drawn at the trap's door, or 25 px from the cat on the side they came from.
+- **Beside a trap or a dead cat.** In the game, people walk right onto these. They are drawn at the trap's door, or 25 px from the cat on the side they came from. A cat that died inside a building is shown being buried outside, beside where they stand.
 - **A name moves below someone** who works on something above them, so that it does not cover the cat.
 
 People take at most 2.7 strides a second, since quicker legs would only flicker. At Normal speed they walk faster than that, so their feet slide a little. Strides, reach, and sway are guesses, set by eye. Staff spend a quarter of an hour at a bowl, which is about 1 second at Normal speed.
@@ -150,6 +150,8 @@ Three things that Cho asked for do change it:
 | Cleaning a yard | 30 minutes (1.9 seconds) | about 19 minutes (1.2 seconds) |
 | How far people are from a cat they play with, half of the time | 36 px or less | 17 px or less |
 
+A cat also stops washing itself when someone plays with it. Before, it stood still for about a third of the time.
+
 The distances come from 3 streets over 20 days with two people. People now walk up to 22 px from the cat instead of 40, and the cat runs to and fro before them instead of up to 55 px away.
 
 I played a year on 16 streets (1002 to 1017) with the code before and after, with two people hired, one of whom cleans up first (`node tools/play-check.mjs <seed> 2c+`; `results/people-at-work-2026-12-31.jsonl`). The ranges are two standard errors of the difference.
@@ -162,7 +164,7 @@ I played a year on 16 streets (1002 to 1017) with the code before and after, wit
 | Confidence at the end | 65 | 70 | +6 ± 13 |
 | Money at the end | $1,120 | $918 | −$202 ± $323 |
 
-So the longer checks mean about a quarter fewer checks, and the player got to know cats about a quarter more slowly. To make up for that, each check now teaches 40% more (`CHECKED` in `src/stories.js`, 3.5 instead of 2.5). In the same games, 1.1 things are then known about each cat, and everything else in the table stays the same. This was Claude's choice, not Cho's. The differences in confidence and money are too small to tell from chance. No yard was cleaned in these games, since the plan never talks to neighbors, so the effect of quicker yards was not measured.
+So the longer checks mean about a quarter fewer checks, and the player got to know cats about a quarter more slowly. To make up for that, each check now teaches 40% more (`CHECKED` in `src/stories.js`, 3.5 instead of 2.5). In the same games, 1.1 things are then known about each cat, and everything else in the table stays the same. This was Claude's choice, not Cho's. These games were played before main brought a newer copy of the simulator and before cats stopped washing during play, and were not repeated. The differences in confidence and money are too small to tell from chance. No yard was cleaned in these games, since the plan never talks to neighbors, so the effect of quicker yards was not measured.
 
 ## 7. What stays the same
 
