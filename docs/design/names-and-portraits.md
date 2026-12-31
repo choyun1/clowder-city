@@ -98,7 +98,7 @@ No cat gets old within the game's year: on the street with seed 1002, the oldest
 
 At 26 px, the size in the list of all cats, two black cats still look much alike. The differences show on a cat's card.
 
-**On the map**, the game now draws the cats itself, since the simulator draws one figure for each coat. The head is the portrait's own drawing at a smaller size, with the same shape, ears, eyes, and markings, so a patch over the left eye can be found there. The body has patches, stripes, and white that go with the face, and a tail. Cats that are awake, curled up, sitting with their paws tucked in, or stretched out differ as before, and sleeping cats have their eyes closed. The figures have the simulator's sizes, and fade in high grass and under trees as before.
+**On the map**, the game now draws the cats itself, since the simulator draws one figure for each coat. The head is seen from above, with the nose ahead and the ears at the sides. It has the width, jaw, ear size, nose color, and markings of the portrait, so a white muzzle or a patch on the forehead can be found there. The eyes look ahead, so they do not show. The first version drew the portrait's face on top of the head, and Cho said that the heads looked turned backward. The body has patches, stripes, and white that go with the face, and a tail. Cats that are awake, curled up, sitting with their paws tucked in, or stretched out differ as before. The figures have the simulator's sizes, and fade in high grass and under trees as before.
 
 The game draws cats after the simulator has drawn everything else. So a cat now covers a car, a passer-by, or the dust cloud of a fight, where it used to be under them. A wound is drawn again on top.
 

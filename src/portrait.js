@@ -1,6 +1,6 @@
 // @ts-check
 // How a cat looks: its face as SVG text for the page, and the same cat from
-// above for the map. Both draw the same head, so that they match. The colors come
+// above for the map. Both use the same head and markings, so that they match. The colors come
 // from the simulator's coat. The rest is either chance, which stays the same for
 // each cat, or what is plain to see: a kitten, a grown tom, a tipped ear. It never
 // shows a hidden trait, so a sleepy look means nothing.
@@ -119,7 +119,7 @@ const FOREHEADS = [
  * @param {Coat} coat
  * @param {CatLook} look
  * @param {CatState} state
- * @returns {{ behind: Shape[], head: string, marks: Shape[], crown: number, wide: number }}
+ * @returns {{ ears: Shape[], ruff: Shape[], head: string, marks: Shape[], crown: number, tall: number, top: number, cheek: number, jaw: number, chin: number }}
  */
 function headOf(coat, look, { kitten, female, neutered }) {
   // a grown tom has full cheeks, a kitten a small head
@@ -141,7 +141,9 @@ function headOf(coat, look, { kitten, female, neutered }) {
     ]),
     furColor = coat.white === 2 ? WHITE : coat.base,
     /** @type {Shape[]} */
-    behind = [],
+    ears = [],
+    /** @type {Shape[]} */
+    ruff = [],
     /** @type {Shape[]} */
     marks = [];
 
@@ -167,7 +169,7 @@ function headOf(coat, look, { kitten, female, neutered }) {
       middle = [(outer[0] + start[0]) / 2, (outer[1] + start[1]) / 2 - 3],
       low = [outer, start].map(end => end.map((v, axis) => v + (middle[axis] - v) * 0.42)),
       inside = tip.map((v, axis) => v + (middle[axis] - v) * (isTipped ? 0.32 : 0.24));
-    behind.push(
+    ears.push(
       { d: `M${outer.map(n).join(' ')}L${top}L${start.map(n).join(' ')}z`, fill: color },
       {
         d: `M${low[0].map(n).join(' ')}L${inside.map(n).join(' ')}L${low[1].map(n).join(' ')}z`,
@@ -175,7 +177,7 @@ function headOf(coat, look, { kitten, female, neutered }) {
       },
     );
     if (look.fluffy > 0.5)
-      behind.push({
+      ears.push({
         d: `M${n(start[0] + side * 2)} ${n(start[1])}L${toward(start, inside, 0.75)}M${n(start[0] + side * 5)} ${n(start[1])}L${toward(middle, inside, 0.55)}`,
         stroke: coat.white ? WHITE : '#efe2d2',
         width: 1.8,
@@ -193,7 +195,7 @@ function headOf(coat, look, { kitten, female, neutered }) {
       [-11, 84],
     ].map(([out, y], i) => [cheek + (i % 2 ? out * look.fluffy : Math.min(out, 0) - 1), y]);
     for (const side of [-1, 1])
-      behind.push({
+      ruff.push({
         d: `M50 40L${tufts.map(([x, y]) => `${n(50 + side * x)} ${n(y)}`).join('L')}L50 84z`,
         fill: furColor,
       });
@@ -237,7 +239,18 @@ function headOf(coat, look, { kitten, female, neutered }) {
       fill: WHITE,
       matrix: moved,
     });
-  return { behind, head, marks, crown, wide: cheek };
+  return {
+    ears,
+    ruff,
+    head,
+    marks,
+    crown,
+    tall,
+    top: half(look.head.top),
+    cheek,
+    jaw: half(look.head.jaw, 1.12),
+    chin: half(look.head.chin),
+  };
 }
 
 /**
@@ -248,7 +261,7 @@ function headOf(coat, look, { kitten, female, neutered }) {
 export function portrait(coat, look, state) {
   const { eye, nose } = look,
     { kitten } = state,
-    { behind, head, marks } = headOf(coat, look, state),
+    { ears, ruff, head, marks } = headOf(coat, look, state),
     n = (/** @type {number} */ x) => Number(x.toFixed(2)),
     isDark = coat.base === '#2b2623',
     isMostlyWhite = coat.white === 2,
@@ -283,7 +296,7 @@ export function portrait(coat, look, state) {
   // little smaller there.
   return (
     `<svg viewBox="0 0 100 100" aria-hidden="true"><clipPath id="${clip}"><path d="${head}"/></clipPath>` +
-    `${behind.map(drawn).join('')}<path d="${head}" fill="${coat.base}"${isMostlyWhite ? ' transform="translate(.75 .84) scale(.985)"' : ''}/><g clip-path="url(#${clip})">${marks.map(drawn).join('')}</g>` +
+    `${[...ears, ...ruff].map(drawn).join('')}<path d="${head}" fill="${coat.base}"${isMostlyWhite ? ' transform="translate(.75 .84) scale(.985)"' : ''}/><g clip-path="url(#${clip})">${marks.map(drawn).join('')}</g>` +
     (coat.white
       ? ''
       : `<ellipse cx="50" cy="${n(y + 7)}" rx="${n(m * 1.65)}" ry="${n(8 + nose.muzzle * 1.5)}" fill="#fff" opacity="${isDarkMuzzle ? 0.08 : 0.2}"/>`) +
@@ -343,9 +356,41 @@ function pathsOf(look, coat, state) {
   const key = `${state.kitten}${state.female}${state.neutered}`,
     before = kept.get(look);
   if (before?.key === key) return before;
-  const { behind, head, marks, wide } = headOf(coat, look, state),
+  const { ears, ruff, marks, crown, tall, top, cheek, jaw, chin } = headOf(coat, look, state),
     withPath = (/** @type {Shape} */ shape) => ({ ...shape, path: new Path2D(shape.d) }),
-    paths = { key, wide, head: new Path2D(head), behind: behind.map(withPath), marks: marks.map(withPath) }; // prettier-ignore
+    // From above, the head is round behind and gets narrower toward the muzzle.
+    above = outline([
+      [50, crown],
+      [50 + top * 0.7, crown + tall * 0.14],
+      [50 + cheek * 0.94, crown + tall * 0.62],
+      [50 + cheek * 0.92, 57],
+      [50 + jaw * 0.76, 56 + tall * 0.52],
+      [50 + 5 + chin * 0.5, 56 + tall * 0.98],
+      [50, 56 + tall * 1.14],
+    ]),
+    // Its ears stand on the sides and lean outward.
+    earsAbove = [-1, 1].map(side => {
+      const x = (/** @type {number} */ v) => 50 + side * v,
+        rear = [x(cheek * 0.5), crown + tall * 0.22],
+        ahead = [x(cheek * 0.88), crown + tall * 1.08],
+        tip = [x(cheek * 0.88 + look.ears.height * 1.05), crown + tall * 0.42],
+        between = (
+          /** @type {number[]} */ from,
+          /** @type {number[]} */ to,
+          /** @type {number} */ part,
+        ) => from.map((v, axis) => v + (to[axis] - v) * part).join(' '),
+        cut = state.neutered && side > 0 ? 0.24 : 0.06;
+      return {
+        color: ears.find(({ d }) => side * (parseFloat(d.slice(1)) - 50) > 0)?.fill ?? coat.base,
+        outer: new Path2D(
+          `M${rear.join(' ')}L${between(tip, rear, cut)}L${between(tip, ahead, cut)}L${ahead.join(' ')}z`,
+        ),
+        inner: new Path2D(
+          `M${between(ahead, rear, 0.14)}L${between(tip, ahead, cut + 0.16)}L${between(ahead, rear, 0.5)}z`,
+        ),
+      };
+    }),
+    paths = { key, head: new Path2D(above), ears: earsAbove, ruff: ruff.map(withPath), marks: marks.map(withPath) }; // prettier-ignore
   kept.set(look, paths);
   return paths;
 }
@@ -361,7 +406,6 @@ function pathsOf(look, coat, state) {
  */
 export function drawCatFromAbove(g, body, coat, look, state, layers) {
   const { pose, size: s, thin } = body,
-    isAwake = pose === 'awake',
     paths = pathsOf(look, coat, state),
     color = (/** @type {string} */ from) => throughLayers(from, layers),
     pattern = (/** @type {number[][][]} */ list) => list[look.marks % list.length],
@@ -447,23 +491,30 @@ export function drawCatFromAbove(g, body, coat, look, state, layers) {
       g.lineWidth = 1.2;
       g.stroke();
     },
-    /** the head of the portrait, around this place, its ears ahead */
+    /**
+     * The head of the portrait seen from above, around this place: turned round, so
+     * that the nose is ahead and the forehead is behind it. The eyes look ahead, so
+     * they do not show.
+     */
     head = (/** @type {number} */ x, /** @type {number} */ y, turn = 0) => {
       g.save();
       g.translate(x * s, y * s);
-      g.rotate(turn);
-      g.scale(HEAD_SCALE * s, HEAD_SCALE * s);
+      g.rotate(turn + Math.PI);
+      g.scale(HEAD_SCALE * s, HEAD_SCALE * s * 0.96);
       g.translate(-50, -56);
       g.lineJoin = 'round';
       g.strokeStyle = color(LINE);
       g.lineWidth = 2.4 / (HEAD_SCALE * s);
-      for (const { path, fill } of paths.behind) if (fill) g.stroke(path);
+      // the tufts of the cheeks are seen behind the head, as a collar of fur
+      g.save();
+      g.transform(1, 0, 0, -1, 0, 108);
+      for (const { path } of paths.ruff) g.stroke(path);
+      for (const { path, fill } of paths.ruff) {
+        g.fillStyle = color(fill ?? coat.base);
+        g.fill(path);
+      }
+      g.restore();
       g.stroke(paths.head);
-      for (const { path, fill } of paths.behind)
-        if (fill) {
-          g.fillStyle = color(fill);
-          g.fill(path);
-        }
       g.fillStyle = color(coat.base);
       g.fill(paths.head);
       g.save();
@@ -483,30 +534,26 @@ export function drawCatFromAbove(g, body, coat, look, state, layers) {
         g.restore();
       }
       g.restore();
-      const { apart, y: eyeY, open, size, tilt } = look.eye;
-      for (const at of [-1, 1]) {
-        g.save();
-        g.translate(50 + at * apart, eyeY);
-        g.rotate((-at * tilt * Math.PI) / 180);
-        g.strokeStyle = color('#0f0b0d');
-        g.lineWidth = 3.5;
-        if (isAwake) {
-          ellipse([0, 0, 8 * size, 7.5 * size * open]);
-          g.fillStyle = color(state.kitten ? KITTEN_EYES : look.eye.color);
-          g.fill();
-          g.stroke();
-          ellipse([0, 0, 2.6, 5.5 * size * open]);
-          g.fillStyle = color('#120c10');
-          g.fill();
-        } else {
-          g.beginPath();
-          g.moveTo(-8, 0);
-          g.quadraticCurveTo(0, 5, 8, 0);
-          g.stroke();
-        }
-        g.restore();
+      g.lineWidth = 1.1 / (HEAD_SCALE * s);
+      for (const { color: fur, outer, inner } of paths.ears) {
+        g.fillStyle = color(fur);
+        g.fill(outer);
+        g.stroke(outer);
+        g.fillStyle = color('#e8a7a0');
+        g.fill(inner);
       }
-      ellipse([50, look.nose.y + 2, 4.5 * look.nose.wide, 3.5]);
+      // whiskers, and the nose at the tip of the muzzle
+      const front = 54 + 37 * look.head.tall * (state.kitten ? 0.9 : 1);
+      g.strokeStyle = color(WHITE);
+      g.lineWidth = 1.8;
+      g.beginPath();
+      for (const at of [-1, 1])
+        for (const lean of [2, 9]) {
+          g.moveTo(50 + at * 13, front - 9);
+          g.lineTo(50 + at * 34, front - 9 + lean);
+        }
+      g.stroke();
+      ellipse([50, front - 1.5, 5 * look.nose.wide, 3.6]);
       g.fillStyle = color(look.nose.color);
       g.fill();
       g.restore();
@@ -547,10 +594,10 @@ export function drawCatFromAbove(g, body, coat, look, state, layers) {
     head(-side * 0.3, -0.3, -side * 0.7);
   } else {
     limb([0, 1.2, side * 0.1, 1.9, side * 0.65, 2.05], tail, tailColor);
-    trunk([0, 0.35, 0.7 * build, 1]);
-    head(0, -0.6);
+    trunk([0, 0.35, 0.66 * build, 1]);
+    head(0, -0.72);
   }
-  if (body.wound && isAwake) {
+  if (body.wound && pose === 'awake') {
     g.fillStyle = color(body.wound.infected ? '#e0a23a' : '#d0342c');
     ellipse([s * 0.5, s * 0.2, 1.8 + 1.6 * body.wound.size, 1.8 + 1.6 * body.wound.size]);
     g.fill();

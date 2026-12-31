@@ -14035,10 +14035,10 @@ dialog .log {
       [50 + half(look2.head.jaw, 1.12), 56 + tall * 0.6],
       [50 + half(look2.head.chin), 56 + tall * 0.95],
       [50, 56 + tall]
-    ]), furColor = coat.white === 2 ? WHITE : coat.base, behind = [], marks = [];
+    ]), furColor = coat.white === 2 ? WHITE : coat.base, ears = [], ruff = [], marks = [];
     for (const side of [-1, 1]) {
       const { height, inner, out, round } = look2.ears, x2 = (v) => 50 + side * v, outer = [x2(half(look2.head.top) * 1.12), crown + tall * 0.6], tip = [x2(half(Math.min(out, look2.head.top + 9))), Math.max(3, crown - height)], start2 = [x2(half(inner)), crown + 5], toward = (from2, to, part) => from2.map((v, axis) => n(v + (to[axis] - v) * part)).join(" "), color = coat.patch && side < 0 === (look2.marks % 2 === 1 !== look2.flip) ? coat.patch : coat.base, isTipped = neutered && side > 0, cut = isTipped ? 0.17 : round / 30, top = `${toward(tip, outer, cut)}${isTipped ? "L" : `Q${toward(tip, tip, 0)} `}${toward(tip, start2, cut * 1.2)}`, middle = [(outer[0] + start2[0]) / 2, (outer[1] + start2[1]) / 2 - 3], low = [outer, start2].map((end) => end.map((v, axis) => v + (middle[axis] - v) * 0.42)), inside = tip.map((v, axis) => v + (middle[axis] - v) * (isTipped ? 0.32 : 0.24));
-      behind.push(
+      ears.push(
         { d: `M${outer.map(n).join(" ")}L${top}L${start2.map(n).join(" ")}z`, fill: color },
         {
           d: `M${low[0].map(n).join(" ")}L${inside.map(n).join(" ")}L${low[1].map(n).join(" ")}z`,
@@ -14046,7 +14046,7 @@ dialog .log {
         }
       );
       if (look2.fluffy > 0.5)
-        behind.push({
+        ears.push({
           d: `M${n(start2[0] + side * 2)} ${n(start2[1])}L${toward(start2, inside, 0.75)}M${n(start2[0] + side * 5)} ${n(start2[1])}L${toward(middle, inside, 0.55)}`,
           stroke: coat.white ? WHITE : "#efe2d2",
           width: 1.8
@@ -14063,7 +14063,7 @@ dialog .log {
         [-11, 84]
       ].map(([out, y2], i) => [cheek + (i % 2 ? out * look2.fluffy : Math.min(out, 0) - 1), y2]);
       for (const side of [-1, 1])
-        behind.push({
+        ruff.push({
           d: `M50 40L${tufts.map(([x2, y2]) => `${n(50 + side * x2)} ${n(y2)}`).join("L")}L50 84z`,
           fill: furColor
         });
@@ -14099,11 +14099,22 @@ dialog .log {
         fill: WHITE,
         matrix: moved
       });
-    return { behind, head, marks, crown, wide: cheek };
+    return {
+      ears,
+      ruff,
+      head,
+      marks,
+      crown,
+      tall,
+      top: half(look2.head.top),
+      cheek,
+      jaw: half(look2.head.jaw, 1.12),
+      chin: half(look2.head.chin)
+    };
   }
   function portrait(coat, look2, state) {
-    const { eye, nose } = look2, { kitten } = state, { behind, head, marks } = headOf(coat, look2, state), n = (x) => Number(x.toFixed(2)), isDark2 = coat.base === "#2b2623", isMostlyWhite2 = coat.white === 2, drawn = ({ d, fill, stroke, width, opacity, matrix }) => `<path d="${d}" fill="${fill ?? "none"}"${fill ? ' fill-rule="evenodd"' : ""}${stroke ? ` stroke="${stroke}" stroke-width="${n(width ?? 1)}" stroke-linecap="round"` : ""}${opacity ? ` opacity="${opacity}"` : ""}${matrix ? ` transform="matrix(${matrix.map(n).join(" ")})"` : ""}/>`, line = (d, width, stroke, opacity = 1) => drawn({ d, width, stroke, opacity }), clip = `cat${[...head].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0) >>> 0, 7)}`, rim = isDark2 || coat.patch ? "#0f0b0d" : INK2, grown = kitten ? 0.92 : 1, eyeAt = (side) => `<g transform="translate(${n(50 + side * eye.apart * grown)} ${n(eye.y + (kitten ? 2.5 : 0))}) rotate(${n(-side * eye.tilt)}) scale(${n(eye.size * (kitten ? 1.1 : 1))} ${n(eye.size * eye.open * (kitten ? 1.15 : 1))})"><path d="M-8.5 1C-5-7.5 5-7.5 8.5-.5 5 7.5-5 7.5-8.5 1z" fill="${kitten ? KITTEN_EYES : eye.color}" stroke="${rim}" stroke-width="1.8"/><path d="M-6 3.5C-3 6 3 6 6 3.2 3 4.6-3 4.6-6 3.5z" fill="#fff" opacity="0.3"/><ellipse rx="${n(eye.pupil + (kitten ? 0.6 : 0))}" ry="5.2" fill="#120c10"/><circle cx="2" cy="-2.4" r="1.6" fill="#fff"/>` + (eye.sleepy && !kitten ? `<path d="M-9 0C-5.5-8.5 5.5-8.5 9-.5 5-3.8-5-3.8-9 0z" fill="${rim}"/>` : "") + "</g>", isDarkMuzzle = isDark2 && !coat.white, y = nose.y, w = n(4.5 * nose.wide * grown), m = n(8.5 * nose.muzzle * grown), at = (x, down) => `${n(50 + x)} ${n(y + down)}`;
-    return `<svg viewBox="0 0 100 100" aria-hidden="true"><clipPath id="${clip}"><path d="${head}"/></clipPath>${behind.map(drawn).join("")}<path d="${head}" fill="${coat.base}"${isMostlyWhite2 ? ' transform="translate(.75 .84) scale(.985)"' : ""}/><g clip-path="url(#${clip})">${marks.map(drawn).join("")}</g>` + (coat.white ? "" : `<ellipse cx="50" cy="${n(y + 7)}" rx="${n(m * 1.65)}" ry="${n(8 + nose.muzzle * 1.5)}" fill="#fff" opacity="${isDarkMuzzle ? 0.08 : 0.2}"/>`) + `${eyeAt(-1)}${eyeAt(1)}<path d="M${at(-w, 0)}C${at(-w * 0.45, -1)} ${at(w * 0.45, -1)} ${at(w, 0)} ${at(w * 0.9, 3)} ${at(w * 0.3, 5)} ${at(0, 5)} ${at(-w * 0.3, 5)} ${at(-w * 0.9, 3)} ${at(-w, 0)}z" fill="${nose.color}"/>` + line(
+    const { eye, nose } = look2, { kitten } = state, { ears, ruff, head, marks } = headOf(coat, look2, state), n = (x) => Number(x.toFixed(2)), isDark2 = coat.base === "#2b2623", isMostlyWhite2 = coat.white === 2, drawn = ({ d, fill, stroke, width, opacity, matrix }) => `<path d="${d}" fill="${fill ?? "none"}"${fill ? ' fill-rule="evenodd"' : ""}${stroke ? ` stroke="${stroke}" stroke-width="${n(width ?? 1)}" stroke-linecap="round"` : ""}${opacity ? ` opacity="${opacity}"` : ""}${matrix ? ` transform="matrix(${matrix.map(n).join(" ")})"` : ""}/>`, line = (d, width, stroke, opacity = 1) => drawn({ d, width, stroke, opacity }), clip = `cat${[...head].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0) >>> 0, 7)}`, rim = isDark2 || coat.patch ? "#0f0b0d" : INK2, grown = kitten ? 0.92 : 1, eyeAt = (side) => `<g transform="translate(${n(50 + side * eye.apart * grown)} ${n(eye.y + (kitten ? 2.5 : 0))}) rotate(${n(-side * eye.tilt)}) scale(${n(eye.size * (kitten ? 1.1 : 1))} ${n(eye.size * eye.open * (kitten ? 1.15 : 1))})"><path d="M-8.5 1C-5-7.5 5-7.5 8.5-.5 5 7.5-5 7.5-8.5 1z" fill="${kitten ? KITTEN_EYES : eye.color}" stroke="${rim}" stroke-width="1.8"/><path d="M-6 3.5C-3 6 3 6 6 3.2 3 4.6-3 4.6-6 3.5z" fill="#fff" opacity="0.3"/><ellipse rx="${n(eye.pupil + (kitten ? 0.6 : 0))}" ry="5.2" fill="#120c10"/><circle cx="2" cy="-2.4" r="1.6" fill="#fff"/>` + (eye.sleepy && !kitten ? `<path d="M-9 0C-5.5-8.5 5.5-8.5 9-.5 5-3.8-5-3.8-9 0z" fill="${rim}"/>` : "") + "</g>", isDarkMuzzle = isDark2 && !coat.white, y = nose.y, w = n(4.5 * nose.wide * grown), m = n(8.5 * nose.muzzle * grown), at = (x, down) => `${n(50 + x)} ${n(y + down)}`;
+    return `<svg viewBox="0 0 100 100" aria-hidden="true"><clipPath id="${clip}"><path d="${head}"/></clipPath>${[...ears, ...ruff].map(drawn).join("")}<path d="${head}" fill="${coat.base}"${isMostlyWhite2 ? ' transform="translate(.75 .84) scale(.985)"' : ""}/><g clip-path="url(#${clip})">${marks.map(drawn).join("")}</g>` + (coat.white ? "" : `<ellipse cx="50" cy="${n(y + 7)}" rx="${n(m * 1.65)}" ry="${n(8 + nose.muzzle * 1.5)}" fill="#fff" opacity="${isDarkMuzzle ? 0.08 : 0.2}"/>`) + `${eyeAt(-1)}${eyeAt(1)}<path d="M${at(-w, 0)}C${at(-w * 0.45, -1)} ${at(w * 0.45, -1)} ${at(w, 0)} ${at(w * 0.9, 3)} ${at(w * 0.3, 5)} ${at(0, 5)} ${at(-w * 0.3, 5)} ${at(-w * 0.9, 3)} ${at(-w, 0)}z" fill="${nose.color}"/>` + line(
       `M${at(0, 5)}v2.5C${at(-1, 11.5)} ${at(-m * 0.7, 12)} ${at(-m, 9.5)}M${at(0, 7.5)}C${at(1, 11.5)} ${at(m * 0.7, 12)} ${at(m, 9.5)}`,
       1.8,
       isDarkMuzzle ? "#0f0b0d" : INK2
@@ -14154,12 +14165,31 @@ dialog .log {
   function pathsOf(look2, coat, state) {
     const key = `${state.kitten}${state.female}${state.neutered}`, before = kept.get(look2);
     if (before?.key === key) return before;
-    const { behind, head, marks, wide } = headOf(coat, look2, state), withPath = (shape) => ({ ...shape, path: new Path2D(shape.d) }), paths = { key, wide, head: new Path2D(head), behind: behind.map(withPath), marks: marks.map(withPath) };
+    const { ears, ruff, marks, crown, tall, top, cheek, jaw, chin } = headOf(coat, look2, state), withPath = (shape) => ({ ...shape, path: new Path2D(shape.d) }), above = outline([
+      [50, crown],
+      [50 + top * 0.7, crown + tall * 0.14],
+      [50 + cheek * 0.94, crown + tall * 0.62],
+      [50 + cheek * 0.92, 57],
+      [50 + jaw * 0.76, 56 + tall * 0.52],
+      [50 + 5 + chin * 0.5, 56 + tall * 0.98],
+      [50, 56 + tall * 1.14]
+    ]), earsAbove = [-1, 1].map((side) => {
+      const x = (v) => 50 + side * v, rear = [x(cheek * 0.5), crown + tall * 0.22], ahead = [x(cheek * 0.88), crown + tall * 1.08], tip = [x(cheek * 0.88 + look2.ears.height * 1.05), crown + tall * 0.42], between = (from, to, part) => from.map((v, axis) => v + (to[axis] - v) * part).join(" "), cut = state.neutered && side > 0 ? 0.24 : 0.06;
+      return {
+        color: ears.find(({ d }) => side * (parseFloat(d.slice(1)) - 50) > 0)?.fill ?? coat.base,
+        outer: new Path2D(
+          `M${rear.join(" ")}L${between(tip, rear, cut)}L${between(tip, ahead, cut)}L${ahead.join(" ")}z`
+        ),
+        inner: new Path2D(
+          `M${between(ahead, rear, 0.14)}L${between(tip, ahead, cut + 0.16)}L${between(ahead, rear, 0.5)}z`
+        )
+      };
+    }), paths = { key, head: new Path2D(above), ears: earsAbove, ruff: ruff.map(withPath), marks: marks.map(withPath) };
     kept.set(look2, paths);
     return paths;
   }
   function drawCatFromAbove(g, body, coat, look2, state, layers) {
-    const { pose, size: s, thin } = body, isAwake = pose === "awake", paths = pathsOf(look2, coat, state), color = (from) => throughLayers(from, layers), pattern = (list2) => list2[look2.marks % list2.length], side = look2.flip ? -1 : 1, build = thin * (0.88 + 0.12 * (look2.head.cheek / 36)) * (1 + 0.12 * look2.fluffy), tailColor = coat.patch && look2.marks % 2 ? coat.patch : coat.base, ellipse = ([x, y, rx, ry]) => {
+    const { pose, size: s, thin } = body, paths = pathsOf(look2, coat, state), color = (from) => throughLayers(from, layers), pattern = (list2) => list2[look2.marks % list2.length], side = look2.flip ? -1 : 1, build = thin * (0.88 + 0.12 * (look2.head.cheek / 36)) * (1 + 0.12 * look2.fluffy), tailColor = coat.patch && look2.marks % 2 ? coat.patch : coat.base, ellipse = ([x, y, rx, ry]) => {
       g.beginPath();
       g.ellipse(x, y, rx, ry, 0, 0, 7);
     }, limb = ([x, y, bendX, bendY, toX, toY], width, fur) => {
@@ -14231,19 +14261,21 @@ dialog .log {
     }, head = (x, y, turn = 0) => {
       g.save();
       g.translate(x * s, y * s);
-      g.rotate(turn);
-      g.scale(HEAD_SCALE * s, HEAD_SCALE * s);
+      g.rotate(turn + Math.PI);
+      g.scale(HEAD_SCALE * s, HEAD_SCALE * s * 0.96);
       g.translate(-50, -56);
       g.lineJoin = "round";
       g.strokeStyle = color(LINE);
       g.lineWidth = 2.4 / (HEAD_SCALE * s);
-      for (const { path, fill } of paths.behind) if (fill) g.stroke(path);
+      g.save();
+      g.transform(1, 0, 0, -1, 0, 108);
+      for (const { path } of paths.ruff) g.stroke(path);
+      for (const { path, fill } of paths.ruff) {
+        g.fillStyle = color(fill ?? coat.base);
+        g.fill(path);
+      }
+      g.restore();
       g.stroke(paths.head);
-      for (const { path, fill } of paths.behind)
-        if (fill) {
-          g.fillStyle = color(fill);
-          g.fill(path);
-        }
       g.fillStyle = color(coat.base);
       g.fill(paths.head);
       g.save();
@@ -14264,30 +14296,25 @@ dialog .log {
         g.restore();
       }
       g.restore();
-      const { apart, y: eyeY, open: open2, size, tilt } = look2.eye;
-      for (const at of [-1, 1]) {
-        g.save();
-        g.translate(50 + at * apart, eyeY);
-        g.rotate(-at * tilt * Math.PI / 180);
-        g.strokeStyle = color("#0f0b0d");
-        g.lineWidth = 3.5;
-        if (isAwake) {
-          ellipse([0, 0, 8 * size, 7.5 * size * open2]);
-          g.fillStyle = color(state.kitten ? KITTEN_EYES : look2.eye.color);
-          g.fill();
-          g.stroke();
-          ellipse([0, 0, 2.6, 5.5 * size * open2]);
-          g.fillStyle = color("#120c10");
-          g.fill();
-        } else {
-          g.beginPath();
-          g.moveTo(-8, 0);
-          g.quadraticCurveTo(0, 5, 8, 0);
-          g.stroke();
-        }
-        g.restore();
+      g.lineWidth = 1.1 / (HEAD_SCALE * s);
+      for (const { color: fur, outer, inner } of paths.ears) {
+        g.fillStyle = color(fur);
+        g.fill(outer);
+        g.stroke(outer);
+        g.fillStyle = color("#e8a7a0");
+        g.fill(inner);
       }
-      ellipse([50, look2.nose.y + 2, 4.5 * look2.nose.wide, 3.5]);
+      const front = 54 + 37 * look2.head.tall * (state.kitten ? 0.9 : 1);
+      g.strokeStyle = color(WHITE);
+      g.lineWidth = 1.8;
+      g.beginPath();
+      for (const at of [-1, 1])
+        for (const lean of [2, 9]) {
+          g.moveTo(50 + at * 13, front - 9);
+          g.lineTo(50 + at * 34, front - 9 + lean);
+        }
+      g.stroke();
+      ellipse([50, front - 1.5, 5 * look2.nose.wide, 3.6]);
       g.fillStyle = color(look2.nose.color);
       g.fill();
       g.restore();
@@ -14326,10 +14353,10 @@ dialog .log {
       head(-side * 0.3, -0.3, -side * 0.7);
     } else {
       limb([0, 1.2, side * 0.1, 1.9, side * 0.65, 2.05], tail, tailColor);
-      trunk([0, 0.35, 0.7 * build, 1]);
-      head(0, -0.6);
+      trunk([0, 0.35, 0.66 * build, 1]);
+      head(0, -0.72);
     }
-    if (body.wound && isAwake) {
+    if (body.wound && pose === "awake") {
       g.fillStyle = color(body.wound.infected ? "#e0a23a" : "#d0342c");
       ellipse([s * 0.5, s * 0.2, 1.8 + 1.6 * body.wound.size, 1.8 + 1.6 * body.wound.size]);
       g.fill();
