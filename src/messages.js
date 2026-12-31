@@ -189,6 +189,33 @@ export const EVENTS = {
   ally: {},
   ganged: { noisy: NOISY, trace: () => SCRATCHED },
 };
+// Lasting marks (scars.js), when a cat gets one. How it happened is only known if
+// someone saw it, and then the line before this one tells it.
+/** @type {Record<'tail' | 'ear', (who: Life, seen: boolean) => string>} */
+export const NEW_SCAR = {
+  tail: (who, seen) =>
+    `${cap(who.hers)} tail is crooked now.${seen ? '' : ' Nobody saw how it happened.'}`,
+  ear: (who, seen) =>
+    `${cap(who.hers)} right ear has a new nick.${seen ? '' : ' Nobody saw how it happened.'}`,
+};
+/** @param {Wear} wear what can be seen, for a cat's card */
+export function scarsSeen({ tail, nicks, broken }) {
+  const seen = [
+    ...(tail ? ['a crooked tail'] : []),
+    ...(nicks ? [nicks > 1 ? 'nicks in the right ear' : 'a nick in the right ear'] : []),
+    ...(broken ? ['broken whiskers'] : []),
+  ];
+  const last = seen.pop();
+  return !last
+    ? ''
+    : seen.length
+      ? `${seen.join(', ')}${seen.length > 1 ? ',' : ''} and ${last}`
+      : last;
+}
+// Wounds are not shown on the map. The card tells what the last check found.
+const WOUNDS = { open: 'an open wound', deep: 'a deep wound', infected: 'an infected wound' };
+/** @param {{ day: number, wound: keyof typeof WOUNDS }} found */
+export const woundFound = ({ day, wound }) => `Had ${WOUNDS[wound]} when checked on day ${day}.`;
 // the simulator's words, in ours: "over a queen" is over a female in heat
 /**
  * @param {string} text

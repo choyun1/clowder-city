@@ -4,7 +4,7 @@
 // cats, so that nothing else in the game needs the simulator's own names.
 // When the simulator is updated, this is the file to fix.
 import { P, DAY, TY, TICK_SCALE, mulberry } from '../vendor/cat-colony-sim/src/sim/constants.js';
-import { S, setSEL, setSpdIx } from '../vendor/cat-colony-sim/src/sim/shared-state.js';
+import { S, SEL, setSEL, setSpdIx } from '../vendor/cat-colony-sim/src/sim/shared-state.js';
 import { reset } from '../vendor/cat-colony-sim/src/sim/reset.js';
 import { step } from '../vendor/cat-colony-sim/src/sim/step.js';
 import {
@@ -14,7 +14,12 @@ import {
   dayNumber,
   wetNow,
   seasonValue,
+  inCrop,
+  inPile,
+  inHedge,
+  inShed,
 } from '../vendor/cat-colony-sim/src/sim/weather.js';
+import { woodsCoverNow } from '../vendor/cat-colony-sim/src/sim/season-looks.js';
 import {
   vacateHouse,
   updateBowls,
@@ -26,11 +31,18 @@ import {
   complaintThreshold,
 } from '../vendor/cat-colony-sim/src/sim/people.js';
 import { tameTo } from '../vendor/cat-colony-sim/src/sim/trust.js';
-import { HUMAN_NAMES } from '../vendor/cat-colony-sim/src/sim/names.js';
-import { water, inRoad, crossesWater, route } from '../vendor/cat-colony-sim/src/sim/routing.js';
+import {
+  water,
+  inRoad,
+  crossesWater,
+  route,
+  inMeadow,
+  inWoods,
+} from '../vendor/cat-colony-sim/src/sim/routing.js';
 import { nearestDry } from '../vendor/cat-colony-sim/src/sim/movement.js';
 import {
   ADULT,
+  YEAR,
   WEAN_A,
   litterOf,
 } from '../vendor/cat-colony-sim/src/sim/disease-and-life-cycle.js';
@@ -92,6 +104,15 @@ export function startColony(seed) {
 }
 
 export const randomFrom = mulberry; // a seeded random number function, separate from the simulator's
+// Turns a number into one that is far from its neighbors' (the finish of
+// MurmurHash3), so that people or cats numbered 1, 2, and 3 are nothing alike.
+/** @param {number} n */
+export function scatter(n) {
+  let mixed = n | 0;
+  mixed = Math.imul(mixed ^ (mixed >>> 16), 0x85ebca6b);
+  mixed = Math.imul(mixed ^ (mixed >>> 13), 0xc2b2ae35);
+  return (mixed ^ (mixed >>> 16)) >>> 0;
+}
 
 // ---------- people and food ----------
 // The simulator has one caretaker, S.carers[0], who goes around the bowls once
@@ -669,6 +690,54 @@ export function drawBetween(share, drawAll) {
   drawAll();
   for (const [mover, values] of real) Object.assign(mover, values);
 }
+/**
+ * Draws the map without these cats, for a page that draws them itself. The
+ * simulator leaves out a cat with "mc", which it draws in another way as one of
+ * its followed cats. The game has none of those. Marks around a cat, such as a
+ * heart or a speech bubble, are still drawn, but not its wounds: only a check on the
+ * cat finds those.
+ * @param {Cat[]} cats
+ * @param {() => void} drawMap
+ */
+export function drawWithout(cats, drawMap) {
+  const marked = cats.filter(cat => !cat.mc);
+  const wounds = marked.map(cat => cat.wound);
+  for (const cat of marked) {
+    cat.mc = /** @type {any} */ ({});
+    cat.wound = 0;
+  }
+  drawMap();
+  marked.forEach((cat, i) => {
+    cat.mc = null;
+    cat.wound = wounds[i];
+  });
+}
+/** @param {number} x @param {number} y */
+function coverAt(x, y) {
+  if (inPile(x, y) || inHedge(x, y) || inShed(x, y)) return 1;
+  if (inWoods(x, y)) return woodsCoverNow();
+  return inMeadow(x, y)
+    ? seasonValue([0.85, 1, 0.45, 0], 0.85) / 2
+    : inCrop(x, y) && !S.harvested
+      ? 0.5
+      : 0;
+}
+// How a cat is on the map. The sizes, and how much grass and trees hide it, are
+// those of the simulator's draw.js.
+/** @param {Cat} cat @returns {CatBody} */
+export function bodyOf(cat) {
+  const isRaised = !!cat.perchOn && !cat.moving;
+  return {
+    ...{ x: cat.x, y: cat.y, facing: cat.head },
+    pose: !cat.sleep ? 'awake' : cat.pose === 'sprawl' || cat.pose === 'loaf' ? cat.pose : 'curled',
+    size: isKitten(cat) ? 5.5 : cat.fem ? 8 : 8.64,
+    thin: 0.6 + 0.4 * (cat.bc ?? 1),
+    raised: isRaised,
+    opacity: cat === SEL || cat.perchOn ? 1 : 1 - 0.45 * coverAt(cat.x, cat.y),
+  };
+}
+/** @returns {Cat[]} those on the map */
+export const catsOnMap = () => S.cats;
 /** @param {Cat} cat */
 export const outlineOnMap = cat => setSEL(cat);
 
@@ -695,16 +764,16 @@ export const facingOf = person => person.h || 0;
 // has had enough is up to the game (neighbors.js), so the simulator is kept from
 // letting them complain itself, which would bring animal control unannounced.
 function meetNeighbors() {
-  /** @type {Set<string>} */
-  const taken = new Set();
-  for (const neighbor of S.nbrs) {
-    neighbor.lastC = Infinity;
-    // two people on one street with the same name would be confusing
-    let i = HUMAN_NAMES.indexOf(neighbor.name);
-    while (taken.has(HUMAN_NAMES[i])) i = (i + 1) % HUMAN_NAMES.length;
-    neighbor.name = HUMAN_NAMES[i];
-    taken.add(neighbor.name);
-  }
+  for (const neighbor of S.nbrs) neighbor.lastC = Infinity;
+}
+// The simulator writes this name on the map and tells it to others, so the
+// game's own name for someone has to be put there too.
+/**
+ * @param {Neighbor | Caretaker} person
+ * @param {string} name
+ */
+export function rename(person, name) {
+  person.name = name;
 }
 /** @returns {Neighbor[]} */
 export const neighbors = () => S.nbrs;
@@ -975,6 +1044,11 @@ export const SIMULATOR_NAME = new RegExp(`\\b(?:${TY.map(type => type.k).join('|
 export const isFemale = cat => cat.fem;
 /** @param {Cat} cat */
 export const isKitten = cat => cat.age < ADULT;
+/** @param {Cat} cat */
+export const yearsOf = cat => cat.age / YEAR;
+/** @param {Cat} cat @returns {'open' | 'deep' | 'infected' | null} */
+export const woundOf = cat =>
+  cat.wound <= 0.15 ? null : cat.abscess ? 'infected' : cat.wound > 0.5 ? 'deep' : 'open';
 /** @param {Cat} cat */
 export const isThin = cat => cat.bc < THIN;
 /** @param {Cat} cat */

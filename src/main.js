@@ -9,7 +9,8 @@ import { createProgram, wageFor, JOBS, RULES, TASK_DAYS } from './program.js';
 import { LENDERS, toPayBack } from './loans.js';
 import { NEIGHBORS } from './neighbors.js';
 import { TRAPS } from './traps.js';
-import { portrait } from './portrait.js';
+import { wearOf } from './scars.js';
+import { portrait, drawCatFromAbove } from './portrait.js';
 import { faceOf, drawFromAbove, throughLayers } from './people-looks.js';
 import { bowlSign, isOnSign } from './bowl-sign.js';
 import { createMapView } from './map-view.js';
@@ -59,9 +60,17 @@ let stories,
 const escapeHtml = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const logHtml = entries =>
   `<ol class="log">${entries.map(({ day, text, ids }) => `<li${ids && ids.some(id => stories.followed && stories.followed.id === id) ? ' class="mine"' : ''}><span>Day ${day}</span>${escapeHtml(text)}</li>`).join('')}</ol>`;
+const stateOf = ({ cat, scars }) => ({
+  wear: wearOf(scars, colony.today(), colony.yearsOf(cat)),
+  kitten: colony.isKitten(cat),
+  female: colony.isFemale(cat),
+  neutered: colony.isNeutered(cat),
+});
+const catFace = life => portrait(colony.coatOf(life.cat), life.look, stateOf(life));
 const looksOf = life => {
-  const kind = colony.isKitten(life.cat) ? 'kitten' : colony.isFemale(life.cat) ? 'female' : 'male';
-  return `${say.cap(colony.coatOf(life.cat).name)}, ${kind}${colony.isNeutered(life.cat) ? ', neutered' : ''}`;
+  const { kitten, female, wear } = stateOf(life),
+    scars = say.scarsSeen(wear);
+  return `${say.cap(colony.coatOf(life.cat).name)}, ${female ? 'female' : 'male'}${kitten ? ' kitten' : ''}${colony.isNeutered(life.cat) ? ', neutered' : ''}${scars ? `, with ${scars}` : ''}`;
 };
 
 // ---------- the clock ----------
@@ -185,7 +194,15 @@ function frame(now) {
   lastFrame = now;
   if (running) advance(elapsed);
   colony.drawBetween(Math.min(1, stepsOwed), () => {
-    draw();
+    const lives = colony
+      .catsOnMap()
+      .map(cat => stories.lifeOf(cat.id))
+      .filter(life => life && !life.to);
+    colony.drawWithout(
+      lives.map(({ cat }) => cat),
+      draw,
+    );
+    drawCats(lives);
     drawStaff();
     placeTags(); // the name moves with its cat
     showMarks(); // and the ring with its animal
@@ -197,8 +214,17 @@ function frame(now) {
 }
 
 // ---------- the map ----------
-// Staff look like their portraits. The simulator draws everyone the same, so
-// they are drawn again on top, on the canvas as it leaves it: in map px.
+// Cats and staff look like their portraits, so the game draws them itself, on
+// the canvas as the simulator leaves it: in map px. Staff are drawn over the
+// simulator's own figures, which are the same for everybody.
+function drawCats(lives) {
+  const layers = colony.layersOverMap(),
+    pen = map.getContext('2d');
+  for (const life of lives) {
+    const { cat, look } = life;
+    drawCatFromAbove(pen, colony.bodyOf(cat), colony.coatOf(cat), look, stateOf(life), layers);
+  }
+}
 function drawStaff() {
   const layers = colony.layersOverMap(),
     pen = map.getContext('2d');
@@ -495,7 +521,7 @@ function listHtml() {
       ),
     row = life => {
       const note = life.to ? `until day ${life.to}` : conditionOf(life.cat);
-      return `<li><button type="button" data-cat="${Number(life.id)}">${portrait(colony.coatOf(life.cat))}<b>${escapeHtml(life.name)}</b>${stories.followed === life ? '<i>following</i>' : ''}<small>${note}</small></button></li>`;
+      return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<b>${escapeHtml(life.name)}</b>${stories.followed === life ? '<i>following</i>' : ''}<small>${note}</small></button></li>`;
     },
     here = lives.filter(life => !life.to),
     gone = lives.filter(life => life.to);
@@ -507,11 +533,12 @@ function listHtml() {
 function catHtml(life) {
   const { cat } = life,
     gone = life.to !== null;
-  let html = `<button id="back" type="button">All cats</button><div class="who">${portrait(colony.coatOf(cat))}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div>`;
+  let html = `<button id="back" type="button">All cats</button><div class="who">${catFace(life)}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div>`;
   if (gone) html += `<p class="state">${escapeHtml(life.ending)}</p>`;
   else {
     const condition = conditionOf(cat);
     html += `<p class="state">${say.ACTIVITY[colony.activityOf(cat)]}${condition ? `. Looks ${condition}` : ''}</p>`;
+    if (life.wound) html += `<p class="state">${say.woundFound(life.wound)}</p>`;
   }
   const known = stories.knownFacts(life);
   html += `<p class="impressions">${escapeHtml(known.length ? `${stories.impressions(life).join('. ')}. ${say.howMuchKnown(known.length, life.facts.length)}` : say.NOTHING_KNOWN)}</p>`;
@@ -723,14 +750,14 @@ const moodOf = resident =>
 function neighborsHtml() {
   const { residents, isAnnoyed } = program.neighbors;
   if (visited) {
-    const { name, reason, talkedDay } = visited;
-    return `<button type="button" data-home="all">All neighbors</button><div class="neighbor"><h2>${escapeHtml(name)}</h2><p>${moodOf(visited)}. ${reason ? `${say.STREET.said(talkedDay)} ${say.THEY_SAY[reason]}` : isAnnoyed(visited) ? say.STREET.notAsked : ''}</p>${reason && say.HELPS[reason] ? `<p class="known">${say.HELPS[reason]}</p>` : ''}${visited.yardUntil >= colony.today() ? `<p class="known">${say.STREET.yard(visited.yardUntil)}</p>` : ''}${choice('talk', `Talk with ${name}`, plural(TASK_DAYS.talk, 'day'), program.task, `data-resident="${residents.indexOf(visited)}"`)}</div>`;
+    const { name, look, reason, talkedDay } = visited;
+    return `<button type="button" data-home="all">All neighbors</button><div class="neighbor"><div class="name">${faceOf(look)}<h2>${escapeHtml(name)}</h2></div><p>${moodOf(visited)}. ${reason ? `${say.STREET.said(talkedDay)} ${say.THEY_SAY[reason]}` : isAnnoyed(visited) ? say.STREET.notAsked : ''}</p>${reason && say.HELPS[reason] ? `<p class="known">${say.HELPS[reason]}</p>` : ''}${visited.yardUntil >= colony.today() ? `<p class="known">${say.STREET.yard(visited.yardUntil)}</p>` : ''}${choice('talk', `Talk with ${name}`, plural(TASK_DAYS.talk, 'day'), program.task, `data-resident="${residents.indexOf(visited)}"`)}</div>`;
   }
   const rows = [...residents]
     .sort((a, b) => isAnnoyed(b) - isAnnoyed(a))
     .map(
       resident =>
-        `<li><button type="button" data-home="${residents.indexOf(resident)}"><b>${escapeHtml(resident.name)}</b><small>${moodOf(resident)}</small></button></li>`,
+        `<li><button type="button" data-home="${residents.indexOf(resident)}">${faceOf(resident.look)}<b>${escapeHtml(resident.name)}</b><small>${moodOf(resident)}</small></button></li>`,
     );
   return `<h2>Neighbors</h2><ul class="cats">${rows.join('')}</ul>`;
 }
