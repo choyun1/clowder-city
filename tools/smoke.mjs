@@ -418,7 +418,16 @@ try {
   const shown = await corner.count();
   assert.ok(shown > 1 && shown <= 7, `a few notifications are up: ${shown}`);
   const newest = await corner.first().locator('.full').textContent();
-  assert.ok((await corner.first().locator('b').innerText()).length < 40, 'in a few words');
+  // news of a cat that is followed is a whole sentence, which is cut off on the map
+  const words = corner.first().locator('b'),
+    wide = async () => (await words.boundingBox()).width;
+  assert.ok((await wide()) <= 221, 'in a few words');
+  const few = await words.textContent();
+  await words.evaluate(
+    each => (each.textContent = 'Fluffy drove a much larger cat away. '.repeat(3)),
+  );
+  assert.ok((await wide()) <= 221, 'a long sentence is cut off');
+  await words.evaluate((each, text) => (each.textContent = text), few);
   const history = page.locator('#content .log li'),
     kept = await history.count(),
     plain = text => text.replace(/\s+/g, '');
