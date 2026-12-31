@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as colony from '../src/colony.js';
+import { rattle } from '../src/rattle.js';
 import * as say from '../src/messages.js';
 import { createProgram } from '../src/program.js';
 import { S } from '../vendor/cat-colony-sim/src/sim/shared-state.js';
@@ -142,6 +143,31 @@ test('drawing between two steps leaves everyone where they were', () => {
   colony.drawBetween(0.5, () => (halfway = places()));
   assert.deepEqual(places(), real);
   assert.notDeepEqual(halfway, real);
+});
+
+test('a cat in a trap is shaken while it is drawn, and only then', () => {
+  colony.startColony(SEED);
+  colony.rememberPlaces();
+  const [cat] = colony.livingCats(),
+    trap = colony.openTrap([cat.x, cat.y], colony.STEPS_PER_HOUR);
+  Object.assign(cat, { inTrap: trap });
+  const { x } = cat;
+  let shaken;
+  colony.drawBetween(
+    0.5,
+    () => (shaken = cat.x - x),
+    each => (each === trap ? 3 : 0),
+  );
+  assert.equal(shaken, 3);
+  assert.equal(cat.x, x);
+});
+
+test('a trap rattles in bouts, never far, with a rest between them', () => {
+  const moves = Array.from({ length: 660 }, (_, i) => rattle(i / 100, 1));
+  assert.deepEqual(rattle(-0.5, 1), { x: 0, tilt: 0 }, 'not before it begins');
+  assert.ok(moves.some(({ x }) => Math.abs(x) > 1));
+  assert.ok(moves.every(({ x, tilt }) => Math.abs(x) <= 3 && Math.abs(tilt) <= 5));
+  assert.ok(moves.filter(({ x, tilt }) => !x && !tilt).length > 200, 'it rests');
 });
 
 test('cars and prey are drawn between two steps too', () => {

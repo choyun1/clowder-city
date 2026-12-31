@@ -605,6 +605,12 @@ canvas {
   stroke-width: 0.25em;
   paint-order: stroke;
 }
+/* the words by a trap, which should not stand out more than the trap itself */
+#marks .hint {
+  font-weight: 600;
+  stroke-width: 0.14em;
+  stroke-opacity: 0.55;
+}
 #placing {
   position: fixed;
   z-index: 2;
