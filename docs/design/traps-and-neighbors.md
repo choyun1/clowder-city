@@ -302,5 +302,6 @@ turn up unless the table says otherwise. Results are in `results/trap-spot-check
 - Each trap has a few words on the map and in its window: whether it is open, who it waits for, that nobody is there to open it, that there is no money, or what came of it today.
 - An empty trap says "few cats here" if fewer than 10 cats came within 200 px while it was open, and otherwise "cats came, none went in". In the runs above, 143 of 144 empty traps by a bowl had at least 10, and 160 of 161 far from any bowl had fewer.
 - One line replaces the long text in the window.
+- A trap with a cat in it says "Cat inside!" and rattles in short bouts, as if the cat were trying to get out (Cho's idea, 2026-12-31). It holds still at a pause, and always for players whose computer is set to show less movement.
 
 The edges of the circles are guesses. A cat's own fear or hunger is not shown, since traits stay hidden. This section had no adversarial review.

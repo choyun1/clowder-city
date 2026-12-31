@@ -702,8 +702,9 @@ const JUMP = 60; // px; farther than this in one step is not walking or driving
 /**
  * @param {number} share 0 to 1, how far along the last step
  * @param {() => void} drawAll
+ * @param {(trap: Trap) => number} [shakeOf] how far to the side a cat in this trap is thrown, in px
  */
-export function drawBetween(share, drawAll) {
+export function drawBetween(share, drawAll, shakeOf = () => 0) {
   /** @type {[any, object][]} */
   const real = [];
   for (const mover of movers()) {
@@ -713,6 +714,11 @@ export function drawBetween(share, drawAll) {
     mover.x = before[0] + (mover.x - before[0]) * share;
     mover.y = before[1] + (mover.y - before[1]) * share;
   }
+  for (const cat of S.cats) {
+    if (!cat.inTrap) continue;
+    real.push([cat, { x: cat.x }]);
+    cat.x += shakeOf(cat.inTrap);
+  }
   for (const car of S.cars) {
     const before = headingBefore.get(car);
     if (!before) continue;
@@ -721,7 +727,7 @@ export function drawBetween(share, drawAll) {
     car.hy = before[1] + (car.hy - before[1]) * share;
   }
   drawAll();
-  for (const [mover, values] of real) Object.assign(mover, values);
+  for (const [mover, values] of real.reverse()) Object.assign(mover, values);
 }
 /** @param {Cat} cat */
 export const outlineOnMap = cat => setSEL(cat);

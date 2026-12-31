@@ -12151,7 +12151,7 @@ dialog .log {
     for (const car of S.cars) headingBefore.set(car, [car.hx, car.hy]);
   }
   var JUMP = 60;
-  function drawBetween(share2, drawAll) {
+  function drawBetween(share2, drawAll, shakeOf = () => 0) {
     const real = [];
     for (const mover of movers()) {
       const before = placeBefore.get(mover);
@@ -12159,6 +12159,11 @@ dialog .log {
       real.push([mover, { x: mover.x, y: mover.y }]);
       mover.x = before[0] + (mover.x - before[0]) * share2;
       mover.y = before[1] + (mover.y - before[1]) * share2;
+    }
+    for (const cat of S.cats) {
+      if (!cat.inTrap) continue;
+      real.push([cat, { x: cat.x }]);
+      cat.x += shakeOf(cat.inTrap);
     }
     for (const car of S.cars) {
       const before = headingBefore.get(car);
@@ -12168,7 +12173,7 @@ dialog .log {
       car.hy = before[1] + (car.hy - before[1]) * share2;
     }
     drawAll();
-    for (const [mover, values] of real) Object.assign(mover, values);
+    for (const [mover, values] of real.reverse()) Object.assign(mover, values);
   }
   var outlineOnMap = (cat) => setSEL(cat);
   function layersOverMap() {
@@ -12904,8 +12909,8 @@ dialog .log {
   };
   var TRAP_SIGNS = {
     open: "Open",
-    caught: "Caught a cat",
-    neutered: "Caught a cat",
+    caught: "Cat inside!",
+    neutered: "Caught a cat today",
     before: "Let go: already neutered",
     nursing: "Let go: nursing kittens",
     few: "Empty: few cats here",
@@ -16164,6 +16169,24 @@ dialog .log {
     return trait === "missed" || trait === "rain" ? 1 - share2 : share2;
   }
 
+  // src/rattle.js
+  var BOUT2 = { every: 2.2, lasts: 1 };
+  var FAR = 3;
+  var TILT = 5;
+  function rattle(seconds, id) {
+    const into = (seconds + id * 0.7) % BOUT2.every;
+    if (into > BOUT2.lasts) return { x: 0, tilt: 0 };
+    const strength = Math.sin(into / BOUT2.lasts * Math.PI);
+    return {
+      x: FAR * strength * Math.sin(into * 45),
+      tilt: TILT * strength * Math.sin(into * 34)
+    };
+  }
+  function cageHtml(id) {
+    const bars = Array.from({ length: 6 }, (_, i) => `M${-20 + i * 8} -13v26`).join("");
+    return `<g data-rattle="${id}"><rect x="-24" y="-13" width="48" height="26" rx="3" fill="#28303433" stroke="#fff" stroke-width="3"/><path d="${bars}" stroke="#fff" stroke-width="1.6"/></g>`;
+  }
+
   // src/bowl-sign.js
   var TALL = 42;
   var RIM = 11;
@@ -19226,18 +19249,35 @@ dialog .log {
     }
     openWindow(place2);
   }
+  var playedFor = 0;
+  var lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  var shake = (id) => lessMotion.matches ? { x: 0, tilt: 0 } : rattle(playedFor, id);
   function frame(now) {
     requestAnimationFrame(frame);
     if (document.hidden || now - lastFrame < FRAME_MS - 3) return;
     const elapsed = Math.min(250, now - lastFrame);
     lastFrame = now;
-    if (running) advance(elapsed);
-    drawBetween(Math.min(1, stepsOwed), () => {
-      draw();
-      drawStaff();
-      placeTags();
-      showMarks();
-    });
+    if (running) {
+      advance(elapsed);
+      playedFor += elapsed / 1e3;
+    }
+    drawBetween(
+      Math.min(1, stepsOwed),
+      () => {
+        draw();
+        drawStaff();
+        placeTags();
+        showMarks();
+      },
+      (trap) => {
+        const place2 = program.traps.places.find(({ open: open2 }) => open2 === trap);
+        return place2 ? shake(place2.id).x : 0;
+      }
+    );
+    for (const cage of $2("marks").querySelectorAll("[data-rattle]")) {
+      const { x, tilt } = shake(Number(cage.dataset.rattle));
+      cage.setAttribute("transform", `translate(${x.toFixed(2)} 0) rotate(${tilt.toFixed(2)})`);
+    }
     if (++frames % 16 === 0) {
       seasonRepaint();
       showPanels();
@@ -19332,8 +19372,10 @@ dialog .log {
     }
     for (const trap of program.traps.places) {
       const { id, spot, open: open2 } = trap;
-      if (spot)
-        html += `<rect x="${spot[0] - 13}" y="${spot[1] - 8}" width="26" height="16" rx="3" fill="${open2 ? "none" : "#28303466"}" stroke="${open2 ? "#fff" : "#d5dde2"}" stroke-width="3"/>${label(spot[0], spot[1] - 14, `Trap ${id}`)}${label(spot[0], spot[1] + 12 + size, STREET.trapSign(program.trapState(trap)))}`;
+      if (!spot) continue;
+      const [x, y] = spot;
+      html += open2?.caught ? `<g transform="translate(${x} ${y})">${cageHtml(id)}</g>` : `<rect x="${x - 13}" y="${y - 8}" width="26" height="16" rx="3" fill="${open2 ? "none" : "#28303466"}" stroke="${open2 ? "#fff" : "#d5dde2"}" stroke-width="3"/>`;
+      html += label(x, y - 18, `Trap ${id}`) + label(x, y + 16 + size, STREET.trapSign(program.trapState(trap)));
     }
     for (const resident of residents)
       if (isAnnoyed(resident))

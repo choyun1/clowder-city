@@ -9,6 +9,7 @@ import { createProgram, wageFor, JOBS, RULES, TASK_DAYS } from './program.js';
 import { LENDERS, toPayBack } from './loans.js';
 import { NEIGHBORS } from './neighbors.js';
 import { TRAPS, spotFor } from './traps.js';
+import { rattle, cageHtml } from './rattle.js';
 import { HOMES } from './homes.js';
 import { wearOf } from './scars.js';
 import { faceOf, drawFromAbove, throughLayers } from './people-looks.js';
@@ -195,18 +196,38 @@ function openNews({ place, about, ids }) {
   openWindow(place);
 }
 
+// How a trap with a cat in it moves now. It holds still at a pause, and for players who have
+// asked their computer for less movement.
+let playedFor = 0; // seconds, not counting pauses
+const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const shake = id => (lessMotion.matches ? { x: 0, tilt: 0 } : rattle(playedFor, id));
+
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden || now - lastFrame < FRAME_MS - 3) return;
   const elapsed = Math.min(250, now - lastFrame);
   lastFrame = now;
-  if (running) advance(elapsed);
-  colony.drawBetween(Math.min(1, stepsOwed), () => {
-    draw();
-    drawStaff();
-    placeTags(); // the name moves with its cat
-    showMarks(); // and the ring with its animal
-  });
+  if (running) {
+    advance(elapsed);
+    playedFor += elapsed / 1000;
+  }
+  colony.drawBetween(
+    Math.min(1, stepsOwed),
+    () => {
+      draw();
+      drawStaff();
+      placeTags(); // the name moves with its cat
+      showMarks(); // and the ring with its animal
+    },
+    trap => {
+      const place = program.traps.places.find(({ open }) => open === trap);
+      return place ? shake(place.id).x : 0;
+    },
+  );
+  for (const cage of $('marks').querySelectorAll('[data-rattle]')) {
+    const { x, tilt } = shake(Number(cage.dataset.rattle));
+    cage.setAttribute('transform', `translate(${x.toFixed(2)} 0) rotate(${tilt.toFixed(2)})`);
+  }
   if (++frames % 16 === 0) {
     seasonRepaint();
     showPanels();
@@ -329,8 +350,14 @@ function showMarks() {
   }
   for (const trap of program.traps.places) {
     const { id, spot, open } = trap;
-    if (spot)
-      html += `<rect x="${spot[0] - 13}" y="${spot[1] - 8}" width="26" height="16" rx="3" fill="${open ? 'none' : '#28303466'}" stroke="${open ? '#fff' : '#d5dde2'}" stroke-width="3"/>${label(spot[0], spot[1] - 14, `Trap ${id}`)}${label(spot[0], spot[1] + 12 + size, say.STREET.trapSign(program.trapState(trap)))}`;
+    if (!spot) continue;
+    const [x, y] = spot;
+    html += open?.caught
+      ? `<g transform="translate(${x} ${y})">${cageHtml(id)}</g>`
+      : `<rect x="${x - 13}" y="${y - 8}" width="26" height="16" rx="3" fill="${open ? 'none' : '#28303466'}" stroke="${open ? '#fff' : '#d5dde2'}" stroke-width="3"/>`;
+    html +=
+      label(x, y - 18, `Trap ${id}`) +
+      label(x, y + 16 + size, say.STREET.trapSign(program.trapState(trap)));
   }
   for (const resident of residents)
     if (isAnnoyed(resident))

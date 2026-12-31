@@ -669,8 +669,8 @@ export const PANEL = {
 /** @type {Record<Exclude<TrapState['kind'], 'wait' | 'off' | 'missed' | 'unpaid'>, string>} */
 const TRAP_SIGNS = {
   open: 'Open',
-  caught: 'Caught a cat',
-  neutered: 'Caught a cat',
+  caught: 'Cat inside!',
+  neutered: 'Caught a cat today',
   before: 'Let go: already neutered',
   nursing: 'Let go: nursing kittens',
   few: 'Empty: few cats here',
