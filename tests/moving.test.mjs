@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import * as colony from '../src/colony.js';
 import { createProgram } from '../src/program.js';
 import { walkOf } from '../src/people-walk.js';
+import { jobShown } from '../src/people-jobs.js';
 import { S } from '../vendor/cat-colony-sim/src/sim/shared-state.js';
 
 const FRAME = 1 / 60;
@@ -76,4 +77,72 @@ test('people turn the short way, and reach the bowl they pour into', () => {
   assert.ok(shown.motion.pour > 0.99);
   const off = Math.atan2(bowl.y - at.y, bowl.x - at.x) - shown.facing;
   assert.ok(Math.abs(Math.sin(off)) < 0.01 && Math.cos(off) > 0, 'and face it');
+});
+
+// Two people work for 3 days, one of them with traps. look() sees everyone at work
+// several times after each step, as the page does.
+function workForDays(look) {
+  colony.startColony(1002);
+  const program = createProgram(1002);
+  for (let i = 0; i < 2; i++) program.hire(program.applicants[0]);
+  for (const { person } of program.staff) Object.assign(person, { rel: 1, hardy: 1 });
+  program.toggleTrapping(program.staff[0]);
+  const [bowl] = colony.bowlsOut();
+  program.traps.put(program.traps.places[0], colony.placeNear([bowl.x, bowl.y], 35));
+  for (let step = 0; step < 3 * colony.STEPS_PER_DAY; step++) {
+    colony.rememberPlaces();
+    program.step();
+    if (look)
+      for (const share of [0.5, 1])
+        colony.drawBetween(share, () => {
+          for (const helper of program.helpers)
+            if (colony.isOut(helper.person)) look(helper, jobShown(helper, share));
+        });
+  }
+  return JSON.stringify([
+    program.money,
+    program.confidence,
+    S.cats.map(({ id, x, y, E }) => [id, x, y, E]),
+    program.staff.map(({ person }) => [person.x, person.y]),
+  ]);
+}
+
+test('people are shown at work close by, and showing them changes nothing', () => {
+  const kinds = new Set(),
+    apart = [];
+  const shown = workForDays((helper, job) => {
+    const { person, doing } = helper,
+      at = { ...colony.positionOf(person), facing: colony.facingOf(person) },
+      toy = job?.kind === 'play' && job.isThere ? colony.toyOf(doing.cat) : null,
+      { motion } = walkOf(person, at, { pouring: null, beside: null, job, toy }, FRAME, 1);
+    if (!job?.isThere) return;
+    kinds.add(job.kind);
+    assert.ok(job.done >= 0 && job.done <= 1);
+    assert.equal(motion.act.kind, job.kind);
+    if (job.kind === 'play') apart.push(Math.hypot(at.x - job.target.x, at.y - job.target.y));
+  });
+  for (const kind of ['trap', 'check', 'play']) assert.ok(kinds.has(kind), kind);
+  apart.sort((a, b) => a - b);
+  const middle = apart[Math.floor(apart.length / 2)];
+  assert.ok(middle < 24, `people play close to the cat: ${middle} px`);
+  assert.equal(shown, workForDays(null));
+});
+
+test('people stop beside a dead cat, take up a pose, and give it up again', () => {
+  const person = {},
+    target = { x: 200, y: 100 },
+    at = { x: 150, y: 100, facing: 0 },
+    look = job => walkOf(person, at, { pouring: null, beside: null, job }, FRAME, 1),
+    job = { kind: 'bury', target, apart: 25, isThere: false, done: 0 };
+  while (at.x < target.x) {
+    look(job);
+    at.x += 1;
+  }
+  let shown;
+  for (let i = 0; i < 60; i++) shown = look({ ...job, isThere: true, done: i / 60 });
+  assert.ok(Math.abs(shown.x - 175) < 0.1, `on the side they came from, not on it: ${shown.x}`);
+  assert.ok(shown.motion.act.much > 0.99);
+  assert.ok(shown.motion.gait < 0.01, 'they stand still');
+  for (let i = 0; i < 60; i++) shown = look(null);
+  assert.equal(shown.motion.act, null);
 });

@@ -120,7 +120,7 @@ With C, a neighbor who says "They spray and dig" in a talk is on the cleaning li
 The San Francisco SPCA suggests the same to people who care for cats: [offer to clean a neighbor's yard now and then](https://www.sfspca.org/wp-content/uploads/2024/06/sfspca-community-cats-conflicts-with-neighbors-r3.pdf).
 
 - **It only treats the symptom.** Neutering is still what stops the spraying.
-- **It costs wages, not money up front.** 14 visits of 30 minutes are 7 hours, or $105, plus the walks.
+- **It costs wages, not money up front.** 14 visits of 30 minutes are 7 hours, or $105, plus the walks. (Since 2026-12-31 a visit takes about 19 minutes, so that it lasts 1.2 seconds at Normal speed, as Cho asked. That makes 14 visits about 4.5 hours, or $67.)
 - **The risk is an easier game** ([#6](https://github.com/choyun1/clowder-city/issues/6)). B gave −1.6 ± 1.2 complaints and +19 ± 8 confidence in the trials, at no cost. C has not been tried. To keep it from growing larger than B, staff stop going once
   that neighbor is under 50% annoyed.
 

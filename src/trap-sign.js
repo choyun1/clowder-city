@@ -55,10 +55,12 @@ function shadowHtml({ x, y, strength }) {
  * The trap itself: shut, open with its door up, or with a cat inside, which the simulator draws.
  * @param {number} id
  * @param {TrapState['kind']} kind
+ * @param {number | null} opening how far someone is with opening it, 0 to 1
  */
-function cage(id, kind) {
+function cage(id, kind, opening) {
+  if (kind === 'caught') opening = null;
   const caught = kind === 'caught',
-    shut = kind !== 'open' && !caught,
+    shut = kind !== 'open' && !caught && opening === null,
     metal = shut ? '#c3ccd2' : '#fff',
     shaded = shut ? '#87939b' : '#b4bfc6', // the front, which gets less light than the top
     gap = caught ? HALF / 2 : HALF / 4, // fewer wires, so that the cat can be seen
@@ -71,12 +73,26 @@ function cage(id, kind) {
       `<path d="${wires(TOP, EDGE, gap)}" stroke="${metal}" stroke-width="0.6"/>` +
       `<path d="M${-HALF} ${TOP}H${HALF}V${EDGE}H${-HALF}z" fill="none" stroke="${metal}" stroke-width="1.1" stroke-linejoin="round"/>` +
       `<path d="M-3 ${TOP + 4.5}v-2.6h6v2.6" fill="none" stroke="#4b565d" stroke-width="1.1" stroke-linejoin="round"/>`,
-    // the door at the end, swung up and out
-    door =
-      kind === 'open'
-        ? `<path d="M${-HALF} ${EDGE}l-4.5-4v-8l4.5 4z" fill="#c3ccd2" fill-opacity="0.75" stroke="#fff" stroke-width="1.1" stroke-linejoin="round"/>`
-        : '';
-  return `<g${caught ? ` data-rattle="${id}"` : ''}>${body}${door}</g>`;
+    can =
+      opening !== null && opening > 0.42
+        ? '<circle cx="5" cy="0.5" r="1.8" fill="#8a939a"/><circle cx="5" cy="0.2" r="1.2" fill="#a66f38"/>'
+        : '',
+    up = opening !== null ? doorAt(opening) : Number(kind === 'open');
+  return `<g${caught ? ` data-rattle="${id}"` : ''}>${can}${body}${up ? doorHtml(up) : ''}</g>`;
+}
+// The door at the end, which hangs from its upper edge and swings out and up.
+/** @param {number} up 0 for shut to 1 for open */
+function doorHtml(up) {
+  const turn = Math.PI * (0.5 + 0.73 * up), // from straight down, past level
+    x = Math.cos(turn) * CAGE_HEIGHT,
+    y = Math.sin(turn) * CAGE_HEIGHT;
+  return `<path d="M${-HALF} ${EDGE}l${x.toFixed(1)} ${y.toFixed(1)}v${TOP - EDGE}L${-HALF} ${TOP}z" fill="#c3ccd2" fill-opacity="0.75" stroke="#fff" stroke-width="1.1" stroke-linejoin="round"/>`;
+}
+// how far up the door is while someone opens the trap: they put a can of food in first
+/** @param {number} done 0 to 1 */
+function doorAt(done) {
+  const smooth = Math.max(0, Math.min(1, (done - 0.55) / 0.35));
+  return smooth * smooth * (3 - 2 * smooth);
 }
 
 /**
@@ -84,10 +100,11 @@ function cage(id, kind) {
  * @param {number} id
  * @param {TrapState['kind']} kind
  * @param {{ x: number, y: number, strength: number }} shadow of its top (colony.shadowOf)
+ * @param {number | null} [opening] how far someone is with opening it, 0 to 1
  */
-export function trapSign([x, y], id, kind, shadow) {
+export function trapSign([x, y], id, kind, shadow, opening = null) {
   const symbol = SYMBOLS[kind];
-  return `<g class="trap" data-state="${kind}" transform="translate(${x} ${y})">${shadowHtml(shadow)}${cage(id, kind)}${symbol ? mapSign([0, TOP], symbol, `trap ${id}`) : ''}</g>`;
+  return `<g class="trap" data-state="${kind}" transform="translate(${x} ${y})">${shadowHtml(shadow)}${cage(id, kind, opening)}${symbol ? mapSign([0, TOP], symbol, `trap ${id}`) : ''}</g>`;
 }
 
 // ---------- an annoyed neighbor ----------
