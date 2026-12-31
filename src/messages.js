@@ -77,6 +77,8 @@ export const ACTIVITY = {
   wander: 'Wandering',
 };
 
+export const WET = 'Its coat is wet';
+
 // How a cat's time here ended, by the simulator's cause.
 /** @type {Record<string, (who: Life) => string>} */
 const ENDINGS = {
@@ -1474,6 +1476,7 @@ export const guide = (rules, lenders) => ({
     [
       'Each ? on a cat’s card is something you can still find out. Follow the cat, or have someone check on the cats.',
       'You can follow one cat at a time. You then hear about everything that happens to it.',
+      '💧 means that a cat’s coat is wet. It uses more energy until it dries, under cover or once the rain stops.',
     ],
   ],
   adoption: [

@@ -30,6 +30,7 @@ import { createSpeaker } from './speaker.js';
 import { createSoundscape } from './soundscape.js';
 import { bowlSign } from './bowl-sign.js';
 import { swellAt } from './swell.js';
+import { drawDrops } from './wet-cats.js';
 import { createMapView } from './map-view.js';
 import { roofLift, darknessNow } from '../vendor/cat-colony-sim/src/ui/buildings.js';
 import { draw } from '../vendor/cat-colony-sim/src/ui/draw.js';
@@ -315,6 +316,7 @@ function frame(now) {
     () => {
       colony.withoutOwnDrawings(draw);
       drawPeople(running ? elapsed / 1000 : 0, Math.min(1, stepsOwed));
+      drawWetCats();
       showPointed();
       placeTags(); // the name moves with its cat
       showMarks(); // and the ring with its animal
@@ -429,6 +431,13 @@ const digging = new Map(); // who is burying which cat, and where
 function seenAt(body) {
   const { x, y } = colony.positionOf(body);
   return { x, y: colony.livingCats().includes(body) ? y - roofLift(body) : y };
+}
+function drawWetCats() {
+  const pen = map.getContext('2d'),
+    size = mapPxPerPx();
+  for (const cat of colony.livingCats())
+    if (colony.isWetCat(cat))
+      drawDrops(pen, seenAt(cat), cat.id, lessMotion.matches ? 0 : playedFor, size);
 }
 // Opens someone's card.
 function showEmployee(employee) {
@@ -833,14 +842,15 @@ const tie = (label, life) =>
 const conditionOf = cat =>
   colony.isThin(cat) ? 'thin' : colony.isOutOfEnergy(cat) ? 'hungry' : '';
 
-// what finished plans add beside a cat's name: whether it trusts the staff, and, as
+// beside a cat's name: what is wrong with it as far as anyone knows, whether its coat is
+// wet, which anyone can see, and what finished plans add: whether it trusts the staff, and, as
 // dots, how much is known about it
 const catMarks = life => {
   const { plans } = program,
     known = stories.knownFacts(life).length,
     all = life.facts.length;
   const trouble = say.troubleOf(life);
-  return `${trouble ? `<i class="plain" title="${say.cap(trouble.text)}">${trouble.symbol}</i>` : ''}${plans.has('vet') && program.trustsStaff(life.cat) ? `<i class="plain" title="${say.VET.trusts}">${say.PLANS_TEXT.plans.vet.symbol}</i>` : ''}${plans.has('records') ? `<i class="plain dots" title="${say.howMuchKnown(known, all)}">${'●'.repeat(known)}${'○'.repeat(all - known)}</i>` : ''}`;
+  return `${trouble ? `<i class="plain" title="${say.cap(trouble.text)}">${trouble.symbol}</i>` : ''}${colony.isWetCat(life.cat) ? `<i class="plain" title="${say.WET}">💧</i>` : ''}${plans.has('vet') && program.trustsStaff(life.cat) ? `<i class="plain" title="${say.VET.trusts}">${say.PLANS_TEXT.plans.vet.symbol}</i>` : ''}${plans.has('records') ? `<i class="plain dots" title="${say.howMuchKnown(known, all)}">${'●'.repeat(known)}${'○'.repeat(all - known)}</i>` : ''}`;
 };
 // every cat, or those of one kind, so that nobody has to be opened to find the hungry ones
 function catsHtml() {
@@ -900,7 +910,7 @@ function catHtml(life) {
     condition = gone ? '' : conditionOf(cat),
     state = gone
       ? escapeHtml(life.ending)
-      : `${say.ACTIVITY[colony.activityOf(cat)]}${condition ? `. Looks ${condition}` : ''}`,
+      : `${say.ACTIVITY[colony.activityOf(cat)]}${condition ? `. Looks ${condition}` : ''}${colony.isWetCat(cat) ? `. 💧 ${say.WET}` : ''}`,
     known = stories.knownFacts(life);
   let ties = '',
     acts = '';
