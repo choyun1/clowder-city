@@ -32,18 +32,22 @@ export const PRONOUNS = {
 
 export const OPENING = {
   title: 'The feeder quit',
-  paragraphs: [
-    'For years, someone on this street put food out for the neighborhood cats. Yesterday they moved away.',
-    'The bowls are empty. 36 cats are still coming to them.',
-    'You are the director of a small nonprofit that looks after them, under an agreement with the city. It runs on donations and a city grant each season. Three people would like to work for you. You can talk to them at the office, or fill the bowls yourself, but you can only do one thing at a time.',
-  ],
+  /**
+   * @param {number} cats
+   * @param {number} bowls
+   * @param {number} applicants
+   */
+  facts: (cats, bowls, applicants) =>
+    /** @type {[Message['picture'], string][]} */ ([
+      ['cats', `${cats} hungry cats`],
+      ['food', `${bowls} empty bowls`],
+      ['staff', `${applicants} people want a job`],
+    ]),
+  goal: 'You run the cat program now. Keep the city’s confidence for a year.',
   begin: 'Look around',
+  guide: 'How it goes',
   seed: 'Seed',
-  seedMeans:
-    'It decides the street, its cats, and who applies. Type another number, from 1 to 99999, to play that street.',
   balanced: 'Balanced start',
-  balancedMeans:
-    'The first three applicants are equally good on the whole, in different ways. Without this, it is the luck of the draw.',
 };
 
 // What anyone can see of a cat. The ages are in years; an adult cat here is seldom over 5.
@@ -361,59 +365,71 @@ export const playsOften = name => `often plays with ${name} now.`;
  */
 export const playsNews = (cat, name) =>
   message(`${cat} ${playsOften(name)}`, 'good', 'homes', `${cat} plays with ${name}`);
-export const NOTHING_KNOWN =
-  "You don't know much about this cat yet. Follow it, or have someone check on the cats.";
-/**
- * @param {number} known
- * @param {number} all
- */
-export const howMuchKnown = (known, all) => `${known} of ${all} things known.`;
+/** For each thing about a cat that is not known yet. */
+export const UNKNOWN = 'Not known yet';
 
 // ---------- other animals ----------
 // What each kind is, and what it means for the cats. These follow the simulator's rules.
-/** @type {Record<AnimalKind, { name: string, about: string }>} */
+/** @type {Record<AnimalKind, { name: string, brief: string, about: string }>} */
 export const ANIMALS = {
   dog: {
     name: 'Dog',
+    brief: 'Chases cats',
     about:
       'Dogs sometimes get loose and wander around. They may chase cats, above all cats that run.',
   },
   raccoon: {
     name: 'Raccoon',
+    brief: 'Eats from bowls and fights cats',
     about:
       'Raccoons come out at night and eat from the bowls. They fight cats that get too close, which is most dangerous for kittens. They leave when someone comes near.',
   },
   opossum: {
     name: 'Opossum',
+    brief: 'Eats from bowls',
     about:
       'Opossums come out at night and eat from the bowls. They do not fight cats. They leave when someone comes near.',
   },
   skunk: {
     name: 'Skunk',
+    brief: 'Eats from bowls and sprays cats',
     about:
       'Skunks come out at night and eat from the bowls. They spray cats that get too close. They leave when someone comes near.',
   },
   fox: {
     name: 'Fox',
+    brief: 'Hunts at night and may take kittens',
     about:
       'Foxes come out at night to hunt mice, rats, and rabbits. They may take a kitten when no grown cat is awake nearby.',
   },
   coyote: {
     name: 'Coyote',
+    brief: 'Hunts cats at night',
     about: 'Coyotes hunt at night. A cat out in the open, away from the houses, is in danger.',
   },
-  rat: { name: 'Rat', about: 'Cats hunt rats, and a grown rat may bite back.' },
+  rat: {
+    name: 'Rat',
+    brief: 'Cats hunt it, and it may bite',
+    about: 'Cats hunt rats, and a grown rat may bite back.',
+  },
   rabbit: {
     name: 'Rabbit',
+    brief: 'Cats hunt the young ones',
     about: 'Cats can catch young rabbits. Grown rabbits nearly always get away.',
   },
-  bird: { name: 'Bird', about: 'Cats hunt birds on the ground. A bird that is missed flies away.' },
+  bird: {
+    name: 'Bird',
+    brief: 'Cats hunt it',
+    about: 'Cats hunt birds on the ground. A bird that is missed flies away.',
+  },
   hawk: {
     name: 'Hawk',
+    brief: 'May take a kitten',
     about: 'Hawks hunt small animals by day. Now and then one takes a kitten out in the open.',
   },
   owl: {
     name: 'Owl',
+    brief: 'May take a kitten',
     about: 'Owls hunt small animals at night. Now and then one takes a kitten out in the open.',
   },
 };
@@ -458,8 +474,7 @@ export const regularLooks = ({ kind, mark, owner }) =>
 export const timesSeen = days =>
   days.length === 1 ? `Seen on day ${days[0]}.` : `Seen on ${days.length} days.`;
 
-export const NO_ANIMALS =
-  'Nobody has seen any dogs or night visitors yet. They show up here once someone has.';
+export const NO_ANIMALS = 'None seen yet.';
 export const FIRST_SEEN = 'Was seen here for the first time.';
 export const CAME_BY = 'Came by.';
 export const ATE = 'Ate from a bowl.';
@@ -553,6 +568,16 @@ export function describeTrait(trait, [low, high]) {
   if (high < 0) return 'Would rather fill bowls than check on cats.';
   return 'Hard to say which work they like best.';
 }
+// The two ends of the line that shows what an interview found. For missed days and rain, the
+// low end of the scale is the better one, so it is on the right.
+/** @type {Record<Trait, [left: string, right: string]>} */
+export const TRAIT_ENDS = {
+  missed: ['Misses days', 'Shows up'],
+  rain: ['Avoids rain', 'Braves rain'],
+  food: ['Feeds less', 'Feeds more'],
+  eye: ['Misses a lot', 'Sharp eye'],
+  likes: ['Prefers bowls', 'Prefers cats'],
+};
 /** @type {Record<LenderId, string>} */
 export const LENDER_NAMES = {
   fund: 'the neighborhood fund',
@@ -575,6 +600,15 @@ export const HELPS = {
   mess: 'Mostly males that are not neutered, and raccoons. Neutering helps, and so does guarding the bowls at night. Staff with “Clean up” on their list also clean the yard for two weeks after such a talk.',
   crowd: 'Many cats live near this house. Moving a bowl can draw them elsewhere.',
   body: 'A dead cat bothers people for as long as it lies there. Staff with “Clean up” on their list bury it. Fewer cats die where there is enough food.',
+  nothing: '',
+};
+// the same in a few words
+/** @type {Record<Annoyance, string>} */
+export const HELPS_SHORT = {
+  noise: 'Neutering helps',
+  mess: 'Neutering, night guards, and cleaning up help',
+  crowd: 'Moving a bowl away helps',
+  body: 'Cleaning up and more food help',
   nothing: '',
 };
 export const PROGRAM = {
@@ -870,7 +904,6 @@ export const PANEL = {
     adoption: () => 'Holding an adoption day',
     talk: name => `Talking with ${name}`,
   },
-  notMet: 'You have not talked with them yet.',
   noStaff: 'Nobody works for you yet.',
   noCats: 'None right now.',
   noWorkYet: 'They have not worked for you yet.',
@@ -879,8 +912,6 @@ export const PANEL = {
   waiting: count => `${count === 1 ? 'person asks' : 'people ask'} for a job`,
   noMoneyYet: 'Nothing yet.',
   nothingNoticed: 'Nothing yet.',
-  prioritiesMean:
-    'The job at the top usually comes first. They may still take another one that is close by, or that they like better.',
   /** @type {Record<Job, string>} */
   jobs: {
     feed: 'Fill the bowls',
@@ -891,8 +922,8 @@ export const PANEL = {
   },
   jobsTitle: 'Does these jobs',
   notJobs: 'Does not do these',
-  noJobs: 'Drag a job here. Without one they do nothing, and are still paid.',
-  allJobs: 'Drag a job here to stop it.',
+  noJobs: 'Drag a job here',
+  allJobs: 'Drag a job here',
   soFar: 'Their work so far',
   workHours: 'Work hours',
   lastDays: 'Their last days',
@@ -946,22 +977,13 @@ export const PANEL = {
    */
   record: (came, missed, startsDay) =>
     came + missed ? `Came ${came} of ${came + missed} days.` : `Starts on day ${startsDay}.`,
-  pay: '$15 an hour. Hours from 10 pm to 6 am cost 20% more, and hours after the eighth 50% more.',
-  /**
-   * @param {string} out
-   * @param {number} cats
-   * @param {string} stolen
-   */
-  foodYesterday: (out, cats, stolen) =>
-    `Yesterday ${out} went into the bowls, for the ${cats} cats people counted. Raccoons and other wild animals ate ${stolen} of it.`,
-  /** @param {number} size */
-  bag: size =>
-    `A bag is ${size} lb and comes the next morning. If cats look thin, ask for more. Food left out at night draws raccoons.`,
+  foodOut: 'Put in the bowls',
+  foodStolen: 'Eaten by wild animals',
+  foodCats: 'Cats counted',
   /** @param {number} days */
-  strings: days =>
-    `For the next ${days} days the city would then have to approve each hire, which takes an extra day.`,
+  strings: days => `Hiring takes a day longer for ${days} days`,
   /** @param {number} day */
-  approval: day => `Until day ${day} the city must approve each hire, which takes an extra day.`,
+  approval: day => `The city approves each hire until day ${day}`,
 };
 /** @type {Record<Exclude<TrapState['kind'], 'wait' | 'off' | 'missed' | 'unpaid'>, string>} */
 const TRAP_SIGNS = {
@@ -979,7 +1001,6 @@ const TRAP_SIGNS = {
 export const STREET = {
   /** @param {number} seed */
   seed: seed => `Seed ${seed}.`,
-  traps: 'Best beside a bowl. Someone needs “Trap cats” on their list.',
   // in the window, and for a moment on the map
   /** @param {TrapState} state */
   trapSign(state) {
@@ -1000,8 +1021,7 @@ export const STREET = {
    * @param {number} count
    * @param {number} price
    */
-  neutered: (count, price) =>
-    `${count} ${count === 1 ? 'cat' : 'cats'} neutered so far. Each one costs ${dollars(price)}.`,
+  neutered: (count, price) => `${count} neutered, ${dollars(price)} each`,
   noTrapsOut: 'Place a trap first.',
   placeTrap: 'Click where the trap should go.',
   pickBowl: 'Click the bowl to move.',
@@ -1011,10 +1031,9 @@ export const STREET = {
   ground: 'Pick a spot on dry ground, off the road and outside buildings.',
   noBowl: 'There is no bowl there.',
   stop: 'Esc to stop',
-  bowls: 'Cats gather near bowls. Whoever fills it next moves it.',
-  bowlWaiting: 'A bowl is moved the next time someone fills it.',
+  bowlWaiting: 'Moves at the next filling',
   /** @param {number} days */
-  bowlWait: days => `You can move another bowl in ${days} ${days === 1 ? 'day' : 'days'}.`,
+  bowlWait: days => `Again in ${days} ${days === 1 ? 'day' : 'days'}`,
   /** @param {number} calm */
   calm: calm => `${calm === 1 ? '1 neighbor is' : `${calm} neighbors are`} calm.`,
   annoyed: 'Annoyed',
@@ -1023,23 +1042,16 @@ export const STREET = {
   /** @param {number} day */
   said: day => `On day ${day} they said:`,
   /** @param {number} day */
-  yard: day =>
-    `Staff with “Clean up” on their list clean this yard until day ${day}, while it still bothers them.`,
-  notAsked: 'You do not know why. Talk to them to find out.',
+  yard: day => `Staff clean this yard until day ${day}`,
+  notAsked: 'Talk to find out why',
 };
 // What the player reads about finding homes.
 export const HOMES_TEXT = {
   title: 'Find homes',
-  /**
-   * @param {number} visitors
-   * @param {number} price dollars
-   */
-  about: (visitors, price) =>
-    `${visitors} people come to an adoption day, and each looks at one cat. The more a cat likes people, the likelier it is to be taken. Kittens get more visitors. A cat that is not neutered goes to the clinic first, for ${dollars(price)}.`,
-  none: 'No cat is up for adoption. Open a cat’s card to put it on the list.',
-  notKnown: 'You do not know yet how it is with people',
+  none: 'No cat is listed',
+  notKnown: 'Not known with people',
   /** @param {number} days */
-  wait: days => `The next adoption day can start in ${days} ${days === 1 ? 'day' : 'days'}.`,
+  wait: days => `Next one in ${days} ${days === 1 ? 'day' : 'days'}`,
   /** @type {Record<'young' | 'nursing' | 'full', string>} */
   refused: {
     young: 'too young to leave its mother',
@@ -1089,27 +1101,23 @@ export const LOANS = {
   title: 'Borrow money',
   /** @param {Lender} lender */
   terms: ({ days, fee, wait }) =>
-    `Due after ${days} days, with ${Math.round(fee * 100)}% on top. The money comes ${wait === 0 ? 'at once' : wait === 1 ? 'the next morning' : `after ${wait} days`}.`,
+    `${days} days, +${Math.round(fee * 100)}%, ${wait === 0 ? 'at once' : wait === 1 ? 'tomorrow' : `in ${wait} days`}`,
   /** @type {Record<string, (lender: Lender) => string>} */
   refused: {
-    collectors: () => 'Nobody lends to you while the collectors are here.',
-    open: () => 'You already have a loan from them.',
-    year: () => 'They lend nothing that would be due after the year ends.',
-    confidence: ({ confidence }) =>
-      `They lend only if the city's confidence in you is ${confidence} or more.`,
-    other: () => 'They lend only if you have no other loan.',
+    collectors: () => 'Not while collectors are here',
+    open: () => 'You have a loan here',
+    year: () => 'Too late in the year',
+    confidence: ({ confidence }) => `Needs ${confidence} confidence`,
+    other: () => 'Only without other loans',
   },
-  lateTitle: 'If you cannot pay on time',
-  late: 'If you cannot pay on the day, 10% is added, you lose 5 confidence, and you have 7 more days. After that, half of your donations and grants go to the lender. If anything is left 7 days later, collectors come. Every $100 still owed when the year ends costs 1 confidence.',
   /**
    * @param {number} owed
    * @param {number} until
    */
-  collectors: (owed, until) =>
-    `You are bankrupt. You owe ${dollars(owed)}, and the collectors take all your money at the end of each day. If it is not paid by the end of day ${until}, the nonprofit closes. You cannot hire or borrow, but you can still run fundraisers.`,
+  collectors: (owed, until) => `Pay ${dollars(owed)} by the end of day ${until}`,
   /** @param {Loan} loan */
   status: ({ owed, due, coming, comes, missed }) =>
-    `${dollars(owed)} ${missed > 1 ? `left. Half of your donations and grants go to them, and collectors come after day ${due}` : `due on day ${due}`}.${coming ? ` The money comes on day ${comes}.` : ''}`,
+    `${dollars(owed)} ${missed > 1 ? `left, collectors after day ${due}` : `due on day ${due}`}${coming ? `, arrives on day ${comes}` : ''}`,
 };
 // The same in a few words, for the list beside the map.
 /**
@@ -1236,3 +1244,132 @@ export function list(names) {
   if (names.length === 3) return `${names[0]}, ${names[1]}, and ${names[2]}`;
   return `${names[0]}, ${names[1]}, and ${names.length - 2} others`;
 }
+
+// ---------- the guide: everything that takes more than a few words ----------
+/**
+ * Each subject has a title and its paragraphs.
+ * @param {Record<'bag' | 'surgery' | 'visitors' | 'councilDays' | 'bowlRest' | 'inspectorBelow', number>} rules
+ * @param {Record<LenderId, Lender>} lenders
+ * @returns {Record<string, [title: string, paragraphs: string[]]>}
+ */
+export const guide = (rules, lenders) => ({
+  start: [
+    'How it goes',
+    [
+      'For years, someone on this street put food out for the neighborhood cats. Yesterday they moved away, and the bowls are empty.',
+      'You are the director of a small nonprofit that looks after the cats, under an agreement with the city. It runs on donations and a city grant each season.',
+      'A game is one year of 56 days. You are dismissed if the city’s confidence in you falls to 0.',
+      'The seed decides the street, its cats, and who applies. Type a number from 1 to 99999 to play that street.',
+      'With a balanced start, the first three applicants are equally good on the whole, in different ways. Without it, that is the luck of the draw.',
+    ],
+  ],
+  day: [
+    'Your day',
+    [
+      'You can only do one thing at a time. If you stop early, the time you spent is lost.',
+      'The ring around your face shows how far you are. Your face turns orange when you are free.',
+      'Most of this can be done by staff, so that your days go to what only you can do.',
+    ],
+  ],
+  staff: [
+    'Hiring',
+    [
+      'The office is where people ask for a job. What they say about themselves may not be true.',
+      'An interview takes a day. It marks a part of each line, and the truth is somewhere in it. Another interview makes that part smaller.',
+      'Hiring is paid once. After that, staff are paid by the hour.',
+    ],
+  ],
+  jobs: [
+    'Jobs',
+    [
+      'The job at the top usually comes first. Someone may still take another one that is close by, or that they like better.',
+      'Drag a job to change the order or to stop it. Without a job, people do nothing and are still paid.',
+    ],
+  ],
+  pay: [
+    'Hours and pay',
+    [
+      'Pay is $15 an hour. Hours from 10 pm to 6 am cost 20% more, and hours after the eighth 50% more.',
+    ],
+  ],
+  food: [
+    'Food',
+    [
+      `A bag is ${rules.bag} lb and comes the next morning.`,
+      'You choose how much staff put out for each cat. If cats look thin, ask for more.',
+      'Food left out at night draws raccoons and other wild animals. Someone who works at night can guard the bowls.',
+    ],
+  ],
+  bowls: [
+    'Bowls',
+    [
+      'Cats gather near bowls, so moving one can draw them away from a house.',
+      `Whoever fills the bowl next moves it. After that, you wait ${rules.bowlRest} days before you can move another.`,
+    ],
+  ],
+  traps: [
+    'Traps',
+    [
+      `A cat that walks into a trap is neutered and vaccinated for ${dollars(rules.surgery)}, and comes back.`,
+      'The best spot is beside a bowl. Hungry cats walk into traps, so it helps to trap before the bowls are filled.',
+      'Someone needs “Trap cats” on their list, or you do it yourself.',
+      'A cat that was caught stays away from traps for a while.',
+    ],
+  ],
+  cats: [
+    'Getting to know a cat',
+    [
+      'Each ? on a cat’s card is something you can still find out. Follow the cat, or have someone check on the cats.',
+      'You can follow one cat at a time. You then hear about everything that happens to it.',
+    ],
+  ],
+  adoption: [
+    'Finding homes',
+    [
+      'Open a cat’s card to put it on the list.',
+      `${rules.visitors} people come to an adoption day, and each looks at one cat. The more a cat likes people, the likelier it is to be taken. Kittens get more visitors.`,
+      `A cat that is not neutered goes to the clinic first, for ${dollars(rules.surgery)}.`,
+    ],
+  ],
+  neighbors: [
+    'Neighbors',
+    [
+      'Someone who is annoyed for long enough complains to the city. Two complaints close together bring animal control.',
+      'A talk takes a day. It calms them, and you learn what bothers them.',
+      `Noise: ${HELPS.noise}`,
+      `Mess: ${HELPS.mess}`,
+      `Too many cats: ${HELPS.crowd}`,
+      `Dead cats: ${HELPS.body}`,
+    ],
+  ],
+  animals: ['Other animals', Object.values(ANIMALS).map(({ about }) => about)],
+  city: [
+    'The city’s confidence',
+    [
+      'It follows only what the city sees, such as empty bowls, complaints, and inspections. At 0 you are dismissed.',
+      `Below ${rules.inspectorBelow}, the city sends an inspector. Show them round on the day of the visit. They are pleased when there is food in the bowls and few cats look thin.`,
+      `You can ask the city for money once. It costs confidence, and for ${rules.councilDays} days the city must approve each hire, which takes an extra day.`,
+    ],
+  ],
+  loans: [
+    'Loans',
+    [
+      ...Object.entries(lenders).map(
+        ([id, { days, fee, wait, confidence }]) =>
+          `${cap(LENDER_NAMES[/** @type {LenderId} */ (id)])} wants its money back after ${days} days, with ${Math.round(fee * 100)}% on top. The money comes ${wait === 0 ? 'at once' : wait === 1 ? 'the next morning' : `after ${wait} days`}.${confidence ? ` It lends only if the city’s confidence in you is ${confidence} or more.` : ''}`,
+      ),
+      'If you cannot pay on the day, 10% is added, you lose 5 confidence, and you have 7 more days. After that, half of your donations and grants go to the lender.',
+      'If anything is left 7 days later, you are bankrupt. Collectors take all your money at the end of each day. If the debt is not paid in time, the nonprofit closes. You cannot hire or borrow while they are here, but you can still run fundraisers.',
+      'Every $100 still owed when the year ends costs 1 confidence.',
+    ],
+  ],
+  keys: [
+    'Keys',
+    [
+      'The number keys open the commands in the bar. C opens the cats, H the history, and ? this guide.',
+      'The space bar pauses and plays. Shift + > and Shift + < change the speed.',
+      'X clears the notifications. Esc closes what is open.',
+      'The arrow keys move the map, and + and − bring it closer or farther.',
+    ],
+  ],
+});

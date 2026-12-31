@@ -438,7 +438,7 @@ button:focus-visible {
 }
 #content {
   display: flex;
-  max-height: min(276px, 44vh);
+  max-height: min(282px, 44vh);
   overflow: auto;
   padding: 12px 46px 12px 0;
   font-size: 14px;
@@ -1064,11 +1064,6 @@ canvas {
   display: none;
 }
 
-summary {
-  margin: 8px 0;
-  cursor: pointer;
-  font-weight: 700;
-}
 .ledger,
 .changes {
   list-style: none;
@@ -1398,6 +1393,149 @@ dialog .log {
   }
 }
 
+/* ---------- the guide, and the ? that opens it ---------- */
+.help {
+  width: 19px;
+  min-height: 19px;
+  margin-left: 2px;
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  color: var(--plum-soft);
+  font-size: 11.5px;
+  font-weight: 900;
+  line-height: 1;
+  vertical-align: 2px;
+}
+#guide {
+  width: min(760px, calc(100vw - 32px));
+  height: min(560px, calc(100vh - 32px));
+  padding: 0;
+  overflow: hidden;
+}
+#guide[open] {
+  display: grid;
+  grid-template-columns: 208px 1fr;
+}
+#guide nav {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 16px;
+  overflow-y: auto;
+  border-right: 1.5px solid var(--line);
+}
+#guide nav button {
+  min-height: 29px;
+  padding: 0 12px;
+  border: 1.5px solid var(--line);
+  background: none;
+  font-size: 14px;
+  text-align: left;
+}
+#guide nav button:hover {
+  background: var(--blush);
+}
+#guide nav [aria-pressed='true'] {
+  background: var(--marmalade);
+}
+#guide article {
+  padding: 24px;
+  overflow-y: auto;
+}
+#guide h2 {
+  font-size: 28px;
+}
+#guide .main {
+  margin-top: 8px;
+}
+
+/* what an interview showed: the truth is in the colored part of the line */
+.ranges {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 5px 8px;
+  margin-top: 6px;
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+.ranges span:nth-child(3n + 1) {
+  text-align: right;
+}
+.range {
+  position: relative;
+  min-width: 70px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--blush);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.range u {
+  position: absolute;
+  inset-block: 0;
+  min-width: 8px;
+  border-radius: 5px;
+  background: var(--marmalade);
+}
+.range.unknown {
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 900;
+  line-height: 10px;
+  text-align: center;
+  color: var(--plum-soft);
+}
+/* what is known about a cat, with a ? for each thing still to find out */
+.traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.traits li {
+  padding: 1px 9px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--blush);
+  font-size: 13px;
+  font-weight: 700;
+}
+.traits .unknown {
+  min-width: 32px;
+  border-style: dashed;
+  background: none;
+  color: var(--plum-soft);
+  text-align: center;
+}
+.alarm {
+  color: var(--bad);
+}
+/* what you find on the first day */
+.brief {
+  display: flex;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.brief li {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--blush);
+  text-align: center;
+}
+.brief .icon {
+  width: 40px;
+  height: 40px;
+}
+
 /* for people who have asked their computer for less movement */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -1467,9 +1605,11 @@ dialog .log {
     <button id="closer" type="button" aria-label="Closer" data-tip="Closer (+)">+</button>
     <button id="farther" type="button" aria-label="Farther" data-tip="Farther (−)">−</button>
     <button id="history" type="button" data-window="news" aria-label="Everything that happened" data-tip="Everything that happened (H)"><i data-icon="history"></i></button>
+    <button id="openGuide" type="button" data-guide="start" aria-label="Guide" data-tip="Guide (?)">?</button>
   </div>
 </footer>
 <dialog id="card"></dialog>
+<dialog id="guide" aria-label="Guide"></dialog>
 <script>
 // Includes cat-colony-sim (MIT, Adrian Cho) at commit 0794257.
 "use strict";
@@ -12247,7 +12387,7 @@ dialog .log {
     const across = Math.ceil(width / square), down = Math.ceil(height / square), prices = new Float64Array(across * down), middleOf = (cell) => [
       (cell % across + 0.5) * square,
       (Math.floor(cell / across) + 0.5) * square
-    ], indexOf = (at, count) => Math.max(0, Math.min(count - 1, Math.floor(at / square))), cellAt = (x, y) => indexOf(y, down) * across + indexOf(x, across);
+    ], indexOf = (at, count2) => Math.max(0, Math.min(count2 - 1, Math.floor(at / square))), cellAt = (x, y) => indexOf(y, down) * across + indexOf(x, across);
     for (let cell = 0; cell < prices.length; cell++) prices[cell] = price(...middleOf(cell));
     function priceOfLine([x1, y1], [x2, y2]) {
       const far = Math.hypot(x2 - x1, y2 - y1), steps = Math.ceil(far / 3);
@@ -13100,16 +13240,24 @@ dialog .log {
   };
   var OPENING = {
     title: "The feeder quit",
-    paragraphs: [
-      "For years, someone on this street put food out for the neighborhood cats. Yesterday they moved away.",
-      "The bowls are empty. 36 cats are still coming to them.",
-      "You are the director of a small nonprofit that looks after them, under an agreement with the city. It runs on donations and a city grant each season. Three people would like to work for you. You can talk to them at the office, or fill the bowls yourself, but you can only do one thing at a time."
-    ],
+    /**
+     * @param {number} cats
+     * @param {number} bowls
+     * @param {number} applicants
+     */
+    facts: (cats, bowls, applicants) => (
+      /** @type {[Message['picture'], string][]} */
+      [
+        ["cats", `${cats} hungry cats`],
+        ["food", `${bowls} empty bowls`],
+        ["staff", `${applicants} people want a job`]
+      ]
+    ),
+    goal: "You run the cat program now. Keep the city’s confidence for a year.",
     begin: "Look around",
+    guide: "How it goes",
     seed: "Seed",
-    seedMeans: "It decides the street, its cats, and who applies. Type another number, from 1 to 99999, to play that street.",
-    balanced: "Balanced start",
-    balancedMeans: "The first three applicants are equally good on the whole, in different ways. Without this, it is the luck of the draw."
+    balanced: "Balanced start"
   };
   var sexAndAge = (female, kitten, years) => `${female ? "Female" : "Male"}, ${kitten ? "kitten" : years < 1 ? "young" : years < 4 ? "adult" : "old"}`;
   var SEASONS = ["Spring", "Summer", "Fall", "Winter"];
@@ -13303,45 +13451,61 @@ dialog .log {
   var playedOften = (name, { she }) => `${cap(she)} ${playsOften(name)}`;
   var playsOften = (name) => `often plays with ${name} now.`;
   var playsNews = (cat, name) => message(`${cat} ${playsOften(name)}`, "good", "homes", `${cat} plays with ${name}`);
-  var NOTHING_KNOWN = "You don't know much about this cat yet. Follow it, or have someone check on the cats.";
-  var howMuchKnown = (known, all) => `${known} of ${all} things known.`;
+  var UNKNOWN = "Not known yet";
   var ANIMALS = {
     dog: {
       name: "Dog",
+      brief: "Chases cats",
       about: "Dogs sometimes get loose and wander around. They may chase cats, above all cats that run."
     },
     raccoon: {
       name: "Raccoon",
+      brief: "Eats from bowls and fights cats",
       about: "Raccoons come out at night and eat from the bowls. They fight cats that get too close, which is most dangerous for kittens. They leave when someone comes near."
     },
     opossum: {
       name: "Opossum",
+      brief: "Eats from bowls",
       about: "Opossums come out at night and eat from the bowls. They do not fight cats. They leave when someone comes near."
     },
     skunk: {
       name: "Skunk",
+      brief: "Eats from bowls and sprays cats",
       about: "Skunks come out at night and eat from the bowls. They spray cats that get too close. They leave when someone comes near."
     },
     fox: {
       name: "Fox",
+      brief: "Hunts at night and may take kittens",
       about: "Foxes come out at night to hunt mice, rats, and rabbits. They may take a kitten when no grown cat is awake nearby."
     },
     coyote: {
       name: "Coyote",
+      brief: "Hunts cats at night",
       about: "Coyotes hunt at night. A cat out in the open, away from the houses, is in danger."
     },
-    rat: { name: "Rat", about: "Cats hunt rats, and a grown rat may bite back." },
+    rat: {
+      name: "Rat",
+      brief: "Cats hunt it, and it may bite",
+      about: "Cats hunt rats, and a grown rat may bite back."
+    },
     rabbit: {
       name: "Rabbit",
+      brief: "Cats hunt the young ones",
       about: "Cats can catch young rabbits. Grown rabbits nearly always get away."
     },
-    bird: { name: "Bird", about: "Cats hunt birds on the ground. A bird that is missed flies away." },
+    bird: {
+      name: "Bird",
+      brief: "Cats hunt it",
+      about: "Cats hunt birds on the ground. A bird that is missed flies away."
+    },
     hawk: {
       name: "Hawk",
+      brief: "May take a kitten",
       about: "Hawks hunt small animals by day. Now and then one takes a kitten out in the open."
     },
     owl: {
       name: "Owl",
+      brief: "May take a kitten",
       about: "Owls hunt small animals at night. Now and then one takes a kitten out in the open."
     }
   };
@@ -13377,7 +13541,7 @@ dialog .log {
   };
   var regularLooks = ({ kind, mark, owner }) => `${ANIMALS[kind].name}. ${mark}.${owner ? ` Belongs to ${owner}.` : ""}`;
   var timesSeen = (days) => days.length === 1 ? `Seen on day ${days[0]}.` : `Seen on ${days.length} days.`;
-  var NO_ANIMALS = "Nobody has seen any dogs or night visitors yet. They show up here once someone has.";
+  var NO_ANIMALS = "None seen yet.";
   var FIRST_SEEN = "Was seen here for the first time.";
   var CAME_BY = "Came by.";
   var ATE = "Ate from a bowl.";
@@ -13443,6 +13607,13 @@ dialog .log {
     if (high < 0) return "Would rather fill bowls than check on cats.";
     return "Hard to say which work they like best.";
   }
+  var TRAIT_ENDS = {
+    missed: ["Misses days", "Shows up"],
+    rain: ["Avoids rain", "Braves rain"],
+    food: ["Feeds less", "Feeds more"],
+    eye: ["Misses a lot", "Sharp eye"],
+    likes: ["Prefers bowls", "Prefers cats"]
+  };
   var LENDER_NAMES = {
     fund: "the neighborhood fund",
     bank: "the city bank",
@@ -13460,6 +13631,13 @@ dialog .log {
     mess: "Mostly males that are not neutered, and raccoons. Neutering helps, and so does guarding the bowls at night. Staff with “Clean up” on their list also clean the yard for two weeks after such a talk.",
     crowd: "Many cats live near this house. Moving a bowl can draw them elsewhere.",
     body: "A dead cat bothers people for as long as it lies there. Staff with “Clean up” on their list bury it. Fewer cats die where there is enough food.",
+    nothing: ""
+  };
+  var HELPS_SHORT = {
+    noise: "Neutering helps",
+    mess: "Neutering, night guards, and cleaning up help",
+    crowd: "Moving a bowl away helps",
+    body: "Cleaning up and more food help",
     nothing: ""
   };
   var PROGRAM = {
@@ -13723,7 +13901,6 @@ dialog .log {
       adoption: () => "Holding an adoption day",
       talk: (name) => `Talking with ${name}`
     },
-    notMet: "You have not talked with them yet.",
     noStaff: "Nobody works for you yet.",
     noCats: "None right now.",
     noWorkYet: "They have not worked for you yet.",
@@ -13732,7 +13909,6 @@ dialog .log {
     waiting: (count2) => `${count2 === 1 ? "person asks" : "people ask"} for a job`,
     noMoneyYet: "Nothing yet.",
     nothingNoticed: "Nothing yet.",
-    prioritiesMean: "The job at the top usually comes first. They may still take another one that is close by, or that they like better.",
     /** @type {Record<Job, string>} */
     jobs: {
       feed: "Fill the bowls",
@@ -13743,8 +13919,8 @@ dialog .log {
     },
     jobsTitle: "Does these jobs",
     notJobs: "Does not do these",
-    noJobs: "Drag a job here. Without one they do nothing, and are still paid.",
-    allJobs: "Drag a job here to stop it.",
+    noJobs: "Drag a job here",
+    allJobs: "Drag a job here",
     soFar: "Their work so far",
     workHours: "Work hours",
     lastDays: "Their last days",
@@ -13786,19 +13962,13 @@ dialog .log {
      * @param {number} startsDay
      */
     record: (came, missed, startsDay) => came + missed ? `Came ${came} of ${came + missed} days.` : `Starts on day ${startsDay}.`,
-    pay: "$15 an hour. Hours from 10 pm to 6 am cost 20% more, and hours after the eighth 50% more.",
-    /**
-     * @param {string} out
-     * @param {number} cats
-     * @param {string} stolen
-     */
-    foodYesterday: (out, cats, stolen2) => `Yesterday ${out} went into the bowls, for the ${cats} cats people counted. Raccoons and other wild animals ate ${stolen2} of it.`,
-    /** @param {number} size */
-    bag: (size) => `A bag is ${size} lb and comes the next morning. If cats look thin, ask for more. Food left out at night draws raccoons.`,
+    foodOut: "Put in the bowls",
+    foodStolen: "Eaten by wild animals",
+    foodCats: "Cats counted",
     /** @param {number} days */
-    strings: (days) => `For the next ${days} days the city would then have to approve each hire, which takes an extra day.`,
+    strings: (days) => `Hiring takes a day longer for ${days} days`,
     /** @param {number} day */
-    approval: (day) => `Until day ${day} the city must approve each hire, which takes an extra day.`
+    approval: (day) => `The city approves each hire until day ${day}`
   };
   var TRAP_SIGNS = {
     open: "Open",
@@ -13814,7 +13984,6 @@ dialog .log {
   var STREET = {
     /** @param {number} seed */
     seed: (seed2) => `Seed ${seed2}.`,
-    traps: "Best beside a bowl. Someone needs “Trap cats” on their list.",
     // in the window, and for a moment on the map
     /** @param {TrapState} state */
     trapSign(state) {
@@ -13835,7 +14004,7 @@ dialog .log {
      * @param {number} count
      * @param {number} price
      */
-    neutered: (count2, price) => `${count2} ${count2 === 1 ? "cat" : "cats"} neutered so far. Each one costs ${dollars(price)}.`,
+    neutered: (count2, price) => `${count2} neutered, ${dollars(price)} each`,
     noTrapsOut: "Place a trap first.",
     placeTrap: "Click where the trap should go.",
     pickBowl: "Click the bowl to move.",
@@ -13844,10 +14013,9 @@ dialog .log {
     ground: "Pick a spot on dry ground, off the road and outside buildings.",
     noBowl: "There is no bowl there.",
     stop: "Esc to stop",
-    bowls: "Cats gather near bowls. Whoever fills it next moves it.",
-    bowlWaiting: "A bowl is moved the next time someone fills it.",
+    bowlWaiting: "Moves at the next filling",
     /** @param {number} days */
-    bowlWait: (days) => `You can move another bowl in ${days} ${days === 1 ? "day" : "days"}.`,
+    bowlWait: (days) => `Again in ${days} ${days === 1 ? "day" : "days"}`,
     /** @param {number} calm */
     calm: (calm2) => `${calm2 === 1 ? "1 neighbor is" : `${calm2} neighbors are`} calm.`,
     annoyed: "Annoyed",
@@ -13856,20 +14024,15 @@ dialog .log {
     /** @param {number} day */
     said: (day) => `On day ${day} they said:`,
     /** @param {number} day */
-    yard: (day) => `Staff with “Clean up” on their list clean this yard until day ${day}, while it still bothers them.`,
-    notAsked: "You do not know why. Talk to them to find out."
+    yard: (day) => `Staff clean this yard until day ${day}`,
+    notAsked: "Talk to find out why"
   };
   var HOMES_TEXT = {
     title: "Find homes",
-    /**
-     * @param {number} visitors
-     * @param {number} price dollars
-     */
-    about: (visitors, price) => `${visitors} people come to an adoption day, and each looks at one cat. The more a cat likes people, the likelier it is to be taken. Kittens get more visitors. A cat that is not neutered goes to the clinic first, for ${dollars(price)}.`,
-    none: "No cat is up for adoption. Open a cat’s card to put it on the list.",
-    notKnown: "You do not know yet how it is with people",
+    none: "No cat is listed",
+    notKnown: "Not known with people",
     /** @param {number} days */
-    wait: (days) => `The next adoption day can start in ${days} ${days === 1 ? "day" : "days"}.`,
+    wait: (days) => `Next one in ${days} ${days === 1 ? "day" : "days"}`,
     /** @type {Record<'young' | 'nursing' | 'full', string>} */
     refused: {
       young: "too young to leave its mother",
@@ -13905,24 +14068,22 @@ dialog .log {
   var LOANS = {
     title: "Borrow money",
     /** @param {Lender} lender */
-    terms: ({ days, fee, wait }) => `Due after ${days} days, with ${Math.round(fee * 100)}% on top. The money comes ${wait === 0 ? "at once" : wait === 1 ? "the next morning" : `after ${wait} days`}.`,
+    terms: ({ days, fee, wait }) => `${days} days, +${Math.round(fee * 100)}%, ${wait === 0 ? "at once" : wait === 1 ? "tomorrow" : `in ${wait} days`}`,
     /** @type {Record<string, (lender: Lender) => string>} */
     refused: {
-      collectors: () => "Nobody lends to you while the collectors are here.",
-      open: () => "You already have a loan from them.",
-      year: () => "They lend nothing that would be due after the year ends.",
-      confidence: ({ confidence }) => `They lend only if the city's confidence in you is ${confidence} or more.`,
-      other: () => "They lend only if you have no other loan."
+      collectors: () => "Not while collectors are here",
+      open: () => "You have a loan here",
+      year: () => "Too late in the year",
+      confidence: ({ confidence }) => `Needs ${confidence} confidence`,
+      other: () => "Only without other loans"
     },
-    lateTitle: "If you cannot pay on time",
-    late: "If you cannot pay on the day, 10% is added, you lose 5 confidence, and you have 7 more days. After that, half of your donations and grants go to the lender. If anything is left 7 days later, collectors come. Every $100 still owed when the year ends costs 1 confidence.",
     /**
      * @param {number} owed
      * @param {number} until
      */
-    collectors: (owed, until) => `You are bankrupt. You owe ${dollars(owed)}, and the collectors take all your money at the end of each day. If it is not paid by the end of day ${until}, the nonprofit closes. You cannot hire or borrow, but you can still run fundraisers.`,
+    collectors: (owed, until) => `Pay ${dollars(owed)} by the end of day ${until}`,
     /** @param {Loan} loan */
-    status: ({ owed, due, coming, comes, missed }) => `${dollars(owed)} ${missed > 1 ? `left. Half of your donations and grants go to them, and collectors come after day ${due}` : `due on day ${due}`}.${coming ? ` The money comes on day ${comes}.` : ""}`
+    status: ({ owed, due, coming, comes, missed }) => `${dollars(owed)} ${missed > 1 ? `left, collectors after day ${due}` : `due on day ${due}`}${coming ? `, arrives on day ${comes}` : ""}`
   };
   function staffShort({ doing, from }, attendance, catName2) {
     if (attendance === "missed") return "Did not come today";
@@ -14013,6 +14174,129 @@ dialog .log {
     if (names.length === 3) return `${names[0]}, ${names[1]}, and ${names[2]}`;
     return `${names[0]}, ${names[1]}, and ${names.length - 2} others`;
   }
+  var guide = (rules, lenders) => ({
+    start: [
+      "How it goes",
+      [
+        "For years, someone on this street put food out for the neighborhood cats. Yesterday they moved away, and the bowls are empty.",
+        "You are the director of a small nonprofit that looks after the cats, under an agreement with the city. It runs on donations and a city grant each season.",
+        "A game is one year of 56 days. You are dismissed if the city’s confidence in you falls to 0.",
+        "The seed decides the street, its cats, and who applies. Type a number from 1 to 99999 to play that street.",
+        "With a balanced start, the first three applicants are equally good on the whole, in different ways. Without it, that is the luck of the draw."
+      ]
+    ],
+    day: [
+      "Your day",
+      [
+        "You can only do one thing at a time. If you stop early, the time you spent is lost.",
+        "The ring around your face shows how far you are. Your face turns orange when you are free.",
+        "Most of this can be done by staff, so that your days go to what only you can do."
+      ]
+    ],
+    staff: [
+      "Hiring",
+      [
+        "The office is where people ask for a job. What they say about themselves may not be true.",
+        "An interview takes a day. It marks a part of each line, and the truth is somewhere in it. Another interview makes that part smaller.",
+        "Hiring is paid once. After that, staff are paid by the hour."
+      ]
+    ],
+    jobs: [
+      "Jobs",
+      [
+        "The job at the top usually comes first. Someone may still take another one that is close by, or that they like better.",
+        "Drag a job to change the order or to stop it. Without a job, people do nothing and are still paid."
+      ]
+    ],
+    pay: [
+      "Hours and pay",
+      [
+        "Pay is $15 an hour. Hours from 10 pm to 6 am cost 20% more, and hours after the eighth 50% more."
+      ]
+    ],
+    food: [
+      "Food",
+      [
+        `A bag is ${rules.bag} lb and comes the next morning.`,
+        "You choose how much staff put out for each cat. If cats look thin, ask for more.",
+        "Food left out at night draws raccoons and other wild animals. Someone who works at night can guard the bowls."
+      ]
+    ],
+    bowls: [
+      "Bowls",
+      [
+        "Cats gather near bowls, so moving one can draw them away from a house.",
+        `Whoever fills the bowl next moves it. After that, you wait ${rules.bowlRest} days before you can move another.`
+      ]
+    ],
+    traps: [
+      "Traps",
+      [
+        `A cat that walks into a trap is neutered and vaccinated for ${dollars(rules.surgery)}, and comes back.`,
+        "The best spot is beside a bowl. Hungry cats walk into traps, so it helps to trap before the bowls are filled.",
+        "Someone needs “Trap cats” on their list, or you do it yourself.",
+        "A cat that was caught stays away from traps for a while."
+      ]
+    ],
+    cats: [
+      "Getting to know a cat",
+      [
+        "Each ? on a cat’s card is something you can still find out. Follow the cat, or have someone check on the cats.",
+        "You can follow one cat at a time. You then hear about everything that happens to it."
+      ]
+    ],
+    adoption: [
+      "Finding homes",
+      [
+        "Open a cat’s card to put it on the list.",
+        `${rules.visitors} people come to an adoption day, and each looks at one cat. The more a cat likes people, the likelier it is to be taken. Kittens get more visitors.`,
+        `A cat that is not neutered goes to the clinic first, for ${dollars(rules.surgery)}.`
+      ]
+    ],
+    neighbors: [
+      "Neighbors",
+      [
+        "Someone who is annoyed for long enough complains to the city. Two complaints close together bring animal control.",
+        "A talk takes a day. It calms them, and you learn what bothers them.",
+        `Noise: ${HELPS.noise}`,
+        `Mess: ${HELPS.mess}`,
+        `Too many cats: ${HELPS.crowd}`,
+        `Dead cats: ${HELPS.body}`
+      ]
+    ],
+    animals: ["Other animals", Object.values(ANIMALS).map(({ about }) => about)],
+    city: [
+      "The city’s confidence",
+      [
+        "It follows only what the city sees, such as empty bowls, complaints, and inspections. At 0 you are dismissed.",
+        `Below ${rules.inspectorBelow}, the city sends an inspector. Show them round on the day of the visit. They are pleased when there is food in the bowls and few cats look thin.`,
+        `You can ask the city for money once. It costs confidence, and for ${rules.councilDays} days the city must approve each hire, which takes an extra day.`
+      ]
+    ],
+    loans: [
+      "Loans",
+      [
+        ...Object.entries(lenders).map(
+          ([id, { days, fee, wait, confidence }]) => `${cap(LENDER_NAMES[
+            /** @type {LenderId} */
+            id
+          ])} wants its money back after ${days} days, with ${Math.round(fee * 100)}% on top. The money comes ${wait === 0 ? "at once" : wait === 1 ? "the next morning" : `after ${wait} days`}.${confidence ? ` It lends only if the city’s confidence in you is ${confidence} or more.` : ""}`
+        ),
+        "If you cannot pay on the day, 10% is added, you lose 5 confidence, and you have 7 more days. After that, half of your donations and grants go to the lender.",
+        "If anything is left 7 days later, you are bankrupt. Collectors take all your money at the end of each day. If the debt is not paid in time, the nonprofit closes. You cannot hire or borrow while they are here, but you can still run fundraisers.",
+        "Every $100 still owed when the year ends costs 1 confidence."
+      ]
+    ],
+    keys: [
+      "Keys",
+      [
+        "The number keys open the commands in the bar. C opens the cats, H the history, and ? this guide.",
+        "The space bar pauses and plays. Shift + > and Shift + < change the speed.",
+        "X clears the notifications. Esc closes what is open.",
+        "The arrow keys move the map, and + and − bring it closer or farther."
+      ]
+    ]
+  });
 
   // src/cat-names.js
   var words = (text) => text.split(",").map((name) => name.trim());
@@ -15333,7 +15617,7 @@ dialog .log {
     bald: {}
   };
   function faceOf(look2) {
-    const { skin, hair, beardColor, face, full, eyes, brows, nose, mouth, ears, wear } = look2, { eyeY, noseY, mouthY, chinY, cheek, jaw, temple, jawY, chin, crown, bone, dome } = face, { behind = "", front = "", lines = "", thin = false } = HAIR[look2.style], n = (x) => Number(x.toFixed(1)), line = (d, width = 1, opacity = 1, color = INK) => `<path d="${d}" stroke="${color}" stroke-width="${n(width)}" stroke-opacity="${n(opacity * 10) / 10}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`, tall = (eyeY - crown) / 25.5, fitTo = (half, height) => `transform="translate(50 ${n(eyeY)}) scale(${(half / 24.4).toFixed(3)} ${height.toFixed(3)}) translate(-50 -48)"`, onHead = fitTo(temple + 1.4, tall), around = fitTo(Math.max(cheek, temple + 1), Math.min(1.12, tall)), head = outline([
+    const { skin, hair, beardColor, face, full, eyes, brows, nose, mouth, ears, wear } = look2, { eyeY, noseY, mouthY, chinY, cheek, jaw, temple, jawY, chin, crown, bone, dome } = face, { behind = "", front = "", lines = "", thin = false } = HAIR[look2.style], n = (x) => Number(x.toFixed(1)), line = (d, width = 1, opacity = 1, color = INK) => `<path d="${d}" stroke="${color}" stroke-width="${n(width)}" stroke-opacity="${n(opacity * 10) / 10}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`, tall = (eyeY - crown) / 25.5, fitTo = (half, height) => `transform="translate(50 ${n(eyeY)}) scale(${(half / 24.4).toFixed(3)} ${height.toFixed(3)}) translate(-50 -48)"`, onHead = fitTo(temple + 1.4, tall), around = fitTo(Math.max(cheek, temple + 1), Math.min(1.12, tall)), head2 = outline([
       [50, crown],
       [50 + temple * dome, crown + 5.5],
       [50 + temple, eyeY - 13],
@@ -15439,7 +15723,7 @@ dialog .log {
       shirt: `<path d="M${n(50 - neck - 2)} ${n(top - 3)}L50 ${n(top + 6)} ${n(50 - neck)} ${n(top + 14)} ${n(50 - neck - 7)} ${n(top + 1)}zM${n(50 + neck + 2)} ${n(top - 3)}L50 ${n(top + 6)} ${n(50 + neck)} ${n(top + 14)} ${n(50 + neck + 7)} ${n(top + 1)}z" fill="#fff" fill-opacity="0.55"/>`,
       hood: `<path d="M${n(50 - neck - 9)} ${n(top + 1)}Q50 ${n(top + 23)} ${n(50 + neck + 9)} ${n(top + 1)}Q${n(50 + neck + 5)} ${n(top - 4)} ${n(50 + neck + 1)} ${n(top - 2)}Q50 ${n(top + 11)} ${n(50 - neck - 1)} ${n(top - 2)}Q${n(50 - neck - 5)} ${n(top - 4)} ${n(50 - neck - 9)} ${n(top + 1)}z" fill="#000" fill-opacity="0.16"/>`
     }[look2.collar], under = full > 0.75 ? `<ellipse cx="50" cy="${n(chinY - 1.5)}" rx="${n(jaw * 0.74)}" ry="${n(3 + full * 1.9)}" fill="${mix(skin, shade, 0.2)}"/>` : "";
-    return `<svg class="face" viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(50 100) scale(0.93) translate(-50 -99)"><g fill="${hair}" ${around}>${behind.replaceAll('fill="none"', `fill="none" stroke="${hair}"`)}</g><path d="M${n(50 - neck)} ${n(jawY)}V${n(top + 4)}Q50 ${n(top + 14)} ${n(50 + neck)} ${n(top + 4)}V${n(jawY)}z" fill="${mix(skin, shade, 0.4)}"/><path d="${body}" fill="${look2.clothes}"/>${collar}${under}${ear(-1)}${ear(1)}<g ${onHead}>${front && !behind ? `<path d="M24.3 47C19.5 10.5 80.5 10.5 75.7 47z" fill="${skin}"/>` : ""}</g><path d="${head}" fill="${skin}"/>${skinDrawn}${look2.beard === "stubble" ? beard : ""}${noseDrawn}${mouthDrawn}${look2.beard === "stubble" ? "" : beard}${moles}${eye(-1)}${eye(1)}<g ${onHead}>${front ? `<path d="${front}" fill="${hair}" ${thin ? 'opacity="0.72"' : ""}/>` : ""}${lines ? line(lines, 1.2, 0.5, "#000") : ""}</g>${look2.earrings ? stud(-1) + stud(1) : ""}${glasses}</g></svg>`;
+    return `<svg class="face" viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(50 100) scale(0.93) translate(-50 -99)"><g fill="${hair}" ${around}>${behind.replaceAll('fill="none"', `fill="none" stroke="${hair}"`)}</g><path d="M${n(50 - neck)} ${n(jawY)}V${n(top + 4)}Q50 ${n(top + 14)} ${n(50 + neck)} ${n(top + 4)}V${n(jawY)}z" fill="${mix(skin, shade, 0.4)}"/><path d="${body}" fill="${look2.clothes}"/>${collar}${under}${ear(-1)}${ear(1)}<g ${onHead}>${front && !behind ? `<path d="M24.3 47C19.5 10.5 80.5 10.5 75.7 47z" fill="${skin}"/>` : ""}</g><path d="${head2}" fill="${skin}"/>${skinDrawn}${look2.beard === "stubble" ? beard : ""}${noseDrawn}${mouthDrawn}${look2.beard === "stubble" ? "" : beard}${moles}${eye(-1)}${eye(1)}<g ${onHead}>${front ? `<path d="${front}" fill="${hair}" ${thin ? 'opacity="0.72"' : ""}/>` : ""}${lines ? line(lines, 1.2, 0.5, "#000") : ""}</g>${look2.earrings ? stud(-1) + stud(1) : ""}${glasses}</g></svg>`;
   }
   function throughLayers(color, layers) {
     let mixed = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
@@ -18461,14 +18745,14 @@ dialog .log {
     // long
   ];
   function makeCatLook(random, coat) {
-    const pick = (list2) => list2[Math.floor(random() * list2.length)], between = (low, high) => low + random() * (high - low), head = pick(HEAD_KINDS.flatMap((kind) => Array(kind.share).fill(kind))), cheek = head.cheek + between(-1.5, 1.5), size = between(0.86, 1.2);
+    const pick = (list2) => list2[Math.floor(random() * list2.length)], between = (low, high) => low + random() * (high - low), head2 = pick(HEAD_KINDS.flatMap((kind) => Array(kind.share).fill(kind))), cheek = head2.cheek + between(-1.5, 1.5), size = between(0.86, 1.2);
     return {
       head: {
-        top: head.top + between(-1.5, 1.5),
+        top: head2.top + between(-1.5, 1.5),
         cheek,
-        jaw: head.jaw + between(-2, 2),
-        chin: head.chin + between(-2, 2),
-        tall: head.tall + between(-0.035, 0.035)
+        jaw: head2.jaw + between(-2, 2),
+        chin: head2.chin + between(-2, 2),
+        tall: head2.tall + between(-0.035, 0.035)
       },
       ears: {
         height: between(11, 22),
@@ -18554,7 +18838,7 @@ dialog .log {
     return [0.52, 0.24].slice(0, nicks).reverse().map((at) => `L${along(at - 0.09, 0)}L${along(at + 0.02, 0.5)}L${along(at + 0.1, 0)}`).join("");
   };
   function headOf(coat, look2, { kitten, female, neutered, wear }) {
-    const isTom2 = !kitten && !female && !neutered, tall = 33 * look2.head.tall * (kitten ? 0.9 : 1), half = (width, tom = 1) => width * (kitten ? 0.88 : isTom2 ? tom : 1), cheek = half(look2.head.cheek, 1.07), crown = 56 - tall, n = (x2) => Number(x2.toFixed(1)), nicks = wear ? wear.nicks : 0, head = outline2([
+    const isTom2 = !kitten && !female && !neutered, tall = 33 * look2.head.tall * (kitten ? 0.9 : 1), half = (width, tom = 1) => width * (kitten ? 0.88 : isTom2 ? tom : 1), cheek = half(look2.head.cheek, 1.07), crown = 56 - tall, n = (x2) => Number(x2.toFixed(1)), nicks = wear ? wear.nicks : 0, head2 = outline2([
       [50, crown],
       [50 + half(look2.head.top) * 0.6, crown + tall * 0.1],
       [50 + half(look2.head.top) * 1.08, crown + tall * 0.42],
@@ -18639,7 +18923,7 @@ dialog .log {
     return {
       ears,
       ruff,
-      head,
+      head: head2,
       marks,
       crown,
       tall,
@@ -18651,7 +18935,7 @@ dialog .log {
   }
   var portraitsMade = 0;
   function portrait(coat, look2, state) {
-    const { eye, nose } = look2, { kitten } = state, { ears, ruff, head, marks } = headOf(coat, look2, state), n = (x) => Number(x.toFixed(2)), isDark2 = coat.base === "#2b2623", isMostlyWhite2 = coat.white === 2, drawn = ({ d, fill, stroke, width, opacity, matrix }) => `<path d="${d}" fill="${fill ?? "none"}"${fill ? ' fill-rule="evenodd"' : ""}${stroke ? ` stroke="${stroke}" stroke-width="${n(width ?? 1)}" stroke-linecap="round"` : ""}${opacity ? ` opacity="${opacity}"` : ""}${matrix ? ` transform="matrix(${matrix.map(n).join(" ")})"` : ""}/>`, line = (d, width, stroke, opacity = 1) => drawn({ d, width, stroke, opacity }), clip = `cat-head-${++portraitsMade}`, rim = isDark2 || coat.patch ? "#0f0b0d" : FACE_INK, grown = kitten ? 0.92 : 1, eyeAt = (side) => `<g transform="translate(${n(50 + side * eye.apart * grown)} ${n(eye.y + (kitten ? 2.5 : 0))}) rotate(${n(-side * eye.tilt)}) scale(${n(eye.size * (kitten ? 1.1 : 1))} ${n(eye.size * eye.open * (kitten ? 1.15 : 1))})"><path d="M-8.5 1C-5-7.5 5-7.5 8.5-.5 5 7.5-5 7.5-8.5 1z" fill="${state.blueEyes ? KITTEN_EYES : eye.color}" stroke="${rim}" stroke-width="1.8"/><path d="M-6 3.5C-3 6 3 6 6 3.2 3 4.6-3 4.6-6 3.5z" fill="#fff" opacity="0.3"/><ellipse rx="${n(eye.pupil + (kitten ? 0.6 : 0))}" ry="5.2" fill="#120c10"/><circle cx="2" cy="-2.4" r="1.6" fill="#fff"/>` + (eye.sleepy && !kitten ? `<path d="M-9 0C-5.5-8.5 5.5-8.5 9-.5 5-3.8-5-3.8-9 0z" fill="${rim}"/>` : "") + "</g>", isDarkMuzzle = isDark2 && !coat.white, y = nose.y, w = n(4.5 * nose.wide * grown), m = n(8.5 * nose.muzzle * grown), at = (x, down) => `${n(50 + x)} ${n(y + down)}`, { broken, droop } = state.wear ?? UNWORN, whiskers = [-1, 1].flatMap(
+    const { eye, nose } = look2, { kitten } = state, { ears, ruff, head: head2, marks } = headOf(coat, look2, state), n = (x) => Number(x.toFixed(2)), isDark2 = coat.base === "#2b2623", isMostlyWhite2 = coat.white === 2, drawn = ({ d, fill, stroke, width, opacity, matrix }) => `<path d="${d}" fill="${fill ?? "none"}"${fill ? ' fill-rule="evenodd"' : ""}${stroke ? ` stroke="${stroke}" stroke-width="${n(width ?? 1)}" stroke-linecap="round"` : ""}${opacity ? ` opacity="${opacity}"` : ""}${matrix ? ` transform="matrix(${matrix.map(n).join(" ")})"` : ""}/>`, line = (d, width, stroke, opacity = 1) => drawn({ d, width, stroke, opacity }), clip = `cat-head-${++portraitsMade}`, rim = isDark2 || coat.patch ? "#0f0b0d" : FACE_INK, grown = kitten ? 0.92 : 1, eyeAt = (side) => `<g transform="translate(${n(50 + side * eye.apart * grown)} ${n(eye.y + (kitten ? 2.5 : 0))}) rotate(${n(-side * eye.tilt)}) scale(${n(eye.size * (kitten ? 1.1 : 1))} ${n(eye.size * eye.open * (kitten ? 1.15 : 1))})"><path d="M-8.5 1C-5-7.5 5-7.5 8.5-.5 5 7.5-5 7.5-8.5 1z" fill="${state.blueEyes ? KITTEN_EYES : eye.color}" stroke="${rim}" stroke-width="1.8"/><path d="M-6 3.5C-3 6 3 6 6 3.2 3 4.6-3 4.6-6 3.5z" fill="#fff" opacity="0.3"/><ellipse rx="${n(eye.pupil + (kitten ? 0.6 : 0))}" ry="5.2" fill="#120c10"/><circle cx="2" cy="-2.4" r="1.6" fill="#fff"/>` + (eye.sleepy && !kitten ? `<path d="M-9 0C-5.5-8.5 5.5-8.5 9-.5 5-3.8-5-3.8-9 0z" fill="${rim}"/>` : "") + "</g>", isDarkMuzzle = isDark2 && !coat.white, y = nose.y, w = n(4.5 * nose.wide * grown), m = n(8.5 * nose.muzzle * grown), at = (x, down) => `${n(50 + x)} ${n(y + down)}`, { broken, droop } = state.wear ?? UNWORN, whiskers = [-1, 1].flatMap(
       (side) => [
         [4, 1, 20],
         [7.5, 10, 19]
@@ -18660,7 +18944,7 @@ dialog .log {
         return `M${at(start2, from)}Q${at(start2 + side * long * part * 0.6, (from + end) / 2 - droop * 2)} ${at(start2 + side * long * part, end + droop * 7)}`;
       })
     ).join("");
-    return `<svg viewBox="0 0 100 100" aria-hidden="true"><clipPath id="${clip}"><path d="${head}"/></clipPath>${[...ears, ...ruff].map(drawn).join("")}<path d="${head}" fill="${coat.base}"${isMostlyWhite2 ? ' transform="translate(.75 .84) scale(.985)"' : ""}/><g clip-path="url(#${clip})">${marks.map(drawn).join("")}</g>` + (coat.white ? "" : `<ellipse cx="50" cy="${n(y + 7)}" rx="${n(m * 1.65)}" ry="${n(8 + nose.muzzle * 1.5)}" fill="#fff" opacity="${isDarkMuzzle ? 0.08 : 0.2}"/>`) + `${eyeAt(-1)}${eyeAt(1)}<path d="M${at(-w, 0)}C${at(-w * 0.45, -1)} ${at(w * 0.45, -1)} ${at(w, 0)} ${at(w * 0.9, 3)} ${at(w * 0.3, 5)} ${at(0, 5)} ${at(-w * 0.3, 5)} ${at(-w * 0.9, 3)} ${at(-w, 0)}z" fill="${nose.color}"/>` + line(
+    return `<svg viewBox="0 0 100 100" aria-hidden="true"><clipPath id="${clip}"><path d="${head2}"/></clipPath>${[...ears, ...ruff].map(drawn).join("")}<path d="${head2}" fill="${coat.base}"${isMostlyWhite2 ? ' transform="translate(.75 .84) scale(.985)"' : ""}/><g clip-path="url(#${clip})">${marks.map(drawn).join("")}</g>` + (coat.white ? "" : `<ellipse cx="50" cy="${n(y + 7)}" rx="${n(m * 1.65)}" ry="${n(8 + nose.muzzle * 1.5)}" fill="#fff" opacity="${isDarkMuzzle ? 0.08 : 0.2}"/>`) + `${eyeAt(-1)}${eyeAt(1)}<path d="M${at(-w, 0)}C${at(-w * 0.45, -1)} ${at(w * 0.45, -1)} ${at(w, 0)} ${at(w * 0.9, 3)} ${at(w * 0.3, 5)} ${at(0, 5)} ${at(-w * 0.3, 5)} ${at(-w * 0.9, 3)} ${at(-w, 0)}z" fill="${nose.color}"/>` + line(
       `M${at(0, 5)}v2.5C${at(-1, 11.5)} ${at(-m * 0.7, 12)} ${at(-m, 9.5)}M${at(0, 7.5)}C${at(1, 11.5)} ${at(m * 0.7, 12)} ${at(m, 9.5)}`,
       1.8,
       isDarkMuzzle ? "#0f0b0d" : FACE_INK
@@ -18849,7 +19133,7 @@ dialog .log {
       g.lineWidth = width;
       g.stroke();
       g.restore();
-    }, head = (x, y, turn = 0) => {
+    }, head2 = (x, y, turn = 0) => {
       if (collar) drawCollar(x, y, turn);
       g.save();
       g.translate(x * s, y * s);
@@ -18947,15 +19231,15 @@ dialog .log {
       }
       tail([0, end - 0.1, side * 0.15, end + 0.7, side * 0.8 * curl, end + 0.9]);
       trunk([0, 0.25 + (long - 1), 0.52 * build, 1.05 * long]);
-      head(0, -0.95);
+      head2(0, -0.95);
     } else if (pose === "loaf") {
       tail([0, 0.9, side * 0.9, 1.1, side * 0.8, 0.3]);
       trunk([0, 0.25, 0.74 * build, 0.82]);
-      head(0, -0.45);
+      head2(0, -0.45);
     } else if (pose === "curled") {
       trunk([0, 0.05, 0.9, 0.86]);
       tail([side * 0.8, 0.35, side * 0.1, 1.15, -side * 0.6, 0.35]);
-      head(-side * 0.3, -0.3, -side * 0.7);
+      head2(-side * 0.3, -0.3, -side * 0.7);
     } else {
       const { gait, sway } = motion;
       if (part !== "still") {
@@ -18978,7 +19262,7 @@ dialog .log {
       }
       if (part !== "moving") {
         trunk([0, 0.35 + (long - 1), 0.66 * build, long]);
-        head(0, -0.72);
+        head2(0, -0.72);
       }
     }
     g.restore();
@@ -19088,11 +19372,11 @@ dialog .log {
   var JUMP3 = 30;
   var PAUSED_MS = 150;
   function walkOf2(cat, size) {
-    const now = performance.now(), { x, y, head } = cat;
+    const now = performance.now(), { x, y, head: head2 } = cat;
     let walk2 = lastWalks.get(cat);
     if (!walk2 || Math.hypot(x - walk2.x, y - walk2.y) > JUMP3) {
       walk2 = {
-        ...{ x, y, heading: head, pace: 0, at: now, tick: S.tick, ticked: now, clock: cat.id },
+        ...{ x, y, heading: head2, pace: 0, at: now, tick: S.tick, ticked: now, clock: cat.id },
         ...{ step: cat.id * 0.37 % 1, gait: 0, sway: 0 }
       };
       lastWalks.set(cat, walk2);
@@ -19102,7 +19386,7 @@ dialog .log {
     walk2.at = now;
     if (walk2.tick !== S.tick) [walk2.tick, walk2.ticked] = [S.tick, now];
     if (!seconds || now - walk2.ticked > PAUSED_MS) return walk2;
-    const moved = Math.hypot(x - walk2.x, y - walk2.y), toGo = Math.atan2(Math.sin(head - walk2.heading), Math.cos(head - walk2.heading));
+    const moved = Math.hypot(x - walk2.x, y - walk2.y), toGo = Math.atan2(Math.sin(head2 - walk2.heading), Math.cos(head2 - walk2.heading));
     walk2.x = x;
     walk2.y = y;
     walk2.heading += toGo * (1 - Math.exp(-seconds / TURN_SECONDS - moved / TURN_PX));
@@ -20892,9 +21176,9 @@ dialog .log {
     return othersAbout().some((animal) => animal.body === body) ? body : null;
   }
   function animalHtml() {
-    const { kind, regular } = inspected, { name, about } = ANIMALS[kind], body = bodyShown(), state = body ? ANIMAL_ACTIVITY[animalActivity(body, kind)] : regular ? NOT_HERE : OUT_OF_SIGHT, rest = `<p class="state">${state}</p><p class="impressions">${about}</p>`;
-    if (!regular) return `<section class="text"><h2>${name}</h2>${rest}</section>`;
-    return `<section class="text"><button type="button" data-animal="all">All animals</button><h2>${escapeHtml(regular.name)}</h2><p>${escapeHtml(regularLooks(regular))} ${timesSeen(regular.days)}</p>${rest}</section><section class="story"><h3>${escapeHtml(regular.name)}'s story</h3>${logHtml([...regular.story].reverse())}</section>`;
+    const { kind, regular } = inspected, { name, brief } = ANIMALS[kind], body = bodyShown(), state = body ? ANIMAL_ACTIVITY[animalActivity(body, kind)] : regular ? NOT_HERE : OUT_OF_SIGHT, rest = `<p class="state">${state}</p><p class="impressions">${brief}</p>`;
+    if (!regular) return `<section class="text">${head(name, "animals")}${rest}</section>`;
+    return `<section class="text"><button type="button" data-animal="all">All animals</button>${head(regular.name, "animals")}<p>${escapeHtml(regularLooks(regular))} ${timesSeen(regular.days)}</p>${rest}</section><section class="story"><h3>${escapeHtml(regular.name)}'s story</h3>${logHtml([...regular.story].reverse())}</section>`;
   }
   function animalsHtml() {
     const known = animals.known().map((regular) => ({ regular, here: animals.bodyOf(regular) }));
@@ -20951,7 +21235,7 @@ dialog .log {
       const life = stories.lifeOf(cat.id), known = stories.knownFacts(life).includes("people");
       return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b><small>${known ? describeFact("people", characterOf(cat).people) : HOMES_TEXT.notKnown}</small></span></button></li>`;
     });
-    return `<div class="split"><div>${rows.length ? `<ul class="cats many">${rows.join("")}</ul>` : `<p>${HOMES_TEXT.none}</p>`}</div><div class="text">${adoptionChoice()}<p class="known">${HOMES_TEXT.about(HOMES.visitors, TRAPS.surgery)}</p></div></div>`;
+    return `<div class="split"><div>${rows.length ? `<ul class="cats many">${rows.join("")}</ul>` : `<p>${HOMES_TEXT.none}</p>`}</div><div class="text">${head(HOMES_TEXT.title, "adoption")}${adoptionChoice()}</div></div>`;
   }
   function adoptionChoice() {
     const wait = program.adoptionWait(), count2 = program.homes.listed.length;
@@ -20974,7 +21258,11 @@ dialog .log {
         `data-life="${Number(life.id)}"`
       )}</section>`;
     }
-    return `<section class="text"><button id="back" type="button">All cats</button><div class="who">${catFace(life)}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div><p class="state">${state}</p>${life.wound && !gone ? `<p class="state">${woundFound(life.wound)}</p>` : ""}</section><section class="text"><p class="impressions">${escapeHtml(known.length ? `${stories.impressions(life).join(". ")}. ${howMuchKnown(known.length, life.facts.length)}` : NOTHING_KNOWN)}</p>${ties}</section><section class="story"><h3>${escapeHtml(life.name)}'s story</h3>${logHtml([...life.story].reverse())}</section>${acts}`;
+    const traits = stories.impressions(life).map((text) => `<li>${escapeHtml(text)}</li>`);
+    if (!gone)
+      while (traits.length < life.facts.length)
+        traits.push(`<li class="unknown" title="${UNKNOWN}">?</li>`);
+    return `<section class="text"><button id="back" type="button">All cats</button><div class="who">${catFace(life)}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div><p class="state">${state}</p>${life.wound && !gone ? `<p class="state">${woundFound(life.wound)}</p>` : ""}</section><section class="text">${head("What you know", "cats", "h3")}<ul class="traits">${traits.join("")}</ul>${ties}</section><section class="story"><h3>${escapeHtml(life.name)}'s story</h3>${logHtml([...life.story].reverse())}</section>${acts}`;
   }
   var dollars2 = (amount) => `$${Math.floor(amount).toLocaleString("en-US")}`;
   var plural = (count2, word) => `${count2} ${word}${count2 === 1 ? "" : "s"}`;
@@ -20983,16 +21271,24 @@ dialog .log {
   }
   var tile = (action, picture, label, cost, disabled, data = "") => `<button type="button" class="tile" data-do="${action}" ${data} ${disabled ? "disabled" : ""}>${icon(picture)}<b>${escapeHtml(label)}</b><small>${escapeHtml(cost)}</small></button>`;
   var stepper = (action, label, value, who = "") => `<p class="stepper"><span>${escapeHtml(label)}</span><button type="button" data-do="${action}" data-by="-1" ${who} aria-label="${escapeHtml(label)}: less">−</button><b>${escapeHtml(value)}</b><button type="button" data-do="${action}" data-by="1" ${who} aria-label="${escapeHtml(label)}: more">+</button></p>`;
+  var help = (subject) => `<button type="button" class="help" data-guide="${subject}" aria-label="About this">?</button>`;
+  var head = (title, subject, tag = "h2") => `<${tag}>${escapeHtml(title)} ${help(subject)}</${tag}>`;
   var pounds = (ounces) => `${(ounces / 16).toFixed(1)} lb`;
-  var knownHtml = ({ known, claim }) => `<p>${CLAIMS[claim]}</p>` + (known ? TRAITS2.map(
-    (trait) => `<p class="known">${escapeHtml(describeTrait(trait, known[trait]))}</p>`
-  ).join("") : `<p class="known">${PANEL.notMet}</p>`);
+  function knownHtml({ known, claim }) {
+    const rows = TRAITS2.map((trait) => {
+      const [left, right] = TRAIT_ENDS[trait];
+      if (!known) return `<span>${left}</span><i class="range unknown">?</i><span>${right}</span>`;
+      const [low, high] = SCALES[trait], better = trait === "missed" || trait === "rain", [from, to] = known[trait].map((value) => 100 * (value - low) / (high - low)).map((share2) => Math.min(100, Math.max(0, better ? 100 - share2 : share2))).sort((a, b) => a - b), sentence = escapeHtml(describeTrait(trait, known[trait]));
+      return `<span>${left}</span><i class="range" role="img" aria-label="${sentence}" title="${sentence}"><u style="left:${from.toFixed(0)}%;right:${(100 - to).toFixed(0)}%"></u></i><span>${right}</span>`;
+    });
+    return `<p class="claim">${CLAIMS[claim]}</p><div class="ranges">${rows.join("")}</div>`;
+  }
   function applicantHtml(applicant, i) {
     const who = `data-applicant="${i}"`, { name, age, known } = applicant;
     return `<section class="person text"><h3>${escapeHtml(name)}, ${age}</h3>${knownHtml(applicant)}</section><section class="buttons">${choice(
       "interview",
       known ? "Interview again" : "Interview",
-      `${plural(TASK_DAYS.interview, "day")}${known ? ", to know more exactly" : ""}`,
+      plural(TASK_DAYS.interview, "day"),
       program.task,
       who
     )}${choice("hire", `Hire ${name}`, dollars2(RULES.hireCost), program.loans.collectors || program.money < RULES.hireCost, who)}${choice("dismiss", "Turn down", "free", false, who)}</section>`;
@@ -21007,7 +21303,7 @@ dialog .log {
   }
   function jobsHtml({ jobs }, who) {
     const button = (action, job, sign, what) => `<button type="button" data-do="${action}" data-job="${job}" ${who} aria-label="${PANEL.jobs[job]}: ${what}">${sign}</button>`, card2 = (job, rank) => `<li data-card="${job}"><i aria-hidden="true"></i><b></b><span>${PANEL.jobs[job]}</span>${rank < 0 ? button("addJob", job, "+", "start") : `${rank ? button("raise", job, "↑", "more important") : ""}${button("dropJob", job, "×", "stop")}`}</li>`, others = JOBS.filter((job) => !jobs.includes(job));
-    return `<div class="split"><div><h4>${PANEL.jobsTitle}</h4><ol class="jobs" id="jobs" title="${PANEL.prioritiesMean}" data-empty="${PANEL.noJobs}">${jobs.map(card2).join("")}</ol></div><div><h4>${PANEL.notJobs}</h4><ol class="jobs off" data-empty="${PANEL.allJobs}">${others.map((job) => card2(job, -1)).join("")}</ol></div></div>`;
+    return `<div class="split"><div>${head(PANEL.jobsTitle, "jobs", "h4")}<ol class="jobs" id="jobs" data-empty="${PANEL.noJobs}">${jobs.map(card2).join("")}</ol></div><div><h4>${PANEL.notJobs}</h4><ol class="jobs off" data-empty="${PANEL.allJobs}">${others.map((job) => card2(job, -1)).join("")}</ol></div></div>`;
   }
   var held = null;
   function dropCard(keep) {
@@ -21051,7 +21347,7 @@ dialog .log {
   });
   addEventListener("pointerup", () => dropCard(true));
   addEventListener("pointercancel", () => dropCard(false));
-  var hoursHtml = ({ from, hours }, who) => `<h4>${PANEL.workHours}</h4>${stepper("from", "Starts at", clock(from), who)}${stepper("hours", `Works until ${clock((from + hours) % 24)}`, plural(hours, "hour"), who)}<p>${dollars2(wageFor(from, hours))} a day.</p><p class="known">${PANEL.pay}</p>`;
+  var hoursHtml = ({ from, hours }, who) => `${head(PANEL.workHours, "pay", "h4")}${stepper("from", "Starts at", clock(from), who)}${stepper("hours", `Works until ${clock((from + hours) % 24)}`, plural(hours, "hour"), who)}<p><b>${dollars2(wageFor(from, hours))}</b> a day</p>`;
   function employeeHtml(employee) {
     const i = program.staff.indexOf(employee), who = `data-employee="${i}"`, { name, age, came, missed, startsDay } = employee;
     return `<section class="text" data-person="${i}"><div class="name">${faceOf(employee.look)}<div><h2>${escapeHtml(name)}, ${age}</h2><p data-doing></p></div></div><p>${PANEL.record(came, missed, startsDay)}</p>${choice("letGo", `Let ${name} go`, "free", false, who)}</section><section class="person">${jobsHtml(employee, who)}</section><section class="person hours">${hoursHtml(employee, who)}</section><section class="person text">${tabbed(
@@ -21066,18 +21362,13 @@ dialog .log {
     const cat = employee.doing?.cat;
     return staffDoing(employee, program.attendance(employee), cat && stories.nameOf(cat.id));
   };
-  var opened = /* @__PURE__ */ new Set();
-  $2("content").addEventListener("click", ({ target }) => {
-    const details = target.closest("summary")?.parentElement;
-    if (details) opened[details.open ? "delete" : "add"](details.dataset.known);
-  });
   function staffHtml() {
     const { staff, applicants } = program;
     if (staff.includes(chosen)) return employeeHtml(chosen);
     const shown = Math.min(asked, applicants.length - 1), faces = applicants.map(
       ({ name, look: look2 }, i) => `<button type="button" data-ask="${i}" aria-pressed="${i === shown}">${faceOf(look2)}${escapeHtml(name)}</button>`
     ).join("");
-    return `<section class="text"><h2>Would like to work here</h2>${program.needsApproval ? `<p>${PANEL.approval(program.approvalUntil)}</p>` : ""}${applicants.length ? `<div class="faces">${faces}</div></section>${applicantHtml(applicants[shown], shown)}` : `<p>${PANEL.noApplicants}</p></section>`}`;
+    return `<section class="text">${head("Would like to work here", "staff")}${program.needsApproval ? `<p>${PANEL.approval(program.approvalUntil)}</p>` : ""}${applicants.length ? `<div class="faces">${faces}</div></section>${applicantHtml(applicants[shown], shown)}` : `<p>${PANEL.noApplicants}</p></section>`}`;
   }
   function foodHtml() {
     const { stock, ordered, portion, foodYesterday } = program, order = (bags) => choice(
@@ -21087,47 +21378,59 @@ dialog .log {
       program.money < bags * RULES.bagPrice,
       `data-bags="${bags}"`
     );
-    return `<section class="text"><h2>Food</h2><p>${pounds(stock)} in the storeroom.${ordered ? ` ${plural(ordered, "bag")} coming tomorrow morning.` : ""}</p>${foodYesterday?.out ? `<p>${PANEL.foodYesterday(pounds(foodYesterday.out), foodYesterday.cats, pounds(foodYesterday.stolen))}</p>` : ""}</section><section class="buttons">${order(1)}${order(5)}</section><section class="text">${stepper("portion", "Ask staff for, per cat a day", `${portion} oz`)}<p class="known">${PANEL.bag(RULES.bag / 16)}</p></section>`;
+    const yesterday = foodYesterday?.out && [
+      [PANEL.foodOut, pounds(foodYesterday.out)],
+      [PANEL.foodStolen, pounds(foodYesterday.stolen)],
+      [PANEL.foodCats, foodYesterday.cats]
+    ];
+    return `<section class="text">${head("Food", "food")}<p><b>${pounds(stock)}</b> in the storeroom</p>${ordered ? `<p>${plural(ordered, "bag")} coming tomorrow</p>` : ""}</section><section class="buttons">${order(1)}${order(5)}</section><section class="text">${stepper("portion", "For each cat, a day", `${portion} oz`)}</section>${yesterday ? `<section class="sums"><h2>Yesterday</h2><ul class="ledger">${yesterday.map(([label, value]) => `<li><span>${label}</span><b>${value}</b></li>`).join("")}</ul></section>` : ""}`;
   }
   function bowlsHtml() {
     const wait = program.bowlWait();
-    return `<section class="text"><h2>Bowls</h2><p class="known">${program.bowlMove ? STREET.bowlWaiting : wait ? STREET.bowlWait(wait) : STREET.bowls}</p>${choice("bowl", program.bowlMove ? "Choose again" : "Move a bowl", "free", wait > 0)}</section>`;
+    const note = program.bowlMove ? STREET.bowlWaiting : wait ? STREET.bowlWait(wait) : "";
+    return `<section class="buttons">${head("Bowls", "bowls")}${choice("bowl", program.bowlMove ? "Choose again" : "Move a bowl", "free", wait > 0)}${note && `<p class="known">${note}</p>`}</section>`;
   }
   function trapsHtml() {
     const rows = program.traps.places.map((trap, i) => {
       const { id, spot, open: open2 } = trap, which = `data-trap="${i}"`;
-      return `<li><p><b>Trap ${id}.</b> ${spot ? `${escapeHtml(STREET.trapSign(program.trapState(trap)))}.` : "In the storeroom."}</p>${choice("place", spot ? "Move it" : "Place it on the map", "", open2, which)}${spot ? choice("store", "Take it in", "", open2, which) : ""}</li>`;
+      return `<li><p><b>Trap ${id}.</b> ${spot ? `${escapeHtml(STREET.trapSign(program.trapState(trap)))}` : "In the storeroom"}</p>${choice("place", spot ? "Move it" : "Place it on the map", "", open2, which)}${spot ? choice("store", "Take it in", "", open2, which) : ""}</li>`;
     }).join("");
-    return `<section class="text"><h2>Traps</h2><p>${STREET.neutered(program.neutered, TRAPS.surgery)}</p><p class="known">${STREET.traps}</p></section><section><ul class="places">${rows}</ul></section>`;
+    return `<section>${head("Traps", "traps")}<p class="known">${STREET.neutered(program.neutered, TRAPS.surgery)}</p><ul class="places">${rows}</ul></section>`;
   }
   var moodOf = (resident) => program.neighbors.isClose(resident) ? STREET.close : program.neighbors.isAnnoyed(resident) ? STREET.annoyed : STREET.isCalm;
   function neighborsHtml() {
     const { residents, isAnnoyed } = program.neighbors;
     if (visited) {
       const { name, look: look2, reason, talkedDay } = visited;
-      return `<section class="text neighbor"><button type="button" data-home="all">All neighbors</button><div class="name">${faceOf(look2)}<h2>${escapeHtml(name)}</h2></div><p>${moodOf(visited)}. ${reason ? `${STREET.said(talkedDay)} ${THEY_SAY[reason]}` : isAnnoyed(visited) ? STREET.notAsked : ""}</p>${reason && HELPS[reason] ? `<p class="known">${HELPS[reason]}</p>` : ""}${visited.yardUntil >= today() ? `<p class="known">${STREET.yard(visited.yardUntil)}</p>` : ""}</section><section class="acts">${tile("talk", "talk", `Talk with ${name}`, plural(TASK_DAYS.talk, "day"), program.task, `data-resident="${residents.indexOf(visited)}"`)}</section>`;
+      const told = [
+        reason && `<p class="known">${STREET.said(talkedDay)}</p><p>${THEY_SAY[reason]}</p>`,
+        reason && HELPS_SHORT[reason] && `<p class="known">${HELPS_SHORT[reason]}</p>`,
+        !reason && isAnnoyed(visited) && `<p>${STREET.notAsked}</p>`,
+        visited.yardUntil >= today() && `<p class="known">${STREET.yard(visited.yardUntil)}</p>`
+      ].filter(Boolean).join("");
+      return `<section class="text neighbor"><button type="button" data-home="all">All neighbors</button><div class="name">${faceOf(look2)}<div>${head(name, "neighbors")}<p>${moodOf(visited)}</p></div></div></section>${told && `<section class="text">${told}</section>`}<section class="acts">${tile("talk", "talk", `Talk with ${name}`, plural(TASK_DAYS.talk, "day"), program.task, `data-resident="${residents.indexOf(visited)}"`)}</section>`;
     }
     const rows = [...residents].sort((a, b) => isAnnoyed(b) - isAnnoyed(a)).map(
       (resident) => `<li><button type="button" data-home="${residents.indexOf(resident)}">${faceOf(resident.look)}<b>${escapeHtml(resident.name)}</b><small>${moodOf(resident)}</small></button></li>`
     );
-    return `<section><h2>Neighbors</h2><ul class="cats homes">${rows.join("")}</ul></section>`;
+    return `<section>${head("Neighbors", "neighbors")}<ul class="cats homes">${rows.join("")}</ul></section>`;
   }
   function loansHtml() {
     const { open: open2, refusal, collectors } = program.loans, owing = open2.map(
-      (loan, i) => `<p><b>${escapeHtml(cap(LENDER_NAMES[loan.lender]))}.</b> ${LOANS.status(loan)}</p>${loan.coming ? "" : choice("repay", "Pay back now", dollars2(Math.ceil(loan.owed)), program.money < loan.owed, `data-loan="${i}"`)}`
+      (loan, i) => `<p><b>${escapeHtml(cap(LENDER_NAMES[loan.lender]))}</b><br>${LOANS.status(loan)}</p>${loan.coming ? "" : choice("repay", "Pay back now", dollars2(Math.ceil(loan.owed)), program.money < loan.owed, `data-loan="${i}"`)}`
     ).join(""), offers = Object.entries(LENDERS).map(([id, lender]) => {
       const refused = refusal(id, today(), program.confidence);
       return `<li><h3>${escapeHtml(cap(LENDER_NAMES[id]))}</h3><p class="known">${refused ? LOANS.refused[refused](lender) : LOANS.terms(lender)}</p>${refused ? "" : lender.amounts.map(
         (amount) => choice(
           "borrow",
-          `Borrow ${dollars2(amount)}`,
-          `pay back ${dollars2(toPayBack(id, amount))}`,
+          dollars2(amount),
+          `owe ${dollars2(toPayBack(id, amount))}`,
           false,
           `data-lender="${id}" data-amount="${amount}"`
         )
       ).join("")}</li>`;
     }).join("");
-    return `${collectors ? `<section class="text"><h2>Collectors</h2><p>${LOANS.collectors(collectors.owed, collectors.until)}</p></section>` : ""}${owing ? `<section class="text"><h2>Loans</h2>${owing}</section>` : ""}<section><h2>${LOANS.title}</h2><ul class="lenders">${offers}</ul><details data-known="late" ${opened.has("late") ? "open" : ""}><summary>${LOANS.lateTitle}</summary><p class="known">${LOANS.late}</p></details></section>`;
+    return `${collectors ? `<section class="text alarm">${head("Collectors", "loans")}<p>${LOANS.collectors(collectors.owed, collectors.until)}</p></section>` : ""}${owing ? `<section class="text"><h2>Loans</h2>${owing}</section>` : ""}<section>${head(LOANS.title, "loans")}<ul class="lenders">${offers}</ul></section>`;
   }
   function yourTimeHtml() {
     const { task } = program, raised = program.fundraiserIsSoon ? RULES.fundraiser / 2 : RULES.fundraiser, trapOut = program.traps.places.some(({ spot }) => spot), { listed } = program.homes;
@@ -21152,7 +21455,7 @@ dialog .log {
         "fundraiser",
         "money",
         "Run a fundraiser",
-        `${plural(TASK_DAYS.fundraiser, "day")}, brings ${dollars2(raised)}`,
+        `${plural(TASK_DAYS.fundraiser, "day")}, +${dollars2(raised)}`,
         task
       )
     ];
@@ -21176,9 +21479,9 @@ dialog .log {
           task
         )
       );
-    return `${now}<section><h2>${task ? "Your time after this" : PANEL.idle}</h2>${visitHtml()}<div class="tiles">${tiles.join("")}</div></section>`;
+    return `${now}<section>${head(task ? "Your time after this" : PANEL.idle, "day")}${visitHtml()}<div class="tiles">${tiles.join("")}</div></section>`;
   }
-  var visitHtml = () => program.visitDay > today() ? `<p>${PROGRAM.inspectorComing(program.visitDay)}</p>` : "";
+  var visitHtml = () => program.visitDay > today() ? `<p>${PROGRAM.inspectorComing(program.visitDay).short}</p>` : "";
   var councilHtml = () => program.askedCouncil ? "" : `<section class="buttons">${choice(
     "council",
     `Ask the city for ${dollars2(RULES.councilMoney)}`,
@@ -21200,7 +21503,7 @@ dialog .log {
     const reasons = program.changes.slice(0, 8).map(
       ({ day, amount, reason }) => `<li><b>${signed(amount)}</b><span>${cap(reason)} (day ${day})</span></li>`
     );
-    return `<section class="text"><h2>What the city noticed</h2>${visitHtml()}${reasons.length ? `<ul class="changes">${reasons.join("")}</ul>` : `<p>${PANEL.nothingNoticed}</p>`}</section>${councilHtml()}`;
+    return `<section class="text">${head("What the city noticed", "city")}${visitHtml()}${reasons.length ? `<ul class="changes">${reasons.join("")}</ul>` : `<p>${PANEL.nothingNoticed}</p>`}</section>${councilHtml()}`;
   }
   var actions = {
     interview: ({ applicant }) => program.begin("interview", applicant),
@@ -21397,13 +21700,50 @@ dialog .log {
     card.innerHTML = html;
     card.onclick = (event) => {
       const button = event.target.closest("button");
-      if (!button) return;
+      if (!button || button.dataset.guide) return;
       card.close();
       onClose(button);
     };
     card.showModal();
   }
   card.addEventListener("cancel", (event) => event.preventDefault());
+  var GUIDE = guide(
+    {
+      bag: RULES.bag / 16,
+      surgery: TRAPS.surgery,
+      visitors: HOMES.visitors,
+      councilDays: RULES.councilStrings,
+      bowlRest: RULES.bowlRest,
+      inspectorBelow: RULES.inspectorBelow
+    },
+    LENDERS
+  );
+  var guide2 = $2("guide");
+  var playsAfterGuide = false;
+  function openGuide(subject) {
+    const [title, paragraphs] = GUIDE[subject];
+    guide2.innerHTML = `<nav>${Object.entries(GUIDE).map(
+      ([key, [name]]) => `<button type="button" data-guide="${key}" aria-pressed="${key === subject}">${name}</button>`
+    ).join(
+      ""
+    )}</nav><article><h2>${title}</h2>${paragraphs.map((text) => `<p>${escapeHtml(text)}</p>`).join("")}<button type="button" class="main" data-shut>Close</button></article>`;
+    if (!guide2.open) {
+      playsAfterGuide = running;
+      setRunning(false);
+      guide2.showModal();
+    }
+    guide2.querySelector("[aria-pressed=true]").focus();
+  }
+  guide2.addEventListener("close", () => {
+    if (playsAfterGuide) setRunning(true);
+  });
+  guide2.addEventListener("click", ({ target }) => {
+    if (target === guide2 || target.closest("[data-shut]")) guide2.close();
+  });
+  document.addEventListener("click", ({ target }) => {
+    const subject = target.closest("[data-guide]")?.dataset.guide;
+    if (subject && !placing) openGuide(subject);
+  });
   function finish({ title, text }) {
     over = true;
     place(null);
@@ -21437,7 +21777,6 @@ dialog .log {
     open.name = null;
     forgetNews();
     counted.clear();
-    opened.clear();
     chosen = visited = null;
     asked = 0;
     open.tabs = {};
@@ -21446,7 +21785,13 @@ dialog .log {
     openWindow(null);
     setSpeed(0.66);
     openCard(
-      `<h2>${OPENING.title}</h2>${OPENING.paragraphs.map((text) => `<p>${text}</p>`).join("")}<label class="seed"><b>${OPENING.seed}</b><input id="seed" inputmode="numeric" autocomplete="off" maxlength="5" value="${seed}"><span>${OPENING.seedMeans}</span></label><label class="rule"><input type="checkbox" id="balanced" ${balanced ? "checked" : ""}><span><b>${OPENING.balanced}</b>${OPENING.balancedMeans}</span></label><button class="main" type="button" autofocus>${OPENING.begin}</button>`,
+      `<h2>${OPENING.title}</h2><ul class="brief">${OPENING.facts(
+        livingCats().length,
+        bowlCount(),
+        program.applicants.length
+      ).map(([picture, text]) => `<li>${icon(picture)}<b>${text}</b></li>`).join(
+        ""
+      )}</ul><p>${OPENING.goal}</p><label class="seed"><b>${OPENING.seed}</b><input id="seed" inputmode="numeric" autocomplete="off" maxlength="5" value="${seed}"></label><label class="rule"><input type="checkbox" id="balanced" ${balanced ? "checked" : ""}><b>${OPENING.balanced}</b></label><button class="main" type="button" autofocus>${OPENING.begin}</button> <button type="button" data-guide="start">${OPENING.guide}</button>`,
       () => {
       }
       // still paused: the player presses Play
@@ -21478,7 +21823,7 @@ dialog .log {
   $2("farther").onclick = () => view2.zoomBy(1 / 1.4);
   var PAN = { ArrowLeft: [-60, 0], ArrowRight: [60, 0], ArrowUp: [0, -60], ArrowDown: [0, 60] };
   addEventListener("keydown", (event) => {
-    if (card.open) return;
+    if (card.open || guide2.open) return;
     if (event.code === "Escape" && held) return dropCard(false);
     if (event.code === "Escape") placing ? place(null) : openWindow(null);
     if (!(event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || placing)) {
@@ -21488,17 +21833,18 @@ dialog .log {
       if (event.code === "KeyC") openCommand("cats");
       if (event.code === "KeyH") openCommand("news");
     }
+    if (event.key === "?" && !placing) return openGuide("start");
     if (event.key === "+" || event.key === "=") view2.zoomBy(1.2);
     if (event.key === "-") view2.zoomBy(1 / 1.2);
     if (event.key === ">" && !event.repeat) changeSpeed(1);
     if (event.key === "<" && !event.repeat) changeSpeed(-1);
     if (PAN[event.code]) view2.move(...PAN[event.code]);
-    if (event.code !== "Space" || card.open) return;
+    if (event.code !== "Space") return;
     event.preventDefault();
     if (!event.repeat) setRunning(!running);
   });
   addEventListener("keyup", (event) => {
-    if (event.code === "Space" && !card.open) event.preventDefault();
+    if (event.code === "Space" && !card.open && !guide2.open) event.preventDefault();
   });
   var view2 = createMapView($2("street"), $2("sheet"), () => stories && resize());
   start();
