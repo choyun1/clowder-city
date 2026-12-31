@@ -14,6 +14,8 @@
   --marmalade: #f0843a;
   --paper: #fff;
   --blush: #fbe6da;
+  --deep: #2b1a2f;
+  --bar: 72px; /* the height of the bar along the bottom */
   --line: #dfc3b4; /* around what can be clicked, and between the rows of a list */
 }
 * {
@@ -72,7 +74,7 @@ button:focus-visible {
 /* ---------- the map, which fills the window ---------- */
 .street {
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--bar);
   overflow: hidden;
   touch-action: none;
 }
@@ -88,7 +90,7 @@ button:focus-visible {
   cursor: grabbing !important;
 }
 
-/* ---------- panels over the map ---------- */
+/* ---------- the bar along the bottom ---------- */
 .unseen {
   position: absolute;
   width: 1px;
@@ -96,91 +98,141 @@ button:focus-visible {
   overflow: hidden;
   clip-path: inset(50%);
 }
-.panel {
-  position: fixed;
-  z-index: 1;
-  border-radius: 14px;
-  background: var(--paper);
-  box-shadow: 0 2px 10px rgb(43 29 46 / 0.3);
+.icon {
+  display: block;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.dark {
+#bar {
+  position: fixed;
+  z-index: 4;
+  inset: auto 0 0;
+  height: var(--bar);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 10px;
   background: var(--plum);
   color: #fff;
+  box-shadow: 0 -2px 10px rgb(43 29 46 / 0.35);
 }
-.dark button {
+#bar button {
+  position: relative;
+  flex: none;
+  padding: 0;
+  border: 1.5px solid #7d5c82;
+  border-radius: 10px;
   background: none;
   color: #fff;
 }
-.dark button:hover {
+#bar button:hover {
   background: #57395c;
 }
-.status {
-  left: 12px;
-  top: 12px;
+#bar button[aria-pressed='true'] {
+  border-color: #ffd0a8;
+}
+.numbers,
+.more {
   display: flex;
   gap: 4px;
-  align-items: center;
-  padding: 4px;
 }
-.status button {
-  padding: 4px 12px;
-}
-.status .confidence {
-  width: 200px;
-  text-align: left;
-}
-.confidence > span:first-child {
+#bar .numbers button {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
+  gap: 6px;
+  height: 52px;
+  padding: 0 9px;
+  font-size: 17px;
 }
-#confidence {
-  font-size: 22px;
+.numbers .icon {
+  width: 21px;
+  height: 21px;
+  color: #e2c9d9;
+}
+.numbers b {
   font-weight: 900;
-  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
-#money {
-  font-size: 20px;
-  font-weight: 900;
+.numbers em {
+  font-size: 13px;
+  font-style: normal;
+  color: #ffb27d;
+  white-space: nowrap;
 }
-.bar {
-  display: block;
-  height: 8px;
-  margin-top: 4px;
-  border-radius: 4px;
-  background: #57395c;
-  overflow: hidden;
+.numbers em:empty {
+  display: none;
 }
-.bar i {
-  display: block;
-  height: 100%;
+#bar #showCity {
+  padding: 0 5px;
+}
+/* a ring that fills with the city's confidence */
+.dial {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background:
+    radial-gradient(var(--plum) 60%, transparent 62%),
+    conic-gradient(var(--marmalade) var(--share), #57395c 0);
+}
+#dock {
+  display: flex;
+  gap: 4px;
+}
+#bar #dock button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  width: 82px;
+  height: 58px;
+  font-size: 13px;
+  line-height: 1.2;
+}
+#bar #dock button[aria-pressed='true'] {
   background: var(--marmalade);
+  color: var(--plum);
+}
+#dock kbd {
+  position: absolute;
+  right: 6px;
+  top: 3px;
+  font: inherit;
+  font-size: 11px;
+  opacity: 0.7;
 }
 .clock {
-  right: 12px;
-  top: 12px;
-  width: 268px;
-  padding: 8px 10px;
+  flex: none;
+  width: 214px;
 }
 .clock p {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  white-space: nowrap;
 }
 #time {
-  font-size: 22px;
+  font-size: 16px;
   font-weight: 900;
   line-height: 1.1;
 }
 #date {
+  font-size: 12px;
   font-weight: 700;
 }
 /* night, day and night again, from midnight to midnight */
 #sun {
   position: relative;
-  height: 10px;
-  margin: 6px 0 8px;
-  border-radius: 5px;
+  height: 6px;
+  margin: 3px 0 5px;
+  border-radius: 3px;
   background: linear-gradient(
     to right,
     #1d1230 calc(var(--dawn) - 3%),
@@ -191,30 +243,31 @@ button:focus-visible {
 }
 #sun i {
   position: absolute;
-  top: -3px;
+  top: -2px;
   width: 4px;
-  height: 16px;
+  height: 10px;
   margin-left: -2px;
   border-radius: 2px;
   background: #fff;
-  box-shadow: 0 0 0 2px var(--plum);
+  box-shadow: 0 0 0 1.5px var(--plum);
 }
 .speeds {
   display: flex;
   gap: 4px;
 }
-.speeds button {
+#bar .speeds button {
   flex: 1 1 auto;
   display: grid;
   place-items: center;
-  min-height: 34px;
-  padding: 0 8px;
+  min-height: 28px;
+  padding: 0 4px;
+  border-radius: 8px;
   background: #57395c;
 }
-.speeds button:hover {
+#bar .speeds button:hover {
   background: #6d4b73;
 }
-.speeds button[aria-pressed='true'] {
+#bar .speeds button[aria-pressed='true'] {
   background: var(--marmalade);
   color: var(--plum);
 }
@@ -223,158 +276,302 @@ button:focus-visible {
   box-shadow: inset 0 0 0 2px var(--marmalade);
 }
 .speeds svg {
-  height: 16px;
+  height: 12px;
   fill: currentColor;
 }
-.crew {
-  left: 12px;
-  top: 84px;
-  width: 236px;
-  max-height: calc(100vh - 300px);
-  overflow-y: auto;
-  padding: 6px;
+#bar .more button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-height: 44px;
+  font-size: 19px;
+  line-height: 1;
 }
-.crew button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 4px 8px;
-  background: none;
-  text-align: left;
-  line-height: 1.2;
+#bar .more #history {
+  width: 42px;
 }
-.crew button:hover,
-.crew button[aria-pressed='true'] {
-  background: var(--blush);
-}
-.crew small {
-  display: block;
+/* what a button without a name means */
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 14px);
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--deep);
+  color: #fff;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
 }
-.crew .face {
-  width: 38px;
-  border-radius: 10px;
+.more [data-tip]::after {
+  left: auto !important;
+  right: 0;
 }
-.crew #you {
-  display: block;
-  padding: 8px;
+
+/* ---------- who is working: a face each, with what they do under the mouse ---------- */
+.crew {
+  position: fixed;
+  z-index: 2;
+  left: 12px;
+  top: 12px;
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
 }
-.crew .bar {
-  background: var(--blush);
+#staff {
+  display: flex;
+  gap: 8px;
 }
-.crew #you.free {
+.chip {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  padding: 4px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--plum);
+  color: #fff;
+  box-shadow: 0 2px 8px rgb(43 29 46 / 0.4);
+  pointer-events: auto;
+}
+.chip:hover {
+  background: var(--plum-soft);
+}
+.chip[aria-pressed='true'] {
   background: var(--marmalade);
+}
+.chip .face {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.chip.off .face {
+  filter: grayscale(0.9) brightness(0.75);
+}
+.chip.missed {
+  background: #d2453a;
+}
+.chip .icon {
+  position: absolute;
+  right: -6px;
+  bottom: -5px;
+  width: 23px;
+  height: 23px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--plum);
+  box-shadow: 0 1px 4px rgb(43 29 46 / 0.4);
+}
+.chip .tip {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: calc(100% + 9px);
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--deep);
+  font-size: 13px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.chip:hover .tip,
+.chip:focus-visible .tip {
+  display: block;
+}
+.mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--plum);
+  font-weight: 900;
+}
+/* the ring around you fills as your task goes on */
+#you {
+  background: conic-gradient(var(--marmalade) var(--share), #57395c 0);
+}
+#you.free,
+#you.free .mark {
+  background: var(--marmalade);
+  color: var(--plum);
+}
+#applicants .mark {
+  font-size: 24px;
 }
 #waiting {
-  flex: none;
-  width: 24px;
-  margin-left: 7px;
-  border-radius: 12px;
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  min-width: 22px;
+  border-radius: 11px;
   background: var(--marmalade);
-  text-align: center;
-  line-height: 24px;
-}
-.crew #applicants {
+  color: var(--plum);
   font-size: 13px;
+  font-style: normal;
+  line-height: 22px;
+  text-align: center;
 }
+
+/* ---------- the tray above the bar ---------- */
 #window {
-  right: 12px;
-  top: 138px;
-  width: 348px;
-  max-height: calc(100vh - 212px);
-  display: flex;
-  flex-direction: column;
+  position: fixed;
+  z-index: 3;
+  left: 50%;
+  bottom: calc(var(--bar) + 8px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  border: 2px solid var(--plum);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 4px 18px rgb(43 29 46 / 0.4);
 }
 #content {
-  overflow-y: auto;
-  padding: 14px 16px 16px;
+  display: flex;
+  max-height: min(276px, 44vh);
+  overflow: auto;
+  padding: 12px 46px 12px 0;
+  font-size: 14px;
+}
+#content > section {
+  flex: none;
+  padding: 0 16px;
+}
+#content > section + section {
+  border-left: 1.5px solid var(--line);
+}
+#content > .text {
+  flex: 0 1 auto;
+  width: 290px;
+}
+#content > .buttons {
+  width: 250px;
+}
+#content > .story {
+  flex: 0 1 auto;
+  width: 320px;
+}
+#content > .wide {
+  width: min(1120px, calc(100vw - 80px));
+}
+#content > .hours {
+  width: 272px;
+}
+#content > .sums {
+  width: 230px;
+}
+#content .acts,
+.tiles {
+  display: flex;
+  gap: 8px;
+}
+.split {
+  display: flex;
+  gap: 14px;
+}
+.split > .text {
+  flex: none;
+  width: 320px;
+}
+.split > :first-child {
+  flex: 1;
+}
+#content .tile {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  width: 124px;
+  min-height: 104px;
+  margin: 0;
+  padding: 6px;
+  text-align: center;
+  line-height: 1.2;
+}
+.tile .icon {
+  width: 28px;
+  height: 28px;
+}
+.tile small {
+  font-size: 12px;
+  font-weight: 500;
+}
+.tile[aria-pressed='true'] {
+  background: var(--marmalade);
+}
+.places,
+.lenders {
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.places li {
+  width: 150px;
+}
+.lenders li {
+  width: 214px;
+}
+.lenders h3 {
+  margin-top: 0;
 }
 #close {
   position: absolute;
   z-index: 1;
   right: 8px;
   top: 8px;
-  width: 34px;
-  min-height: 34px;
+  width: 30px;
+  min-height: 30px;
   padding: 0;
-  font-size: 22px;
+  font-size: 19px;
   line-height: 1;
 }
-#content > h2:first-child,
-#content > section:first-child > h2:first-child,
-#content > .tabs,
-#content > .person > .name {
-  padding-right: 38px;
-}
-.dock {
-  left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 5px;
-  padding: 5px;
-}
-.dock button {
-  padding: 0 12px;
-  background: none;
-  white-space: nowrap;
-}
-.dock button,
 .tabs button,
 .faces button,
 [data-do],
+.tile,
 #close,
 #back,
-#follow {
+[data-home='all'],
+[data-animal='all'] {
   border: 1.5px solid var(--line);
 }
-.crew {
-  border: 0;
-}
-.crew button {
-  border: 1.5px solid var(--line);
-}
-.crew button + button,
-.crew #staff,
-.crew #applicants {
-  margin-top: 5px;
-}
-.dark button {
-  border: 1.5px solid #7d5c82;
-}
-.dock button:hover {
-  background: var(--blush);
-}
-.dock button[aria-pressed='true'] {
-  background: var(--marmalade);
-}
+
+/* ---------- the news, at the top right ---------- */
 .corner {
   position: fixed;
-  left: 12px;
-  bottom: 74px;
-  width: 300px;
+  z-index: 2;
+  right: 12px;
+  top: 12px;
+  width: 264px;
+  display: grid;
+  gap: 6px;
   pointer-events: none;
 }
 .corner button {
   pointer-events: auto;
 }
-.news {
-  position: static;
-  background: none;
-  box-shadow: none;
-}
 .news li {
   display: flex;
+  justify-content: flex-end;
   margin-top: 3px;
 }
 .news button {
   min-height: 0;
   padding: 4px 10px;
+  border: 1px solid var(--line);
   border-radius: 9px;
-  background: rgb(255 255 255 / 0.82);
-  font-size: 13px;
+  background: rgb(255 255 255 / 0.86);
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.25;
   text-align: left;
@@ -393,24 +590,6 @@ button:focus-visible {
   background: var(--paper);
   font-weight: 700;
   box-shadow: inset 4px 0 var(--marmalade);
-}
-.zoom {
-  position: fixed;
-  right: 12px;
-  bottom: 12px;
-  display: flex;
-  gap: 4px;
-}
-.zoom button {
-  width: 40px;
-  min-height: 40px;
-  padding: 0;
-  background: var(--paper);
-  font-size: 22px;
-  box-shadow: 0 2px 10px rgb(43 29 46 / 0.3);
-}
-.away {
-  display: none;
 }
 
 canvas {
@@ -435,11 +614,17 @@ canvas {
   stroke-width: 0.25em;
   paint-order: stroke;
 }
+/* the words by a trap, which should not stand out more than the trap itself */
+#marks .hint {
+  font-weight: 600;
+  stroke-width: 0.14em;
+  stroke-opacity: 0.55;
+}
 #placing {
   position: fixed;
   z-index: 2;
   left: 50%;
-  bottom: 20px;
+  bottom: calc(var(--bar) + 16px);
   transform: translateX(-50%);
   max-width: calc(100% - 40px);
   pointer-events: none;
@@ -524,9 +709,6 @@ canvas {
 }
 .person .tabs {
   margin-top: 12px;
-}
-#content > section + section {
-  margin-top: 18px;
 }
 .faces {
   display: flex;
@@ -774,7 +956,7 @@ h2 {
 }
 .cats {
   list-style: none;
-  margin: 0 -8px 16px;
+  margin: 0;
   padding: 0;
 }
 .cats button {
@@ -799,9 +981,6 @@ h2 {
 }
 .cats li {
   border-bottom: 1px solid var(--line);
-}
-.many li:nth-child(odd) {
-  border-right: 1px solid var(--line);
 }
 .log li + li,
 .ledger li + li,
@@ -912,10 +1091,15 @@ dialog .log {
 #content [data-do] + p {
   margin-top: 8px;
 }
-/* every cat, in two columns so that most of them fit */
+/* every cat, in as many columns as fit */
 .many {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
+  border-left: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+}
+.many li {
+  border-right: 1px solid var(--line);
 }
 .many button {
   min-height: 30px;
@@ -947,29 +1131,103 @@ dialog .log {
   line-height: 1.2;
 }
 
-/* a small window: the names in the row at the bottom may take two lines */
-@media (max-width: 1180px) {
-  .dock {
-    left: 12px;
-    transform: none;
-    max-width: calc(100% - 116px);
+/* a small window: the pictures stand for the commands, and the numbers get less room */
+@media (max-width: 1340px) {
+  #bar {
+    gap: 6px;
+    padding: 0 6px;
   }
-  .dock button {
-    padding: 0 8px;
-    white-space: normal;
-    line-height: 1.1;
+  #bar #dock button {
+    width: 66px;
+    font-size: 12px;
+  }
+  #bar .numbers button {
+    padding: 0 6px;
+    font-size: 15px;
+  }
+  .numbers em {
+    display: none;
+  }
+  .clock {
+    width: 186px;
   }
 }
-@media (max-width: 760px) {
-  .clock {
-    top: 72px;
-    left: 12px;
+@media (max-width: 1180px) {
+  #bar #dock button {
+    width: 44px;
   }
-  .crew {
-    top: 190px;
-  }
-  .corner {
+  #dock span {
     display: none;
+  }
+  .clock {
+    width: 170px;
+  }
+  #date {
+    font-size: 11px;
+  }
+}
+.homes {
+  display: grid;
+  grid-template-columns: repeat(4, 176px);
+  border-left: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+}
+.homes li {
+  border-right: 1px solid var(--line);
+}
+.thin button,
+.hungry button {
+  box-shadow: inset 3px 0 var(--marmalade);
+}
+.wide .log {
+  columns: 2;
+  column-gap: 32px;
+}
+.wide .log li {
+  break-inside: avoid;
+}
+
+.acts .tile,
+.tiles .tile {
+  flex: none;
+}
+#content > .buttons [data-do] {
+  width: 100%;
+}
+#content > section > :first-child {
+  margin-top: 0;
+}
+#content .tile + p,
+#content p + .tile {
+  margin-top: 0;
+}
+/* what a choice costs may take two lines */
+#content > .buttons [data-do] small,
+.lenders [data-do] small {
+  flex: 0 1 auto;
+  white-space: normal;
+  text-align: right;
+}
+#notes {
+  justify-items: end;
+}
+@media (max-width: 1180px) {
+  #content .tile {
+    width: 108px;
+  }
+  .lenders li {
+    width: 176px;
+  }
+  #content .who h2 {
+    font-size: 20px;
+  }
+  #content > section {
+    padding: 0 12px;
+  }
+  /* somebody's hours and work go below their jobs, since four parts do not fit side by side */
+  #content:has(#jobs) {
+    flex-wrap: wrap;
+    row-gap: 12px;
   }
 }
 </style>
@@ -984,17 +1242,39 @@ dialog .log {
     <button id="officeSign" type="button">Office</button>
   </div>
 </main>
-<header>
-  <h1 class="unseen">Clowder City</h1>
-  <div class="panel dark status">
-    <button id="showCity" type="button" class="confidence">
-      <span><span id="confidenceLabel">City's confidence</span> <b id="confidence"></b></span>
-      <span class="bar" role="meter" aria-labelledby="confidenceLabel" aria-valuemin="0" aria-valuemax="100" id="confidenceBar"><i></i></span>
-    </button>
-    <button id="money" type="button"></button>
-    <button id="count" type="button"></button>
+<h1 class="unseen">Clowder City</h1>
+<p id="placing" role="status" hidden></p>
+<p id="paused" hidden>Paused</p>
+<section class="crew" id="crew" aria-label="Who is working">
+  <button id="you" type="button" class="chip"><b class="mark">You</b><small class="tip" id="yourTask"></small></button>
+  <div id="staff"></div>
+  <button id="applicants" type="button" class="chip" hidden><b class="mark">+<em id="waiting"></em></b><small class="tip" id="waitingText"></small></button>
+</section>
+<div class="corner" id="corner">
+  <section class="news" aria-label="News"><ol id="news"></ol></section>
+  <div id="notes" role="status"></div>
+</div>
+<section id="window" aria-label="Details" hidden>
+  <button id="close" type="button" aria-label="Close">×</button>
+  <div id="content"></div>
+</section>
+<footer id="bar">
+  <div class="numbers">
+    <button id="showCity" type="button" data-window="city" data-tip="The city's confidence in you"><span class="dial" role="meter" aria-label="The city's confidence in you" aria-valuemin="0" aria-valuemax="100" id="dial"><b id="confidence"></b></span></button>
+    <button type="button" data-window="money" data-tip="Money"><i data-icon="money"></i><b id="money"></b></button>
+    <button type="button" data-window="food" data-tip="Food in the storeroom"><i data-icon="food"></i><b id="stock"></b></button>
+    <button id="count" type="button" data-window="cats" data-tip="Cats on the street"><i data-icon="cats"></i><b id="cats"></b><em id="thin"></em></button>
   </div>
-  <div class="panel dark clock">
+  <nav id="dock" aria-label="Commands">
+    <button type="button" data-window="you" aria-label="Your day"><i data-icon="you"></i><span>Your day</span><kbd>1</kbd></button>
+    <button type="button" data-window="staff" aria-label="Staff"><i data-icon="staff"></i><span>Staff</span><kbd>2</kbd></button>
+    <button type="button" data-window="food" aria-label="Food"><i data-icon="food"></i><span>Food</span><kbd>3</kbd></button>
+    <button type="button" data-window="traps" aria-label="Traps"><i data-icon="traps"></i><span>Traps</span><kbd>4</kbd></button>
+    <button type="button" data-window="cats" aria-label="Cats"><i data-icon="cats"></i><span>Cats</span><kbd>5</kbd></button>
+    <button type="button" data-window="neighbors" aria-label="Neighbors"><i data-icon="neighbors"></i><span>Neighbors</span><kbd>6</kbd></button>
+    <button type="button" data-window="money" aria-label="Money"><i data-icon="money"></i><span>Money</span><kbd>7</kbd></button>
+  </nav>
+  <div class="clock">
     <p><b id="time"></b><span id="date"></span></p>
     <div id="sun" aria-hidden="true"><i></i></div>
     <div class="speeds" role="group" aria-label="Speed">
@@ -1005,40 +1285,15 @@ dialog .log {
       <button id="fastest" type="button" data-speed="8" title="Fastest (8×, Shift + &lt; or &gt; to change)" aria-label="Fastest"></button>
     </div>
   </div>
-</header>
-<p id="placing" role="status" hidden></p>
-<p id="paused" hidden>Paused</p>
-<section class="panel crew" id="crew" aria-label="Who is working">
-  <button id="you" type="button"><b>You</b><small id="yourTask"></small><span class="bar" id="yourProgress"><i id="progress"></i></span></button>
-  <div id="staff"></div>
-  <button id="applicants" type="button" hidden><b id="waiting"></b><span id="waitingText"></span></button>
-</section>
-<section id="window" class="panel" aria-label="Details" hidden>
-  <button id="close" type="button" aria-label="Close">×</button>
-  <div id="content"></div>
-</section>
-<footer>
-  <div class="corner" id="corner">
-    <div id="notes" role="status"></div>
-    <section class="panel news" aria-label="News"><ol id="news"></ol></section>
-  </div>
-  <nav class="panel dock" id="dock" aria-label="Windows">
-    <button type="button" data-window="you">Your time</button>
-    <button type="button" data-window="staff">Staff</button>
-    <button type="button" data-window="food">Food</button>
-    <button type="button" data-window="traps">Traps &amp; bowls</button>
-    <button type="button" data-window="neighbors">Neighbors</button>
-    <button type="button" data-window="money">Money</button>
-    <button type="button" data-window="cats" title="Every cat (C)">Cats</button>
-  </nav>
-  <div class="zoom">
-    <button id="closer" type="button" aria-label="Closer">+</button>
-    <button id="farther" type="button" aria-label="Farther">−</button>
+  <div class="more">
+    <button id="closer" type="button" aria-label="Closer" data-tip="Closer (+)">+</button>
+    <button id="farther" type="button" aria-label="Farther" data-tip="Farther (−)">−</button>
+    <button id="history" type="button" data-window="news" aria-label="Everything that happened" data-tip="Everything that happened (H)"><i data-icon="history"></i></button>
   </div>
 </footer>
 <dialog id="card"></dialog>
 <script>
-// Includes cat-colony-sim (MIT, Adrian Cho) at commit a99eacc.
+// Includes cat-colony-sim (MIT, Adrian Cho) at commit 0794257.
 "use strict";
 (() => {
   // vendor/cat-colony-sim/src/sim/constants.js
@@ -11949,6 +12204,7 @@ dialog .log {
     catsSeen = /* @__PURE__ */ new Map();
     filledOn = /* @__PURE__ */ new Map();
     filledAt = /* @__PURE__ */ new Map();
+    pouring = /* @__PURE__ */ new Map();
     caughtAt = /* @__PURE__ */ new Map();
     stolen = 0;
     scaredBy = /* @__PURE__ */ new WeakMap();
@@ -11992,6 +12248,7 @@ dialog .log {
         if (gained(bowl) > FILL) {
           filledOn.set(bowl, dayNumber());
           filledAt.set(bowl, S.tick);
+          startPouring(bowl, before.get(bowl) ?? 0);
         }
       }
     }
@@ -12151,6 +12408,30 @@ dialog .log {
     welcomeCats(person);
   }
   var welcoming = /* @__PURE__ */ new WeakSet();
+  var pouring = /* @__PURE__ */ new Map();
+  function startPouring(bowl, from) {
+    const [person] = (
+      /** @type {Caretaker[]} */
+      S.hum.filter(({ kind, wait, x, y }) => kind === "care" && wait > 0 && away(x, y) < AT_BOWL).sort((a, b) => away(a.x, a.y) - away(b.x, b.y))
+    );
+    function away(x, y) {
+      return Math.hypot(x - bowl.x, y - bowl.y);
+    }
+    if (person) pouring.set(person, { bowl, from, steps: person.wait });
+  }
+  var AT_BOWL = 40;
+  var pouredBy = (person, share2) => {
+    const { steps } = (
+      /** @type {{ steps: number }} */
+      pouring.get(person)
+    );
+    return Math.min(1, Math.max(0, (steps - person.wait + share2) / steps));
+  };
+  var poursInto = (person) => pouring.get(person)?.bowl ?? null;
+  function bowlBeside(person) {
+    const bowls = bowlsNow().filter(({ x, y }) => Math.hypot(x - person.x, y - person.y) < 64), next = person.route[0]?.[2];
+    return bowls.find((bowl) => bowl === poursInto(person) || bowl === next) ?? null;
+  }
   var welcomeCats = (person) => welcoming.add(person);
   function passUnnoticed(runSimulator) {
     const passing = (
@@ -12321,13 +12602,15 @@ dialog .log {
   var movers = () => [...S.cats, ...S.hum, ...S.wild, ...S.prey, ...S.coys, ...S.walk, ...S.cars];
   var headingBefore = /* @__PURE__ */ new Map();
   function rememberPlaces() {
+    for (const person of pouring.keys())
+      if (!isOut(person) || person.wait <= 0) pouring.delete(person);
     placeBefore.clear();
     headingBefore.clear();
     for (const mover of movers()) placeBefore.set(mover, [mover.x, mover.y]);
     for (const car of S.cars) headingBefore.set(car, [car.hx, car.hy]);
   }
   var JUMP = 60;
-  function drawBetween(share2, drawAll) {
+  function drawBetween(share2, drawAll, shakeOf = () => 0) {
     const real = [];
     for (const mover of movers()) {
       const before = placeBefore.get(mover);
@@ -12336,6 +12619,11 @@ dialog .log {
       mover.x = before[0] + (mover.x - before[0]) * share2;
       mover.y = before[1] + (mover.y - before[1]) * share2;
     }
+    for (const cat of S.cats) {
+      if (!cat.inTrap) continue;
+      real.push([cat, { x: cat.x }]);
+      cat.x += shakeOf(cat.inTrap);
+    }
     for (const car of S.cars) {
       const before = headingBefore.get(car);
       if (!before) continue;
@@ -12343,8 +12631,12 @@ dialog .log {
       car.hx = before[0] + (car.hx - before[0]) * share2;
       car.hy = before[1] + (car.hy - before[1]) * share2;
     }
+    for (const [person, { bowl, from }] of pouring) {
+      real.push([bowl, { stock: bowl.stock }]);
+      bowl.stock = Math.min(bowl.stock, from + (bowl.stock - from) * pouredBy(person, share2));
+    }
     drawAll();
-    for (const [mover, values] of real) Object.assign(mover, values);
+    for (const [mover, values] of real.reverse()) Object.assign(mover, values);
   }
   function withoutPeople(draw2) {
     const people = S.hum;
@@ -12472,6 +12764,9 @@ dialog .log {
   var HUNGRY = 85;
   var isTrappedAt = (bowl) => S.traps.some(
     (trap) => trap.kind === "tnr" && !trap.done && Math.hypot(trap.x - bowl.x, trap.y - bowl.y) < SMELL
+  );
+  var catsSmelling = (spot) => S.cats.filter(
+    (cat) => isAbout(cat) && cat.age >= WEAN_A && Math.hypot(cat.x - spot.x, cat.y - spot.y) < SMELL
   );
   function closeTrap(trap) {
     trap.until = Math.min(trap.until, S.tick);
@@ -12989,7 +13284,17 @@ dialog .log {
     /** @param {number} homes */
     adoptionDay: (homes) => homes ? `${homes === 1 ? "One cat" : `${homes} cats`} found a home on the adoption day.` : "The adoption day is over. No cat found a home this time.",
     trapped: "You spent the day with the traps.",
-    nothingCaught: "The traps are closed. No cat went in today.",
+    /**
+     * @param {number} id
+     * @param {number} times
+     * @param {boolean} few whether few cats came near it the last time
+     */
+    trapEmpty: (id, times, few) => `Trap ${id} has caught nothing ${times} times in a row.${few ? " Few cats come there." : ""}`,
+    /**
+     * @param {number} id
+     * @param {number} days
+     */
+    trapShut: (id, days) => `Nobody has opened trap ${id} for ${days} days.`,
     outOfFood: "The storeroom is out of food.",
     /** @param {number} days */
     lowFood: (days) => `Food is running low: ${days < 1 ? "not enough for tomorrow" : `about ${days} ${days === 1 ? "day" : "days"} left`}.`,
@@ -13019,6 +13324,8 @@ dialog .log {
     },
     notMet: "You have not talked with them yet.",
     noStaff: "Nobody works for you yet.",
+    noCats: "None right now.",
+    noWorkYet: "They have not worked for you yet.",
     noApplicants: "Nobody right now.",
     /** @param {number} count */
     waiting: (count) => `${count === 1 ? "person asks" : "people ask"} for a job`,
@@ -13092,10 +13399,37 @@ dialog .log {
     /** @param {number} day */
     approval: (day) => `Until day ${day} the city must approve each hire, which takes an extra day.`
   };
+  var TRAP_SIGNS = {
+    open: "Open",
+    caught: "Cat inside!",
+    neutered: "Caught a cat today",
+    before: "Let go: already neutered",
+    nursing: "Let go: nursing kittens",
+    few: "Empty: few cats here",
+    shy: "Empty: no cat went in",
+    nobody: "Nobody to open it",
+    money: "No money to neuter a cat"
+  };
   var STREET = {
     /** @param {number} seed */
     seed: (seed2) => `Seed ${seed2}.`,
-    traps: "Hungry cats walk into traps, so trap before the bowls are filled. A cat that was caught stays away from traps for a while, and some never go in again. When a neutered cat walks in, it is let go for free, but nothing else goes into that trap for the day. Someone at the office needs trapping on their list, or do it yourself.",
+    traps: "Best beside a bowl. Someone needs “Trap cats” on their list.",
+    // in the window, and for a moment on the map
+    /** @param {TrapState} state */
+    trapSign(state) {
+      if (!("who" in state)) return TRAP_SIGNS[state.kind];
+      const { kind, who } = state;
+      if (!who) return "Waiting for you";
+      if (kind === "missed") return `${who.name} did not come today`;
+      if (kind === "unpaid") return `${who.name} is waiting to be paid`;
+      return kind === "off" ? `${who.name} starts at ${clock(who.from)}` : `Waiting for ${who.name}`;
+    },
+    // how good the spot under the pointer is
+    spots: {
+      good: "Good spot, by a bowl.",
+      fair: "Fair spot. Closer to a bowl is better.",
+      poor: "Poor spot. Few cats come here."
+    },
     /**
      * @param {number} count
      * @param {number} price
@@ -14756,7 +15090,33 @@ dialog .log {
     ...{ face: { cheek: 25, jaw: 20, crown: 14, chinY: 72 }, ears: { out: 3 }, nose: { width: 5 } }
   };
   var PERSON_SIZE = 0.5;
-  function drawFromAbove(g, { x, y, facing, name }, look2, layers, chosen2) {
+  var FOOT_REACH = 9.5;
+  var STANDING = { step: 0, gait: 0, pour: 0, clock: 0 };
+  var WALK_STRIDE = 4 * FOOT_REACH * PERSON_SIZE;
+  function drawFoodBag(g, { pour, clock: clock2 }, layers) {
+    const fill = (color) => g.fillStyle = throughLayers(color, layers);
+    g.save();
+    g.translate(Math.sin(clock2 * 22) * 0.9, -17);
+    g.scale(pour, pour);
+    fill("#e8d9b0");
+    g.beginPath();
+    g.roundRect(-6.5, -7, 13, 15, 2.5);
+    g.fill();
+    g.stroke();
+    fill("#c2513f");
+    g.fillRect(-5.8, -1, 11.6, 4.5);
+    fill("#6d4a26");
+    g.fillRect(-5, -7, 10, 2.6);
+    fill("#a66f38");
+    for (let bit = 0; bit < 9; bit++) {
+      const fallen = (clock2 * 2.6 + bit / 9) % 1;
+      g.beginPath();
+      g.arc(Math.sin(bit * 5.1) * (3 + 2 * fallen), -7 - 9 * fallen, 1.7, 0, 7);
+      g.fill();
+    }
+    g.restore();
+  }
+  function drawFromAbove(g, { x, y, facing, name, motion = STANDING }, look2, layers, chosen2) {
     const shape = (color, ellipses) => {
       g.fillStyle = throughLayers(color, layers);
       for (const [cx, cy, rx, ry] of ellipses) {
@@ -14790,7 +15150,39 @@ dialog .log {
     g.strokeStyle = throughLayers("#14110e", layers);
     g.lineWidth = 1.4;
     const heavy = Math.max(0, look2.full), { cheek, jaw, crown, chinY } = look2.face, broad = cheek / 25, long = clamp2((chinY - crown) / 58, 0.85, 1.2), onHead = (ellipses) => ellipses.map(([cx, cy, rx, ry]) => [cx * broad, cy * long, rx * broad, ry * long]);
-    shape(look2.clothes, [[0, 0, 14 + (look2.shoulders - 34) * 0.12 + heavy * 1.1, 8 + heavy * 2]]);
+    const shoulders = 14 + (look2.shoulders - 34) * 0.12 + heavy * 1.1, ink = throughLayers("#14110e", layers), { gait, pour } = motion, swing = Math.sin(2 * Math.PI * motion.step) * gait, limb = (from, to, width, color) => {
+      g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(...from);
+      g.lineTo(...to);
+      g.lineWidth = width + 2.6;
+      g.strokeStyle = ink;
+      g.stroke();
+      g.lineWidth = width;
+      g.strokeStyle = throughLayers(color, layers);
+      g.stroke();
+      g.lineWidth = 1.3;
+      g.strokeStyle = ink;
+    };
+    if (gait)
+      for (const side of [-1, 1]) {
+        const foot = -FOOT_REACH * swing * side;
+        limb([side * 4.8, 0], [side * 4.8, foot * 0.8], 6, "#3d4654");
+        shape("#2b2523", [[side * 4.8, foot - 1.5 * gait, 3, 4.2]]);
+      }
+    if (gait || pour)
+      for (const side of [-1, 1]) {
+        const between = (walking, pouring2) => walking + (pouring2 - walking) * pour, hand = [side * between(shoulders - 2.2, 4.5), between(7.5 * swing * side, -13)];
+        limb([side * (shoulders - 3.5), -2 * swing * side], hand, 4.4, look2.clothes);
+        shape(look2.skin, [[...hand, 2.5, 2.5]]);
+      }
+    g.lineWidth = 1.4;
+    g.save();
+    g.rotate(0.14 * swing);
+    shape(look2.clothes, [[0, 0, shoulders, 8 + heavy * 2]]);
+    g.restore();
+    if (pour) drawFoodBag(g, motion, layers);
+    g.translate(0, -3 * pour);
     const { back = [], top } = FROM_ABOVE[look2.style];
     g.lineWidth = 1;
     if (look2.collar === "hood") shape(mix(look2.clothes, "#000000", 0.16), [[0, 5.5, 6.5, 4]]);
@@ -15186,13 +15578,41 @@ dialog .log {
     // dollars; real packages for community cats run from about $46 to $150
     setHours: 0.25,
     // time to bait and open one
-    stand: 110
+    stand: 110,
     // px; people wait this far off, so as not to scare the cats
+    // How near a bowl a good and a fair spot are, in px. In tools/trap-spot-check.mjs a trap 35 px
+    // from a bowl caught a cat 43% of the time, 100 to 300 px away 25%, and farther off 6%.
+    // Where exactly the lines go is a guess.
+    good: 100,
+    fair: 300,
+    // With fewer cats than this near an open trap, the spot is to blame. In the same runs, 143 of 144 empty
+    // traps beside a bowl had more, and 160 of 161 far from any bowl had fewer.
+    few: 10,
+    newsAfter: 3
+    // empty or shut this many times in a row, and again after as many more
   };
+  function spotFor([x, y]) {
+    const away = Math.min(...bowlsOut().map((bowl) => Math.hypot(bowl.x - x, bowl.y - y)));
+    return away <= TRAPS.good ? "good" : away <= TRAPS.fair ? "fair" : "poor";
+  }
+  var isQuiet = ({ spot, came }) => Boolean(spot) && came.size < TRAPS.few && spotFor(
+    /** @type {Point} */
+    spot
+  ) !== "good";
   function createTraps() {
     const places = [];
     for (let id = 1; id <= TRAPS.owned; id++)
-      places.push({ id, spot: null, open: null, openedDay: 0 });
+      places.push({
+        id,
+        spot: null,
+        open: null,
+        openedDay: 0,
+        came: /* @__PURE__ */ new Set(),
+        last: null,
+        emptyRun: 0,
+        placedDay: 0,
+        shutDays: 0
+      });
     const isOpen = (place2) => place2.open !== null;
     return {
       places,
@@ -15205,7 +15625,9 @@ dialog .log {
        * @param {Point | null} spot null puts it back in the storeroom
        */
       put(place2, spot) {
-        if (!place2.open) place2.spot = spot;
+        if (place2.open) return;
+        place2.spot = spot;
+        Object.assign(place2, { last: null, emptyRun: 0, shutDays: 0, placedDay: today() });
       },
       /**
        * @param {TrapPlace} place
@@ -15215,6 +15637,21 @@ dialog .log {
         if (!place2.spot || place2.open) return;
         place2.open = openTrap(place2.spot, TRAPS.hours * STEPS_PER_HOUR);
         place2.openedDay = day;
+        place2.last = null;
+        place2.came.clear();
+      },
+      // At the end of a day: the traps that nobody has opened for some days.
+      /** @param {number} day */
+      leftShut(day) {
+        for (const place2 of places)
+          if (!place2.spot || place2.openedDay === day) place2.shutDays = 0;
+          else if (place2.placedDay < day) place2.shutDays++;
+        return places.filter(({ shutDays }) => shutDays && shutDays % TRAPS.newsAfter === 0);
+      },
+      // Notes which cats are near the open traps.
+      look() {
+        for (const { open: open2, came } of places)
+          if (open2) for (const cat of catsSmelling(open2)) came.add(cat.id);
       },
       // Everyone goes home, so the traps are checked and closed early.
       close() {
@@ -15227,7 +15664,9 @@ dialog .log {
           if (!place2.open) continue;
           const what = whatTrapDid(place2.open);
           if (!what) continue;
-          results.push({ cat: place2.open.caught ?? null, what });
+          results.push({ cat: place2.open.caught ?? null, what, place: place2 });
+          place2.emptyRun = what === "empty" ? place2.emptyRun + 1 : 0;
+          place2.last = what;
           place2.open = null;
         }
         return results;
@@ -15414,7 +15853,7 @@ dialog .log {
     let letters = [];
     const lettersCame = [];
     const caught = [];
-    let money = RULES.money, confidence = RULES.confidence, steps = 0, peopleSeen = people * 1e3, nextApplicantDay = 0, stock = RULES.bag * RULES.bags, ordered = 0, portion = RULES.portion, outToday = 0, emptyDays = 0, fundraiserDay = -Infinity, outDay = 0, approvalUntil = 0, visitDay = 0, lastVisit = -Infinity, askedCouncil = false, ruined = false, worried = false, complaints = 0, askedNeighbors = false, neutered = 0, caughtToday = 0, taken = 0, adoptionDay = -Infinity, bowlDay = -Infinity;
+    let money = RULES.money, confidence = RULES.confidence, steps = 0, peopleSeen = people * 1e3, nextApplicantDay = 0, stock = RULES.bag * RULES.bags, ordered = 0, portion = RULES.portion, outToday = 0, emptyDays = 0, fundraiserDay = -Infinity, outDay = 0, approvalUntil = 0, visitDay = 0, lastVisit = -Infinity, askedCouncil = false, ruined = false, worried = false, complaints = 0, askedNeighbors = false, neutered = 0, taken = 0, adoptionDay = -Infinity, bowlDay = -Infinity;
     let controlAt = null;
     let bowlMove = null;
     let task = null;
@@ -15767,7 +16206,7 @@ dialog .log {
       if (!jobs.includes("trap")) leaveTraps(employee);
     }
     const hoursInto = ({ from }) => (clockNow() - from + 24) % 24;
-    function moveOn(employee) {
+    function moveOn2(employee) {
       const hour = hourNow(), into = hoursInto(employee), shift = Math.floor((clockNow() - employee.from) / 24) + (employee.from < 6 ? 0 : 1), onShift = into < employee.hours;
       if (employee.working) {
         if (!onShift) return endShift(employee);
@@ -15781,18 +16220,42 @@ dialog .log {
       if (worker.minding) traps.close();
       worker.minding = false;
     }
+    function attendance(employee) {
+      if (employee.working) return "working";
+      if (employee.owed) return "unpaid";
+      return employee.stayedAway && hoursInto(employee) < employee.hours ? "missed" : "off";
+    }
+    function trapState(place2) {
+      const { open: open2, openedDay, last } = place2;
+      if (open2) return { kind: open2.caught ? "caught" : "open" };
+      if (last && openedDay === today()) {
+        if (last !== "empty") return { kind: last };
+        return { kind: isQuiet(place2) ? "few" : "shy" };
+      }
+      const trappers = staff.filter(({ jobs }) => jobs.includes("trap")), youTrap = you2?.jobs.includes("trap");
+      if (!trappers.length && !youTrap) return { kind: "nobody" };
+      if (money < TRAPS.surgery) return { kind: "money" };
+      if (youTrap) return { kind: "wait", who: null };
+      for (
+        const wanted of
+        /** @type {const} */
+        ["working", "off", "missed", "unpaid"]
+      ) {
+        const who = trappers.find((employee) => attendance(employee) === wanted);
+        if (who) return { kind: wanted === "working" ? "wait" : wanted, who };
+      }
+      return { kind: "nobody" };
+    }
     function checkTraps2() {
-      const results = traps.results();
-      if (!results.length) return;
-      for (const { cat, what } of results) {
+      if (steps % 10 === 0) traps.look();
+      for (const { cat, what, place: place2 } of traps.results()) {
+        const { id, emptyRun } = place2;
+        if (what === "empty" && emptyRun % TRAPS.newsAfter === 0)
+          tell(PROGRAM.trapEmpty(id, emptyRun, isQuiet(place2)), "traps");
         if (!cat || what === "empty") continue;
-        caughtToday++;
         caught.push({ cat, what });
         if (what === "neutered") payForNeutering();
       }
-      if (traps.anyOpen()) return;
-      if (!caughtToday) tell(PROGRAM.nothingCaught, "traps");
-      caughtToday = 0;
     }
     function checkBowlMove() {
       if (!bowlMove) return;
@@ -15931,6 +16394,8 @@ dialog .log {
         ordered = 0;
       }
       outToday = 0;
+      for (const { id, shutDays } of traps.leftShut(day))
+        tell(PROGRAM.trapShut(id, shutDays), "traps");
       if (day % SEASON_DAYS === 0) {
         if (emptyDays <= RULES.emptyDaysAllowed)
           changeConfidence(RULES.fedSeason, REASONS.fedSeason);
@@ -16021,7 +16486,7 @@ dialog .log {
           tell(PROGRAM.outOfFood, "food");
         }
       }
-      for (const employee of [...staff]) moveOn(employee);
+      for (const employee of [...staff]) moveOn2(employee);
       if (you2) work(you2);
       checkTraps2();
       checkBowlMove();
@@ -16208,16 +16673,7 @@ dialog .log {
         employee.hours = Math.max(1, Math.min(RULES.mostHours, hours));
       },
       // Moves a job one place up someone's list.
-      // Why someone is or is not at work now.
-      /**
-       * @param {Employee} employee
-       * @returns {Attendance}
-       */
-      attendance(employee) {
-        if (employee.working) return "working";
-        if (employee.owed) return "unpaid";
-        return employee.stayedAway && hoursInto(employee) < employee.hours ? "missed" : "off";
-      },
+      attendance,
       /**
        * @param {Employee} employee
        * @param {Job} job
@@ -16238,6 +16694,7 @@ dialog .log {
       setJobs,
       neighbors: neighbors2,
       traps,
+      trapState,
       homes,
       // days until another adoption day can begin
       adoptionWait,
@@ -16303,6 +16760,132 @@ dialog .log {
     const [low, high] = SCALES[trait], share2 = (truth[trait] - low) / (high - low);
     return trait === "missed" || trait === "rain" ? 1 - share2 : share2;
   }
+
+  // src/rattle.js
+  var BOUT2 = { every: 2.2, lasts: 1 };
+  var FAR = 3;
+  var TILT = 5;
+  function rattle(seconds, id) {
+    const into = seconds % (BOUT2.every + id * 0.2);
+    if (into < 0 || into > BOUT2.lasts) return { x: 0, tilt: 0 };
+    const strength = Math.sin(into / BOUT2.lasts * Math.PI);
+    return {
+      x: FAR * strength * Math.sin(into * 45),
+      tilt: TILT * strength * Math.sin(into * 34)
+    };
+  }
+
+  // src/trap-sign.js
+  var PERSON = '<circle cy="-6" r="4.5"/><path d="M-8.5 8c0-11 17-11 17 0z"/>';
+  var PAW = '<ellipse cy="4" rx="5.5" ry="4.5"/><circle cx="-7.5" cy="-2" r="2.4"/><circle cx="-2.7" cy="-6.5" r="2.4"/><circle cx="2.7" cy="-6.5" r="2.4"/><circle cx="7.5" cy="-2" r="2.4"/>';
+  var CROSSED = '<path d="M-10 10L10-10" stroke="#fff" stroke-width="6"/><path d="M-10 10L10-10" stroke="#b3202c" stroke-width="3"/>';
+  var DOLLAR = '<text y="7" font-size="20">$</text>';
+  var CHECK = '<path d="M-7 0l5 6 9-12" fill="none" stroke="#2f7d46" stroke-width="4"/>';
+  var SYMBOLS = {
+    nobody: PERSON + CROSSED,
+    missed: PERSON + CROSSED,
+    unpaid: DOLLAR + CROSSED,
+    money: DOLLAR + CROSSED,
+    few: PAW + CROSSED,
+    neutered: CHECK
+  };
+  function cage(id, kind) {
+    const bars = (half, tall) => Array.from({ length: 5 }, (_, i) => `M${((i + 1) / 3 - 1) * half} -${tall}v${2 * tall}`).join(
+      ""
+    );
+    if (kind === "caught")
+      return `<g data-rattle="${id}"><rect x="-18" y="-11" width="36" height="22" rx="3" fill="none" stroke="#fff" stroke-width="3"/><path d="M-9-11v22M0-11v22M9-11v22" stroke="#fff" stroke-width="1.2"/></g>`;
+    if (kind === "open")
+      return '<path d="M-14-9H14V9H-14M-14-9l-9-11" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+    return `<rect x="-14" y="-9" width="28" height="18" rx="3" fill="#283034aa" stroke="#d5dde2" stroke-width="3"/><path d="${bars(14, 9)}" stroke="#d5dde2" stroke-width="1.4"/>`;
+  }
+  function trapSign([x, y], id, kind, size) {
+    const symbol = SYMBOLS[kind], badge = symbol ? `<g class="trapBadge" transform="translate(0 -13) scale(${size.toFixed(3)})"><path d="M0 0l-5-6h-6a5 5 0 0 1-5-5v-20a5 5 0 0 1 5-5h22a5 5 0 0 1 5 5v20a5 5 0 0 1-5 5h-6z" fill="#fff" stroke="var(--plum)" stroke-width="2"/><g transform="translate(0 -21)" fill="var(--plum)">${symbol}</g></g>` : "";
+    return `<g class="trap" data-state="${kind}" transform="translate(${x} ${y})">${cage(id, kind)}${badge}</g>`;
+  }
+  var HINT = { stays: 3.5, fades: 1 };
+  var HINTED = [
+    "nobody",
+    "missed",
+    "unpaid",
+    "money",
+    "few",
+    "shy",
+    "neutered",
+    "before",
+    "nursing"
+  ];
+  var hasHint = (kind) => HINTED.includes(kind);
+  var hintClear = (seconds) => Math.round(10 * Math.max(0, Math.min(1, (HINT.stays + HINT.fades - seconds) / HINT.fades))) / 10;
+  var ALERT = 1.4;
+  function alertHtml([x, y], seconds, size) {
+    if (seconds >= ALERT) return "";
+    const grown = seconds < 0.15 ? seconds / 0.15 * 1.3 : Math.max(1, 1.3 - (seconds - 0.15) * 2), clear = Math.min(1, (ALERT - seconds) / 0.5);
+    return `<g class="trapAlert" transform="translate(${x} ${y - 18}) scale(${(size * grown).toFixed(3)})" opacity="${clear.toFixed(2)}" fill="#d62839" stroke="#fff" stroke-width="3" paint-order="stroke"><path d="M-5-40H5L3-14H-3z"/><circle cy="-5" r="4.5"/></g>`;
+  }
+
+  // src/people-walk.js
+  var MOST_STRIDES = 2.7;
+  var EASE = 0.09;
+  var WALKING = 12;
+  var JUMP2 = 60;
+  var REACH = 14.7;
+  var LEAN_IN = 8;
+  var STOP = 23;
+  var NEARBY = 40;
+  var walks = /* @__PURE__ */ new WeakMap();
+  function walkOf(person, at, { pouring: pouring2, beside }, seconds, speed2) {
+    let walk2 = walks.get(person);
+    if (!walk2 || Math.hypot(at.x - walk2.x, at.y - walk2.y) > JUMP2) {
+      walk2 = { ...at, step: 0, gait: 0, pour: 0, clock: 0, pace: 0, shift: { x: 0, y: 0 } };
+      walks.set(person, walk2);
+    }
+    if (seconds) moveOn(walk2, at, pouring2, beside, seconds, speed2);
+    const { shift, facing } = walk2;
+    return { x: at.x + shift.x, y: at.y + shift.y, facing, motion: walk2 };
+  }
+  function moveOn(walk2, at, pouring2, beside, seconds, speed2) {
+    const moved = Math.hypot(at.x - walk2.x, at.y - walk2.y), toward = (time2) => 1 - Math.exp(-seconds * Math.max(1, speed2) / time2), closer = shiftTo(at, beside), goal = pouring2 ? Math.atan2(pouring2.y - at.y, pouring2.x - at.x) : at.facing, toGo = Math.atan2(Math.sin(goal - walk2.facing), Math.cos(goal - walk2.facing));
+    walk2.x = at.x;
+    walk2.y = at.y;
+    walk2.facing += toGo * toward(EASE);
+    walk2.pace += (moved / seconds - walk2.pace) * toward(EASE);
+    walk2.gait = Math.min(1, walk2.pace / WALKING);
+    if (walk2.gait < 0.02) walk2.gait = 0;
+    walk2.step += Math.min(MOST_STRIDES, walk2.pace / WALK_STRIDE) * seconds;
+    walk2.pour += ((pouring2 ? 1 : 0) - walk2.pour) * toward(EASE);
+    if (walk2.pour < 0.02) walk2.pour = 0;
+    walk2.shift.x += (closer.x - walk2.shift.x) * toward(EASE);
+    walk2.shift.y += (closer.y - walk2.shift.y) * toward(EASE);
+    walk2.clock += seconds;
+  }
+  function shiftTo(at, bowl) {
+    if (!bowl) return { x: 0, y: 0 };
+    const away = Math.hypot(bowl.x - at.x, bowl.y - at.y), share2 = Math.max(0, 1 - Math.max(0, away - STOP) / NEARBY), closer = Math.min(LEAN_IN, Math.max(0, away - REACH)) * share2;
+    return {
+      x: (bowl.x - at.x) / (away || 1) * closer,
+      y: (bowl.y - at.y) / (away || 1) * closer
+    };
+  }
+
+  // src/icons.js
+  var SHAPES = {
+    money: '<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9c-.6-1-1.6-1.4-2.8-1.4-1.6 0-2.7.8-2.7 2.1 0 3 5.6 1.5 5.6 4.5 0 1.4-1.2 2.2-2.9 2.2-1.4 0-2.5-.5-3-1.6M12 5.8v12.4"/>',
+    food: '<path d="M4 13h16l-1.8 6H5.8zM6.5 13c.5-4 3-6 5.5-6s5 2 5.5 6"/>',
+    cats: '<path d="M5 19V6l4 3h6l4-3v13c-2 1.5-12 1.5-14 0zM9 13.5v.5M15 13.5v.5M10.8 16.5h2.4"/>',
+    you: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
+    staff: '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c0-3.5 2.5-5.5 5.5-5.5s5.5 2 5.5 5.5M15.5 6a3 3 0 0 1 0 5.6M17 14c2 .7 3.5 2.5 3.5 5"/>',
+    traps: '<path d="M4 7h16v11H4zM8 7v11M12 7v11M16 7v11M9 7V4.5h6V7"/>',
+    neighbors: '<path d="M4 11.5 12 5l8 6.5M6 10v9h12v-9M10.5 19v-5h3v5"/>',
+    history: '<path d="M6 16.5c1.5-1.5 1.5-3 1.5-6a4.5 4.5 0 0 1 9 0c0 3 0 4.5 1.5 6zM10.5 19.5h3"/>',
+    homes: '<path d="M12 19C5 14.5 4 11 4.5 9c.8-3 5-3.5 7.5 0 2.5-3.5 6.7-3 7.5 0 .5 2-.5 5.5-7.5 10z"/>',
+    city: '<path d="M4 19V9l5-3v13M9 19V11h11v8M12.5 14v.5M16.5 14v.5M3 19h18"/>',
+    clean: '<path d="M18 4l-7 8M8 11.5l5 4.5-3 4.5L4 15z"/>',
+    watch: '<path d="M3 12c3-5 6-6.5 9-6.5s6 1.5 9 6.5c-3 5-6 6.5-9 6.5S6 17 3 12z"/><circle cx="12" cy="12" r="2.5"/>',
+    talk: '<path d="M4 5.5h16v10h-9l-4 4v-4H4z"/>',
+    guard: '<path d="M18.5 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9 9.5z"/>'
+  };
+  var icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${SHAPES[name]}</svg>`;
 
   // src/bowl-sign.js
   var TALL = 42;
@@ -17739,8 +18322,20 @@ dialog .log {
     headPaths.set(look2, paths);
     return paths;
   }
+  var GROUND = 0.62;
+  var PAW_REACH = 0.52;
+  var STRIDE = 2 * PAW_REACH / GROUND;
+  var MOST_STRIDES2 = 3;
+  var STANDING2 = { step: 0, gait: 0, sway: 0 };
+  var PAWS = [
+    { side: -1, front: false, late: 0 },
+    { side: -1, front: true, late: 0.25 },
+    { side: 1, front: false, late: 0.5 },
+    { side: 1, front: true, late: 0.75 }
+  ];
+  var leanOf = ({ step: step2, gait }) => 0.05 * gait * Math.sin(2 * Math.PI * step2);
   function drawFromAbove2(g, figure, coat, look2, state, collar) {
-    const { pose, size: s, thin } = figure, { long, wide } = look2.body, wear = state.wear ?? UNWORN, { curl } = look2.body, end = 1.2 + (long - 1) * 2, paths = pathsOf(look2, coat, state), pattern = (list2) => list2[look2.marks % list2.length], side = look2.flip ? -1 : 1, build = thin * wide * (0.88 + 0.12 * (look2.head.cheek / 36)) * (1 + 0.12 * look2.fluffy), tailColor = coat.patch && look2.marks % 2 ? coat.patch : coat.base, ellipse = ([x, y, rx, ry]) => {
+    const { pose, size: s, thin, motion = STANDING2, part } = figure, { long, wide } = look2.body, wear = state.wear ?? UNWORN, { curl } = look2.body, end = 1.2 + (long - 1) * 2, paths = pathsOf(look2, coat, state), pattern = (list2) => list2[look2.marks % list2.length], side = look2.flip ? -1 : 1, build = thin * wide * (0.88 + 0.12 * (look2.head.cheek / 36)) * (1 + 0.12 * look2.fluffy), tailColor = coat.patch && look2.marks % 2 ? coat.patch : coat.base, ellipse = ([x, y, rx, ry]) => {
       g.beginPath();
       g.ellipse(x, y, rx, ry, 0, 0, 7);
     }, limb = ([x, y, bendX, bendY, toX, toY], width, fur, then = null) => {
@@ -17925,9 +18520,11 @@ dialog .log {
       rings([x, y, (x + kx) / 2, (y + ky) / 2, kx, ky], width, TAIL_RINGS);
     };
     g.save();
-    g.fillStyle = "rgba(0,0,0,.28)";
-    ellipse([1.5, 2, s * 0.85 * thin, s * 1.15]);
-    g.fill();
+    if (part !== "still") {
+      g.fillStyle = "rgba(0,0,0,.28)";
+      ellipse([1.5, 2, s * 0.85 * thin, s * 1.15]);
+      g.fill();
+    }
     if (pose === "sprawl") {
       const paw = coat.white ? WHITE_FUR : coat.base;
       for (const leg of [
@@ -17951,9 +18548,29 @@ dialog .log {
       tail([side * 0.8, 0.35, side * 0.1, 1.15, -side * 0.6, 0.35]);
       head(-side * 0.3, -0.3, -side * 0.7);
     } else {
-      tail([0, end, side * 0.1, end + 0.7, side * 0.65 * curl, end + 0.85]);
-      trunk([0, 0.35 + (long - 1), 0.66 * build, long]);
-      head(0, -0.72);
+      const { gait, sway } = motion;
+      if (part !== "still") {
+        if (gait > 0)
+          for (const { side: at, front, late } of PAWS) {
+            const phase = (motion.step + 1 - late) % 1, lift = Math.max(0, (phase - GROUND) / (1 - GROUND)), along = lift ? Math.cos(Math.PI * lift) : 2 * phase / GROUND - 1, root = front ? -0.12 : 0.98 + (long - 1) * 2, out = 0.35 * (1 - gait) + gait * (front ? 0.62 : 0.6) * (0.55 + 0.45 * build) - 0.06 * Math.sin(Math.PI * lift), y = root + PAW_REACH * along * gait + (front ? -0.12 : 0.02);
+            limb(
+              [at * 0.3, root, at * out, root, at * out, y],
+              0.3,
+              coat.white ? WHITE_FUR : coat.base
+            );
+          }
+        g.save();
+        g.rotate(leanOf(motion));
+        tail([
+          ...[0, end, side * 0.1 + sway * 0.35, end + 0.7],
+          ...[side * 0.65 * curl + sway * 0.75, end + 0.85]
+        ]);
+        g.restore();
+      }
+      if (part !== "moving") {
+        trunk([0, 0.35 + (long - 1), 0.66 * build, long]);
+        head(0, -0.72);
+      }
     }
     g.restore();
   }
@@ -18015,6 +18632,12 @@ dialog .log {
     wearOf: () => null,
     /** whether the map shows the collars, which give away each cat's personality type */
     collars: true,
+    /**
+     * Cats step and sway only if half the width of a grown one is more than this many px of the page.
+     * Smaller ones, on large maps, show little of it and are many, so they stay as they
+     * are to save time.
+     */
+    smallestWalker: 5,
     /** whether the map shows open wounds */
     wounds: true,
     /**
@@ -18050,19 +18673,52 @@ dialog .log {
     wear: catView.wearOf(cat)
   });
   var pictures = /* @__PURE__ */ new WeakMap();
-  var REACH = 3.4;
-  function drawCat(g, cat, pixels) {
-    const state = stateOf(cat, cat), size = (cat.mc ? 10 : state.kitten ? 5.5 : 8) * (!cat.fem && cat.age >= ADULT ? 1.08 : 1), shown = catView.animalSize, pose = !cat.sleep ? "awake" : cat.pose === "sprawl" || cat.pose === "loaf" ? cat.pose : "curled", thin = Math.round((0.6 + 0.4 * (cat.bc ?? 1)) * 25) / 25, collar = catView.collars ? TY[cat.t].col : null, key = JSON.stringify([pose, size, thin, collar, pixels * shown, state]);
+  var lastWalks = /* @__PURE__ */ new WeakMap();
+  var TURN_SECONDS = 0.1;
+  var TURN_PX = 12;
+  var JUMP3 = 30;
+  var PAUSED_MS = 150;
+  function walkOf2(cat, size) {
+    const now = performance.now(), { x, y, head } = cat;
+    let walk2 = lastWalks.get(cat);
+    if (!walk2 || Math.hypot(x - walk2.x, y - walk2.y) > JUMP3) {
+      walk2 = {
+        ...{ x, y, heading: head, pace: 0, at: now, tick: S.tick, ticked: now, clock: cat.id },
+        ...{ step: cat.id * 0.37 % 1, gait: 0, sway: 0 }
+      };
+      lastWalks.set(cat, walk2);
+      return walk2;
+    }
+    const seconds = Math.min(0.1, (now - walk2.at) / 1e3);
+    walk2.at = now;
+    if (walk2.tick !== S.tick) [walk2.tick, walk2.ticked] = [S.tick, now];
+    if (!seconds || now - walk2.ticked > PAUSED_MS) return walk2;
+    const moved = Math.hypot(x - walk2.x, y - walk2.y), toGo = Math.atan2(Math.sin(head - walk2.heading), Math.cos(head - walk2.heading));
+    walk2.x = x;
+    walk2.y = y;
+    walk2.heading += toGo * (1 - Math.exp(-seconds / TURN_SECONDS - moved / TURN_PX));
+    walk2.pace += (moved / seconds - walk2.pace) * (1 - Math.exp(-seconds / 0.1));
+    walk2.gait = Math.min(1, walk2.pace / size);
+    if (walk2.gait < 0.05) walk2.gait = 0;
+    walk2.step += Math.min(MOST_STRIDES2, walk2.pace / (STRIDE * size)) * seconds;
+    walk2.clock += seconds;
+    walk2.sway = 0.5 * walk2.gait * Math.sin(2 * Math.PI * walk2.step) + 0.35 * (1 - walk2.gait) * Math.sin(1.7 * walk2.clock);
+    return walk2;
+  }
+  var REACH2 = 3.4;
+  function drawCat(g, cat, pixels, walks2 = true) {
+    const state = stateOf(cat, cat), look2 = catLookOf(cat, cat.mc?.name), size = (cat.mc ? 10 : state.kitten ? 5.5 : 8) * (!cat.fem && cat.age >= ADULT ? 1.08 : 1), shown = catView.animalSize, pose = !cat.sleep ? "awake" : cat.pose === "sprawl" || cat.pose === "loaf" ? cat.pose : "curled", thin = Math.round((0.6 + 0.4 * (cat.bc ?? 1)) * 25) / 25, collar = catView.collars ? TY[cat.t].col : null, walk2 = walks2 && pose === "awake" ? walkOf2(cat, size * shown) : null, part = walk2 ? "still" : void 0, key = JSON.stringify([pose, part, size, thin, collar, pixels * shown, state]);
+    if (!walk2) lastWalks.delete(cat);
     let picture = pictures.get(cat);
     if (picture?.key !== key) {
-      const reach2 = size * REACH, canvas2 = document.createElement("canvas"), pen = (
+      const reach2 = size * REACH2, canvas2 = document.createElement("canvas"), pen = (
         /** @type {CanvasRenderingContext2D} */
         canvas2.getContext("2d")
       );
       canvas2.width = canvas2.height = Math.ceil(2 * reach2 * shown * pixels);
       pen.scale(canvas2.width / (2 * reach2), canvas2.width / (2 * reach2));
       pen.translate(reach2, reach2);
-      drawFromAbove2(pen, { pose, size, thin }, cat.coat, catLookOf(cat, cat.mc?.name), state, collar);
+      drawFromAbove2(pen, { pose, size, thin, part }, cat.coat, look2, state, collar);
       picture = { key, canvas: canvas2, reach: reach2 };
       pictures.set(cat, picture);
     }
@@ -18077,7 +18733,18 @@ dialog .log {
       g.fill();
       g.translate(0, -size * 0.55);
     }
-    g.rotate(cat.head + Math.PI / 2);
+    g.rotate((walk2 ? walk2.heading : cat.head) + Math.PI / 2);
+    if (walk2) {
+      drawFromAbove2(
+        g,
+        { pose, size, thin, part: "moving", motion: walk2 },
+        cat.coat,
+        look2,
+        state,
+        null
+      );
+      g.rotate(leanOf(walk2));
+    }
     g.drawImage(canvas, -reach, -reach, 2 * reach, 2 * reach);
     g.restore();
   }
@@ -18831,6 +19498,7 @@ dialog .log {
           g.restore();
         }
     }
+    const catsWalk = 8 * catView.animalSize * viewScale > catView.smallestWalker;
     if (zoomedOut) {
       const colorOf = (cat) => catView.collars ? TY[cat.t].col : cat.coat.base, others = S.cats.filter((c) => !c.mc);
       for (const color of new Set(others.map(colorOf)))
@@ -18845,7 +19513,7 @@ dialog .log {
       for (const c of S.cats)
         if (!c.mc) {
           g.globalAlpha = catOpacity(c);
-          drawCat(g, c, dpr * viewScale);
+          drawCat(g, c, dpr * viewScale, catsWalk);
         }
     g.globalAlpha = 1;
     if (!zoomedOut) {
@@ -18905,7 +19573,7 @@ dialog .log {
     }
     for (const c of S.mcs)
       if (!c.mc.end)
-        zoomedOut ? drawDots(g, [c], c.mc.coat, markerSize(6)) : drawCat(g, c, dpr * viewScale);
+        zoomedOut ? drawDots(g, [c], c.mc.coat, markerSize(6)) : drawCat(g, c, dpr * viewScale, catsWalk);
     drawScuffles(g, zoomedOut, markerSize);
     drawVocs(g, zoomedOut);
     const labelSize = Math.max(14, 12 / viewScale);
@@ -19411,19 +20079,36 @@ dialog .log {
     }
     openWindow(place2);
   }
+  var playedFor = 0;
+  var lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  var shake = (id) => lessMotion.matches ? { x: 0, tilt: 0 } : rattle(playedFor - (trapHints.get(id)?.since ?? playedFor) - ALERT, id);
   function frame(now) {
     requestAnimationFrame(frame);
     if (document.hidden || now - lastFrame < FRAME_MS - 3) return;
     const elapsed = Math.min(250, now - lastFrame);
     lastFrame = now;
-    if (running) advance(elapsed);
-    drawBetween(Math.min(1, stepsOwed), () => {
-      withoutPeople(draw);
-      drawPeople();
-      showPointed();
-      placeTags();
-      showMarks();
-    });
+    if (running) {
+      advance(elapsed);
+      playedFor += elapsed / 1e3;
+    }
+    drawBetween(
+      Math.min(1, stepsOwed),
+      () => {
+        withoutPeople(draw);
+        drawPeople(running ? elapsed / 1e3 : 0);
+        showPointed();
+        placeTags();
+        showMarks();
+      },
+      (trap) => {
+        const place2 = program.traps.places.find(({ open: open2 }) => open2 === trap);
+        return place2 ? shake(place2.id).x : 0;
+      }
+    );
+    for (const cage2 of $2("marks").querySelectorAll("[data-rattle]")) {
+      const { x, tilt } = shake(Number(cage2.dataset.rattle));
+      cage2.setAttribute("transform", `translate(${x.toFixed(2)} 0) rotate(${tilt.toFixed(2)})`);
+    }
     if (++frames % 16 === 0) {
       seasonRepaint();
       showPanels();
@@ -19438,6 +20123,8 @@ dialog .log {
     // Against people, whose size is in people-looks.js. Guesses until played.
     animalSize: 0.5,
     bowlSize: 0.4,
+    smallestWalker: 1.5,
+    // cats step with their paws even on a small screen
     mouseSize: 0.35,
     // many and small, so they read as a crowd
     collars: false,
@@ -19448,8 +20135,14 @@ dialog .log {
     // can be trapped again.
     blueEyesUntil: () => GROWN_AGE
   });
-  function drawPeople() {
-    const layers = layersOverMap(), pen = map2.getContext("2d"), placeOf = (person) => ({ ...positionOf(person), facing: facingOf(person) }), player = playerOut();
+  function drawPeople(seconds) {
+    const layers = layersOverMap(), pen = map2.getContext("2d"), placeOf = (person) => walkOf(
+      person,
+      { ...positionOf(person), facing: facingOf(person) },
+      { pouring: poursInto(person), beside: bowlBeside(person) },
+      seconds,
+      speed
+    ), player = playerOut();
     if (player) drawFromAbove(pen, { ...placeOf(player), name: "You" }, PLAYER_LOOK, layers, false);
     for (const employee of program.staff)
       if (isOut(employee.person))
@@ -19499,6 +20192,38 @@ dialog .log {
     });
   }
   var shownMarks = "";
+  var HINT_SIZE = 12;
+  var HINT_OPACITY = 0.7;
+  var trapHints = /* @__PURE__ */ new Map();
+  function trapHtml(trap, taken) {
+    const size = HINT_SIZE * mapPxPerPx();
+    const { id, spot } = trap;
+    if (!spot) {
+      trapHints.delete(id);
+      return "";
+    }
+    const state = program.trapState(trap), { kind } = state, [x, y] = spot;
+    if (trapHints.get(id)?.kind !== kind)
+      trapHints.set(id, {
+        kind,
+        text: hasHint(kind) && STREET.trapSign(state),
+        since: playedFor
+      });
+    const { text, since } = trapHints.get(id), clear = text ? hintClear(playedFor - since) : 0, words2 = (down, what, more = "") => `<text x="${inside(String(what))}" y="${y + down}" font-size="${size.toFixed(1)}"${more}>${escapeHtml(what)}</text>`, inside = (what) => {
+      const half = what.length * size * 0.3;
+      return Math.max(half, Math.min(mapWidth() - half, x));
+    };
+    let html = trapSign(spot, id, kind, mapPxPerPx());
+    if (kind === "caught") html += alertHtml(spot, playedFor - since, mapPxPerPx());
+    if (clear) {
+      let down = 16 + size;
+      while (taken.some(([a, b]) => Math.abs(a - x) < 14 * size && Math.abs(b - y - down) < size))
+        down += size * 1.2;
+      taken.push([x, y + down]);
+      html += words2(down, text, ` class="hint" opacity="${(clear * HINT_OPACITY).toFixed(2)}"`);
+    } else if (open.name === "traps") html += words2(16 + size, id, ' class="hint"');
+    return html;
+  }
   var mapPxPerPx = () => mapWidth() / map2.clientWidth;
   function showMarks() {
     const width = mapWidth(), size = 15 * mapPxPerPx(), label = (x, y, text) => `<text x="${x}" y="${y}" font-size="${size.toFixed(1)}">${escapeHtml(text)}</text>`, circle = (x, y, r, look2) => `<circle cx="${x}" cy="${y}" r="${r}" ${look2}/>`, line = 'stroke="#fff" stroke-width="3" stroke-dasharray="9 7"', { residents, isAnnoyed } = program.neighbors, { bowlMove } = program;
@@ -19510,13 +20235,20 @@ dialog .log {
       html += circle(placing.bowl.x, placing.bowl.y, RULES.bowlRange, `fill="none" ${line}`);
     } else if (placing && "bowl" in placing)
       for (const { x, y } of bowlsOut()) html += circle(x, y, 30, `fill="none" ${line}`);
+    if (placing?.trap)
+      for (const { x, y } of bowlsOut())
+        html += circle(x, y, TRAPS.fair, `fill="#fff" fill-opacity="0.1" ${line}`) + circle(
+          x,
+          y,
+          TRAPS.good,
+          'fill="#3f9b57" fill-opacity="0.35" stroke="#fff" stroke-width="3"'
+        );
     if (bowlMove) {
       const { bowl, spot } = bowlMove;
       html += `<line x1="${bowl.x}" y1="${bowl.y}" x2="${spot[0]}" y2="${spot[1]}" ${line}/>${circle(...spot, 9, `fill="#3d7cc9" fill-opacity="0.6" ${line}`)}`;
     }
-    for (const { id, spot, open: open2 } of program.traps.places)
-      if (spot)
-        html += `<rect x="${spot[0] - 13}" y="${spot[1] - 8}" width="26" height="16" rx="3" fill="${open2 ? "none" : "#28303466"}" stroke="${open2 ? "#fff" : "#d5dde2"}" stroke-width="3"/>${label(spot[0], spot[1] - 14, `Trap ${id}`)}`;
+    const taken = [];
+    for (const trap of program.traps.places) html += trapHtml(trap, taken);
     for (const resident of residents)
       if (isAnnoyed(resident))
         html += label(resident.neighbor.x, resident.neighbor.y - 12, `${resident.name} !`);
@@ -19577,7 +20309,7 @@ dialog .log {
       spotPicked = [clientX, clientY];
       pickedHere.clear();
     }
-    const box = map2.getBoundingClientRect(), scale2 = mapWidth() / box.width, x = (clientX - box.left) * scale2, y = (clientY - box.top) * scale2, near2 = [], consider = (body, name, open2, employee = false) => {
+    const [x, y] = spotUnder({ clientX, clientY }), near2 = [], consider = (body, name, open2, employee = false) => {
       const at = positionOf(body), away = Math.hypot(at.x - x, at.y - y);
       if (away < CLICK_RANGE) near2.push({ body, name, open: open2, employee, away });
     };
@@ -19612,8 +20344,17 @@ dialog .log {
     pointer = event.pointerType === "mouse" ? event : null;
   });
   map2.addEventListener("pointerleave", () => pointer = null);
+  function spotUnder(event) {
+    const box = map2.getBoundingClientRect(), scale2 = mapWidth() / box.width;
+    return [(event.clientX - box.left) * scale2, (event.clientY - box.top) * scale2];
+  }
+  map2.addEventListener("pointermove", (event) => {
+    if (!placing?.trap) return;
+    const spot = spotUnder(event), { spots, ground, stop } = STREET;
+    $2("placing").textContent = `${canStandAt(spot) ? spots[spotFor(spot)] : ground} ${stop}.`;
+  });
   map2.addEventListener("click", (event) => {
-    const box = map2.getBoundingClientRect(), scale2 = mapWidth() / box.width, x = (event.clientX - box.left) * scale2, y = (event.clientY - box.top) * scale2;
+    const [x, y] = spotUnder(event);
     if (view2.wasDragged()) return;
     if (placing) return over || putDown(x, y);
     const { picked } = whoIsAt(event);
@@ -19623,9 +20364,8 @@ dialog .log {
     }
     if (isOffice(x, y)) return openWindow("staff");
     const near2 = ([atX, atY]) => Math.hypot(atX - x, atY - y) < CLICK_RANGE;
-    if (program.traps.places.some(({ spot }) => spot && near2(spot)))
-      return openWindow("traps", "Traps");
-    if (bowlAt(x, y, CLICK_RANGE)) return openWindow("traps", "Bowls");
+    if (program.traps.places.some(({ spot }) => spot && near2(spot))) return openWindow("traps");
+    if (bowlAt(x, y, CLICK_RANGE)) return openWindow("traps");
     let small = null, distance = SMALL_RANGE;
     for (const animal of othersAbout()) {
       const at = spotOf(animal.body), away = Math.hypot(at.x - x, at.y - y);
@@ -19648,29 +20388,30 @@ dialog .log {
     open.name = name;
     if (tab) open.tabs[name] = tab;
     $2("window").hidden = !name || Boolean(placing);
-    $2("content").scrollTop = 0;
-    for (const button of $2("dock").children)
+    $2("content").scrollTop = $2("content").scrollLeft = 0;
+    for (const button of $2("bar").querySelectorAll("[data-window]"))
       button.setAttribute("aria-pressed", String(button.dataset.window === name));
     if (name !== "cats") outlineOnMap(null);
     animals.watch(name === "animal" && inspected?.regular || null);
     showPanels();
   }
-  function tabbed(name, parts2) {
+  function tabbed(name, parts2, counts = {}) {
     const names = Object.keys(parts2), now = names.includes(open.tabs[name]) ? open.tabs[name] : names[0];
     return `<div class="tabs" role="tablist">${names.map(
-      (each) => `<button type="button" role="tab" data-tab="${each}" aria-selected="${each === now}">${each}</button>`
+      (each) => `<button type="button" role="tab" data-tab="${each}" aria-selected="${each === now}">${each}${each in counts ? ` <em>${counts[each]}</em>` : ""}</button>`
     ).join("")}</div>${parts2[now]()}`;
   }
   var windows = {
     you: () => yourTimeHtml(),
     staff: () => staffHtml(),
     food: () => foodHtml(),
-    traps: () => tabbed("traps", { Traps: trapsHtml, Bowls: bowlsHtml }),
+    traps: () => trapsHtml() + bowlsHtml(),
     neighbors: () => neighborsHtml(),
-    money: () => tabbed("money", { Yesterday: ledgerHtml, Loans: loansHtml, "The city": cityHtml }),
-    cats: () => viewed ? catHtml(viewed) : tabbed("cats", { Cats: listHtml, Adoption: adoptionHtml, "Other animals": animalsHtml }),
+    money: () => ledgerHtml() + loansHtml(),
+    city: () => cityHtml(),
+    cats: () => viewed ? catHtml(viewed) : catsHtml(),
     animal: () => animalHtml(),
-    news: () => `<h2>On the street</h2><p class="known">${STREET.seed(seed)}</p>${logHtml(stories.news)}`
+    news: () => `<section class="wide"><h2>On the street</h2><p class="known">${STREET.seed(seed)}</p>${logHtml(stories.news)}</section>`
   };
   function viewCat(life) {
     viewed = life;
@@ -19688,8 +20429,8 @@ dialog .log {
   }
   function animalHtml() {
     const { kind, regular } = inspected, { name, about } = ANIMALS[kind], body = bodyShown(), state = body ? ANIMAL_ACTIVITY[animalActivity(body, kind)] : regular ? NOT_HERE : OUT_OF_SIGHT, rest = `<p class="state">${state}</p><p class="impressions">${about}</p>`;
-    if (!regular) return `<h2>${name}</h2>${rest}`;
-    return `<button type="button" data-animal="all">All animals</button><h2>${escapeHtml(regular.name)}</h2><p>${escapeHtml(regularLooks(regular))} ${timesSeen(regular.days)}</p>${rest}<h3>${escapeHtml(regular.name)}'s story</h3>${logHtml([...regular.story].reverse())}`;
+    if (!regular) return `<section class="text"><h2>${name}</h2>${rest}</section>`;
+    return `<section class="text"><button type="button" data-animal="all">All animals</button><h2>${escapeHtml(regular.name)}</h2><p>${escapeHtml(regularLooks(regular))} ${timesSeen(regular.days)}</p>${rest}</section><section class="story"><h3>${escapeHtml(regular.name)}'s story</h3>${logHtml([...regular.story].reverse())}</section>`;
   }
   function animalsHtml() {
     const known = animals.known().map((regular) => ({ regular, here: animals.bodyOf(regular) }));
@@ -19697,7 +20438,7 @@ dialog .log {
     const rows = known.sort((a, b) => !!b.here - !!a.here || a.regular.name.localeCompare(b.regular.name)).map(
       ({ regular, here }) => `<li><button type="button" data-animal="${regular.id}"><b>${escapeHtml(regular.name)}</b><small>${ANIMALS[regular.kind].name}${here ? ", here now" : ""}</small></button></li>`
     );
-    return `<h2>Other animals</h2><ul class="cats">${rows.join("")}</ul>`;
+    return `<ul class="cats many">${rows.join("")}</ul>`;
   }
   var pressed = null;
   addEventListener("pointerdown", ({ target }) => pressed = target, true);
@@ -19717,59 +20458,67 @@ dialog .log {
   }
   var tie = (label, life) => life ? `<p class="ties">${label} <button type="button" data-cat="${Number(life.id)}">${escapeHtml(life.name)}</button></p>` : "";
   var conditionOf = (cat) => isThin(cat) ? "thin" : isOutOfEnergy(cat) ? "hungry" : "";
-  function listHtml() {
-    const lives = stories.allLives().sort(
+  function catsHtml() {
+    const lives = stories.allLives(), here = lives.filter((life) => !life.to), kinds = {
+      All: here,
+      "Hungry or thin": here.filter(({ cat }) => conditionOf(cat)),
+      Kittens: here.filter(({ cat }) => isKitten(cat)),
+      "Not neutered": here.filter(({ cat }) => !isNeutered(cat) && !isKitten(cat)),
+      "No longer here": lives.filter((life) => life.to)
+    }, parts2 = Object.fromEntries(
+      Object.entries(kinds).map(([kind, some]) => [kind, () => listHtml(some)])
+    ), counts = Object.fromEntries(Object.entries(kinds).map(([kind, some]) => [kind, some.length]));
+    parts2.Adoption = adoptionHtml;
+    counts.Adoption = program.homes.listed.length;
+    parts2["Other animals"] = animalsHtml;
+    counts["Other animals"] = animals.known().length;
+    return `<section class="wide">${tabbed("cats", parts2, counts)}</section>`;
+  }
+  function listHtml(lives) {
+    const rows = [...lives].sort(
       (a, b) => (b === stories.followed) - (a === stories.followed) || a.name.localeCompare(b.name)
-    ), row = (life) => {
-      const note = life.to ? `until day ${life.to}` : conditionOf(life.cat);
-      return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b>${stories.followed === life ? "<i>following</i>" : ""}${!life.to && program.homes.isListed(life.cat) ? "<i>for adoption</i>" : ""}<small>${sexAndAge(isFemale(life.cat), isKitten(life.cat), yearsOf(life.cat))}${note ? `, <em>${note}</em>` : ""}</small></span></button></li>`;
-    }, here = lives.filter((life) => !life.to), gone = lives.filter((life) => life.to);
-    return `<h2>The cats</h2><ul class="cats many">${here.map(row).join("")}</ul>${gone.length ? `<h2>No longer here</h2><ul class="cats many gone">${gone.map(row).join("")}</ul>` : ""}`;
+    ).map((life) => {
+      const state = life.to ? "" : conditionOf(life.cat), note = life.to ? `until day ${life.to}` : state;
+      return `<li class="${state}"><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b>${stories.followed === life ? "<i>following</i>" : ""}<small>${sexAndAge(isFemale(life.cat), isKitten(life.cat), yearsOf(life.cat))}${note ? `, <em>${note}</em>` : ""}</small></span></button></li>`;
+    });
+    return rows.length ? `<ul class="cats many">${rows.join("")}</ul>` : `<p>${PANEL.noCats}</p>`;
   }
   function adoptionHtml() {
     const { listed } = program.homes, rows = listed.map((cat) => {
       const life = stories.lifeOf(cat.id), known = stories.knownFacts(life).includes("people");
       return `<li><button type="button" data-cat="${Number(life.id)}">${catFace(life)}<span><b>${escapeHtml(life.name)}</b><small>${known ? describeFact("people", characterOf(cat).people) : HOMES_TEXT.notKnown}</small></span></button></li>`;
     });
-    return `<section><h2>${HOMES_TEXT.title}</h2>${rows.length ? `<ul class="cats listed">${rows.join("")}</ul>` : `<p>${HOMES_TEXT.none}</p>`}${adoptionChoice()}<p class="known">${HOMES_TEXT.about(HOMES.visitors, TRAPS.surgery)}</p></section>`;
+    return `<div class="split"><div>${rows.length ? `<ul class="cats many">${rows.join("")}</ul>` : `<p>${HOMES_TEXT.none}</p>`}</div><div class="text">${adoptionChoice()}<p class="known">${HOMES_TEXT.about(HOMES.visitors, TRAPS.surgery)}</p></div></div>`;
   }
   function adoptionChoice() {
     const wait = program.adoptionWait(), count = program.homes.listed.length;
     return `${wait ? `<p>${HOMES_TEXT.wait(wait)}</p>` : ""}${choice("adoption", "Hold an adoption day", `${plural(TASK_DAYS.adoption, "day")}, ${count ? `${plural(count, "cat")} listed` : "no cat listed yet"}`, program.task || wait || !count)}`;
   }
   function catHtml(life) {
-    const { cat } = life, gone = life.to !== null;
-    let html = `<button id="back" type="button">All cats</button><div class="who">${catFace(life)}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div>`;
-    if (gone) html += `<p class="state">${escapeHtml(life.ending)}</p>`;
-    else {
-      const condition = conditionOf(cat);
-      html += `<p class="state">${ACTIVITY[activityOf(cat)]}${condition ? `. Looks ${condition}` : ""}</p>`;
-      if (life.wound) html += `<p class="state">${woundFound(life.wound)}</p>`;
-    }
-    const known = stories.knownFacts(life);
-    html += `<p class="impressions">${escapeHtml(known.length ? `${stories.impressions(life).join(". ")}. ${howMuchKnown(known.length, life.facts.length)}` : NOTHING_KNOWN)}</p>`;
+    const { cat } = life, gone = life.to !== null, condition = gone ? "" : conditionOf(cat), state = gone ? escapeHtml(life.ending) : `${ACTIVITY[activityOf(cat)]}${condition ? `. Looks ${condition}` : ""}`, known = stories.knownFacts(life);
+    let ties = "", acts = "";
     if (!gone) {
-      const rival = rivalOf(cat), friend2 = friendIds(cat).map(stories.lifeOf).find((other) => other && !other.to);
-      if (known.includes("company")) html += tie("Often with", friend2);
+      const rival = rivalOf(cat), friend2 = friendIds(cat).map(stories.lifeOf).find((other) => other && !other.to), { homes } = program, listed = homes.isListed(cat), refused = !listed && homes.refusal(cat);
+      if (known.includes("company")) ties += tie("Often with", friend2);
       if (known.includes("temper"))
-        html += tie("Has been losing to", rival && stories.lifeOf(rival.id));
-      html += `<button id="follow" type="button" aria-pressed="${stories.followed === life}">${stories.followed === life ? "Stop following" : "Follow"} ${escapeHtml(life.name)}</button>`;
-      const { homes } = program, listed = homes.isListed(cat), refused = !listed && homes.refusal(cat);
-      html += choice(
+        ties += tie("Has been losing to", rival && stories.lifeOf(rival.id));
+      acts = `<section class="acts"><button id="follow" type="button" class="tile" aria-pressed="${stories.followed === life}">${icon("watch")}<b>${stories.followed === life ? "Stop following" : "Follow"}</b></button>${tile(
         listed ? "unlist" : "list",
+        "homes",
         listed ? "Take off the adoption list" : "Put up for adoption",
         refused ? HOMES_TEXT.refused[refused] : `${homes.listed.length} of ${HOMES.most} listed`,
         refused,
         `data-life="${Number(life.id)}"`
-      );
+      )}</section>`;
     }
-    return html + `<h3>${escapeHtml(life.name)}'s story</h3>` + logHtml([...life.story].reverse());
+    return `<section class="text"><button id="back" type="button">All cats</button><div class="who">${catFace(life)}<div><h2>${escapeHtml(life.name)}</h2><p>${escapeHtml(looksOf(life))}</p></div></div><p class="state">${state}</p>${life.wound && !gone ? `<p class="state">${woundFound(life.wound)}</p>` : ""}</section><section class="text"><p class="impressions">${escapeHtml(known.length ? `${stories.impressions(life).join(". ")}. ${howMuchKnown(known.length, life.facts.length)}` : NOTHING_KNOWN)}</p>${ties}</section><section class="story"><h3>${escapeHtml(life.name)}'s story</h3>${logHtml([...life.story].reverse())}</section>${acts}`;
   }
   var dollars2 = (amount) => `$${Math.floor(amount).toLocaleString("en-US")}`;
   var plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
   function choice(action, label, cost, disabled, data = "") {
     return `<button type="button" data-do="${action}" ${data} ${disabled ? "disabled" : ""}>${escapeHtml(label)} <small>${escapeHtml(cost)}</small></button>`;
   }
+  var tile = (action, picture, label, cost, disabled, data = "") => `<button type="button" class="tile" data-do="${action}" ${data} ${disabled ? "disabled" : ""}>${icon(picture)}<b>${escapeHtml(label)}</b><small>${escapeHtml(cost)}</small></button>`;
   var stepper = (action, label, value, who = "") => `<p class="stepper"><span>${escapeHtml(label)}</span><button type="button" data-do="${action}" data-by="-1" ${who} aria-label="${escapeHtml(label)}: less">−</button><b>${escapeHtml(value)}</b><button type="button" data-do="${action}" data-by="1" ${who} aria-label="${escapeHtml(label)}: more">+</button></p>`;
   var pounds = (ounces) => `${(ounces / 16).toFixed(1)} lb`;
   var knownHtml = ({ known, claim }) => `<p>${CLAIMS[claim]}</p>` + (known ? TRAITS2.map(
@@ -19777,13 +20526,13 @@ dialog .log {
   ).join("") : `<p class="known">${PANEL.notMet}</p>`);
   function applicantHtml(applicant, i) {
     const who = `data-applicant="${i}"`, { name, age, known } = applicant;
-    return `<div class="person"><h3>${escapeHtml(name)}, ${age}</h3>${knownHtml(applicant)}${choice(
+    return `<section class="person text"><h3>${escapeHtml(name)}, ${age}</h3>${knownHtml(applicant)}</section><section class="buttons">${choice(
       "interview",
       known ? "Interview again" : "Interview",
       `${plural(TASK_DAYS.interview, "day")}${known ? ", to know more exactly" : ""}`,
       program.task,
       who
-    )}${choice("hire", `Hire ${name}`, dollars2(RULES.hireCost), program.loans.collectors || program.money < RULES.hireCost, who)}${choice("dismiss", "Turn down", "free", false, who)}</div>`;
+    )}${choice("hire", `Hire ${name}`, dollars2(RULES.hireCost), program.loans.collectors || program.money < RULES.hireCost, who)}${choice("dismiss", "Turn down", "free", false, who)}</section>`;
   }
   var shownHtml = ({ history }) => history.length ? `<h4>${PANEL.soFar}</h4>${PANEL.shown(history).map((text) => `<p>${text}</p>`).join("")}` : "";
   function historyHtml({ history }) {
@@ -19795,7 +20544,7 @@ dialog .log {
   }
   function jobsHtml({ jobs }, who) {
     const button = (action, job, sign, what) => `<button type="button" data-do="${action}" data-job="${job}" ${who} aria-label="${PANEL.jobs[job]}: ${what}">${sign}</button>`, card2 = (job, rank) => `<li data-card="${job}"><i aria-hidden="true"></i><b></b><span>${PANEL.jobs[job]}</span>${rank < 0 ? button("addJob", job, "+", "start") : `${rank ? button("raise", job, "↑", "more important") : ""}${button("dropJob", job, "×", "stop")}`}</li>`, others = JOBS.filter((job) => !jobs.includes(job));
-    return `<p class="known">${PANEL.prioritiesMean}</p><h4>${PANEL.jobsTitle}</h4><ol class="jobs" id="jobs" data-empty="${PANEL.noJobs}">${jobs.map(card2).join("")}</ol><h4>${PANEL.notJobs}</h4><ol class="jobs off" data-empty="${PANEL.allJobs}">${others.map((job) => card2(job, -1)).join("")}</ol>`;
+    return `<div class="split"><div><h4>${PANEL.jobsTitle}</h4><ol class="jobs" id="jobs" title="${PANEL.prioritiesMean}" data-empty="${PANEL.noJobs}">${jobs.map(card2).join("")}</ol></div><div><h4>${PANEL.notJobs}</h4><ol class="jobs off" data-empty="${PANEL.allJobs}">${others.map((job) => card2(job, -1)).join("")}</ol></div></div>`;
   }
   var held = null;
   function dropCard(keep) {
@@ -19830,7 +20579,7 @@ dialog .log {
       card2.classList.add("gap");
     }
     held.copy.style.transform = `translate(${event.clientX - dx}px, ${event.clientY - dy}px)`;
-    const lists = [...document.querySelectorAll(".jobs")], middle = event.clientY - dy + card2.offsetHeight / 2, list2 = middle < lists[0].getBoundingClientRect().bottom + 14 ? lists[0] : lists[1], next = [...list2.children].find((other) => {
+    const lists = [...document.querySelectorAll(".jobs")], middle = event.clientY - dy + card2.offsetHeight / 2, across = event.clientX - dx + card2.offsetWidth / 2, list2 = across < lists[1].getBoundingClientRect().left ? lists[0] : lists[1], next = [...list2.children].find((other) => {
       const { top, height } = other.getBoundingClientRect();
       return other !== card2 && middle < top + height / 2;
     });
@@ -19839,18 +20588,16 @@ dialog .log {
   });
   addEventListener("pointerup", () => dropCard(true));
   addEventListener("pointercancel", () => dropCard(false));
-  var hoursHtml = ({ name, from, hours }, who) => `${stepper("from", "Starts at", clock(from), who)}${stepper("hours", `Works until ${clock((from + hours) % 24)}`, plural(hours, "hour"), who)}<p>${dollars2(wageFor(from, hours))} a day.</p><p class="known">${PANEL.pay}</p>${choice("letGo", `Let ${name} go`, "free", false, who)}`;
+  var hoursHtml = ({ from, hours }, who) => `<h4>${PANEL.workHours}</h4>${stepper("from", "Starts at", clock(from), who)}${stepper("hours", `Works until ${clock((from + hours) % 24)}`, plural(hours, "hour"), who)}<p>${dollars2(wageFor(from, hours))} a day.</p><p class="known">${PANEL.pay}</p>`;
   function employeeHtml(employee) {
     const i = program.staff.indexOf(employee), who = `data-employee="${i}"`, { name, age, came, missed, startsDay } = employee;
-    return `<div class="person" data-person="${i}"><div class="name">${faceOf(employee.look)}<div><h2>${escapeHtml(name)}, ${age}</h2><p data-doing></p></div></div>${tabbed(
+    return `<section class="text" data-person="${i}"><div class="name">${faceOf(employee.look)}<div><h2>${escapeHtml(name)}, ${age}</h2><p data-doing></p></div></div><p>${PANEL.record(came, missed, startsDay)}</p>${choice("letGo", `Let ${name} go`, "free", false, who)}</section><section class="person">${jobsHtml(employee, who)}</section><section class="person hours">${hoursHtml(employee, who)}</section><section class="person text">${tabbed(
       "staff",
       {
-        Priorities: () => jobsHtml(employee, who),
-        Hours: () => hoursHtml(employee, who),
-        Work: () => `<p>${PANEL.record(came, missed, startsDay)}</p>${shownHtml(employee)}${historyHtml(employee)}`,
+        Work: () => shownHtml(employee) + historyHtml(employee) || `<p>${PANEL.noWorkYet}</p>`,
         About: () => knownHtml(employee)
       }
-    )}</div>`;
+    )}</section>`;
   }
   var doingOf = (employee) => {
     const cat = employee.doing?.cat;
@@ -19867,7 +20614,7 @@ dialog .log {
     const shown = Math.min(asked, applicants.length - 1), faces = applicants.map(
       ({ name, look: look2 }, i) => `<button type="button" data-ask="${i}" aria-pressed="${i === shown}">${faceOf(look2)}${escapeHtml(name)}</button>`
     ).join("");
-    return `<h2>Would like to work here</h2>${program.needsApproval ? `<p>${PANEL.approval(program.approvalUntil)}</p>` : ""}${applicants.length ? `<div class="faces">${faces}</div>${applicantHtml(applicants[shown], shown)}` : `<p>${PANEL.noApplicants}</p>`}`;
+    return `<section class="text"><h2>Would like to work here</h2>${program.needsApproval ? `<p>${PANEL.approval(program.approvalUntil)}</p>` : ""}${applicants.length ? `<div class="faces">${faces}</div></section>${applicantHtml(applicants[shown], shown)}` : `<p>${PANEL.noApplicants}</p></section>`}`;
   }
   function foodHtml() {
     const { stock, ordered, portion, foodYesterday } = program, order = (bags) => choice(
@@ -19877,37 +20624,37 @@ dialog .log {
       program.money < bags * RULES.bagPrice,
       `data-bags="${bags}"`
     );
-    return `<section><h2>Food</h2><p>${pounds(stock)} in the storeroom.${ordered ? ` ${plural(ordered, "bag")} coming tomorrow morning.` : ""}</p>${foodYesterday?.out ? `<p>${PANEL.foodYesterday(pounds(foodYesterday.out), foodYesterday.cats, pounds(foodYesterday.stolen))}</p>` : ""}${stepper("portion", "Ask staff for, per cat a day", `${portion} oz`)}${order(1)}${order(5)}<p class="known">${PANEL.bag(RULES.bag / 16)}</p></section>`;
+    return `<section class="text"><h2>Food</h2><p>${pounds(stock)} in the storeroom.${ordered ? ` ${plural(ordered, "bag")} coming tomorrow morning.` : ""}</p>${foodYesterday?.out ? `<p>${PANEL.foodYesterday(pounds(foodYesterday.out), foodYesterday.cats, pounds(foodYesterday.stolen))}</p>` : ""}</section><section class="buttons">${order(1)}${order(5)}</section><section class="text">${stepper("portion", "Ask staff for, per cat a day", `${portion} oz`)}<p class="known">${PANEL.bag(RULES.bag / 16)}</p></section>`;
   }
   function bowlsHtml() {
     const wait = program.bowlWait();
-    return `<section><h2>Bowls</h2><p class="known">${program.bowlMove ? STREET.bowlWaiting : wait ? STREET.bowlWait(wait) : STREET.bowls}</p>${choice("bowl", program.bowlMove ? "Choose again" : "Move a bowl", "free", wait > 0)}</section>`;
+    return `<section class="text"><h2>Bowls</h2><p class="known">${program.bowlMove ? STREET.bowlWaiting : wait ? STREET.bowlWait(wait) : STREET.bowls}</p>${choice("bowl", program.bowlMove ? "Choose again" : "Move a bowl", "free", wait > 0)}</section>`;
   }
   function trapsHtml() {
-    const rows = program.traps.places.map(({ id, spot, open: open2 }, i) => {
-      const which = `data-trap="${i}"`;
-      return `<p><b>Trap ${id}.</b> ${open2 ? "Open now." : spot ? "On the street." : "In the storeroom."}</p>${choice("place", spot ? "Move it" : "Place it on the map", "", open2, which)}${spot ? choice("store", "Take it in", "", open2, which) : ""}`;
+    const rows = program.traps.places.map((trap, i) => {
+      const { id, spot, open: open2 } = trap, which = `data-trap="${i}"`;
+      return `<li><p><b>Trap ${id}.</b> ${spot ? `${escapeHtml(STREET.trapSign(program.trapState(trap)))}.` : "In the storeroom."}</p>${choice("place", spot ? "Move it" : "Place it on the map", "", open2, which)}${spot ? choice("store", "Take it in", "", open2, which) : ""}</li>`;
     }).join("");
-    return `<section><h2>Traps</h2><p>${STREET.neutered(program.neutered, TRAPS.surgery)}</p>${rows}<p class="known">${STREET.traps}</p></section>`;
+    return `<section class="text"><h2>Traps</h2><p>${STREET.neutered(program.neutered, TRAPS.surgery)}</p><p class="known">${STREET.traps}</p></section><section><ul class="places">${rows}</ul></section>`;
   }
   var moodOf = (resident) => program.neighbors.isClose(resident) ? STREET.close : program.neighbors.isAnnoyed(resident) ? STREET.annoyed : STREET.isCalm;
   function neighborsHtml() {
     const { residents, isAnnoyed } = program.neighbors;
     if (visited) {
       const { name, look: look2, reason, talkedDay } = visited;
-      return `<button type="button" data-home="all">All neighbors</button><div class="neighbor"><div class="name">${faceOf(look2)}<h2>${escapeHtml(name)}</h2></div><p>${moodOf(visited)}. ${reason ? `${STREET.said(talkedDay)} ${THEY_SAY[reason]}` : isAnnoyed(visited) ? STREET.notAsked : ""}</p>${reason && HELPS[reason] ? `<p class="known">${HELPS[reason]}</p>` : ""}${visited.yardUntil >= today() ? `<p class="known">${STREET.yard(visited.yardUntil)}</p>` : ""}${choice("talk", `Talk with ${name}`, plural(TASK_DAYS.talk, "day"), program.task, `data-resident="${residents.indexOf(visited)}"`)}</div>`;
+      return `<section class="text neighbor"><button type="button" data-home="all">All neighbors</button><div class="name">${faceOf(look2)}<h2>${escapeHtml(name)}</h2></div><p>${moodOf(visited)}. ${reason ? `${STREET.said(talkedDay)} ${THEY_SAY[reason]}` : isAnnoyed(visited) ? STREET.notAsked : ""}</p>${reason && HELPS[reason] ? `<p class="known">${HELPS[reason]}</p>` : ""}${visited.yardUntil >= today() ? `<p class="known">${STREET.yard(visited.yardUntil)}</p>` : ""}</section><section class="acts">${tile("talk", "talk", `Talk with ${name}`, plural(TASK_DAYS.talk, "day"), program.task, `data-resident="${residents.indexOf(visited)}"`)}</section>`;
     }
     const rows = [...residents].sort((a, b) => isAnnoyed(b) - isAnnoyed(a)).map(
       (resident) => `<li><button type="button" data-home="${residents.indexOf(resident)}">${faceOf(resident.look)}<b>${escapeHtml(resident.name)}</b><small>${moodOf(resident)}</small></button></li>`
     );
-    return `<h2>Neighbors</h2><ul class="cats">${rows.join("")}</ul>`;
+    return `<section><h2>Neighbors</h2><ul class="cats homes">${rows.join("")}</ul></section>`;
   }
   function loansHtml() {
     const { open: open2, refusal, collectors } = program.loans, owing = open2.map(
       (loan, i) => `<p><b>${escapeHtml(cap(LENDER_NAMES[loan.lender]))}.</b> ${LOANS.status(loan)}</p>${loan.coming ? "" : choice("repay", "Pay back now", dollars2(Math.ceil(loan.owed)), program.money < loan.owed, `data-loan="${i}"`)}`
     ).join(""), offers = Object.entries(LENDERS).map(([id, lender]) => {
       const refused = refusal(id, today(), program.confidence);
-      return `<h3>${escapeHtml(cap(LENDER_NAMES[id]))}</h3><p class="known">${refused ? LOANS.refused[refused](lender) : LOANS.terms(lender)}</p>${refused ? "" : lender.amounts.map(
+      return `<li><h3>${escapeHtml(cap(LENDER_NAMES[id]))}</h3><p class="known">${refused ? LOANS.refused[refused](lender) : LOANS.terms(lender)}</p>${refused ? "" : lender.amounts.map(
         (amount) => choice(
           "borrow",
           `Borrow ${dollars2(amount)}`,
@@ -19915,49 +20662,66 @@ dialog .log {
           false,
           `data-lender="${id}" data-amount="${amount}"`
         )
-      ).join("")}`;
+      ).join("")}</li>`;
     }).join("");
-    return `<section>${collectors ? `<h2>Collectors</h2><p>${LOANS.collectors(collectors.owed, collectors.until)}</p>` : ""}${owing ? `<h2>Loans</h2>${owing}` : ""}<h2>${LOANS.title}</h2>${offers}<details data-known="late" ${opened.has("late") ? "open" : ""}><summary>${LOANS.lateTitle}</summary><p class="known">${LOANS.late}</p></details></section>`;
+    return `${collectors ? `<section class="text"><h2>Collectors</h2><p>${LOANS.collectors(collectors.owed, collectors.until)}</p></section>` : ""}${owing ? `<section class="text"><h2>Loans</h2>${owing}</section>` : ""}<section><h2>${LOANS.title}</h2><ul class="lenders">${offers}</ul><details data-known="late" ${opened.has("late") ? "open" : ""}><summary>${LOANS.lateTitle}</summary><p class="known">${LOANS.late}</p></details></section>`;
   }
   function yourTimeHtml() {
-    const { task } = program, raised = program.fundraiserIsSoon ? RULES.fundraiser / 2 : RULES.fundraiser;
-    const now = task ? `<section class="task"><h2>${escapeHtml(PANEL.doing[task.kind](task.applicant?.name ?? task.resident?.name))}</h2><p>${plural(program.daysLeft(), "day")} left</p>${choice("stop", "Stop", "loses the time spent", false)}</section>` : "";
-    const actions2 = [
-      choice(
+    const { task } = program, raised = program.fundraiserIsSoon ? RULES.fundraiser / 2 : RULES.fundraiser, trapOut = program.traps.places.some(({ spot }) => spot), { listed } = program.homes;
+    const now = task ? `<section class="buttons"><h2>${escapeHtml(PANEL.doing[task.kind](task.applicant?.name ?? task.resident?.name))}</h2><p>${plural(program.daysLeft(), "day")} left</p>${choice("stop", "Stop", "loses the time spent", false)}</section>` : "";
+    const tiles = [
+      tile(
+        "feed",
+        "food",
+        "Fill the bowls",
+        plural(TASK_DAYS.feed, "day"),
+        task || program.stock < 1
+      ),
+      tile("watch", "watch", "Check on cats", plural(TASK_DAYS.watch, "day"), task),
+      tile(
+        "trap",
+        "traps",
+        "Trap cats",
+        trapOut ? plural(TASK_DAYS.trap, "day") : STREET.noTrapsOut,
+        task || !trapOut
+      ),
+      tile(
         "fundraiser",
+        "money",
         "Run a fundraiser",
         `${plural(TASK_DAYS.fundraiser, "day")}, brings ${dollars2(raised)}`,
         task
-      ),
-      choice(
-        "feed",
-        "Fill the bowls yourself",
-        `${plural(TASK_DAYS.feed, "day")}`,
-        task || program.stock < 1
-      ),
-      choice("watch", "Check on cats yourself", plural(TASK_DAYS.watch, "day"), task),
-      choice(
-        "trap",
-        "Trap cats yourself",
-        program.traps.places.some(({ spot }) => spot) ? plural(TASK_DAYS.trap, "day") : STREET.noTrapsOut,
-        task || !program.traps.places.some(({ spot }) => spot)
       )
     ];
     if (program.visitDay === today())
-      actions2.unshift(
-        choice("inspector", "Show the inspector round", plural(TASK_DAYS.inspector, "day"), task)
+      tiles.unshift(
+        tile(
+          "inspector",
+          "city",
+          "Show the inspector round",
+          plural(TASK_DAYS.inspector, "day"),
+          task
+        )
       );
-    if (program.homes.listed.length && !program.adoptionWait()) actions2.push(adoptionChoice());
-    if (!program.askedCouncil) actions2.push(councilHtml());
-    const visit = program.visitDay > today() ? `<p>${PROGRAM.inspectorComing(program.visitDay)}</p>` : "";
-    return `${now}<section><h2>${task ? "Your time after this" : PANEL.idle}</h2>${visit}${actions2.join("")}</section>`;
+    if (listed.length && !program.adoptionWait())
+      tiles.push(
+        tile(
+          "adoption",
+          "homes",
+          "Hold an adoption day",
+          `${plural(TASK_DAYS.adoption, "day")}, ${plural(listed.length, "cat")} listed`,
+          task
+        )
+      );
+    return `${now}<section><h2>${task ? "Your time after this" : PANEL.idle}</h2>${visitHtml()}<div class="tiles">${tiles.join("")}</div></section>`;
   }
-  var councilHtml = () => choice(
+  var visitHtml = () => program.visitDay > today() ? `<p>${PROGRAM.inspectorComing(program.visitDay)}</p>` : "";
+  var councilHtml = () => program.askedCouncil ? "" : `<section class="buttons">${choice(
     "council",
     `Ask the city for ${dollars2(RULES.councilMoney)}`,
     `${signed(RULES.councilPrice)} confidence`,
     false
-  ) + `<p class="known">${PANEL.strings(RULES.councilStrings)}</p>`;
+  )}<p class="known">${PANEL.strings(RULES.councilStrings)}</p></section>`;
   function ledgerHtml() {
     const { food, wages, clinic, donations, loans, other } = program.yesterday, money = [
       ["Donations", donations],
@@ -19967,13 +20731,13 @@ dialog .log {
       ["Food", -food],
       ["Neutering", -clinic]
     ].filter(([, amount]) => Math.round(amount));
-    return `<h2>Money yesterday</h2>${money.length ? `<ul class="ledger">${money.map(([label, amount]) => `<li><span>${label}</span><b>${amount < 0 ? "−" : "+"}${dollars2(Math.abs(amount) + 0.5)}</b></li>`).join("")}</ul>` : `<p>${PANEL.noMoneyYet}</p>`}`;
+    return `<section class="sums"><h2>Money yesterday</h2>${money.length ? `<ul class="ledger">${money.map(([label, amount]) => `<li><span>${label}</span><b>${amount < 0 ? "−" : "+"}${dollars2(Math.abs(amount) + 0.5)}</b></li>`).join("")}</ul>` : `<p>${PANEL.noMoneyYet}</p>`}</section>`;
   }
   function cityHtml() {
     const reasons = program.changes.slice(0, 8).map(
       ({ day, amount, reason }) => `<li><b>${signed(amount)}</b><span>${cap(reason)} (day ${day})</span></li>`
     );
-    return `<h2>What the city noticed</h2>${reasons.length ? `<ul class="changes">${reasons.join("")}</ul>` : `<p>${PANEL.nothingNoticed}</p>`}`;
+    return `<section class="text"><h2>What the city noticed</h2>${visitHtml()}${reasons.length ? `<ul class="changes">${reasons.join("")}</ul>` : `<p>${PANEL.nothingNoticed}</p>`}</section>${councilHtml()}`;
   }
   var actions = {
     interview: ({ applicant }) => program.begin("interview", applicant),
@@ -20029,7 +20793,7 @@ dialog .log {
     }
     if (button.id === "back") {
       viewed = null;
-      return openWindow("cats", "Cats");
+      return openWindow("cats");
     }
     if (button.id === "follow") {
       stories.follow(stories.followed === viewed ? null : viewed);
@@ -20072,55 +20836,52 @@ dialog .log {
   $2("content").addEventListener("click", press);
   $2("close").onclick = () => openWindow(null);
   document.addEventListener("click", (event) => {
-    const button = event.target.closest("footer button, header button");
+    const button = event.target.closest("#bar button, #corner button");
     if (!button || placing) return;
     const { window: name, line, dismiss } = button.dataset;
     if (dismiss) return dismissNews();
     if (line) return openNews(newsLines[Number(line)]);
-    if (!name) return;
-    if (button.parentElement === $2("dock")) {
-      if (name === open.name) return openWindow(null);
-      if (name === "staff") chosen = program.applicants.length ? null : program.staff[0];
-      if (name === "cats") viewed = null;
-      if (name === "neighbors") visited = null;
-    }
-    openWindow(name);
+    if (name) openCommand(name);
   });
+  function openCommand(name) {
+    const inside = name === "cats" && viewed || name === "neighbors" && visited;
+    if (name === open.name && !inside) return openWindow(null);
+    if (name === "staff") chosen = program.applicants.length ? null : program.staff[0];
+    if (name === "cats") viewed = null;
+    if (name === "neighbors") visited = null;
+    openWindow(name);
+  }
   $2("you").onclick = () => openWindow("you");
   $2("applicants").onclick = $2("officeSign").onclick = () => {
     chosen = null;
     openWindow("staff");
   };
-  $2("money").onclick = () => openWindow("money", "Yesterday");
-  $2("showCity").onclick = () => openWindow("money", "The city");
-  $2("count").onclick = () => {
-    viewed = null;
-    openWindow("cats", "Cats");
-  };
   $2("staff").addEventListener("click", (event) => {
     const row = event.target.closest("button");
     if (row) showEmployee(program.staff[Number(row.dataset.employee)]);
   });
+  var DOING = { feed: "food", watch: "watch", guard: "guard", trap: "traps", clean: "clean" };
   function showCrew() {
     const { task, staff, applicants } = program;
     $2("yourTask").textContent = task ? PANEL.doing[task.kind](task.applicant?.name ?? task.resident?.name) : PANEL.idle;
     $2("you").classList.toggle("free", !task);
-    $2("yourProgress").hidden = !task;
-    if (task) $2("progress").style.width = `${program.progress() * 100}%`;
+    $2("you").style.setProperty("--share", task ? `${program.progress() * 100}%` : "0%");
     shownStaff = put(
       $2("staff"),
       staff.map(
-        (employee, i) => `<button type="button" data-employee="${i}" aria-pressed="${employee === chosen && open.name === "staff"}">${faceOf(employee.look)}<span><b>${escapeHtml(employee.name)}</b><small></small></span></button>`
+        (employee, i) => `<button type="button" class="chip" data-employee="${i}" aria-label="${escapeHtml(employee.name)}" aria-pressed="${employee === chosen && open.name === "staff"}">${faceOf(employee.look)}${employee.doing ? icon(DOING[employee.doing.job]) : ""}<small class="tip"></small></button>`
       ).join(""),
       shownStaff
     );
     staff.forEach((employee, i) => {
-      const text = staffShort(
-        employee,
-        program.attendance(employee),
-        employee.doing?.cat && stories.nameOf(employee.doing.cat.id)
+      const there = program.attendance(employee), chip = $2("staff").children[i], { doing } = employee;
+      if (!chip) return;
+      chip.classList.toggle("off", there !== "working");
+      chip.classList.toggle("missed", there === "missed" || there === "unpaid");
+      setText(
+        chip.querySelector(".tip"),
+        `${employee.name}: ${staffShort(employee, there, doing?.cat && stories.nameOf(doing.cat.id))}`
       );
-      setText($2("staff").children[i].querySelector("small"), text);
     });
     $2("applicants").hidden = !applicants.length;
     $2("waiting").textContent = applicants.length;
@@ -20133,10 +20894,12 @@ dialog .log {
     if (!stories) return;
     const confidence = Math.round(program.confidence), day = Math.min(today(), YEAR_DAYS), cats = livingCats(), thin = cats.filter(isThin).length;
     $2("confidence").textContent = confidence;
-    $2("confidenceBar").setAttribute("aria-valuenow", confidence);
-    $2("confidenceBar").firstChild.style.width = `${confidence}%`;
+    $2("dial").setAttribute("aria-valuenow", confidence);
+    $2("dial").style.setProperty("--share", `${confidence}%`);
     $2("money").textContent = dollars2(program.money);
-    $2("count").textContent = `${plural(cats.length, "cat")}${thin ? `, ${thin} thin` : ""}`;
+    $2("stock").textContent = `${Math.round(program.stock / 16)} lb`;
+    $2("cats").textContent = cats.length;
+    $2("thin").textContent = thin ? `${thin} thin` : "";
     $2("date").textContent = `${SEASONS[Math.min(3, Math.floor((day - 1) / SEASON_DAYS))]}, day ${day} of ${YEAR_DAYS}`;
     setText($2("time"), time(hourNow()));
     const [dawn, dusk] = daylight().map((hour) => hour / 24 * 100);
@@ -20190,6 +20953,7 @@ dialog .log {
   }
   function start() {
     over = false;
+    trapHints.clear();
     viewed = null;
     inspected = null;
     open.name = null;
@@ -20221,6 +20985,8 @@ dialog .log {
       setUp();
     };
   }
+  for (const place2 of document.querySelectorAll("[data-icon]"))
+    place2.innerHTML = icon(place2.dataset.icon);
   $2("pause").onclick = () => setRunning(false);
   document.querySelectorAll("[data-speed]").forEach((button, i) => {
     button.innerHTML = `<svg viewBox="0 0 ${10 + i * 8} 20" aria-hidden="true">${Array.from({ length: i + 1 }, (_, j) => `<path d="M${j * 8} 3l10 7-10 7z"/>`).join("")}</svg>`;
@@ -20236,10 +21002,11 @@ dialog .log {
     if (card.open) return;
     if (event.code === "Escape" && held) return dropCard(false);
     if (event.code === "Escape") placing ? place(null) : openWindow(null);
-    if (event.code === "KeyC" && !(event.ctrlKey || event.metaKey || event.altKey) && !placing) {
-      const listed = open.name === "cats" && !viewed;
-      viewed = null;
-      openWindow(listed ? null : "cats", "Cats");
+    if (!(event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || placing)) {
+      const digit = /^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1], command = digit && $2("dock").children[digit - 1]?.dataset.window;
+      if (command) openCommand(command);
+      if (event.code === "KeyC") openCommand("cats");
+      if (event.code === "KeyH") openCommand("news");
     }
     if (event.key === "+" || event.key === "=") view2.zoomBy(1.2);
     if (event.key === "-") view2.zoomBy(1 / 1.2);

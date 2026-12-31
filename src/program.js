@@ -10,7 +10,7 @@ import { makePersona } from './people-looks.js';
 import { createLoans, LATE, COLLECTORS } from './loans.js';
 import { createHomes, HOMES } from './homes.js';
 import { createNeighbors } from './neighbors.js';
-import { createTraps, TRAPS } from './traps.js';
+import { createTraps, isQuiet, TRAPS } from './traps.js';
 
 export const RULES = {
   money: 3000, // dollars at the start
@@ -214,7 +214,6 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     complaints = 0, // this season
     askedNeighbors = false, // this season
     neutered = 0, // cats, by the player's traps
-    caughtToday = 0, // by the traps that are still open or have just closed
     taken = 0, // cats animal control has taken so far
     adoptionDay = -Infinity, // when the last one ended
     bowlDay = -Infinity; // when the last bowl was picked to be moved
@@ -767,18 +766,50 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     if (worker.minding) traps.close();
     worker.minding = false;
   }
+  // Why someone is or is not at work now.
+  /**
+   * @param {Employee} employee
+   * @returns {Attendance}
+   */
+  function attendance(employee) {
+    if (employee.working) return 'working';
+    if (employee.owed) return 'unpaid';
+    return employee.stayedAway && hoursInto(employee) < employee.hours ? 'missed' : 'off';
+  }
+  // Why a trap is empty or shut, for the sign on it.
+  /**
+   * @param {TrapPlace} place
+   * @returns {TrapState}
+   */
+  function trapState(place) {
+    const { open, openedDay, last } = place;
+    if (open) return { kind: open.caught ? 'caught' : 'open' };
+    if (last && openedDay === colony.today()) {
+      if (last !== 'empty') return { kind: last };
+      return { kind: isQuiet(place) ? 'few' : 'shy' };
+    }
+    const trappers = staff.filter(({ jobs }) => jobs.includes('trap')),
+      youTrap = you?.jobs.includes('trap');
+    if (!trappers.length && !youTrap) return { kind: 'nobody' };
+    if (money < TRAPS.surgery) return { kind: 'money' };
+    if (youTrap) return { kind: 'wait', who: null };
+    // whoever is likeliest to open it next
+    for (const wanted of /** @type {const} */ (['working', 'off', 'missed', 'unpaid'])) {
+      const who = trappers.find(employee => attendance(employee) === wanted);
+      if (who) return { kind: wanted === 'working' ? 'wait' : wanted, who };
+    }
+    return { kind: 'nobody' };
+  }
   function checkTraps() {
-    const results = traps.results();
-    if (!results.length) return;
-    for (const { cat, what } of results) {
+    if (steps % 10 === 0) traps.look();
+    for (const { cat, what, place } of traps.results()) {
+      const { id, emptyRun } = place;
+      if (what === 'empty' && emptyRun % TRAPS.newsAfter === 0)
+        tell(say.PROGRAM.trapEmpty(id, emptyRun, isQuiet(place)), 'traps');
       if (!cat || what === 'empty') continue;
-      caughtToday++;
       caught.push({ cat, what });
       if (what === 'neutered') payForNeutering();
     }
-    if (traps.anyOpen()) return;
-    if (!caughtToday) tell(say.PROGRAM.nothingCaught, 'traps');
-    caughtToday = 0;
   }
   function checkBowlMove() {
     if (!bowlMove) return;
@@ -946,6 +977,8 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       ordered = 0;
     }
     outToday = 0;
+    for (const { id, shutDays } of traps.leftShut(day))
+      tell(say.PROGRAM.trapShut(id, shutDays), 'traps');
     if (day % colony.SEASON_DAYS === 0) {
       if (emptyDays <= RULES.emptyDaysAllowed)
         changeConfidence(RULES.fedSeason, say.REASONS.fedSeason);
@@ -1248,16 +1281,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       employee.hours = Math.max(1, Math.min(RULES.mostHours, hours));
     },
     // Moves a job one place up someone's list.
-    // Why someone is or is not at work now.
-    /**
-     * @param {Employee} employee
-     * @returns {Attendance}
-     */
-    attendance(employee) {
-      if (employee.working) return 'working';
-      if (employee.owed) return 'unpaid';
-      return employee.stayedAway && hoursInto(employee) < employee.hours ? 'missed' : 'off';
-    },
+    attendance,
     /**
      * @param {Employee} employee
      * @param {Job} job
@@ -1279,6 +1303,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     setJobs,
     neighbors,
     traps,
+    trapState,
     homes,
     // days until another adoption day can begin
     adoptionWait,

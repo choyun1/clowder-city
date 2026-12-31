@@ -553,7 +553,18 @@ export const PROGRAM = {
       ? `${homes === 1 ? 'One cat' : `${homes} cats`} found a home on the adoption day.`
       : 'The adoption day is over. No cat found a home this time.',
   trapped: 'You spent the day with the traps.',
-  nothingCaught: 'The traps are closed. No cat went in today.',
+  /**
+   * @param {number} id
+   * @param {number} times
+   * @param {boolean} few whether few cats came near it the last time
+   */
+  trapEmpty: (id, times, few) =>
+    `Trap ${id} has caught nothing ${times} times in a row.${few ? ' Few cats come there.' : ''}`,
+  /**
+   * @param {number} id
+   * @param {number} days
+   */
+  trapShut: (id, days) => `Nobody has opened trap ${id} for ${days} days.`,
   outOfFood: 'The storeroom is out of food.',
   /** @param {number} days */
   lowFood: days =>
@@ -585,6 +596,8 @@ export const PANEL = {
   },
   notMet: 'You have not talked with them yet.',
   noStaff: 'Nobody works for you yet.',
+  noCats: 'None right now.',
+  noWorkYet: 'They have not worked for you yet.',
   noApplicants: 'Nobody right now.',
   /** @param {number} count */
   waiting: count => `${count === 1 ? 'person asks' : 'people ask'} for a job`,
@@ -674,12 +687,39 @@ export const PANEL = {
   /** @param {number} day */
   approval: day => `Until day ${day} the city must approve each hire, which takes an extra day.`,
 };
+/** @type {Record<Exclude<TrapState['kind'], 'wait' | 'off' | 'missed' | 'unpaid'>, string>} */
+const TRAP_SIGNS = {
+  open: 'Open',
+  caught: 'Cat inside!',
+  neutered: 'Caught a cat today',
+  before: 'Let go: already neutered',
+  nursing: 'Let go: nursing kittens',
+  few: 'Empty: few cats here',
+  shy: 'Empty: no cat went in',
+  nobody: 'Nobody to open it',
+  money: 'No money to neuter a cat',
+};
 // What the player reads about the street: traps, bowls, and neighbors.
 export const STREET = {
   /** @param {number} seed */
   seed: seed => `Seed ${seed}.`,
-  traps:
-    'Hungry cats walk into traps, so trap before the bowls are filled. A cat that was caught stays away from traps for a while, and some never go in again. When a neutered cat walks in, it is let go for free, but nothing else goes into that trap for the day. Someone at the office needs trapping on their list, or do it yourself.',
+  traps: 'Best beside a bowl. Someone needs “Trap cats” on their list.',
+  // in the window, and for a moment on the map
+  /** @param {TrapState} state */
+  trapSign(state) {
+    if (!('who' in state)) return TRAP_SIGNS[state.kind];
+    const { kind, who } = state;
+    if (!who) return 'Waiting for you';
+    if (kind === 'missed') return `${who.name} did not come today`;
+    if (kind === 'unpaid') return `${who.name} is waiting to be paid`;
+    return kind === 'off' ? `${who.name} starts at ${clock(who.from)}` : `Waiting for ${who.name}`;
+  },
+  // how good the spot under the pointer is
+  spots: {
+    good: 'Good spot, by a bowl.',
+    fair: 'Fair spot. Closer to a bowl is better.',
+    poor: 'Poor spot. Few cats come here.',
+  },
   /**
    * @param {number} count
    * @param {number} price

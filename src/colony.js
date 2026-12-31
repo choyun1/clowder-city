@@ -91,6 +91,7 @@ export function startColony(seed) {
   catsSeen = new Map();
   filledOn = new Map();
   filledAt = new Map();
+  pouring = new Map();
   caughtAt = new Map();
   stolen = 0;
   scaredBy = new WeakMap();
@@ -171,6 +172,7 @@ export function runStep(stock = Infinity) {
       if (gained(bowl) > FILL) {
         filledOn.set(bowl, dayNumber());
         filledAt.set(bowl, S.tick);
+        startPouring(bowl, before.get(bowl) ?? 0);
       }
     }
   }
@@ -415,6 +417,37 @@ export function sendTo(person, [x, y], wait, bowl = null, ounces = 0) {
 // those listed here, who stand at a bowl.
 /** @type {WeakSet<Caretaker>} */
 const welcoming = new WeakSet();
+// Who is pouring food into which bowl now, and how much was in it before. The simulator
+// puts all of it in at once when they arrive. Only for the drawing.
+/** @type {Map<Caretaker, { bowl: Bowl, from: number, steps: number }>} */
+let pouring = new Map();
+/**
+ * @param {Bowl} bowl
+ * @param {number} from
+ */
+function startPouring(bowl, from) {
+  const [person] = /** @type {Caretaker[]} */ (S.hum)
+    .filter(({ kind, wait, x, y }) => kind === 'care' && wait > 0 && away(x, y) < AT_BOWL)
+    .sort((a, b) => away(a.x, a.y) - away(b.x, b.y));
+  function away(/** @type {number} */ x, /** @type {number} */ y) {
+    return Math.hypot(x - bowl.x, y - bowl.y);
+  }
+  if (person) pouring.set(person, { bowl, from, steps: person.wait });
+}
+const AT_BOWL = 40; // px; people stop beside it, or a little farther off if that is in water
+/** @param {Caretaker} person @param {number} share of the step now on the screen */
+const pouredBy = (person, share) => {
+  const { steps } = /** @type {{ steps: number }} */ (pouring.get(person));
+  return Math.min(1, Math.max(0, (steps - person.wait + share) / steps));
+};
+/** The bowl someone is pouring food into now. @param {Caretaker} person */
+export const poursInto = person => pouring.get(person)?.bowl ?? null;
+/** The bowl someone is at or about to reach. @param {Caretaker} person */
+export function bowlBeside(person) {
+  const bowls = bowlsNow().filter(({ x, y }) => Math.hypot(x - person.x, y - person.y) < 64),
+    next = person.route[0]?.[2];
+  return bowls.find(bowl => bowl === poursInto(person) || bowl === next) ?? null;
+}
 // Lets cats come up to someone at the place they were last sent to.
 /** @param {Caretaker} person */
 export const welcomeCats = person => welcoming.add(person);
@@ -735,6 +768,8 @@ const movers = () => [...S.cats, ...S.hum, ...S.wild, ...S.prey, ...S.coys, ...S
 /** @type {Map<any, Point>} */
 const headingBefore = new Map(); // of cars, which turn up to 34 degrees in one step
 export function rememberPlaces() {
+  for (const person of pouring.keys())
+    if (!isOut(person) || person.wait <= 0) pouring.delete(person);
   placeBefore.clear();
   headingBefore.clear();
   for (const mover of movers()) placeBefore.set(mover, [mover.x, mover.y]);
@@ -744,8 +779,9 @@ const JUMP = 60; // px; farther than this in one step is not walking or driving
 /**
  * @param {number} share 0 to 1, how far along the last step
  * @param {() => void} drawAll
+ * @param {(trap: Trap) => number} [shakeOf] how far to the side a cat in this trap is thrown, in px
  */
-export function drawBetween(share, drawAll) {
+export function drawBetween(share, drawAll, shakeOf = () => 0) {
   /** @type {[any, object][]} */
   const real = [];
   for (const mover of movers()) {
@@ -755,6 +791,11 @@ export function drawBetween(share, drawAll) {
     mover.x = before[0] + (mover.x - before[0]) * share;
     mover.y = before[1] + (mover.y - before[1]) * share;
   }
+  for (const cat of S.cats) {
+    if (!cat.inTrap) continue;
+    real.push([cat, { x: cat.x }]);
+    cat.x += shakeOf(cat.inTrap);
+  }
   for (const car of S.cars) {
     const before = headingBefore.get(car);
     if (!before) continue;
@@ -762,8 +803,13 @@ export function drawBetween(share, drawAll) {
     car.hx = before[0] + (car.hx - before[0]) * share;
     car.hy = before[1] + (car.hy - before[1]) * share;
   }
+  // a bowl fills up while someone pours, though the food in it counts at once
+  for (const [person, { bowl, from }] of pouring) {
+    real.push([bowl, { stock: bowl.stock }]);
+    bowl.stock = Math.min(bowl.stock, from + (bowl.stock - from) * pouredBy(person, share));
+  }
   drawAll();
-  for (const [mover, values] of real) Object.assign(mover, values);
+  for (const [mover, values] of real.reverse()) Object.assign(mover, values);
 }
 // The simulator's own figures of people are all alike and larger than the game's,
 // so the page draws the street without them and then its own people on top.
@@ -974,6 +1020,12 @@ export const isTrappedAt = bowl =>
   S.traps.some(
     trap =>
       trap.kind === 'tnr' && !trap.done && Math.hypot(trap.x - bowl.x, trap.y - bowl.y) < SMELL,
+  );
+// the weaned cats out and about that are close enough to smell a trap here
+/** @param {{ x: number, y: number }} spot */
+export const catsSmelling = spot =>
+  S.cats.filter(
+    cat => isAbout(cat) && cat.age >= WEAN_A && Math.hypot(cat.x - spot.x, cat.y - spot.y) < SMELL,
   );
 /** @param {Trap} trap */
 export function closeTrap(trap) {
