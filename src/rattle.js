@@ -2,7 +2,7 @@
 // How a trap moves while the cat inside tries to get out: short bouts of shaking with a rest
 // between them. Every number is a guess.
 const BOUT = { every: 2.2, lasts: 1 }; // seconds
-const FAR = 3, // px to each side
+const FAR = 2, // px to each side
   TILT = 5; // degrees
 
 /**

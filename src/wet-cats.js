@@ -3,13 +3,12 @@
 
 const DROPS = [
     // px from the middle of the cat, and how far into its fall each is at the start
-    { side: -7, fall: 0 },
-    { side: 7, fall: 0.45 },
-    { side: 1, fall: 0.75 },
+    { side: -4, fall: 0 },
+    { side: 4, fall: 0.5 },
   ],
-  FALL = { from: -4, to: 8, seconds: 1.4 }, // guesses
+  FALL = { from: 0, to: 6, seconds: 1.8 }, // guesses
   FADES = 0.3, // the last part of the fall, in which a drop disappears
-  TALLEST = 7; // px, so that a drop is seen but does not hide the cat
+  TALLEST = 3.2; // px; Cho found drops of 7 px too much on the map
 
 /**
  * Where the drops of one cat are now, in px on the screen from its middle.
@@ -39,26 +38,28 @@ export function drawDrops(pen, { x, y }, id, seconds, size) {
   pen.scale(size, size);
   pen.fillStyle = '#8fd0ff';
   pen.strokeStyle = '#123a5c'; // so that they also show on pale ground and snow
-  pen.lineWidth = 1;
+  pen.lineWidth = 0.4;
   for (const drop of dropsAt(seconds, id)) {
     pen.globalAlpha = drop.clear;
     pen.beginPath();
-    pen.moveTo(drop.x, drop.y - TALLEST / 2);
+    const top = drop.y - TALLEST / 2,
+      wide = 0.64 * TALLEST; // how far the curves reach to each side
+    pen.moveTo(drop.x, top);
     pen.bezierCurveTo(
-      drop.x + 4.5,
-      drop.y + 2,
-      drop.x + 2,
-      drop.y + TALLEST / 2,
+      drop.x + wide,
+      top + 0.8 * TALLEST,
+      drop.x + wide / 2,
+      top + TALLEST,
       drop.x,
-      drop.y + TALLEST / 2,
+      top + TALLEST,
     );
     pen.bezierCurveTo(
-      drop.x - 2,
-      drop.y + TALLEST / 2,
-      drop.x - 4.5,
-      drop.y + 2,
+      drop.x - wide / 2,
+      top + TALLEST,
+      drop.x - wide,
+      top + 0.8 * TALLEST,
       drop.x,
-      drop.y - TALLEST / 2,
+      top,
     );
     pen.fill();
     pen.stroke();

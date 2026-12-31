@@ -31,8 +31,8 @@ test('rain makes some cats wet, and they are dry again later', () => {
 test('drops fall, fade, and start again', () => {
   const [early] = dropsAt(0.1, 0),
     [later] = dropsAt(0.9, 0),
-    [ending] = dropsAt(1.35, 0),
-    [again] = dropsAt(1.5, 0);
+    [ending] = dropsAt(1.75, 0),
+    [again] = dropsAt(1.9, 0);
   assert.ok(later.y > early.y);
   assert.ok(ending.clear < 0.2);
   assert.ok(again.y < later.y);
