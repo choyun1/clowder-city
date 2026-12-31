@@ -32,5 +32,6 @@ lines of the file were not repeated.
 | `homes-built-2026-12-31.jsonl` | `tools/play-check.mjs` | `8e2b296` | Same: 2 of 24, on 2026-12-31 |
 | `homes-harder-2026-12-31.jsonl` | `tools/play-check.mjs` | the commit that added this file | Same: 2 of 16, on 2026-12-31, after `main` was merged in |
 | `seeds-play-2026-12-31.jsonl` | `tools/play-check.mjs` | `2d7de0c` | Not repeated |
+| `simulator-update-2026-12-31.jsonl` | `tools/play-check.mjs` | `"simulator":"6741610"`: `7bee87c`. `"bcfc1ec"`: `74ef808` | Not repeated |
 
 The 14-day runs were probably made with an earlier, unsaved version of the script. That is a guess. Use the repeat instead.
