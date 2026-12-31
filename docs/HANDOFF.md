@@ -176,7 +176,7 @@ small version is fun.
 ## 5. How to connect the two repos
 
 **Recommended: copy the simulator in at a fixed commit.** A small script copies `src/sim/`, the
-drawing files (`looks.js`, `buildings.js`, `paint.js`, `draw.js`, and `cat-looks.js` in `src/ui/`), and `LICENSE` into
+drawing files (`looks.js`, `trees.js`, `buildings.js`, `land.js`, `paint.js`, `draw.js`, and `cat-looks.js` in `src/ui/`), and `LICENSE` into
 `vendor/cat-colony-sim/`, and records the commit. Never edit the copy by hand.
 
 - *Why not a git submodule or package?* Both work, but bring along about 70 MB of saved
