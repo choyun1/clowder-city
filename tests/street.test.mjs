@@ -59,7 +59,7 @@ test('a second complaint within 14 days brings animal control the next morning',
   assert.ok(news.includes(say.PROGRAM.controlComing(second.name).text), 'the player is told first');
   assert.equal(colony.catsTaken(), 0);
   // the cats animal control catches cost confidence, and are really gone
-  const cats = colony.livingCats().length;
+  const cats = [...colony.livingCats()];
   let took = 0;
   for (let day = 0; day < 2 && !took; day++) {
     runDays(program, 1);
@@ -69,7 +69,9 @@ test('a second complaint within 14 days brings animal control the next morning',
     .filter(({ reason }) => /^animal control took/.test(reason))
     .reduce((sum, { amount }) => sum + amount, 0);
   assert.equal(charged, took * RULES.catTaken);
-  assert.ok(colony.livingCats().length <= cats - took);
+  // new cats can arrive meanwhile, so count the ones that were here
+  const left = new Set(colony.livingCats());
+  assert.ok(cats.filter(cat => !left.has(cat)).length >= took);
 });
 
 test('neighbors are warned about before they complain, once', () => {
