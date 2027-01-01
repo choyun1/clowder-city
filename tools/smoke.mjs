@@ -240,12 +240,14 @@ try {
   );
   await page.locator('#you.free').waitFor({ timeout: 20000 }); // a sign says that you are free
   assert.equal(await page.locator('#content .range:not(.unknown)').count(), 4);
+  // No days pass from here on. The window is drawn anew when an interview becomes possible or
+  // stops being so, which happens every second or two at this speed and clears the hint.
+  await page.locator('#pause').click();
   const means = () => page.locator('#content .means').textContent();
   assert.match(await means(), /stripes/, 'the stripes are explained');
   await page.locator('#content .trait').first().hover();
   assert.match(await means(), /overlook/i, 'a trait under the mouse is told in a sentence');
   await shoot('3-interviewed');
-  await page.locator('#pause').click(); // no days pass while the buttons are tried
   // a job ad brings more people tomorrow
   await page.locator('[data-do=ad]').click();
   await says(/3 people will come tomorrow/);
@@ -518,6 +520,8 @@ try {
   await page.keyboard.press('x'); // older news would leave no room for the news of the day
   await page.locator('#fastest').click();
   await page.locator('#news button', { hasText: /adoption day/i }).waitFor({ timeout: 60000 });
+  // on a quiet day that is the only news, and the corner is tried with more than one
+  await page.locator('#news .notice:not(.leaving)').nth(1).waitFor({ timeout: 30000 });
   await page.locator('#pause').click();
   await says(/Next one in \d+ days/);
   await shoot('7-after-adoption-day');
@@ -631,6 +635,20 @@ try {
   assert.ok(await page.locator('#window').isHidden());
   await page.waitForTimeout(400); // drawn again at the new size
   await shoot('8-closer');
+  // an event waits for a choice, and boxes for the frost are placed on the map
+  await page.goto(`${pathToFileURL(page$).href}?hurry=10&seed=1002&event=frost`);
+  await page.locator('#card .main').click();
+  await page.locator('#fastest').click();
+  await page.locator('#card h2', { hasText: 'A hard frost' }).waitFor({ timeout: 90000 });
+  await shoot('9-event');
+  await page.locator('[data-option=boxes]').click();
+  assert.ok(await page.locator('#placing').isVisible());
+  for (let y = 200; y < 600 && (await page.locator('#placing').isVisible()); y += 60)
+    for (let x = 200; x < 1100 && (await page.locator('#placing').isVisible()); x += 90)
+      await page.mouse.click(x, y);
+  assert.ok(await page.locator('#placing').isHidden(), 'both boxes stand');
+  await page.locator('#dock [data-window=you]').click();
+  assert.match(await text('#content'), /Hard frost, day 6 to 10/);
   // with nothing done, the game waits for the last warning, and ends with the review
   await page.goto(`${pathToFileURL(page$).href}?hurry=40&seed=1002`);
   await page.locator('#card .main').click();

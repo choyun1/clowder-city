@@ -152,6 +152,7 @@ It is built as described, in `src/your-day.js` and `src/program.js`. These detai
 
 - **Picking another task puts down a long one,** or checking on cats, so you do not have to press Stop first. A short task still has to be stopped or finished.
 - **The 2 hours of work that stop the fading** can be made up of shorter pieces.
+- **A street meeting after a petition** (`rest-of-the-year.md`) was built at the same time, with a length of 2 days. It is now a long task of 20 hours that fades like the others.
 - **A round of the bowls that somehow never ends** is stopped after 12 hours.
 - **The first day begins before 8 am.** You can pick a task at once, and it waits about 7 seconds at normal speed.
 

@@ -24,6 +24,7 @@ export const TASK_HOURS = {
   trap: 5,
   talk: 2,
   adoption: 20,
+  meeting: 20, // going from door to door, and the evening itself
 };
 // The hours in which some tasks can begin. The others can at any time of the working day.
 /** @type {Partial<Record<TaskKind, Span>>} */
@@ -35,7 +36,7 @@ const BEGINS = {
 // Long tasks that can be put down and taken up again. Work on a plan can be too, but
 // that is kept with the plan (plans.js) and never fades.
 /** @type {TaskKind[]} */
-const LONG = ['fundraiser', 'adoption'];
+const LONG = ['fundraiser', 'adoption', 'meeting'];
 
 /** @param {TaskKind} kind */
 export const isLong = kind => kind === 'help' || LONG.includes(kind);

@@ -145,6 +145,8 @@ export function createStories(seed) {
     lives.set(cat.id, life);
     if (mother) remember(life, say.born(life, nameOf(mother.id)));
     else if (!begun) remember(life, say.wasHere);
+    else if (colony.isSettler(cat))
+      remember(life, say.settled); // the event is told once for all of them
     else {
       remember(life, say.arrived(life));
       tell(life, say.arrivedNews(life));
@@ -407,18 +409,25 @@ export function createStories(seed) {
       if (news.length > 80) news.pop();
     },
     look,
-    // Someone with this eye for cats has looked the cat over.
+    // Someone with this eye for cats has looked the cat over. If it should see the vet and
+    // trusts them, they say so: then their name, or "you", is given.
     /**
      * @param {Cat} cat
      * @param {number} eye
+     * @param {string | null} [worries]
      */
-    checkedOn(cat, eye) {
+    checkedOn(cat, eye, worries = null) {
       const life = lives.get(cat.id);
       if (!life) return;
       life.attention += CHECKED * eye;
       const wound = colony.woundOf(cat);
       life.wound = wound && { day: colony.today(), wound };
       life.flu = colony.hasCatFlu(cat) ? colony.today() : null;
+      const trouble = say.troubleOf(life);
+      if (worries && trouble) {
+        tell(life, say.illNews(say.cap(worries), life.name, trouble.text));
+        news[0].needsVet = true;
+      }
     },
     // Someone has played with the cat. The first thing that shows is how playful it is.
     /**

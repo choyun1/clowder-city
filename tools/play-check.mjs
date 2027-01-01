@@ -32,6 +32,9 @@
 // neighbors, raise money when it is short, work on the plan, and check on cats in the time left.
 // It hires again if someone quits. "i1" to "i3" hold that many interviews before hiring, and then take
 // the people who seem most careful.
+// "E" says yes to every event: takes all ten cats, matches the offer, holds the meeting, and
+// borrows the boxes. Without it, the script turns everything down.
+// "S" sends each cat to the vet that staff say is ill, while there is more than $500.
 // "r" gives every day of the last warning to what the city asks for.
 // "y" and "z" start with so much money that it never runs short, and have the first two
 // people trap all year: "y" with 3 traps by the bowls, and "z" with 30 all over the map.
@@ -88,9 +91,40 @@ function answerWarning() {
   if (!program.task && (wanted === 'feed' || isAnnoyed(worst)))
     program.begin(wanted, undefined, wanted === 'talk' ? worst : undefined);
 }
+// Answers an event, and does what the answer asks for.
+function answerEvent() {
+  const { question } = program,
+    yes = { cats: 'all', offer: 'match', petition: 'meeting', frost: 'boxes' },
+    no = { cats: 'none', offer: 'letGo', petition: 'talk', frost: 'without' };
+  if (question) {
+    if (planName.includes('E')) program.answer(question, yes[question.kind]);
+    if (!question.choice) program.answer(question, no[question.kind]);
+  }
+  if (program.meetingAgreed) program.begin('meeting');
+  const bowls = colony.bowlsOut(),
+    spot = program.boxesLeft && quietSpot(bowls[program.boxes.length % bowls.length]);
+  if (spot) program.placeBox(spot);
+}
+// Sends every cat to the vet that staff say is ill, once a day.
+let newsRead = null;
+function sendIllCats() {
+  const at = stories.news.indexOf(newsRead),
+    fresh = at < 0 ? stories.news : stories.news.slice(0, at);
+  newsRead = stories.news[0] ?? null;
+  for (const { needsVet, ids } of fresh) {
+    const life = needsVet && stories.lifeOf(ids[0]);
+    if (!life || life.to || program.vetRefusal(life.cat, 'treat')) continue;
+    program.sendToVet(life.cat, 'treat');
+    sentIll++;
+  }
+}
+let illNotes = 0, // times staff said that a cat is ill
+  sentIll = 0;
 function decide() {
+  answerEvent();
   if (planName === 'nothing') return;
   if (program.warning && planName.includes('r')) answerWarning();
+  if (planName.includes('S') && program.money > 500) sendIllCats();
   const canBorrow = id => !program.loans.refusal(id, colony.today(), program.confidence);
   if (planName.includes('l') && canBorrow('quick')) program.borrow('quick', 5000);
   if (planName.includes('k')) {
@@ -343,7 +377,10 @@ for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruin
     }
     for (const { what } of program.collectCaught()) caught[what] = (caught[what] || 0) + 1;
     stories.look(program.onlookers());
-    for (const { cat, eye } of program.collectChecked()) stories.checkedOn(cat, eye);
+    for (const { cat, eye, worries } of program.collectChecked()) {
+      stories.checkedOn(cat, eye, worries);
+      if (worries) illNotes++;
+    }
     for (const { cat, eye, name } of program.collectPlayed()) {
       stories.playedWith(cat, eye, name);
       plays++;
@@ -398,6 +435,7 @@ console.log(
       passed: program.changes.some(({ cause }) => cause === 'warningPassed'),
       dismissed: program.failedWarning,
     },
+    events: program.events.map(({ kind, heard, choice }) => [kind, heard, choice]),
     fundraisers,
     talks,
     moves,
@@ -437,6 +475,8 @@ console.log(
     adoptionDays,
     finished,
     vetTrips,
+    illNotes,
+    sentIll,
     catsInHouses: Number((inHouses / (looks || 1)).toFixed(1)),
     ...tally.result(),
     ...colony.tallies(),
