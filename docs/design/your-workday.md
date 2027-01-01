@@ -1,6 +1,6 @@
 # A workday for the player
 
-Status: a proposal, written 2027-01-01 with AI help. Nothing is built. Ticket: [#75](https://github.com/choyun1/clowder-city/issues/75).
+Status: written 2027-01-01 with AI help. Cho said "Build it" the same day, and it is built in the same pull request. See "What came of it" near the end. Ticket: [#75](https://github.com/choyun1/clowder-city/issues/75).
 
 ## In short
 
@@ -144,6 +144,30 @@ These games use the hours and the fading proposed above. For option B, a fundrai
 
 **Not tested:** whether it is more fun, what a slower player does, waiting for the right hour, and any other hours than 8 to 6.
 
+**What Cho answered (2027-01-01):** "Build it", with the same fading for adoption days and fundraisers.
+
+## What came of it (2027-01-01)
+
+It is built as described, in `src/your-day.js` and `src/program.js`. These details were settled while building:
+
+- **Picking another task puts down a long one,** or checking on cats, so you do not have to press Stop first. A short task still has to be stopped or finished.
+- **The 2 hours of work that stop the fading** can be made up of shorter pieces.
+- **A round of the bowls that somehow never ends** is stopped after 12 hours.
+- **The first day begins before 8 am.** You can pick a task at once, and it waits about 7 seconds at normal speed.
+
+The scripted player was run again in the real game, on the same 8 streets. Differences are from the game before the workday:
+
+| | Confidence at the end | Difference | Money, difference |
+|---|---|---|---|
+| Two staff | 98 ± 2 | +6 ± 6 | +$223 ± 147 |
+| One | 86 ± 6 | +3 ± 6 | +$45 ± 288 |
+| None | 87 ± 6 | +32 ± 7 | +$588 ± 494 |
+
+- **With staff there is no clear change,** as in the trials.
+- **Without staff it is now about as good as with one person.** That is a bigger gain than the +25 in the trials, though the two do not clearly differ. A person is slower than the script, but the reason to hire someone is weaker than before. What to do about it is open.
+
+The results are in `results/your-workday-built-2027-01-01.jsonl`. The page was looked at in a window of 1280 × 760 px. Nobody has played it yet.
+
 ## Review (2027-01-01)
 
 A second Claude that had not seen the reasoning tried to break this note and the trial's code. It recomputed the tables, which held up, and raised 9 points. All are fixed, and 48 more years were played for it:
@@ -155,4 +179,4 @@ A second Claude that had not seen the reasoning tried to break this note and the
 - In the game as it is, the script never stopped work on a plan when the bowls were empty, as a player can. Played again with the proposed hours, the difference with one staff member shrank from +14 to +8, and with two they were +6 instead of +4.
 - An opening was missing, "best" was too strong, checking on cats was not described as it was tried, the rule about every other day held only for short mornings, and two sentences were misleading.
 
-The changes made after the review were not reviewed again. This is Claude checking Claude, and it does not replace Cho's review.
+The changes made after the review, and the code, were not reviewed again. This is Claude checking Claude, and it does not replace Cho's review.

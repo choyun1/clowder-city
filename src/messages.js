@@ -671,7 +671,7 @@ export const PROGRAM = {
   interviewed: name =>
     message(`You finished interviewing ${name}.`, 'good', 'staff', `Interviewed ${name}`),
   fed: message('You finished filling the bowls.', 'good', 'food', 'Bowls filled'),
-  watched: message('You spent the day checking on cats.', 'good', 'watch', 'Done checking on cats'),
+  watched: message('You finished checking on cats.', 'good', 'watch', 'Done checking on cats'),
   /**
    * @param {number} amount
    * @param {boolean} soon
@@ -841,7 +841,7 @@ export const PROGRAM = {
           'homes',
           'No homes found',
         ),
-  trapped: message('You spent the day with the traps.', 'good', 'traps', 'Done trapping'),
+  trapped: message('You finished trapping.', 'good', 'traps', 'Done trapping'),
   /**
    * @param {number} id
    * @param {number} times
@@ -930,13 +930,6 @@ export const PROGRAM = {
     'city',
     'Inspector is not happy',
     'inspector',
-  ),
-  helped: message(
-    'You finished a day of work on the plan.',
-    'info',
-    'help',
-    'You worked on the plan',
-    'plan',
   ),
   /** @param {PlanId} id */
   planDone: id =>
@@ -1031,8 +1024,28 @@ export const HOUSES = {
 };
 // The panels where the player decides what to do.
 export const PANEL = {
-  helpKeeps: 'keeps the work done',
   idle: 'You are free',
+  stop: {
+    keeps: 'keeps the work done',
+    fades: 'keeps the work for a day',
+    loses: 'loses the time spent',
+  },
+  // what the player does outside their hours; `hour` is when their next day begins
+  /** @param {number} hour */
+  off: hour => `Off until ${shortTime(hour)}`,
+  callOff: 'Call it off',
+  // when a task ends or could begin
+  /** @param {number} count */
+  hours: count => `${Math.ceil(count - 1e-6)} ${Math.ceil(count - 1e-6) === 1 ? 'hour' : 'hours'}`,
+  /** @param {number} hour */
+  until: hour => `until ${shortTime(hour)}`,
+  /**
+   * @param {number} hour
+   * @param {boolean} tomorrow
+   */
+  from: (hour, tomorrow) => `from ${shortTime(hour)}${tomorrow ? ' tomorrow' : ''}`,
+  left: 'left',
+  fading: 'losing progress',
   stripes: 'The truth is somewhere in the stripes.', // under what an interview showed
   /** @type {Record<TaskKind, (name: string) => string>} */
   doing: {
@@ -1314,6 +1327,12 @@ export function time(hour) {
     whole = Math.floor(minutes / 60) % 24;
   return `${whole % 12 || 12}:${String(minutes % 60).padStart(2, '0')} ${whole < 12 ? 'am' : 'pm'}`;
 }
+// The same in as few letters as possible: "noon", "8 am", or "9:20 am".
+/** @param {number} hour */
+function shortTime(hour) {
+  const text = time(hour);
+  return text === '12:00 pm' ? 'noon' : text.replace(':00', '');
+}
 // Whether a staff member is at work, what they are doing, and why if it is not
 // their first job.
 /**
@@ -1413,7 +1432,7 @@ export function list(names) {
 // ---------- the guide: everything that takes more than a few words ----------
 /**
  * Each subject has a title and its paragraphs.
- * @param {Record<'bag' | 'surgery' | 'visitors' | 'councilDays' | 'bowlRest' | 'inspectorBelow' | 'mostInARow' | 'adBrings' | 'bowlPrice', number>} rules
+ * @param {Record<'yourFrom' | 'yourTo' | 'interviewHours' | 'talkHours' | 'fadeHours' | 'bag' | 'surgery' | 'visitors' | 'councilDays' | 'bowlRest' | 'inspectorBelow' | 'mostInARow' | 'adBrings' | 'bowlPrice', number>} rules
  * @param {Record<LenderId, Lender>} lenders
  * @returns {Record<string, [title: string, paragraphs: string[]]>}
  */
@@ -1431,7 +1450,9 @@ export const guide = (rules, lenders) => ({
   day: [
     'Your day',
     [
-      'You can only do one thing at a time. If you stop early, the time you spent is lost.',
+      `You work from ${clock(rules.yourFrom)} to ${clock(rules.yourTo)}, and do one thing at a time. Each task takes a set number of hours, and some can only begin at certain times.`,
+      'A short task that runs late is still finished, but your next day begins that much later. In the evening you can pick what you begin in the morning.',
+      `You can put down a fundraiser, an adoption day, or work on a plan, and take it up again. The first two lose ${rules.fadeHours} hours of work a day once you have left them alone for more than a day. A moment of work does not stop that. If you stop a short task early, the time you spent is lost.`,
       'The ring around your face shows how far you are. Your face turns orange when you are free.',
       'Most of this can be done by staff, so that your days go to what only you can do.',
     ],
@@ -1440,7 +1461,7 @@ export const guide = (rules, lenders) => ({
     'Hiring',
     [
       'The office is where people ask for a job. What they say about themselves may not be true.',
-      'An interview takes a day. It puts stripes on a part of each line. The truth is somewhere in the stripes, and nobody knows where, so a ? wanders through them. Another interview makes them half as long, and a plain dot means that you can be nearly sure.',
+      `An interview takes ${rules.interviewHours} hours. It puts stripes on a part of each line. The truth is somewhere in the stripes, and nobody knows where, so a ? wanders through them. Another interview makes them half as long, and a plain dot means that you can be nearly sure.`,
       'The mark in the middle of the line for food is the amount you ask for.',
       `New people ask by themselves every few days. A job ad brings ${rules.adBrings} more the next morning, and you can place as many as you can pay for.`,
       'Hiring is paid once. After that, staff are paid by the hour.',
@@ -1507,7 +1528,7 @@ export const guide = (rules, lenders) => ({
     'Plans',
     [
       'You pay for a plan when it starts. It moves only while someone works on it, and you can switch to another without losing any of the work.',
-      'One person works at 100%, two at 130%, and three at 150%. Each one after that adds 10%. A day of your own counts as much as 8 hours of one of the staff.',
+      'One person works at 100%, two at 130%, and three at 150%. Each one after that adds 10%. You count as one of them.',
       'Staff work on it at the office, after they have filled the bowls. To change that, drag “Work on plans” up or down on their list.',
       'With a feeding permit, a complaint costs 3 confidence instead of 5, and a day of empty bowls 4 instead of 3.',
     ],
@@ -1532,7 +1553,7 @@ export const guide = (rules, lenders) => ({
     'Neighbors',
     [
       'Someone who is annoyed for long enough complains to the city. Two complaints close together bring animal control.',
-      'A talk takes a day. It calms them, and you learn what bothers them.',
+      `A talk takes ${rules.talkHours} hours, once people are home from work. It calms them, and you learn what bothers them.`,
       `Noise: ${HELPS.noise}`,
       `Mess: ${HELPS.mess}`,
       `Too many cats: ${HELPS.crowd}`,

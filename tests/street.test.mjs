@@ -5,6 +5,7 @@ import * as colony from '../src/colony.js';
 import * as say from '../src/messages.js';
 import { createProgram, RULES } from '../src/program.js';
 import { TRAPS, spotFor } from '../src/traps.js';
+import { untilHour } from './hours.mjs';
 
 const SEED = 1002;
 function newGame() {
@@ -88,12 +89,13 @@ test('neighbors are warned about before they complain, once', () => {
   assert.equal(warnings.length, 1);
 });
 
-test('talking to a neighbor takes a day, shows what bothers them, and calms them', () => {
+test('talking to a neighbor takes 2 hours, shows what bothers them, and calms them', () => {
   const program = newGame(),
     [resident] = program.neighbors.residents;
+  untilHour(program, 16.5);
   program.begin('talk', undefined, resident);
   assert.equal(program.task.resident, resident);
-  runDays(program, 1 - 1 / colony.STEPS_PER_DAY);
+  runDays(program, 2 / 24 - 1 / colony.STEPS_PER_DAY);
   assert.equal(resident.reason, null);
   annoy(resident, 0.9, 'crowd');
   program.step();

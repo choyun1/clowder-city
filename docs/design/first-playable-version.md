@@ -32,6 +32,7 @@ The simulator itself is used unchanged.
 
 **What changed since (2026-12-30).** The text above is kept as it was written. In the game now:
 
+- Your tasks take hours, in a working day from 8 am to 6 pm, and no longer whole days (2027-01-01, `your-workday.md`).
 - A season is 14 days and a year 56, you start with $3,000, and prices are higher (`staff.md`).
 - **Trapping does not pay for itself in food.** At the new prices and season length, traps changed the year's food by −1 ± 11 lb of
   about 200 lb on 4 streets (`traps-and-neighbors.md`). Point 3 does not hold there. (See Review, point 4.)
