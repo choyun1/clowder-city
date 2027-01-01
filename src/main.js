@@ -76,7 +76,7 @@ let stories,
   soundscape,
   viewed, // the life (stories.js) shown in the Cats window, or null for the list of cats
   chosen = null, // the staff member whose card was opened from the map; ringed there
-  placing = null, // { trap }, { house }, { newBowl }, { bowl: null }, or { bowl }: what a click on the map puts down
+  placing = null, // { trap } (a trap, or 'new'), { house }, { newBowl }, { bowl: null }, or { bowl }: what a click on the map puts down
   seed = seedIn(new URLSearchParams(location.search).get('seed')) ?? newSeed(),
   balanced = true, // the first applicants are equally good; the player's choice
   running = false,
@@ -661,7 +661,9 @@ function onMap({ clientX, clientY }) {
 function putDown(x, y) {
   if (placing.trap) {
     if (!colony.canStandAt([x, y])) return place(placing, say.STREET.ground);
-    program.traps.put(placing.trap, [x, y]);
+    if (placing.trap !== 'new') program.traps.put(placing.trap, [x, y]);
+    // the money may have gone, or collectors come, since the button was clicked
+    else if (!program.buyTrap([x, y])) return place(placing, say.STREET.cannotBuyTrap);
   } else if (placing.house) {
     const stands =
       placing.house === 'new' ? program.buyHouse([x, y]) : program.moveHouse(placing.house, [x, y]);
@@ -1722,10 +1724,11 @@ function trapsHtml() {
     })
     .join('');
   return markup`
-    <section>
+    <section class="traps">
       ${head('Traps', 'traps')}
       <p class="known">${say.STREET.neutered(program.neutered, program.tripPrice('neuter'))}</p>
-      <ul class="places">${rows}</ul>
+      ${choice('buyTrap', say.STREET.buyTrap, dollars(TRAPS.price), !program.canBuyTrap)}
+      ${rows && `<ul class="places traps">${rows}</ul>`}
     </section>
   `;
 }
@@ -1848,7 +1851,8 @@ function loansHtml() {
 function yourTimeHtml() {
   const { task } = program,
     raised = program.fundraiserIsSoon ? RULES.fundraiser / 2 : RULES.fundraiser,
-    trapOut = program.traps.places.some(({ spot }) => spot),
+    traps = program.traps.places,
+    trapOut = traps.some(({ spot }) => spot),
     { listed } = program.homes;
   const now = task
     ? markup`
@@ -1879,7 +1883,7 @@ function yourTimeHtml() {
       'trap',
       'traps',
       'Trap cats',
-      trapOut ? plural(TASK_DAYS.trap, 'day') : say.STREET.noTrapsOut,
+      trapOut ? plural(TASK_DAYS.trap, 'day') : say.STREET.noTrapsOut(traps.length),
       task || !trapOut,
     ),
     tile(
@@ -2010,6 +2014,7 @@ const actions = {
   talk: ({ resident }) => program.begin('talk', undefined, resident),
   list: ({ life }) => program.homes.list(life.cat),
   unlist: ({ life }) => program.homes.unlist(life.cat),
+  buyTrap: () => place({ trap: 'new' }),
   place: ({ trap }) => place({ trap }),
   store: ({ trap }) => program.traps.put(trap, null),
   bowl: () => place({ bowl: null }),
@@ -2268,6 +2273,7 @@ const GUIDE = say.guide(
     {
       bag: RULES.bag / 16,
       surgery: TRAPS.surgery,
+      trapPrice: TRAPS.price,
       visitors: HOMES.visitors,
       councilDays: RULES.councilStrings,
       mostInARow: RULES.mostInARow,

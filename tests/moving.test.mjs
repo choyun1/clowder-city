@@ -90,7 +90,7 @@ function workForDays(look) {
   for (const { truth } of program.staff) truth.overlooks = 0;
   program.toggleTrapping(program.staff[0]);
   const [bowl] = colony.bowlsOut();
-  program.traps.put(program.traps.places[0], colony.placeNear([bowl.x, bowl.y], 35));
+  program.buyTrap(colony.placeNear([bowl.x, bowl.y], 35));
   for (let step = 0; step < 5 * colony.STEPS_PER_DAY; step++) {
     colony.rememberPlaces();
     program.step();

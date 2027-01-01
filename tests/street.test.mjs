@@ -33,10 +33,10 @@ function annoy(resident, much, cause = 'noise') {
 }
 const placeByBowls = program => {
   const bowls = colony.bowlsOut();
-  program.traps.places.forEach((place, i) => {
+  for (let i = 0; i < 3; i++) {
     const bowl = bowls[i % bowls.length];
-    program.traps.put(place, colony.placeNear([bowl.x, bowl.y], 35 + i));
-  });
+    assert.ok(program.buyTrap(colony.placeNear([bowl.x, bowl.y], 35 + i)));
+  }
 };
 
 test('a second complaint within 14 days brings animal control the next morning', () => {
@@ -140,7 +140,7 @@ test('staff open the traps, wait, and caught cats are neutered and come back', (
     });
     clinic += program.yesterday.clinic;
   }
-  assert.equal(mostOpen, TRAPS.owned);
+  assert.equal(mostOpen, 3);
   assert.equal(fedWhileOpen, false);
   const neutered = caught.filter(({ what }) => what === 'neutered');
   assert.ok(neutered.length > 0, 'something was caught in a week');
@@ -162,10 +162,9 @@ test('no trap is opened without the money to neuter a cat', () => {
 test('a trap says why it is shut or empty', () => {
   const program = newGame(),
     trapper = hireSteady(program),
-    [place] = program.traps.places,
-    sign = () => say.STREET.trapSign(program.trapState(place)),
-    [bowl] = colony.bowlsOut();
-  program.traps.put(place, colony.placeNear([bowl.x, bowl.y], 35));
+    [bowl] = colony.bowlsOut(),
+    place = program.buyTrap(colony.placeNear([bowl.x, bowl.y], 35)),
+    sign = () => say.STREET.trapSign(program.trapState(place));
   runDays(program, 2, () => assert.equal(sign(), 'Nobody to open it'));
   program.toggleTrapping(trapper);
   const seen = new Set();
@@ -201,14 +200,13 @@ test('a trap says why it is shut or empty', () => {
 test('the news tells of a trap that stays shut or empty for 3 days, not of each day', () => {
   const program = newGame(),
     trapper = hireSteady(program),
-    [place] = program.traps.places,
     [bowl] = colony.bowlsOut(),
+    place = program.buyTrap(colony.placeNear([bowl.x, bowl.y], 35)),
     news = () =>
       program
         .collectNews()
         .map(({ text }) => text)
         .filter(text => /trap/i.test(text));
-  program.traps.put(place, colony.placeNear([bowl.x, bowl.y], 35));
   runDays(program, 3); // the day it was placed does not count
   assert.deepEqual(news(), []);
   runDays(program, 1);
@@ -225,6 +223,47 @@ test('the news tells of a trap that stays shut or empty for 3 days, not of each 
   assert.deepEqual(news(), [say.PROGRAM.trapEmpty(1, 3, false).text]);
   program.traps.put(place, [bowl.x, bowl.y + 40]);
   assert.equal(place.emptyRun, 0, 'a new spot starts afresh');
+});
+
+test('the player starts with no traps and can buy them for as long as there is money', () => {
+  const program = newGame(),
+    { money } = program,
+    [spot] = openSpots();
+  assert.equal(program.traps.places.length, 0);
+  assert.equal(program.buyTrap([-5, 100]), null);
+  assert.equal(program.money, money, 'nothing is paid for a trap that cannot stand there');
+  const first = program.buyTrap(spot);
+  assert.equal(program.money, money - TRAPS.price);
+  assert.deepEqual(first.spot, spot);
+  program.traps.put(first, null);
+  program.traps.put(first, spot);
+  assert.equal(program.money, money - TRAPS.price, 'moving it or taking it in is free');
+  while (program.canBuyTrap) assert.ok(program.buyTrap(spot));
+  assert.equal(program.traps.places.length, Math.floor(money / TRAPS.price));
+  assert.equal(program.buyTrap(spot), null);
+  runDays(program, 4);
+  const shut = program.collectNews().filter(({ text }) => /^Nobody has opened/.test(text));
+  assert.deepEqual(
+    shut.map(({ text }) => text),
+    [say.PROGRAM.trapsShut(program.traps.places.length).text],
+    'one message for all of them',
+  );
+});
+
+test('someone with many traps hears once a day about the empty ones', () => {
+  const program = newGame(),
+    trapper = hireSteady(program),
+    news = [];
+  program.toggleTrapping(trapper);
+  for (let i = 0; i < 2; i++) placeByBowls(program); // 3 traps each time
+  while (!program.traps.places.some(({ emptyRun }) => emptyRun >= 3)) {
+    for (const cat of colony.livingCats()) cat.trapShy = true;
+    program.step();
+  }
+  runDays(program, 1);
+  for (const { text } of program.collectNews()) if (/caught nothing/.test(text)) news.push(text);
+  assert.equal(news.length, 1);
+  assert.match(news[0], /^\d traps? ha(s|ve) caught nothing for some days\.$/);
 });
 
 test('a spot for a trap is better the nearer it is to a bowl', () => {
@@ -338,7 +377,7 @@ test('you can buy bowls for as long as there is money and room', () => {
   assert.equal(program.buyBowl(openSpots()[0]), false);
 });
 
-test('nobody buys a bowl while collectors are there', () => {
+test('nobody buys a bowl or a trap while collectors are there', () => {
   const program = newGame();
   program.loans.borrow('quick', 5000, colony.today());
   Object.assign(program.loans.open[0], { due: colony.today(), missed: 2 });
@@ -347,6 +386,7 @@ test('nobody buys a bowl while collectors are there', () => {
   runDays(program, 1);
   assert.ok(program.loans.collectors);
   assert.equal(program.canBuyBowl, false);
+  assert.equal(program.canBuyTrap, false);
 });
 
 test('bowls are never set out or taken away by themselves', () => {

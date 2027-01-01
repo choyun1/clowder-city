@@ -20,10 +20,8 @@ if (trap) {
   program.toggleTrapping(employee);
   colony
     .bowlsOut()
-    .slice(0, program.traps.places.length)
-    .forEach((bowl, i) =>
-      program.traps.put(program.traps.places[i], colony.placeNear([bowl.x, bowl.y], 35)),
-    );
+    .slice(0, 3)
+    .forEach(bowl => program.buyTrap(colony.placeNear([bowl.x, bowl.y], 35)));
 }
 const steps = { walking: 0 };
 let before = null;
