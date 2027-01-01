@@ -161,6 +161,36 @@ try {
   // an interview takes a day, and the game goes on when it is over
   assert.match(await text('#time'), /^\d+:\d0 am$/, 'the time of day is shown');
   await page.keyboard.press('Escape'); // the tray may lie over the office
+  // a cat rests on the office's roof in this game: a click picks it, and the bare roof opens the office
+  const roof = await page.evaluate(() => {
+    const map = document.getElementById('map').getBoundingClientRect(),
+      sign = document.getElementById('officeSign').getBoundingClientRect(),
+      px = map.width / 1000; // of the window, for each px of the map
+    return { x: sign.x + sign.width / 2, y: sign.y - 65 * px, px };
+  });
+  const onRoof = page.locator('#pointed'),
+    bare = [];
+  let catSpot = null;
+  for (let y = -30; y <= 20; y += 10)
+    for (let x = -50; x <= 50; x += 10) {
+      const spot = [roof.x + x * roof.px, roof.y + y * roof.px];
+      await page.mouse.move(...spot);
+      await page.waitForTimeout(60); // the name appears with the next picture
+      if (await onRoof.isHidden()) bare.push(spot);
+      else catSpot ??= spot;
+    }
+  assert.ok(catSpot, 'the cat on the roof can be pointed at');
+  assert.ok(bare.length > 33, 'most of the roof is still the office');
+  await page.mouse.move(...catSpot);
+  await onRoof.waitFor();
+  const roofCat = (await onRoof.innerText()).replace(/ \+\d+$/, '');
+  await page.mouse.click(...catSpot);
+  await page.locator('#content h2', { hasText: roofCat }).waitFor();
+  await shoot('2-cat-on-the-office');
+  await page.keyboard.press('Escape');
+  await page.mouse.click(...bare[0]);
+  assert.equal(await page.locator('[data-ask]').count(), 3, 'the bare roof opens the office');
+  await page.keyboard.press('Escape');
   await page.locator('#officeSign').click();
   assert.equal(await page.locator('[data-ask]').count(), 3, 'the office lists the applicants');
   await page.locator('[data-do=interview]').first().click();
