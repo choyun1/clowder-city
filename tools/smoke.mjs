@@ -211,13 +211,13 @@ try {
     const map = document.getElementById('map').getBoundingClientRect(),
       sign = document.getElementById('officeSign').getBoundingClientRect(),
       px = map.width / 1000; // of the window, for each px of the map
-    return { x: sign.x + sign.width / 2, y: sign.y - 65 * px, px };
+    return { x: sign.x + sign.width / 2, y: sign.y + sign.height / 2 - 56 * px, px };
   });
   const onRoof = page.locator('#pointed'),
     bare = [];
   let catSpot = null;
   for (let y = -30; y <= 20; y += 10)
-    for (let x = -50; x <= 50; x += 10) {
+    for (let x = -40; x <= 40; x += 10) {
       const spot = [roof.x + x * roof.px, roof.y + y * roof.px];
       await page.mouse.move(...spot);
       await page.waitForTimeout(60); // the name appears with the next picture
@@ -225,7 +225,7 @@ try {
       else catSpot ??= spot;
     }
   assert.ok(catSpot, 'the cat on the roof can be pointed at');
-  assert.ok(bare.length > 33, 'most of the roof is still the office');
+  assert.ok(bare.length > 27, 'most of the roof is still the office');
   await page.mouse.move(...catSpot);
   await onRoof.waitFor();
   const roofCat = (await onRoof.innerText()).replace(/ \+\d+$/, '');

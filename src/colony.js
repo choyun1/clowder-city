@@ -44,7 +44,14 @@ import { archiveAdd } from '../vendor/cat-colony-sim/src/sim/archive.js';
 import { climateProfile } from '../vendor/cat-colony-sim/src/sim/weather.js';
 import { standing } from '../vendor/cat-colony-sim/src/sim/contests.js';
 import { roadAt } from '../vendor/cat-colony-sim/src/sim/map/terrain.js';
-import { W, H, LY, ROADS, STREAMS } from '../vendor/cat-colony-sim/src/sim/map/tiles.js';
+import {
+  W,
+  H,
+  LY,
+  ROADS,
+  STREAMS,
+  caretakersBox,
+} from '../vendor/cat-colony-sim/src/sim/map/tiles.js';
 
 export { CAT_NAMES } from '../vendor/cat-colony-sim/src/sim/names.js';
 export const STEPS_PER_DAY = DAY,
@@ -769,8 +776,10 @@ export const bowlsToGuard = () =>
 export const isTaken = bowl =>
   S.hum.some(person => person.route?.some((/** @type {any[]} */ stop) => stop[2] === bowl));
 
-// where the caretaker's house stands, which the game uses as the office
+// where the caretaker's house stands, which the game uses as the office: its middle, and
+// the ground it covers
 export const officeAt = () => ({ x: LY[0].house[0], y: LY[0].house[1] });
+export const officeBox = () => caretakersBox(LY[0]);
 
 // counts since the start, for the scripts in tools/
 export const tallies = () => ({
@@ -1172,8 +1181,6 @@ export function whatTrapDid({ done, caught }) {
 export const isNeutered = cat => cat.neut;
 
 const EDGE = 10; // px
-// the caretaker's house, as the simulator draws it: how far it reaches from its middle, in px
-const HOUSE = { left: 70, up: 44, w: 140, h: 86 };
 // Whether a spot is in a building, or within so many px of one: the office, a
 // neighbor's house, a shed, or a cat house.
 /**
@@ -1182,9 +1189,7 @@ const HOUSE = { left: 70, up: 44, w: 140, h: 86 };
  * @param {number} [margin]
  */
 export function isInBuilding(x, y, margin = 0) {
-  const [{ house, sheds }] = LY,
-    office = { x: house[0] - HOUSE.left, y: house[1] - HOUSE.up, w: HOUSE.w, h: HOUSE.h };
-  return [office, ...sheds].some(
+  return [officeBox(), ...LY[0].sheds].some(
     each =>
       x > each.x - margin &&
       x < each.x + each.w + margin &&
@@ -1551,11 +1556,12 @@ const CAT_HOUSE = { w: 22, h: 16 }, // px, the simulator's size
 export function canPutHouse([x, y]) {
   const { w, h } = CAT_HOUSE,
     corners = [-1, 1].flatMap(i => [-1, 1].map(j => [x + (i * w) / 2, y + (j * h) / 2])),
-    [officeX, officeY] = LY[0].house;
+    office = officeBox();
   return (
     canStandAt([x, y]) &&
     corners.every(([cornerX, cornerY]) => canStandAt([cornerX, cornerY])) &&
-    (Math.abs(x - officeX) > 72 + w / 2 || Math.abs(y - officeY) > 46 + h / 2) &&
+    (Math.abs(x - office.x - office.w / 2) > (office.w + w) / 2 + 2 ||
+      Math.abs(y - office.y - office.h / 2) > (office.h + h) / 2 + 2) &&
     LY[0].sheds.every(
       shed =>
         Math.abs(shed.x + shed.w / 2 - x) > (shed.w + w) / 2 + HOUSE_CLEAR ||

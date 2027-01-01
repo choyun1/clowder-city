@@ -76,6 +76,7 @@ test('a car drives on past the edge after the simulator has taken it away', () =
 
 test('drawing those who cross the edge leaves the colony as it was', () => {
   colony.startColony(1002);
+  colony.runStep(); // one who leaves in the very first step has not been seen here yet
   const leaver = S.cats.find(cat => cat.age > 2000 && !cat.nest);
   Object.assign(leaver, {
     x: 12,
