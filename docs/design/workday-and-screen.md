@@ -196,3 +196,12 @@ A new agent, given only this note, the data, and the code, tried to break it. It
 - that street 1002 flattered the result for walking (now the average of 4 streets)
 
 No point is disputed. The numbers in the table, the arithmetic, and three repeated games held up. Section 6 and the last 60 games came after the review. It is Claude checking Claude, and does not replace a review by Cho.
+
+## 7. Past the edges of the map (added 2027-01-01)
+
+Cho asked for something better than plain green past the edges of the map, with the playing area clearly marked.
+
+- The roads and streams carry on past the edges, and so do woods that reach an edge. There are more houses along the road, with lawns, and groves of trees. All of it follows the seasons, the snow, the rain, and the night.
+- A light line with a shadow goes around the playing area, and everything past it is darker and grayer.
+- It is only to look at. No cats, people, or cars are drawn there, and nothing there can be clicked. The windows of its houses stay dark at night.
+- How dark it is, how far it goes, and how many houses and trees there are were chosen by eye.

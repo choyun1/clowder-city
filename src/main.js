@@ -23,6 +23,7 @@ import { wearOf } from './scars.js';
 import { createSoundscape } from './soundscape.js';
 import { createSpeaker } from './speaker.js';
 import { createStories } from './stories.js';
+import { createSurroundings } from './surroundings-view.js';
 import { swellAt } from './swell.js';
 import {
   trapSign,
@@ -36,7 +37,12 @@ import {
 import { TRAPS, spotFor } from './traps.js';
 import { drawDrops } from './wet-cats.js';
 import { swoopPlace } from '../vendor/cat-colony-sim/src/ui/animal-looks.js';
-import { roofLift, darknessNow } from '../vendor/cat-colony-sim/src/ui/buildings.js';
+import {
+  roofLift,
+  darknessNow,
+  buildingsOn,
+  paintBuilding,
+} from '../vendor/cat-colony-sim/src/ui/buildings.js';
 import {
   catView,
   catLookOf,
@@ -44,7 +50,17 @@ import {
   portrait,
 } from '../vendor/cat-colony-sim/src/ui/cat-looks.js';
 import { draw } from '../vendor/cat-colony-sim/src/ui/draw.js';
+import {
+  paintDriveway,
+  paintGrass,
+  paintLawns,
+  paintStream,
+  paintWoodsFloor,
+  paintWoodsTrees,
+} from '../vendor/cat-colony-sim/src/ui/land.js';
+import { landLook, treeLook, treeNumbers } from '../vendor/cat-colony-sim/src/ui/looks.js';
 import { resize, seasonRepaint } from '../vendor/cat-colony-sim/src/ui/paint.js';
+import { drawTree } from '../vendor/cat-colony-sim/src/ui/trees.js';
 
 // The seed decides the street, its cats, and who applies: the same seed and the
 // same choices always give the same game. Each new game gets one by chance, and
@@ -389,6 +405,25 @@ Object.assign(catView, {
   // Until they are grown: a change at weaning would tell the player that the mother
   // can be trapped again.
   blueEyesUntil: () => colony.GROWN_AGE,
+});
+// The land past the edges of the map.
+const surroundings = createSurroundings($('around'), {
+  buildingsOn,
+  drawTree,
+  landLook,
+  paintBuilding,
+  paintDriveway,
+  paintGrass,
+  paintLawns,
+  paintStream,
+  paintWoodsFloor,
+  paintWoodsTrees,
+  treeLook,
+  treeNumbers,
+});
+afterDrawing.push(() => {
+  surroundings.keepUp();
+  if (frames % 16 === 0) surroundings.shade(colony.layersOverMap());
 });
 // Staff look like their portraits too, so the game draws people itself, on the
 // canvas as the simulator leaves it: in map px.
@@ -2462,6 +2497,7 @@ function setUp() {
   );
   paintedHouses = '';
   resize();
+  surroundings.start(colony.landOfMap(), colony.randomFrom(colony.scatter(seed * 109)));
   view.center(colony.officeAt().y / colony.mapHeight());
   showPanels();
 }

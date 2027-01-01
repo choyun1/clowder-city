@@ -39,7 +39,7 @@ import {
 import { WILD } from '../vendor/cat-colony-sim/src/sim/wildlife.js';
 import { stressEvent } from '../vendor/cat-colony-sim/src/sim/stress.js';
 import { standing } from '../vendor/cat-colony-sim/src/sim/contests.js';
-import { W, H, LY } from '../vendor/cat-colony-sim/src/sim/map/tiles.js';
+import { W, H, LY, ROADS, STREAMS } from '../vendor/cat-colony-sim/src/sim/map/tiles.js';
 
 export { CAT_NAMES } from '../vendor/cat-colony-sim/src/sim/names.js';
 export const STEPS_PER_DAY = DAY,
@@ -779,6 +779,23 @@ export const seasonIndex = () => seas(); // 0 is spring
 export const isNight = () => night();
 export const mapWidth = () => W;
 export const mapHeight = () => H;
+// What is on the map, for the land that carries on past its edges (surroundings.js). `patch` is
+// the simulator's own plan of the ground, for its drawing functions.
+const STREAM_WIDTH = 24, // with its banks
+  DITCH_WIDTH = 12;
+export const landOfMap = () => ({
+  width: W,
+  height: H,
+  roads: ROADS.map(({ pts: points, w: width }) => ({ points, width })),
+  streams: STREAMS.map(({ pts: points, ditch }) => ({
+    points,
+    width: ditch ? DITCH_WIDTH : STREAM_WIDTH,
+    ditch,
+  })),
+  houses: LY[0].sheds.filter(({ k }) => k === 'house'),
+  woods: LY[0].woods,
+  patch: LY[0],
+});
 // the drawing code reads the speed to pace its own animations; its scale is
 // 0.5x, 1x, 3x, 8x, 20x
 /** @param {number} speed */

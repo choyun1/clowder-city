@@ -98,6 +98,28 @@
  * standing is the house on the map.
  * @typedef {{ id: number, spot: Point, standing: object }} CatHouse
  */
+
+/**
+ * What lies past the edges of the map (surroundings.js). Nothing can be done there.
+ *
+ * @typedef {{ width: number, points: Point[], ditch?: boolean }} Way a road or a stream; all of this is in map px
+ * @typedef {{
+ *   width: number,
+ *   height: number,
+ *   roads: Way[],
+ *   streams: Way[],
+ *   houses: Box[],
+ *   woods: { cx: number, cy: number, rx: number, ry: number },
+ * }} MapLand what is on the map itself
+ * @typedef {{
+ *   roads: Way[],
+ *   streams: Way[],
+ *   houses: Box[],
+ *   driveways: [Point, Point][],
+ *   lawns: Box[],
+ *   trees: Point[],
+ * }} Surroundings
+ */
 /** @typedef {'feed' | 'watch' | 'guard' | 'trap' | 'clean' | 'plan'} Job */
 /** @typedef {'overlooks' | 'food' | 'eye' | 'likes'} Trait */
 /** @typedef {[number, number]} Span */
