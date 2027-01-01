@@ -1496,6 +1496,6 @@ export function activityOf(cat) {
     goal === 'shade' ||
     goal === 'shelter'
   )
-    return 'rest';
+    return cat.moving ? 'rest' : 'resting';
   return 'wander';
 }
