@@ -205,3 +205,10 @@ Cho asked for something better than plain green past the edges of the map, with 
 - A light line with a shadow goes around the playing area, and everything past it is darker and grayer.
 - It is only to look at. No cats, people, or cars are drawn there, and nothing there can be clicked. The windows of its houses stay dark at night.
 - How dark it is, how far it goes, and how many houses and trees there are were chosen by eye.
+
+**Coming and going (2027-01-01).** Cho then asked what this means for those who come from outside the map, and said yes to drawing them past its edge. In the simulator they appear and vanish at the edge. `src/passing.js` gives them a stretch of way outside, for the drawing only, so the game plays the same.
+
+- New cats and loose dogs that appear at the edge walk in from about 60 px outside. They cannot be clicked until they have come in. Cats and dogs that leave walk on past the edge and fade.
+- Cars that leave drive on along the road to the end of the painted land. Cars that come in fade in just outside the edge, because the simulator does not say beforehand from which end the next one comes.
+- Raccoons, opossums, skunks, foxes, and coyotes have their dens on the map, so nothing changes for them. Mice and birds still vanish at the edge.
+- The map cannot be dragged past the painted land, so there is no plain green left on small windows.
