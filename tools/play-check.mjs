@@ -28,7 +28,7 @@
 // is annoyed; "p" has the last person hired do it before anything else; "vp" is both. All buy two cat houses, place them
 // near the bowls and away from homes, and send trusted cats to be neutered.
 // "b" buys two more bowls from day 2 on, within 300 px of the first ones and away from homes.
-// "e" says yes to every event: takes all ten cats, matches the offer, holds the meeting, and
+// "E" says yes to every event: takes all ten cats, matches the offer, holds the meeting, and
 // borrows the boxes. Without it, the script turns everything down.
 // "r" gives every day of the last warning to what the city asks for.
 // "y" and "z" start with so much money that it never runs short, and have the first two
@@ -92,7 +92,7 @@ function answerEvent() {
     yes = { cats: 'all', offer: 'match', petition: 'meeting', frost: 'boxes' },
     no = { cats: 'none', offer: 'letGo', petition: 'talk', frost: 'without' };
   if (question) {
-    if (planName.includes('e')) program.answer(question, yes[question.kind]);
+    if (planName.includes('E')) program.answer(question, yes[question.kind]);
     if (!question.choice) program.answer(question, no[question.kind]);
   }
   if (program.meetingAgreed) program.begin('meeting');

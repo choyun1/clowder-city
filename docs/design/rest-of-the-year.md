@@ -1,6 +1,6 @@
 # The rest of the year: a last warning, events, vet trips, and a review
 
-Status: written 2027-01-01 with AI help, for Cho to decide on. Cho chose to build all of it on the same day, which says yes to the four questions in section 6. Part 1 is built (see "What came of it" at the end). Ticket: [#5](https://github.com/choyun1/clowder-city/issues/5).
+Status: written 2027-01-01 with AI help, for Cho to decide on. Cho chose to build all of it on the same day, which says yes to the four questions in section 6. Parts 1 and 2 are built (see "What came of it" at the end). Ticket: [#5](https://github.com/choyun1/clowder-city/issues/5).
 It also proposes an answer to [#16](https://github.com/choyun1/clowder-city/issues/16), and bears on [#6](https://github.com/choyun1/clowder-city/issues/6). It replaces the lines about vets, events, the ultimatum, and the end of the year in `first-playable-version.md`.
 
 ## In short
@@ -275,3 +275,26 @@ Built as proposed, in `src/last-warning.js` and `src/review.js`. What differs, o
 
 - **A last warning about neighbors is hard to pass by talking alone,** as the trials said. It should be the first thing to look at in play. More days, or a demand that only looks at complaints, are the two things to try.
 - **The script is not a person,** and it does not clean yards, trap, or move a bowl during a warning.
+
+## What came of it (2027-01-01): the four events
+
+Built as proposed, in `src/events.js`, with the choices on a card. What differs, or had to be settled on the way:
+
+- **You choose when you hear of an event, and it begins some days later.** Confidence for the ten cats changes at once. In between, you can prepare.
+- **A street meeting does not stop what you are doing.** If you are busy when you choose it, it waits under "Your day" until you are free, or until the petition is over.
+- **The offer goes to someone by chance,** and not to your best person. With nobody on your staff, it is left out.
+- **The ten cats keep the wariness they were born with.** In the trial they were fairly tame. They arrive beside your bowls.
+- **Winter events come early in the season,** so that a frost is over before the year is. A petition in winter may run until the last day.
+- **An event can be tried on day 2** by adding `?event=frost` (or `cats`, `offer`, or `petition`) to the address of the page. The test of the page uses this.
+
+**The careful player played 8 streets again,** once saying no to everything and once saying yes to everything (`results/events-2027-01-01.jsonl`). The first row is from `results/last-warning-2027-01-01.jsonl`, on the same streets. ± is the standard error of the difference from the first row, paired by street.
+
+| Player                 | Confidence at the end | Complaints       | Cats at the end | Money at the end       |
+| ---------------------- | --------------------- | ---------------- | --------------- | ---------------------- |
+| No events              | 81                    | 2.1              | 51              | $641                   |
+| Says no to everything  | 59 (−21 ± 3)          | 4.5 (+2.4 ± 0.7) | 38 (−13 ± 5)    | $1,862 (+$1,221 ± 506) |
+| Says yes to everything | 67 (−13 ± 10)         | 4.3 (+2.1 ± 1.2) | 58 (+7 ± 5)     | $414 (−$226 ± 62)      |
+
+- **Events make the careful player's year harder,** which is what they are for (#6). Nobody was dismissed, but two streets in each row got a last warning or ended under 40, where none did before.
+- **Saying yes costs money and keeps cats.** Whether it also helps confidence does not show: the difference between the two is 8 ± 9.
+- **The script turns everything down or takes everything.** It does not weigh one choice against another, and it does not hire again after someone leaves. That is part of why saying no leaves so much money.
