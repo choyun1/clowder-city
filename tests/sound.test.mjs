@@ -29,7 +29,7 @@ function play({ withSound, days = 10 }) {
     trapAt = [];
   program.hire(program.applicants[0]);
   stories.follow(stories.allLives()[0]);
-  const trap = program.traps.places[0];
+  const trap = program.traps.add([0, 0]);
   let full = false;
   for (let step = 0; step < days * colony.STEPS_PER_DAY; step++) {
     if (step % colony.STEPS_PER_DAY === 200) {

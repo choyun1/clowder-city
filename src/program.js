@@ -239,6 +239,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     complaints = 0, // this season
     askedNeighbors = false, // this season
     neutered = 0, // cats, by the player's traps
+    emptyToday = 0, // traps that were empty once too often today, for the news at the end of the day
     taken = 0, // cats animal control has taken so far
     adoptionDay = -Infinity, // when the last one ended
     bowlDay = -Infinity; // when the last bowl was picked to be moved
@@ -977,8 +978,10 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     if (steps % 10 === 0) traps.look();
     for (const { cat, what, place } of traps.results()) {
       const { id, emptyRun } = place;
-      if (what === 'empty' && emptyRun % TRAPS.newsAfter === 0)
-        tell(say.PROGRAM.trapEmpty(id, emptyRun, isQuiet(place)), 'traps');
+      if (what === 'empty' && emptyRun % TRAPS.newsAfter === 0) {
+        if (traps.places.length > TRAPS.fewOwned) emptyToday++;
+        else tell(say.PROGRAM.trapEmpty(id, emptyRun, isQuiet(place)), 'traps');
+      }
       if (!cat || what === 'empty') continue;
       caught.push({ cat, what });
       if (what === 'neutered') payForNeutering();
@@ -1170,8 +1173,11 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       ordered = 0;
     }
     outToday = 0;
-    for (const { id, shutDays } of traps.leftShut(day))
-      tell(say.PROGRAM.trapShut(id, shutDays), 'traps');
+    if (emptyToday) tell(say.PROGRAM.trapsEmpty(emptyToday), 'traps');
+    emptyToday = 0;
+    const shut = traps.leftShut(day);
+    if (shut.length > 2) tell(say.PROGRAM.trapsShut(shut.length), 'traps');
+    else for (const { id, shutDays } of shut) tell(say.PROGRAM.trapShut(id, shutDays), 'traps');
     if (day % colony.SEASON_DAYS === 0) {
       if (emptyDays <= RULES.emptyDaysAllowed)
         changeConfidence(RULES.fedSeason, say.REASONS.fedSeason);
@@ -1683,6 +1689,18 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       ledger.other -= RULES.bowlPrice;
       colony.addBowl(spot);
       return true;
+    },
+    get canBuyTrap() {
+      return !loans.collectors && money >= TRAPS.price;
+    },
+    // Buys a trap and puts it here. There is no limit to how many, but each catch is paid for,
+    // and someone has to open each one. Null if it cannot be bought or cannot stand there.
+    /** @param {Point} spot */
+    buyTrap(spot) {
+      if (!this.canBuyTrap || !colony.canStandAt(spot)) return null;
+      money -= TRAPS.price;
+      ledger.other -= TRAPS.price;
+      return traps.add(spot);
     },
     // the bowl that is about to be moved, or null
     get bowlMove() {

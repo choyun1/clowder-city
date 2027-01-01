@@ -867,6 +867,25 @@ export const PROGRAM = {
       `Trap ${id} shut for ${days} days`,
       `trap ${id}`,
     ),
+  // the same two for several at once, so that a player with many traps hears each once
+  /** @param {number} traps */
+  trapsEmpty: traps =>
+    message(
+      `${traps === 1 ? '1 trap has' : `${traps} traps have`} caught nothing for some days.`,
+      'ask',
+      'traps',
+      `${traps === 1 ? '1 trap' : `${traps} traps`} empty for days`,
+      'traps empty',
+    ),
+  /** @param {number} traps */
+  trapsShut: traps =>
+    message(
+      `Nobody has opened ${traps} of your traps for some days.`,
+      'ask',
+      'traps',
+      `${traps} traps shut for days`,
+      'traps shut',
+    ),
   outOfFood: message('The storeroom is out of food.', 'bad', 'food', 'Out of food', 'food'),
   /** @param {number} days */
   lowFood: days =>
@@ -1175,7 +1194,10 @@ export const STREET = {
    * @param {number} price
    */
   neutered: (count, price) => `${count} neutered, ${dollars(price)} each`,
-  noTrapsOut: 'Place a trap first.',
+  /** @param {number} owned */
+  noTrapsOut: owned => (owned ? 'Place a trap first.' : 'Buy a trap first.'),
+  buyTrap: 'Buy a trap',
+  cannotBuyTrap: 'You cannot buy a trap right now.',
   placeTrap: 'Click where the trap should go.',
   buyBowl: 'Buy a bowl',
   /**
@@ -1413,7 +1435,7 @@ export function list(names) {
 // ---------- the guide: everything that takes more than a few words ----------
 /**
  * Each subject has a title and its paragraphs.
- * @param {Record<'bag' | 'surgery' | 'visitors' | 'councilDays' | 'bowlRest' | 'inspectorBelow' | 'mostInARow' | 'adBrings' | 'bowlPrice', number>} rules
+ * @param {Record<'bag' | 'surgery' | 'visitors' | 'councilDays' | 'bowlRest' | 'inspectorBelow' | 'mostInARow' | 'adBrings' | 'bowlPrice' | 'trapPrice', number>} rules
  * @param {Record<LenderId, Lender>} lenders
  * @returns {Record<string, [title: string, paragraphs: string[]]>}
  */
@@ -1481,6 +1503,7 @@ export const guide = (rules, lenders) => ({
   traps: [
     'Traps',
     [
+      `A trap costs ${dollars(rules.trapPrice)}. It is yours from then on, and you can move it whenever it is shut.`,
       `A cat that walks into a trap is neutered and vaccinated for ${dollars(rules.surgery)}, and comes back.`,
       'The best spot is beside a bowl. Hungry cats walk into traps, so it helps to trap before the bowls are filled.',
       'Someone needs “Trap cats” on their list, or you do it yourself.',

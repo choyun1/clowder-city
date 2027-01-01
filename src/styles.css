@@ -558,6 +558,17 @@ button:focus-visible {
 .places li {
   width: 150px;
 }
+/* three to a row, so that the bowls stay in view beside many traps */
+#content > .traps {
+  max-width: 510px;
+}
+.places.traps {
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.traps > [data-do='buyTrap'] {
+  max-width: 250px;
+}
 .lenders li {
   width: 214px;
 }

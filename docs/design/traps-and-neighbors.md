@@ -81,6 +81,7 @@ Trapping before the bowls are filled still catches about twice as many as in the
 **Recommended: you choose the spots, and staff do the work.**
 
 - Click "Place a trap", then the map. You own 3 traps, and they stay where you put them until you move them.
+  _Changed 2027-01-01:_ you start with none and buy each one. See "Buying traps" at the end.
 - **"Trap" becomes a fourth job** that staff can have, beside feeding, checking on cats, and guarding. It is off at first.
 - Someone with that job baits the traps and stays with them for up to 3 hours. Trapping guides say
   [never to leave a trap alone](https://www.sfspca.org/wp-content/uploads/2024/06/sfspca-community-cats-cat-trapping-101-r3.pdf). So trapping costs wages: 3 hours is $45.
@@ -310,3 +311,44 @@ The first version kept words beside every trap. Cho found that too much and aske
 - One line replaces the long text in the window.
 
 The edges of the circles and all the times are guesses. A cat's own fear or hunger is not shown, since traits stay hidden. This section had no adversarial review.
+
+## Buying traps (2027-01-01)
+
+Cho asked for traps to be something you buy, with none at the start. Cho also asked what happens if someone covers the whole map with them, and thought that with endless money that might be the logical outcome.
+
+**The rule.** A trap costs $90, and you choose where it stands. There is no set limit. It stands there at once, and moving it or taking it in is free. None can be bought while collectors are there. Whether collectors sell traps is not decided; they do not now.
+
+**The price is a guess.** Two real prices were found in one web search on 2027-01-01, both only in search summaries: [about $88](https://trapandreturn.com/?p=3615) and [about $145](https://www.domyown.com/tomahawk-606nc-3034-neighborhood-cats-trap-p-24373.html).
+
+**What limits many traps now:** the price, $75 for each cat neutered (and no trap is opened without the money for its catch), 15 minutes of somebody's time to open each one, and how many cats come to the spot.
+
+**What scripted games showed.** `tools/play-check.mjs`, one year on each of 12 streets (seeds 1002 to 1013), with two people, one of whom traps on days 2 to 20. Results are in `results/bought-traps-2027-01-01.jsonl`. Mean ± standard error; a dismissed player counts as 0 confidence.
+
+| | 3 traps at the start | 3 bought on days 1 and 2 | None bought |
+|---|---|---|---|
+| Cats neutered by traps | 11.4 ± 0.7 | 11.2 ± 0.8 | 0 |
+| Births | 71 ± 5 | 68 ± 5 | 90 ± 6 |
+| Complaints | 2.3 ± 0.8 | 1.5 ± 0.6 | 3.7 ± 1.3 |
+| Fundraisers | 5.3 ± 0.3 | 5.8 ± 0.5 | 3.8 ± 0.2 |
+| Confidence at the end | 77 ± 8 | 79 ± 9 | 64 ± 11 |
+| Dismissed | 1 of 12 | 1 of 12 | 2 of 12 |
+
+- **Paying for 3 traps makes no clear difference** (confidence +2 ± 4, and 0.5 ± 0.3 more fundraisers, paired by street). $270 is little beside $10,000 to $11,000 a year in wages.
+- **Never buying one is worse:** 15 ± 6 less confidence than with 3 bought, and 23 ± 7 more births. So a new player has to notice that traps can be bought.
+
+**A map full of traps.** On 8 streets (seeds 1002 to 1009) the player started with $1,000,000 and three people, two of whom trapped all year.
+
+| | 3 traps by the bowls | About 25 all over the map |
+|---|---|---|
+| Cats neutered by traps | 30 ± 2 | 45 ± 3 |
+| Share of cats neutered at the end | 45 ± 4% | 71 ± 4% |
+| Births | 66 ± 8 | 42 ± 7 |
+| Cats at the end | 60 ± 6 | 56 ± 5 |
+| Confidence at the end | 90 ± 7 | 98 ± 1 |
+
+- **It does not break the game.** Most cats are neutered by the end, but not all, and the street still has about as many cats as with 3 traps (4 ± 3 fewer).
+- **Eight times the traps neuter about one and a half times the cats.** Many of the extra catches, 20 ± 5 a year, are cats that were neutered before.
+- **It costs about $2,300 for the traps and $3,300 at the clinic,** besides wages. In the games with ordinary money, the most anyone had at the end of a season was about $3,600, and $760 was usual at the end of the year. Someone could buy 25 traps on day 1, but would then have little left for wages.
+- **Two things were corrected for it.** One trap after another was in the news for staying empty, several times a day. With more than 3 traps, one message a day now covers them all. The list of traps also pushed the bowls out of the window.
+
+**Not tested:** more than 30 traps, more than two trappers, a game that becomes rich by playing well, and whether buying them is fun. This section had no adversarial review.

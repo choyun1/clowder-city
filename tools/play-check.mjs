@@ -17,7 +17,7 @@
 // Adding "l" borrows as much as it can from QuickCash whenever it has no loan
 // there, and "k" from the fund, or the bank if it lends more.
 // Adding "t" has the first person hired trap cats before anything else on days
-// 2 to 20, with a trap beside each of the 2 bowls. "m" moves the bowl nearest to an annoyed
+// 2 to 20, and buys a trap for each of the first 3 bowls. "m" moves the bowl nearest to an annoyed
 // neighbor away from the houses, and "a" talks to whoever is close to complaining.
 // "c" has the last person hired clean up before anything else, and with "s" as well
 // they start at 6 in the morning. "h" puts up to 6 cats up for adoption that are known
@@ -28,6 +28,8 @@
 // is annoyed; "p" has the last person hired do it before anything else; "vp" is both. All buy two cat houses, place them
 // near the bowls and away from homes, and send trusted cats to be neutered.
 // "b" buys two more bowls from day 2 on, within 300 px of the first ones and away from homes.
+// "y" and "z" start with so much money that it never runs short, and have the first two
+// people trap all year: "y" with 3 traps by the bowls, and "z" with 30 all over the map.
 // Adding "f" keeps the portion fixed; otherwise it goes up while more than 12% of the
 // cats are thin.
 // Prints one JSON line. Money is in dollars.
@@ -40,6 +42,8 @@ import { createTally } from './bodies-and-homes.mjs';
 const [seed, planName, who = '0', first = '0'] = process.argv.slice(2),
   busy = planName.includes('+'),
   people = planName.startsWith('nothing') ? 0 : parseInt(planName);
+const isRich = /[yz]/.test(planName);
+if (isRich) RULES.money = 1e6;
 colony.startColony(Number(seed));
 const program = createProgram(Number(seed), {
     people: parseInt(who),
@@ -54,6 +58,7 @@ let fundraisers = 0,
   moves = 0,
   collectorsCame = null,
   controlVisits = 0,
+  emptyNews = 0, // times the news said that a trap stayed empty
   caught = {},
   adoptionDays = 0,
   portionDay = 0,
@@ -105,16 +110,15 @@ function decide() {
       program.raiseJob(last, 'guard');
     }
   }
+  if (isRich) trapAllYear();
   if (planName.includes('t') && program.staff.length) {
     const [first] = program.staff,
       on = first.jobs.includes('trap'),
       wanted = colony.today() <= 20;
     if (on !== wanted) program.toggleTrapping(first);
-    const bowls = colony.bowlsOut();
-    program.traps.places.forEach((place, i) => {
-      if (!place.spot && bowls[i])
-        program.traps.put(place, colony.placeNear([bowls[i].x, bowls[i].y], 35));
-    });
+    const bowls = colony.bowlsOut(),
+      owned = program.traps.places.length;
+    for (const { x, y } of bowls.slice(owned, 3)) program.buyTrap(colony.placeNear([x, y], 35));
   }
   const { residents, mood, isAnnoyed, isClose } = program.neighbors,
     angriest = residents.reduce((a, b) => (mood(b) > mood(a) ? b : a));
@@ -138,6 +142,22 @@ function decide() {
     program.begin('fundraiser');
   } else if (planName.includes('v') && program.plans.current && !isAnnoyed(angriest))
     program.begin('help');
+}
+
+function trapAllYear() {
+  for (const worker of program.staff.slice(0, 2))
+    if (!worker.jobs.includes('trap')) program.toggleTrapping(worker);
+  const owned = program.traps.places.length;
+  if (planName.includes('y'))
+    for (const { x, y } of colony.bowlsOut().slice(owned, 3))
+      program.buyTrap(colony.placeNear([x, y], 35));
+  else if (!owned)
+    // in rows; the few that would stand in the water, on the road, or in a building are left out
+    for (let i = 0; i < 30; i++)
+      program.buyTrap([
+        (((i % 6) + 0.5) / 6) * colony.mapWidth(),
+        ((Math.floor(i / 6) + 0.5) / 5) * colony.mapHeight(),
+      ]);
 }
 
 const finished = {}; // the day each plan was finished
@@ -247,7 +267,10 @@ for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruin
       if (lastComplaint !== complained[i]) tally.complained(i);
     });
     tally.afterStep();
-    for (const { text } of program.collectNews()) if (/^Animal control/.test(text)) controlVisits++;
+    for (const { text } of program.collectNews()) {
+      if (/^Animal control/.test(text)) controlVisits++;
+      if (/^Trap \d+ has caught nothing/.test(text)) emptyNews++;
+    }
     for (const { what } of program.collectCaught()) caught[what] = (caught[what] || 0) + 1;
     stories.look(program.onlookers());
     for (const { cat, eye } of program.collectChecked()) stories.checkedOn(cat, eye);
@@ -304,6 +327,9 @@ console.log(
     bowls: colony.bowlCount(),
     complaints: program.changes.filter(({ reason }) => /complained about/.test(reason)).length,
     controlVisits,
+    traps: program.traps.places.length,
+    emptyNews,
+    neuteredNow: colony.livingCats().filter(colony.isNeutered).length,
     owed: Math.round(program.loans.owed()),
     late: program.changes.filter(({ reason }) => reason === say.REASONS.lateLoan).length,
     pounds: Math.round(out),

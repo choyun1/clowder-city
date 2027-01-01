@@ -20,9 +20,7 @@ program.toggleTrapping(program.staff[0]);
 colony
   .bowlsOut()
   .slice(0, 3)
-  .forEach((bowl, i) =>
-    program.traps.put(program.traps.places[i], colony.placeNear([bowl.x, bowl.y], 35)),
-  );
+  .forEach(bowl => program.buyTrap(colony.placeNear([bowl.x, bowl.y], 35)));
 
 const isOver = () => program.dismissed || program.ruined;
 let day = 0;
