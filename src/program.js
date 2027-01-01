@@ -44,6 +44,8 @@ export const RULES = {
   firstHour: 9, // the hours of someone new, until the player changes them
   hours: 8,
   mostHours: 12,
+  treat: 120, // dollars for the vet to heal a cat; half of it with the vet partner (plans.js)
+  tellAgain: 7, // days until staff tell you again that the same cat is ill
   unpaidDays: 3, // days without pay before someone quits
   applicants: 3, // people waiting at any time
   newApplicantDays: [2, 5], // how long until the next one, at random
@@ -202,7 +204,7 @@ export function createProgram(
   /** @type {Employee[]} */
   const arrivals = []; // who came to work, which happens too often to be news
   let bowlDayBegan = 0; // the step at which the bowls were last due to be filled again
-  /** @type {{ cat: Cat, eye: number }[]} */
+  /** @type {{ cat: Cat, eye: number, worries: string | null }[]} */
   const checked = []; // cats someone has just checked on, not collected yet
   /** @type {{ cat: Cat, eye: number, name: string }[]} */
   const played = []; // cats someone has just played with, not collected yet
@@ -221,6 +223,8 @@ export function createProgram(
   const plans = createPlans();
   /** @type {CatHouse[]} */
   const houses = []; // bought once the plan for them is finished
+  /** @type {Map<number, number>} */
+  const lastWorry = new Map(); // by cat id, the day someone last told the player that it is ill
   /** @type {VetCall[]} */
   let vetCalls = []; // cats that staff are to take to the vet
   /** @type {{ cat: Cat, trip: VetTrip, name: string }[]} */
@@ -726,10 +730,10 @@ export function createProgram(
     bowlDayBegan = colony.stepNow();
   }
 
-  // ---------- the vet partner ----------
+  // ---------- the vet ----------
   const surgeryPrice = () => (plans.has('vet') ? EFFECTS.surgery : TRAPS.surgery),
     tripPrice = (/** @type {VetTrip} */ trip) =>
-      trip === 'treat' ? EFFECTS.treat : surgeryPrice();
+      trip === 'treat' ? (plans.has('vet') ? EFFECTS.treat : RULES.treat) : surgeryPrice();
   // The nearest cat this person can take to the vet now, whatever their jobs are. The
   // player asked for it by name, so it comes before the list.
   /** @param {Helper} worker */
@@ -757,7 +761,7 @@ export function createProgram(
    * @returns {'plan' | 'away' | 'young' | 'neutered' | 'nursing' | 'trust' | 'money' | null}
    */
   function vetRefusal(cat, trip) {
-    if (!plans.has('vet')) return 'plan';
+    if (trip === 'neuter' && !plans.has('vet')) return 'plan';
     if (cat.dead || cat.held || cat.inTrap) return 'away';
     if (colony.isUnweaned(cat)) return 'young';
     if (trip === 'neuter') {
@@ -777,9 +781,24 @@ export function createProgram(
     const { cat, trip } = call;
     if (vetRefusal(cat, trip) || !colony.letsCarry(cat, worker.person)) return;
     if (trip === 'neuter') payForNeutering();
-    else payClinic(EFFECTS.treat);
+    else payClinic(tripPrice('treat'));
     colony.takeToVet(cat, worker.person, trip);
     vetted.push({ cat, trip, name: nameOf(worker) });
+  }
+
+  // Who tells the player that this cat should see the vet, or null. Only someone the cat
+  // would let carry it there does, since there is nothing to decide about the others.
+  /**
+   * @param {Helper} worker
+   * @param {Cat} cat
+   */
+  function worriesAbout(worker, cat) {
+    const today = colony.today(),
+      last = lastWorry.get(cat.id) ?? -Infinity;
+    if (!colony.needsVet(cat) || !colony.letsCarry(cat, worker.person)) return null;
+    if (today - last < RULES.tellAgain || vetCalls.some(call => call.cat === cat)) return null;
+    lastWorry.set(cat.id, today);
+    return nameOf(worker);
   }
 
   /** @param {Helper} worker */
@@ -885,7 +904,7 @@ export function createProgram(
           lastChecked.set(cat.id, steps);
           // with records, each check teaches as much as a keener eye would
           const learning = plans.has('records') ? EFFECTS.recordsLearning : 1;
-          checked.push({ cat, eye: worker.eye * learning });
+          checked.push({ cat, eye: worker.eye * learning, worries: worriesAbout(worker, cat) });
           if (worker.today) worker.today.watch++;
           if (wantToPlay(worker, cat)) return play(worker, cat);
         }

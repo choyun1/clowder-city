@@ -741,6 +741,24 @@ button:focus-visible {
 .shut:focus-visible {
   opacity: 1;
 }
+/* the one thing to decide about a notification, beside its words */
+.notice:has(.send) {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.send {
+  min-height: 27px;
+  padding: 0 10px;
+  border: 1.5px solid #fff;
+  border-radius: 14px;
+  background: var(--plum);
+  color: #fff;
+  font-size: 12px;
+}
+.send:hover {
+  background: #57395c;
+}
 #clear {
   min-height: 22px;
   padding: 0 9px;

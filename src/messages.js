@@ -355,6 +355,19 @@ export const troubleOf = ({ wound, flu }) =>
  * @param {number} all
  */
 export const howMuchKnown = (known, all) => `You know ${known} of ${all} things`;
+/**
+ * @param {string} by who found it, or "You"
+ * @param {string} name
+ * @param {string} trouble
+ */
+export const illNews = (by, name, trouble) =>
+  message(
+    `${by} ${by === 'You' ? 'think' : 'thinks'} that ${name} has ${trouble}.`,
+    'ask',
+    'vet',
+    `${name} has ${trouble}`,
+    `vet ${name}`,
+  );
 /** @param {number} day */
 export const fluFound = day => `Was sneezing on day ${day}. It looks like cat flu.`;
 const WOUNDS = { open: 'an open wound', deep: 'a deep wound', infected: 'an infected wound' };
@@ -1048,7 +1061,7 @@ export const PLANS_TEXT = {
   branches: { care: 'Care', street: 'Street', city: 'City', supporters: 'Supporters' },
   /** @type {Record<PlanId, { symbol: string, name: string, does: string }>} */
   plans: {
-    vet: { symbol: '🩺', name: 'Vet partner', does: 'Heal or neuter cats' },
+    vet: { symbol: '🩺', name: 'Vet partner', does: 'Vet at half price, and neuter without traps' },
     foster: { symbol: '🍼', name: 'Foster homes', does: 'Kittens grow up safe' },
     houses: { symbol: '🏠', name: 'Cat houses', does: 'Dry, warm, safe beds' },
     lights: { symbol: '💡', name: 'Night lights', does: 'Scare off night animals' },
@@ -1089,6 +1102,8 @@ export const VET = {
   /** @param {string | null} trouble */
   heals: trouble => (trouble ? `Heals ${trouble}` : 'Looks well'),
   waiting: 'Waiting for staff',
+  /** @param {string} price */
+  now: price => `Vet, ${price}`, // on a notification
   callOff: 'Call off the vet',
   /** @type {Record<string, string>} */
   refused: {
@@ -1796,7 +1811,7 @@ export function list(names) {
 // ---------- the guide: everything that takes more than a few words ----------
 /**
  * Each subject has a title and its paragraphs.
- * @param {Record<'bag' | 'surgery' | 'visitors' | 'councilDays' | 'bowlRest' | 'inspectorBelow' | 'worried' | 'mostInARow' | 'adBrings' | 'bowlPrice' | 'trapPrice', number>} rules
+ * @param {Record<'bag' | 'surgery' | 'visitors' | 'councilDays' | 'bowlRest' | 'inspectorBelow' | 'worried' | 'mostInARow' | 'adBrings' | 'bowlPrice' | 'trapPrice' | 'treat' | 'treatWithPartner', number>} rules
  * @param {Record<LenderId, Lender>} lenders
  * @param {WarningRules} warning
  * @returns {Record<string, [title: string, paragraphs: string[]]>}
@@ -1907,9 +1922,10 @@ export const guide = (rules, lenders, warning) => ({
   vet: [
     'The vet',
     [
-      'With a vet partner you can send a cat from its card. The next of the staff who is free and whom the cat trusts takes it there. Cats that trust someone have a 🩺 in the list.',
+      `When staff find that a cat is ill and it trusts them, they tell you. You decide whether it goes to the vet, for $${rules.treat}, or $${rules.treatWithPartner} with a vet partner. Many cats get better by themselves.`,
+      'You can also send a cat from its card. The next of the staff who is free and whom the cat trusts takes it there. Cats that trust someone have a 🩺 in the list.',
       '“Heal” cures wounds and cat flu. A 🩹 or a 🤧 in the list marks the cats known to have them. The cat is away for 2 days.',
-      '“Neuter” means no more kittens. The cat is back within a day. Neutering after a trap costs less too.',
+      'With a vet partner you can also have a cat neutered without a trap. The cat is back within a day. Neutering after a trap costs less too.',
       'Both include a vaccination. The cat trusts whoever carried it a little less afterward.',
     ],
   ],

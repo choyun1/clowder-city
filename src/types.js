@@ -61,7 +61,7 @@
  */
 /**
  * A line of news. ids and names are the cats it is about.
- * @typedef {Message & { day: number, kind: string, ids: number[], names: string[], place?: string, about?: Employee | Applicant }} NewsEntry
+ * @typedef {Message & { day: number, kind: string, ids: number[], names: string[], place?: string, about?: Employee | Applicant, needsVet?: boolean }} NewsEntry
  */
 
 /**
