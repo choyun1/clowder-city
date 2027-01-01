@@ -320,7 +320,9 @@ try {
   };
   const placing = page.locator('#placing');
   await openWindow('traps');
-  await page.locator('[data-do=place]').first().click();
+  assert.equal(await page.locator('[data-do=place]').count(), 0, 'no trap at the start');
+  await shoot('4-no-traps-yet');
+  await page.locator('[data-do=buyTrap]').click();
   assert.match(await placing.innerText(), /where the trap should go/);
   await page.mouse.move(map.width * 0.5, map.height * 0.5);
   assert.match(await placing.innerText(), /spot/, 'it says how good the spot under the pointer is');
@@ -328,6 +330,8 @@ try {
   await shoot('4-placing-a-trap');
   await clickUntil(() => placing.isHidden());
   await says(/Trap 1\. \w+ starts at 9 am/);
+  assert.equal(await page.locator('[data-do=place]').count(), 1);
+  await shoot('4-trap-bought');
   await page.locator('[data-do=bowl]').click();
   await clickUntil(async () => /inside the circle/.test(await placing.innerText()));
   await shoot('4-moving-a-bowl');
@@ -373,7 +377,6 @@ try {
   await shoot('4-plan-under-way');
   await page.locator('#you').click();
   await page.locator('[data-do=stop]').click();
-  await page.locator('#fastest').click();
   // borrow from the one lender who asks no questions, and pay it back
   await openWindow('money');
   const money = async () => Number((await text('#money')).replace(/\D/g, ''));
@@ -385,6 +388,7 @@ try {
   await shoot('4-loans');
   await page.locator('[data-do=repay]').click();
   assert.equal(await page.locator('[data-do=repay]').count(), 0);
+  await page.locator('#fastest').click();
 
   // staff have faces, and a click on them on the map opens their card
   const pauseAtWork = async () => {

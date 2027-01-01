@@ -309,15 +309,15 @@ test('the same seed and choices give the same game with plans', () => {
 
 test('a trap waits for money only below the price of the vet partner', () => {
   const program = newGame(),
-    [trap] = program.traps.places;
+    trap = program.buyTrap([400, 400]);
   program.hire(program.applicants[0]);
   program.setJobs(program.staff[0], ['trap']);
-  program.traps.put(trap, [400, 400]);
   program.startPlan('permit');
   program.startPlan('vet');
   program.startPlan('houses');
-  program.orderFood(24); // leaves $50, between the two prices
-  assert.equal(program.money, 50);
+  // leaves $50, between the two prices; the last bag is a part of one
+  program.orderFood((program.money - 50) / RULES.bagPrice);
+  assert.ok(Math.abs(program.money - 50) < 0.01);
   assert.equal(program.trapState(trap).kind, 'money');
   finish(program, 'vet');
   assert.notEqual(program.trapState(trap).kind, 'money');

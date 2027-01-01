@@ -34,6 +34,7 @@ import {
 import { TRAPS, spotFor } from './traps.js';
 import { drawDrops } from './wet-cats.js';
 import { isLong, TASK_HOURS, YOUR_DAY } from './your-day.js';
+import { swoopPlace } from '../vendor/cat-colony-sim/src/ui/animal-looks.js';
 import { roofLift, darknessNow } from '../vendor/cat-colony-sim/src/ui/buildings.js';
 import {
   catView,
@@ -76,7 +77,7 @@ let stories,
   soundscape,
   viewed, // the life (stories.js) shown in the Cats window, or null for the list of cats
   chosen = null, // the staff member whose card was opened from the map; ringed there
-  placing = null, // { trap }, { house }, { newBowl }, { bowl: null }, or { bowl }: what a click on the map puts down
+  placing = null, // { trap } (a trap, or 'new'), { house }, { newBowl }, { bowl: null }, or { bowl }: what a click on the map puts down
   seed = seedIn(new URLSearchParams(location.search).get('seed')) ?? newSeed(),
   balanced = true, // the first applicants are equally good; the player's choice
   running = false,
@@ -458,6 +459,12 @@ function seenAt(body) {
   const { x, y } = colony.positionOf(body);
   return { x, y: colony.livingCats().includes(body) ? y - roofLift(body) : y };
 }
+// The same for another animal. A hawk or owl flies in, strikes, and climbs away again.
+function spotOf(body) {
+  if (body.owl === undefined) return colony.positionOf(body);
+  const { x, y, lift } = swoopPlace(body);
+  return { x, y: y - lift };
+}
 function drawWetCats() {
   const pen = map.getContext('2d'),
     size = mapPxPerPx();
@@ -607,7 +614,7 @@ function showMarks() {
       html += annoyedSign([resident.neighbor.x, resident.neighbor.y - 12], resident.name);
   const body = open.name === 'animal' && !placing && bodyShown();
   if (body) {
-    const { x, y } = colony.spotOf(body);
+    const { x, y } = spotOf(body);
     html += circle(x.toFixed(1), y.toFixed(1), 17, 'fill="none" stroke="#fff" stroke-width="3"');
   }
   if (pointedAt) {
@@ -655,7 +662,9 @@ function onMap({ clientX, clientY }) {
 function putDown(x, y) {
   if (placing.trap) {
     if (!colony.canStandAt([x, y])) return place(placing, say.STREET.ground);
-    program.traps.put(placing.trap, [x, y]);
+    if (placing.trap !== 'new') program.traps.put(placing.trap, [x, y]);
+    // the money may have gone, or collectors come, since the button was clicked
+    else if (!program.buyTrap([x, y])) return place(placing, say.STREET.cannotBuyTrap);
   } else if (placing.house) {
     const stands =
       placing.house === 'new' ? program.buyHouse([x, y]) : program.moveHouse(placing.house, [x, y]);
@@ -775,7 +784,7 @@ map.addEventListener('click', event => {
   let small = null,
     distance = SMALL_RANGE;
   for (const animal of colony.othersAbout()) {
-    const at = colony.spotOf(animal.body),
+    const at = spotOf(animal.body),
       away = Math.hypot(at.x - x, at.y - y);
     if (away < distance) [small, distance] = [animal, away];
   }
@@ -1716,10 +1725,11 @@ function trapsHtml() {
     })
     .join('');
   return markup`
-    <section>
+    <section class="traps">
       ${head('Traps', 'traps')}
       <p class="known">${say.STREET.neutered(program.neutered, program.tripPrice('neuter'))}</p>
-      <ul class="places">${rows}</ul>
+      ${choice('buyTrap', say.STREET.buyTrap, dollars(TRAPS.price), !program.canBuyTrap)}
+      ${rows && `<ul class="places traps">${rows}</ul>`}
     </section>
   `;
 }
@@ -1839,19 +1849,33 @@ function loansHtml() {
   `;
 }
 
-// How long a task takes, and until when, or when it can begin.
+// How long a task takes, and when it can begin if that is not now.
 function taskTime(kind) {
   const { yourDay } = program,
     hours = program.hoursLeft(kind),
     isBegun = yourDay.done(kind) > 0,
     length = say.PANEL.hours(hours) + (isBegun ? ` ${say.PANEL.left}` : '');
-  if (yourDay.canBegin(kind))
-    return isLong(kind) ? length : `${length}, ${say.PANEL.until((colony.hourNow() + hours) % 24)}`;
+  if (yourDay.canBegin(kind)) return length;
   // what can wait for the morning begins with the player's day
   const { hour, tomorrow } = yourDay.canWait(kind)
     ? { hour: yourDay.begins, tomorrow: false }
     : yourDay.next(kind);
   return `${length}, ${say.PANEL.from(hour, tomorrow)}`;
+}
+// Adds until when each short task would last. That changes with the clock, and building the
+// window again for it would undo what the mouse is pointing at.
+function showTaskEnds() {
+  for (const button of $('content').querySelectorAll('[data-do]')) {
+    const kind = button.dataset.do;
+    if (!(kind in TASK_HOURS) || isLong(kind) || !program.yourDay.canBegin(kind)) continue;
+    const cost = button.querySelector('small:not(.tip)'),
+      ends = (colony.hourNow() + program.hoursLeft(kind)) % 24;
+    if (!button.disabled)
+      setText(
+        cost,
+        `${say.PANEL.hours(program.hoursLeft(kind))}, ${say.PANEL.until(ends).replace(/ (am|pm)/, '\u00a0$1')}`,
+      );
+  }
 }
 // The button for one of the player's tasks. A long task that was put down shows how far it got.
 function taskTile(kind, picture, label, more = '') {
@@ -1872,7 +1896,8 @@ function taskTile(kind, picture, label, more = '') {
 function yourTimeHtml() {
   const { task, waiting, yourDay } = program,
     raised = program.fundraiserIsSoon ? RULES.fundraiser / 2 : RULES.fundraiser,
-    trapOut = program.traps.places.some(({ spot }) => spot),
+    traps = program.traps.places,
+    trapOut = traps.some(({ spot }) => spot),
     { listed } = program.homes,
     busy = task?.kind ?? waiting;
   const now = busy
@@ -1906,7 +1931,7 @@ function yourTimeHtml() {
     taskTile('watch', 'watch', 'Check on cats'),
     trapOut
       ? taskTile('trap', 'traps', 'Trap cats')
-      : tile('trap', 'traps', 'Trap cats', say.STREET.noTrapsOut, true),
+      : tile('trap', 'traps', 'Trap cats', say.STREET.noTrapsOut(traps.length), true),
     taskTile('fundraiser', 'money', 'Run a fundraiser', `, +${dollars(raised)}`),
   ];
   if (program.plans.current) tiles.push(taskTile('help', 'help', 'Work on the plan'));
@@ -2019,6 +2044,7 @@ const actions = {
   talk: ({ resident }) => program.begin('talk', undefined, resident),
   list: ({ life }) => program.homes.list(life.cat),
   unlist: ({ life }) => program.homes.unlist(life.cat),
+  buyTrap: () => place({ trap: 'new' }),
   place: ({ trap }) => place({ trap }),
   store: ({ trap }) => program.traps.put(trap, null),
   bowl: () => place({ bowl: null }),
@@ -2261,6 +2287,7 @@ function showPanels() {
   shownContent = put($('content'), windows[open.name](), shownContent);
   const line = document.querySelector('[data-doing]');
   if (line) setText(line, doingOf(chosen));
+  showTaskEnds();
 }
 
 // ---------- cards over the map ----------
@@ -2288,6 +2315,7 @@ const GUIDE = say.guide(
       fadeHours: YOUR_DAY.fade,
       bag: RULES.bag / 16,
       surgery: TRAPS.surgery,
+      trapPrice: TRAPS.price,
       visitors: HOMES.visitors,
       councilDays: RULES.councilStrings,
       mostInARow: RULES.mostInARow,

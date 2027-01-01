@@ -166,7 +166,7 @@ The scripted player was run again in the real game, on the same 8 streets. Diffe
 - **With staff there is no clear change,** as in the trials.
 - **Without staff it is now about as good as with one person.** That is a bigger gain than the +25 in the trials, though the two do not clearly differ. A person is slower than the script, but the reason to hire someone is weaker than before. What to do about it is open.
 
-The results are in `results/your-workday-built-2027-01-01.jsonl`. The page was looked at in a window of 1280 × 760 px. Nobody has played it yet.
+The results are in `results/your-workday-built-2027-01-01.jsonl`. The page was looked at in a window of 1280 × 760 px. Nobody has played it yet. Traps have to be bought since then (`traps-and-neighbors.md`), and these games came before that.
 
 ## Review (2027-01-01)
 

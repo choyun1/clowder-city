@@ -31,6 +31,7 @@ const files = git(
   'src/ui/paint.js',
   'src/ui/draw.js',
   'src/ui/cat-looks.js',
+  'src/ui/animal-looks.js',
   'LICENSE',
 )
   .toString()

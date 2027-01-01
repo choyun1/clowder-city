@@ -29,7 +29,6 @@ if (plan === 'nofear') Object.assign(colony.FEAR, { least: 0, perCaution: 0, nev
 colony.startColony(seed);
 const program = createProgram(seed),
   random = colony.randomFrom(seed + 77),
-  [trap] = program.traps.places,
   apart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y),
   toBowl = at => Math.min(...colony.bowlsOut().map(bowl => apart(bowl, at)));
 if (plan !== 'real') for (const { truth } of program.applicants) truth.overlooks = 0; // the most careful people there are
@@ -60,7 +59,7 @@ let now = null,
   lured = new Map();
 // what keeps this cat out, or null if it could be tempted
 const keptOut = cat => (cat.trapShy ? 'afraid' : cat.sleep ? 'asleep' : cat.E > 85 ? 'full' : null);
-program.traps.put(trap, pickSpot());
+const trap = program.buyTrap(pickSpot());
 for (let day = 1; day <= 22 && !program.dismissed && !program.ruined; day++) {
   const before = openings.length;
   if (plan === 'moved' && day > 1) {
