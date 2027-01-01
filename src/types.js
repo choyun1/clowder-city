@@ -85,7 +85,7 @@
  * @typedef {{ x: number, y: number, eye: number }} Onlooker
  */
 
-/** @typedef {'interview' | 'feed' | 'watch' | 'fundraiser' | 'inspector' | 'trap' | 'talk' | 'adoption' | 'help'} TaskKind */
+/** @typedef {'interview' | 'feed' | 'watch' | 'fundraiser' | 'inspector' | 'trap' | 'talk' | 'adoption' | 'help' | 'meeting'} TaskKind */
 /** @typedef {'vet' | 'foster' | 'houses' | 'lights' | 'permit' | 'returns' | 'records' | 'sponsors'} PlanId */
 /** @typedef {'care' | 'street' | 'city' | 'supporters'} BranchId */
 /** @typedef {'treat' | 'neuter'} VetTrip */
@@ -274,6 +274,7 @@
  * @property {number} since the hour they came to work in their latest shift
  * @property {Away} away why they did not come to their latest shift, if they did not
  * @property {number} earned dollars since their shift began
+ * @property {number} raise dollars an hour on top of the usual wage
  * @property {number} owed dollars from days they could not be paid
  * @property {number} unpaidDays
  * @property {WorkDay[]} history one for each day they came or should have
@@ -476,3 +477,17 @@
  * @typedef {{ start: number, now: number, born: number, came: number, died: number, left: number, homes: number, taken: number }} CatSums
  */
 /** @typedef {{ cause: Cause, amount: number }} CauseSum confidence gained or lost for one cause, all in all */
+
+/** @typedef {'cats' | 'offer' | 'petition' | 'frost'} EventKind */
+/** @typedef {'all' | 'half' | 'none' | 'match' | 'letGo' | 'meeting' | 'talk' | 'boxes' | 'without'} EventChoice */
+/**
+ * Something big that the player hears of some days before (events.js).
+ * @typedef {object} YearEvent
+ * @property {EventKind} kind
+ * @property {number} heard the day the player hears of it
+ * @property {number} starts
+ * @property {number} ends its last day
+ * @property {EventChoice | null} choice null until the player has chosen
+ * @property {Employee | null} employee who has another offer
+ * @property {boolean} over whether it is over, or was called off
+ */

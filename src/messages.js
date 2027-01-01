@@ -188,6 +188,7 @@ export const born = (who, mother) => (mother ? `Born to ${mother}.` : 'Born here
 export const arrived = who => `${who.name} turned up in the neighborhood.`;
 /** @param {Life} who */
 export const arrivedNews = who => message(arrived(who), 'info', 'cats', `${who.name} turned up`);
+export const settled = 'Came here from another colony, whose home was built over.';
 export const wasHere = 'Already lived here when you took over.';
 /** @param {string} kitten */
 export const lostKitten = kitten => `Lost a kitten, ${kitten}.`;
@@ -939,6 +940,52 @@ export const PROGRAM = {
     'The council is not satisfied',
     'warning',
   ),
+  /** @param {number} count */
+  catsSettled: count =>
+    message(
+      `${cap(inWords(count))} cats from another colony have arrived.`,
+      'info',
+      'cats',
+      `${cap(inWords(count))} new cats are here`,
+    ),
+  /** @param {string} name */
+  tookOffer: name =>
+    message(`${name} has left for another job.`, 'bad', 'staff', `${name} has left`),
+  petition: message(
+    'Neighbors are collecting signatures against the cats. For now, everyone complains sooner.',
+    'bad',
+    'neighbors',
+    'A petition goes around',
+    'petition',
+  ),
+  petitionOver: message(
+    'The petition is over. Your neighbors are as patient as before.',
+    'good',
+    'neighbors',
+    'The petition is over',
+    'petition',
+  ),
+  metNeighbors: message(
+    'You held a street meeting. Everyone is a little less annoyed.',
+    'good',
+    'talk',
+    'The street meeting went well',
+    'petition',
+  ),
+  frost: message(
+    'A hard frost has begun. Cats without a warm place need much more food.',
+    'bad',
+    'alert',
+    'A hard frost has begun',
+    'frost',
+  ),
+  frostOver: message(
+    'The hard frost is over. Any winter boxes have gone back.',
+    'good',
+    'homes',
+    'The hard frost is over',
+    'frost',
+  ),
   /** @param {number} day */
   inspectorComing: day =>
     message(
@@ -1090,6 +1137,7 @@ export const PANEL = {
     adoption: () => 'Holding an adoption day',
     talk: name => `Talking with ${name}`,
     help: () => 'Working on the plan',
+    meeting: () => 'Holding a street meeting',
   },
   noStaff: 'Nobody works for you yet.',
   noCats: 'None right now.',
@@ -1420,6 +1468,11 @@ export const REASONS = {
   inspectorPleased: 'a good inspection',
   inspectorDispleased: 'a poor inspection',
   warningPassed: 'you did what the council asked',
+  /** @param {number} cats */
+  tookAll: cats => `you took in ${inWords(cats)} cats for the city`,
+  /** @param {number} cats */
+  tookHalf: cats => `you took in ${inWords(cats)} cats for the city`,
+  tookNone: 'you turned away the cats of another colony',
 };
 // The same in a word or two, for the sums at the end of a game.
 /** @type {Record<Cause, string>} */
@@ -1441,16 +1494,32 @@ export const SUMS = {
   inspectorPleased: 'good inspections',
   inspectorDispleased: 'poor inspections',
   warningPassed: 'the last warning',
+  tookAll: 'cats taken in',
+  tookHalf: 'cats taken in',
+  tookNone: 'cats turned away',
 };
 
 // ---------- the last warning ----------
-const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const NUMBERS = [
+  'no',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+];
 /** @param {number} count */
 const inWords = count => NUMBERS[count] ?? String(count);
 /** @param {number} times */
 const howOften = times =>
   times === 1 ? 'once' : times === 2 ? 'twice' : `${inWords(times)} times`;
 /** @typedef {typeof import('./last-warning.js').WARNING} WarningRules */
+/** @typedef {typeof import('./events.js').EVENTS} EventRules */
 /** @type {Partial<Record<Cause, (count: number) => string>>} */
 const TROUBLE = {
   complaint: count =>
@@ -1520,11 +1589,147 @@ export const LAST_WARNING = {
   noMoney: 'No emergency money during a warning',
 };
 
+// ---------- events ----------
+/** @param {YearEvent} event */
+const nameOfOne = ({ employee }) => employee?.name ?? '';
+/** @param {EventChoice} choice */
+const isYes = choice => choice === 'all' || choice === 'half';
+export const YEAR_EVENTS = {
+  /** @type {Record<EventKind, string>} */
+  titles: {
+    cats: 'Ten cats need a street',
+    offer: 'Another offer',
+    petition: 'A petition',
+    frost: 'A hard frost',
+  },
+  // what the card says when the player hears of it
+  /**
+   * @param {YearEvent} event
+   * @param {EventRules} rules
+   */
+  tells: (event, { offer }) =>
+    ({
+      cats: `A building site is closing in on another colony, and every plan to keep its ten cats there has failed. The city asks you to take them. They would arrive on day ${event.starts}, and none of them is neutered.`,
+      offer: `${nameOfOne(event)} has been offered $${offer.raise} an hour more somewhere else, from day ${event.starts}.`,
+      petition: `Some of your neighbors are going to collect signatures against the cats. From day ${event.starts} to day ${event.ends}, everyone complains sooner.`,
+      frost: `The coldest days of the year are coming, from day ${event.starts} to day ${event.ends}. Cats without a warm place will need much more food.`,
+    })[event.kind],
+  // The same as news, for the history.
+  /** @param {YearEvent} event */
+  heard: event => {
+    const { kind, starts } = event,
+      about = { cats: 'event cats', offer: 'event offer', petition: 'petition', frost: 'frost' }[
+        kind
+      ];
+    return {
+      cats: message(
+        'The city asks you to take in ten cats from another colony.',
+        'ask',
+        'cats',
+        'The city asks about ten cats',
+        about,
+      ),
+      offer: message(
+        `${nameOfOne(event)} has an offer from somewhere else.`,
+        'ask',
+        'staff',
+        `${nameOfOne(event)} has another offer`,
+        about,
+      ),
+      petition: message(
+        `Your neighbors start a petition on day ${starts}.`,
+        'ask',
+        'neighbors',
+        `Petition from day ${starts}`,
+        about,
+      ),
+      frost: message(
+        `A hard frost begins on day ${starts}.`,
+        'ask',
+        'alert',
+        `Hard frost from day ${starts}`,
+        about,
+      ),
+    }[kind];
+  },
+  // what the player can choose: a few words, and what it means
+  /**
+   * @param {YearEvent} event
+   * @param {EventRules} rules
+   * @param {{ all: string, half: string, none: string, matching: string, meeting: string }} worth
+   * @returns {[choice: EventChoice, label: string, means: string][]}
+   */
+  choices: (event, { frost }, worth) => {
+    /** @type {Record<EventKind, [EventChoice, string, string][]>} */
+    const all = {
+      cats: [
+        ['all', 'Take all ten', worth.all],
+        ['half', 'Take five', worth.half],
+        ['none', 'Say no', worth.none],
+      ],
+      offer: [
+        ['match', 'Match it', `About ${worth.matching} until the year ends`],
+        ['letGo', 'Let them go', `They leave on day ${event.starts}`],
+      ],
+      petition: [
+        [
+          'meeting',
+          'Hold a street meeting',
+          `${worth.meeting} of your time. Everyone is a third less annoyed`,
+        ],
+        ['talk', 'Talk to them one by one', 'As you do now'],
+      ],
+      frost: [
+        [
+          'boxes',
+          `Borrow ${inWords(frost.boxes)} winter boxes`,
+          `${dollars(frost.boxesPrice)}. You place them, and they go back afterward`,
+        ],
+        ['without', 'Do without', 'More food, cat houses, or bowls may help'],
+      ],
+    };
+    return all[event.kind];
+  },
+  // what is going on or coming, in the window for your day
+  /** @param {YearEvent} event */
+  now: event => {
+    const { kind, choice, starts, ends } = event;
+    if (kind === 'cats')
+      return choice && isYes(choice)
+        ? `${choice === 'all' ? 'Ten' : 'Five'} cats arrive on day ${starts}`
+        : '';
+    if (kind === 'offer')
+      return choice === 'letGo' ? `${nameOfOne(event)} leaves on day ${starts}` : '';
+    return `${kind === 'frost' ? 'Hard frost' : 'Petition'}, day ${starts} to ${ends}`;
+  },
+  /** @param {number} left */
+  box: left => `Place a winter box (${left} left)`,
+  place: 'Click where the winter box should go. Cats near it can sleep there.',
+  meeting: 'Street meeting',
+  // for the review
+  /** @param {YearEvent} event */
+  chose: event => {
+    const name = nameOfOne(event);
+    return {
+      all: 'took in ten cats',
+      half: 'took in five cats',
+      none: 'turned away ten cats',
+      match: `matched ${name}’s offer`,
+      letGo: `let ${name} go`,
+      meeting: 'chose a street meeting',
+      talk: 'faced a petition without a meeting',
+      boxes: 'borrowed boxes for the frost',
+      without: 'met the frost without boxes',
+    }[/** @type {EventChoice} */ (event.choice)];
+  },
+};
+
 // ---------- the review at the end ----------
 export const REVIEW = {
   helped: 'What helped',
   hurt: 'What hurt',
   cats: 'The cats',
+  chose: 'You chose',
   plans: 'Plans finished',
   remember: 'To remember',
   nothing: 'Nothing',
@@ -1729,6 +1934,16 @@ export const guide = (rules, lenders, warning) => ({
       `Below ${rules.worried}, the council gives you a last warning, once a year. It names what went wrong and gives you ${warning.days} days to put it right, or ${warning.permitDays} with a feeding permit. Until then you are not dismissed, no inspector comes, and there is no emergency money.`,
       'The bowls count as filled on a day when somebody puts food out, or when there is still food in them at the end.',
       'If the city asks about neighbors, look for the houses marked as annoyed. Talking helps at once. Cleaning up, neutering, and moving a bowl help for longer.',
+    ],
+  ],
+  events: [
+    'Events',
+    [
+      'Something big happens once in summer, once in fall, and once in winter. You hear of it some days before, and the game waits for your choice. The seed decides what comes and when.',
+      'Cats from another colony eat like any others, and can have kittens until you neuter them.',
+      'During a petition, neighbors complain at a little over half of the annoyance they usually put up with.',
+      'In a hard frost, the cold costs cats four times as much. A cat in a shed, a cat house, or a winter box hardly feels it. Others need more food to stay warm.',
+      'No event comes during a last warning or while collectors are here.',
     ],
   ],
   loans: [
