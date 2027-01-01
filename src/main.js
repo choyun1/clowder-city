@@ -76,7 +76,12 @@ const seedIn = text => {
   const number = /^\s*\d+\s*$/.test(text ?? '') ? Number(text) : 0;
   return number >= 1 && number <= MOST_SEEDS ? number : null;
 };
-const FRAME_MS = 1000 / 60, // the most pictures a second; a car at 1x still moves 7 px in each
+// Painting the map is most of what the page asks of a computer, so it is painted only as often
+// as the movement needs, and not at all while nothing can change. Laptops got hot before.
+const FRAME_MS = 1000 / 30, // the most pictures a second; a guess at what looks smooth enough
+  REFRESH_MS = 7, // a little less than a screen takes at 120 pictures a second, to be ready for the next one
+  FRAMES_AWAKE = 30, // drawn after a pause or after the player does something while paused: about a second
+  PANELS_EVERY = 8, // frames
   STEP_BUDGET_MS = 26, // time a frame may spend running the colony before it draws
   CLICK_RANGE = 26, // px on the map
   SAME_SPOT = 10, // px on the screen; clicks closer together than this go through a pile
@@ -152,6 +157,7 @@ const looksOf = life => {
 function setRunning(value) {
   // stepsOwed stays as it is, so that nothing on the map shifts at a pause
   running = value && !over;
+  wake();
   showControls();
 }
 function showControls() {
@@ -376,17 +382,34 @@ const trapShift = trap => {
 // further down, and it is done in that order: first what is drawn on the map, then the rest.
 const whileDrawing = [],
   afterDrawing = [];
-function frame(now) {
+let framesAwake = FRAMES_AWAKE, // still to be drawn while paused
+  asleep = false; // no more frames are asked for until something happens
+// Call when something on the map may have changed while the game is paused.
+function wake() {
+  framesAwake = FRAMES_AWAKE;
+  if (!asleep) return;
+  asleep = false;
+  lastFrame = performance.now(); // the time asleep was not played
   requestAnimationFrame(frame);
-  if (document.hidden || now - lastFrame < FRAME_MS - 3) return;
-  const elapsed = Math.min(250, now - lastFrame);
+}
+const ACTS = ['pointermove', 'pointerdown', 'pointerup', 'keydown', 'keyup', 'wheel', 'click'];
+for (const act of [...ACTS, 'input', 'change'])
+  addEventListener(act, wake, { capture: true, passive: true });
+document.addEventListener('visibilitychange', wake);
+function frame(now) {
+  // A timer and not every refresh of the screen, because asking for a frame has a cost even if
+  // nothing is drawn in it.
+  if (running || framesAwake-- > 0)
+    setTimeout(() => requestAnimationFrame(frame), FRAME_MS - REFRESH_MS);
+  else asleep = true;
+  if (document.hidden) return;
+  const elapsed = Math.max(0, Math.min(250, now - lastFrame));
   lastFrame = now;
   if (running) {
     advance(elapsed);
     playedFor += elapsed / 1000;
   }
   const moment = {
-    now: now / 1000, // seconds, also while paused
     seconds: running ? elapsed / 1000 : 0, // played since the last frame
     share: Math.min(1, stepsOwed), // of the way to the next step
   };
@@ -400,7 +423,7 @@ function frame(now) {
     trapShift,
   );
   for (const work of afterDrawing) work(moment);
-  if (++frames % 16 === 0) {
+  if (++frames % PANELS_EVERY === 0) {
     seasonRepaint();
     showPanels();
   }
@@ -446,7 +469,7 @@ const surroundings = createSurroundings($('around'), {
 });
 afterDrawing.push(() => {
   surroundings.keepUp();
-  if (frames % 16 === 0) surroundings.shade(colony.layersOverMap());
+  if (frames % PANELS_EVERY === 0) surroundings.shade(colony.layersOverMap());
 });
 // Staff look like their portraits too, so the game draws people itself, on the
 // canvas as the simulator leaves it: in map px.
@@ -807,12 +830,17 @@ function showPointed() {
   tag.style.transform = `translate(${x * scale}px, ${(y + 24) * scale}px) translate(-50%, 0)`;
 }
 // The marks come after it, because one of them is the ring around whoever is pointed at.
-whileDrawing.push(showPointed, showMarks, ({ now }) => {
-  // a style, so that the signs need not be made again for every frame; it goes on while paused
+whileDrawing.push(showPointed, showMarks, swellSigns);
+function swellSigns() {
+  // a style, so that the signs need not be made again for every frame
   if (!lessMotion.matches)
     for (const sign of $('marks').querySelectorAll('[data-swell]'))
-      sign.style.scale = swellAt(now, sign.dataset.swell).toFixed(3);
-});
+      sign.style.scale = swellAt(performance.now() / 1000, sign.dataset.swell).toFixed(3);
+}
+// They go on at a pause, without the map being painted for them, and less often to save work.
+setInterval(() => {
+  if (asleep && !document.hidden) swellSigns();
+}, 66);
 map.addEventListener('pointermove', event => {
   pointer = event.pointerType === 'mouse' ? event : null;
 });
@@ -2722,9 +2750,11 @@ function showSound() {
   $('backgroundVolume').value = background;
   $('effectsVolume').value = effects;
 }
-afterDrawing.push(({ now }) => {
-  if (frames % 6 === 0) speaker.keepUp(soundscape.background(now, speed, running));
-});
+// It goes on quietly at a pause, when no frames are drawn.
+setInterval(() => {
+  if (!document.hidden)
+    speaker.keepUp(soundscape.background(performance.now() / 1000, speed, running));
+}, 100);
 function toggleMute() {
   speaker.change({ muted: !speaker.settings.muted });
   showSound();
@@ -2783,7 +2813,11 @@ addEventListener('keydown', event => {
 addEventListener('keyup', event => {
   if (event.code === 'Space' && !card.open && !guide.open) event.preventDefault();
 });
-const view = createMapView($('street'), $('sheet'), () => stories && resize(), {
+const repaint = () => {
+  if (stories) resize();
+  wake(); // a canvas of a new size is empty until the next frame
+};
+const view = createMapView($('street'), $('sheet'), repaint, {
   x: MARGIN.x / colony.mapWidth(),
   y: MARGIN.y / colony.mapWidth(),
 });
