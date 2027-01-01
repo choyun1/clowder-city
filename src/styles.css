@@ -175,6 +175,14 @@ button:focus-visible {
     radial-gradient(var(--plum) 60%, transparent 62%),
     conic-gradient(var(--marmalade) var(--share), #57395c 0);
 }
+/* during a last warning the ring stands out, so that it is not forgotten */
+.dial.warned {
+  background:
+    radial-gradient(var(--plum) 60%, transparent 62%),
+    conic-gradient(#e0473f var(--share), #57395c 0);
+  outline: 3px solid #e0473f;
+  outline-offset: 1px;
+}
 #dock {
   display: flex;
   gap: 4px;
@@ -1927,4 +1935,85 @@ dialog .log {
   .range u b {
     animation: none;
   }
+}
+
+/* ---------- the last warning, and the review at the end ---------- */
+.warning {
+  border-left: 5px solid #e0473f;
+  padding-left: 12px;
+}
+.week {
+  display: flex;
+  gap: 5px;
+  margin: 8px 0;
+}
+.week i {
+  flex: 1;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--blush);
+}
+.week .done {
+  background: #3f8f78;
+}
+.week .missed {
+  background: #e0473f;
+}
+.marks {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+.marks li::before {
+  display: inline-block;
+  width: 22px;
+  font-weight: 900;
+}
+.marks .done::before {
+  content: '✓';
+  color: #2f7a65;
+}
+.marks .open::before {
+  content: '✗';
+  color: #b3202c;
+}
+.score {
+  font-size: 22px;
+}
+.review {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 16px;
+  margin: 14px 0 18px;
+}
+.review dt {
+  color: var(--plum-soft);
+}
+.review dd {
+  margin: 0;
+}
+dialog h3 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 900;
+}
+.remembered {
+  border-top: 1px solid var(--blush);
+}
+.remembered summary {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 0;
+  cursor: pointer;
+}
+.remembered summary svg,
+.remembered summary img,
+.remembered summary canvas {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+.remembered summary b {
+  display: block;
 }

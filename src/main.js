@@ -7,6 +7,7 @@ import { bowlSign } from './bowl-sign.js';
 import * as colony from './colony.js';
 import { HOMES } from './homes.js';
 import { icon } from './icons.js';
+import { WARNING } from './last-warning.js';
 import { LENDERS, toPayBack } from './loans.js';
 import { createMapView } from './map-view.js';
 import * as say from './messages.js';
@@ -17,6 +18,7 @@ import { walkOf } from './people-walk.js';
 import { BRANCHES, EFFECTS, planSpeed } from './plans.js';
 import { createProgram, wageFor, JOBS, RULES, SCALES, TASK_DAYS } from './program.js';
 import { rattle } from './rattle.js';
+import { catSums, sumsOf, toRemember } from './review.js';
 import { wearOf } from './scars.js';
 import { createSoundscape } from './soundscape.js';
 import { createSpeaker } from './speaker.js';
@@ -75,6 +77,7 @@ let stories,
   soundscape,
   viewed, // the life (stories.js) shown in the Cats window, or null for the list of cats
   chosen = null, // the staff member whose card was opened from the map; ringed there
+  warnedOf = null, // the last warning whose card has been shown
   placing = null, // { trap }, { house }, { newBowl }, { bowl: null }, or { bowl }: what a click on the map puts down
   seed = seedIn(new URLSearchParams(location.search).get('seed')) ?? newSeed(),
   balanced = true, // the first applicants are equally good; the player's choice
@@ -169,7 +172,7 @@ function advance(elapsed) {
     for (const cat of program.collectLetters()) stories.letterAbout(cat);
     tellNews();
     stepsOwed--;
-    if (program.dismissed) return finish(say.CLOSING.dismissed);
+    if (program.dismissed) return finish(closingOf());
     if (program.ruined) return finish(say.CLOSING.ruined);
     if (!colony.livingCats().length) return finish(say.CLOSING.empty);
     if (colony.today() > colony.YEAR_DAYS)
@@ -180,6 +183,7 @@ function advance(elapsed) {
           program.loans.owed(),
         ),
       );
+    if (program.warning && program.warning !== warnedOf) return showWarning();
     if (performance.now() - started > STEP_BUDGET_MS) break;
   }
   // a slow computer runs slower instead of falling further behind
@@ -1928,9 +1932,9 @@ const councilHtml = () =>
           'council',
           `Ask the city for ${dollars(RULES.councilMoney)}`,
           `${say.signed(RULES.councilPrice)} confidence`,
-          false,
+          Boolean(program.warning),
         )}
-        <p class="known">${say.PANEL.strings(RULES.councilStrings)}</p>
+        <p class="known">${program.warning ? say.LAST_WARNING.noMoney : say.PANEL.strings(RULES.councilStrings)}</p>
       </section>
     `;
 function ledgerHtml() {
@@ -1958,6 +1962,40 @@ function ledgerHtml() {
     </section>
   `;
 }
+// How far the player is with what the last warning asks for.
+function warningHtml() {
+  const { warning } = program;
+  if (!warning) return '';
+  const { need, fed, until, firstDay } = warning,
+    now = program.streetNow(),
+    words = say.LAST_WARNING,
+    mark = (done, text) => `<li class="${done ? 'done' : 'open'}">${text}</li>`,
+    days = Array.from({ length: until - firstDay + 1 }, (_, i) =>
+      i < fed.length ? `<i class="${fed[i] ? 'done' : 'missed'}"></i>` : '<i></i>',
+    ),
+    fedDays = fed.filter(Boolean).length,
+    quiet = now.today - now.lastComplaint,
+    marks = {
+      food: () => [
+        mark(fedDays >= WARNING.fedDays, words.fed(fedDays, WARNING.fedDays)),
+        mark(!now.manyThin, words.thin(now.manyThin)),
+      ],
+      neighbors: () => [
+        mark(!now.close, words.close(now.close)),
+        mark(quiet >= WARNING.quietDays, words.quiet(quiet)),
+      ],
+      loans: () => [mark(!now.overdue, words.overdue(now.overdue))],
+    }[need]();
+  return markup`
+    <section class="text warning">
+      ${head(words.title, 'city')}
+      <p>${words.asks(warning, WARNING)}</p>
+      ${need === 'food' ? `<p class="week" aria-hidden="true">${days.join('')}</p>` : ''}
+      <ul class="marks">${marks.join('')}</ul>
+      <p><b>${words.left(until - Math.max(now.today, firstDay) + 1)}</b></p>
+    </section>
+  `;
+}
 function cityHtml() {
   const reasons = program.changes
     .slice(0, 8)
@@ -1966,6 +2004,7 @@ function cityHtml() {
         `<li><b>${say.signed(amount)}</b><span>${say.cap(reason)} (day ${day})</span></li>`,
     );
   return markup`
+    ${warningHtml()}
     <section class="text">
       ${head('What the city noticed', 'city')}
       ${visitHtml()}
@@ -2097,7 +2136,7 @@ function press(event) {
     });
   else program.begin(action);
   tellNews();
-  if (program.dismissed) return finish(say.CLOSING.dismissed);
+  if (program.dismissed) return finish(closingOf());
   showPanels();
 }
 $('content').addEventListener('click', press);
@@ -2219,6 +2258,10 @@ function showPanels() {
   count('confidence', confidence);
   $('dial').setAttribute('aria-valuenow', confidence);
   $('dial').style.setProperty('--share', `${confidence}%`);
+  $('dial').classList.toggle('warned', Boolean(program.warning));
+  $('showCity').dataset.tip = program.warning
+    ? `${say.LAST_WARNING.title}, until day ${program.warning.until}`
+    : say.PANEL.confidence;
   count('money', Math.round(program.money), dollars(program.money), '$');
   count('stock', Math.round(program.stock / 16), `${Math.round(program.stock / 16)} lb`);
   count('cats', cats.length);
@@ -2268,8 +2311,10 @@ const GUIDE = say.guide(
       bowlPrice: RULES.bowlPrice,
       bowlRest: RULES.bowlRest,
       inspectorBelow: RULES.inspectorBelow,
+      worried: RULES.worried,
     },
     LENDERS,
+    WARNING,
   ),
   guide = $('guide');
 let playsAfterGuide = false;
@@ -2309,6 +2354,67 @@ document.addEventListener('click', ({ target }) => {
   if (subject && !placing) openGuide(subject);
 });
 
+// The clock waits for this one, as it does for nothing else that happens in the year: from
+// here on the player has a few days, and should know it.
+function showWarning() {
+  const { warning } = program,
+    words = say.LAST_WARNING;
+  warnedOf = warning;
+  place(null);
+  showPanels();
+  openCard(
+    markup`
+      <h2>${words.title}</h2>
+      <p>${words.enough} ${words.happened(warning)}</p>
+      <p><b>${words.asks(warning, WARNING)}</b></p>
+      <p>${words.stakes(warning, WARNING)}</p>
+      <button class="main" type="button" autofocus>${words.begin[warning.need]}</button>
+    `,
+    // still paused, so that there is time to look around
+    () => openWindow({ food: 'food', neighbors: 'neighbors', loans: 'money' }[warning.need]),
+  );
+}
+const closingOf = () => (program.failedWarning ? say.CLOSING.warned : say.CLOSING.dismissed);
+
+// The year, or what there was of it, on the card at the end.
+function reviewHtml() {
+  const lives = stories.allLives(),
+    { helped, hurt } = sumsOf(program.changes),
+    sums = list =>
+      list.length
+        ? list
+            .map(({ cause, amount }) => `${say.SUMS[cause]} <b>${say.signed(amount)}</b>`)
+            .join(', ')
+        : say.REVIEW.nothing,
+    row = (title, text) => `<dt>${title}</dt><dd>${text}</dd>`,
+    plans = BRANCHES.flatMap(({ steps }) => steps)
+      .filter(program.plans.has)
+      .map(id => say.PLANS_TEXT.plans[id].name.toLowerCase());
+  return markup`
+    <p class="score"><b>${say.REVIEW.confidence(Math.round(program.confidence))}</b></p>
+    <dl class="review">
+      ${row(say.REVIEW.helped, sums(helped))}
+      ${row(say.REVIEW.hurt, sums(hurt))}
+      ${row(say.REVIEW.cats, say.REVIEW.counted(catSums(lives)))}
+      ${plans.length ? row(say.REVIEW.plans, plans.join(', ')) : ''}
+    </dl>
+    <h3>${say.REVIEW.remember}</h3>
+    ${toRemember(lives).map(rememberedHtml).join('')}
+  `;
+}
+// A cat's name and face with the last thing that happened to it. A click shows its whole story.
+const rememberedHtml = life => markup`
+  <details class="remembered">
+    <summary>
+      ${catFace(life)}
+      <span>
+        <b>${escapeHtml(life.name)}</b>
+        ${escapeHtml(life.story.at(-1).text)}
+      </span>
+    </summary>
+    ${logHtml(life.story)}
+  </details>
+`;
 function finish({ title, text }) {
   over = true;
   place(null);
@@ -2318,6 +2424,7 @@ function finish({ title, text }) {
     markup`
       <h2>${escapeHtml(title)}</h2>
       <p>${escapeHtml(text)}</p>
+      ${reviewHtml()}
       <p class="known">${say.AGAIN.seed(seed)}</p>
       <button class="main" type="button" autofocus>${say.AGAIN.newStreet}</button>${' '}
       <button type="button" data-same>${say.AGAIN.sameStreet}</button>

@@ -7,6 +7,7 @@
 import * as colony from './colony.js';
 import * as say from './messages.js';
 import { makePersona } from './people-looks.js';
+import { isMet, warningAfter, WARNING } from './last-warning.js';
 import { createLoans, LATE, COLLECTORS } from './loans.js';
 import { createHomes, HOMES } from './homes.js';
 import { createNeighbors } from './neighbors.js';
@@ -72,13 +73,13 @@ export const RULES = {
   guardHours: 0.5, // time beside a bowl to keep raccoons off, before looking for other work
   yourEye: 0.6, // how much you notice about cats, 0 to 1
 
-  confidence: 50, // at the start; the game is lost at 0
+  confidence: 50, // at the start; the game is lost at 0, except during a last warning
   emptyDay: -3, // nobody fed the cats and nothing is left in the bowls
   thinDay: -1, // more than a third of the cats look thin
   thinShare: 1 / 3,
   fedSeason: 8, // a season with at most `emptyDaysAllowed` days of empty bowls
   emptyDaysAllowed: 2,
-  worried: 20, // below this the council says so
+  worried: 20, // below this comes the last warning (last-warning.js)
 
   inspectorBelow: 40, // confidence under which the city sends an inspector
   inspectorNotice: 2, // days between hearing of the visit and the visit
@@ -118,6 +119,8 @@ export const TASK_DAYS = {
 /** @type {Job[]} */
 export const JOBS = ['feed', 'watch', 'guard', 'trap', 'clean', 'plan'];
 const LOOK_AT = Math.round(colony.STEPS_PER_DAY * 0.3) + 2; // just after the simulator updates the neighbors, about 1 pm
+/** @type {Record<WarningNeed, NonNullable<Notice['place']>>} */
+const WARNED_PLACES = { food: 'food', neighbors: 'neighbors', loans: 'money' }; // the window that helps
 const EMPTY = 1.5; // ounces; less than this in all the bowls together is nothing to a cat
 
 // The lowest and highest each trait can be. overlooks is bowls in 10,
@@ -236,6 +239,8 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     askedCouncil = false,
     ruined = false, // the collectors' time ran out
     worried = false,
+    warned = false, // the last warning comes once a year
+    isLetGo = false, // the player did not do what the last warning asked
     complaints = 0, // this season
     askedNeighbors = false, // this season
     neutered = 0, // cats, by the player's traps
@@ -248,6 +253,8 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   let bowlMove = null; // whoever fills this bowl next moves it
   /** @type {Task | null} */
   let task = null;
+  /** @type {Warning | null} */
+  let warning = null; // what the city asks for now
   /** @type {Helper | null} */
   let you = null; // the player, while checking on cats
   /** @returns {Ledger} */
@@ -359,14 +366,70 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   // ---------- confidence ----------
   /**
    * @param {number} amount
-   * @param {string} reason
+   * @param {Cause} cause
+   * @param {string | number} [detail] who complained, or how many cats it is about
    */
-  function changeConfidence(amount, reason) {
+  function changeConfidence(amount, cause, detail = 1) {
+    const words = /** @type {string | ((detail: string | number) => string)} */ (
+        say.REASONS[cause]
+      ),
+      reason = typeof words === 'string' ? words : words(detail);
     confidence = Math.max(0, Math.min(100, confidence + amount));
-    changes.unshift({ day: colony.today(), amount, reason });
+    changes.unshift({
+      day: colony.today(),
+      amount,
+      reason,
+      cause,
+      count: typeof detail === 'number' ? detail : 1,
+    });
+    if (confidence < RULES.worried && !warned && warn()) return;
     if (confidence < RULES.worried && !worried) tell(say.PROGRAM.worried(reason), 'money');
     worried = confidence < RULES.worried;
   }
+  // Gives the last warning, if the latest loss is one that can lead to it.
+  function warn() {
+    const today = colony.today(),
+      // A day that has just begun is the first of the 7. One that is half over is not.
+      firstDay = steps % colony.STEPS_PER_DAY ? today + 1 : today;
+    warning = warningAfter(changes, {
+      today,
+      firstDay,
+      yearDays: colony.YEAR_DAYS,
+      permit: plans.has('permit'),
+    });
+    if (!warning) return false;
+    warned = worried = true;
+    visitDay = 0; // no inspector comes during a warning
+    tell(say.PROGRAM.warned(warning, WARNING), WARNED_PLACES[warning.need]);
+    return true;
+  }
+  /** @returns {StreetNow} */
+  const streetNow = (today = colony.today()) => ({
+    today,
+    manyThin: manyThin(),
+    close: neighbors.residents.filter(neighbors.isClose).length,
+    lastComplaint: Math.max(...neighbors.residents.map(({ lastComplaint }) => lastComplaint)),
+    overdue: loans.collectors ? 1 : loans.open.filter(({ missed }) => missed).length,
+  });
+  /**
+   * @param {number} day the one that just ended
+   * @param {boolean} fed whether there was food that day
+   */
+  function checkWarning(day, fed) {
+    if (!warning || day < warning.firstDay) return;
+    warning.fed.push(fed);
+    if (day < warning.until) return;
+    const met = isMet(warning, streetNow(day)),
+      { dismisses } = warning;
+    warning = null;
+    if (met) {
+      tell(say.PROGRAM.warningPassed);
+      changeConfidence(WARNING.passed, 'warningPassed');
+    } else if (dismisses) isLetGo = true;
+    else tell(say.PROGRAM.warningFailed);
+  }
+  // Nobody is dismissed this close to the end of the year.
+  const isSafe = () => colony.today() > colony.YEAR_DAYS - WARNING.safeDays;
   const manyThin = () => {
     const cats = colony.livingCats();
     return cats.filter(colony.isThin).length > cats.length * RULES.thinShare;
@@ -1003,7 +1066,8 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       tell(say.PROGRAM.complained(name), 'neighbors');
       changeConfidence(
         plans.has('permit') ? EFFECTS.complaint : RULES.complaint,
-        say.REASONS.complaint(name),
+        'complaint',
+        name,
       );
     }
     if (seen.controlAt) {
@@ -1015,17 +1079,18 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     const now = colony.catsTaken(),
       cats = now - taken;
     taken = now;
-    if (cats) changeConfidence(cats * RULES.catTaken, say.REASONS.catsTaken(cats));
+    if (cats) changeConfidence(cats * RULES.catTaken, 'catsTaken', cats);
   }
   // The city, worried, hears from everyone on the street.
-  function askNeighbors() {
+  function askNeighbors(/** @type {boolean} */ fed) {
     const annoyed = neighbors.residents.filter(neighbors.isAnnoyed).length,
       calm = neighbors.residents.length - annoyed;
     askedNeighbors = true;
     tell(say.PROGRAM.askedNeighbors(annoyed, calm), 'neighbors');
     changeConfidence(
-      annoyed * RULES.annoyedNeighbor + calm * RULES.calmNeighbor,
-      say.REASONS.askedNeighbors,
+      // a street without cats is calm too, which is no credit to someone who feeds nobody
+      annoyed * RULES.annoyedNeighbor + (fed ? calm * RULES.calmNeighbor : 0),
+      'askedNeighbors',
     );
   }
 
@@ -1047,7 +1112,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     );
     adoptionDay = colony.today();
     tell(say.PROGRAM.adoptionDay(found), 'cats');
-    if (found) changeConfidence(found * HOMES.confidence, say.REASONS.homes(found));
+    if (found) changeConfidence(found * HOMES.confidence, 'homes', found);
   }
   /** @param {number} price */
   function payClinic(price) {
@@ -1058,7 +1123,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   function payForNeutering() {
     payClinic(surgeryPrice());
     if (++neutered % RULES.neuteredEach === 0)
-      changeConfidence(RULES.neutered, say.REASONS.neutered(neutered));
+      changeConfidence(RULES.neutered, 'neutered', neutered);
   }
   const adoptionWait = () => Math.max(0, adoptionDay + HOMES.rest - colony.today());
 
@@ -1080,7 +1145,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     money -= taken;
     ledger.loans -= taken;
     const points = loans.pointsLost();
-    if (points) changeConfidence(-points, say.REASONS.debt);
+    if (points) changeConfidence(-points, 'debt');
   }
   /** @param {number} day the one that just ended */
   function settleLoans(day) {
@@ -1093,7 +1158,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       else if (loan.missed > 2) return bankrupt(day + 1);
       else {
         tell(say.PROGRAM.lateLoan(loan), 'money');
-        changeConfidence(LATE.confidence, say.REASONS.lateLoan);
+        changeConfidence(LATE.confidence, 'lateLoan');
       }
     }
     const arrived = loans.arrivals(day + 1);
@@ -1148,19 +1213,20 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   function afterSeizure(day) {
     if (!loans.collectors) {
       tell(say.PROGRAM.collectorsLeave, 'money');
-      changeConfidence(COLLECTORS.confidence, say.REASONS.bankrupt);
+      changeConfidence(COLLECTORS.confidence, 'bankrupt');
     } else if (day >= loans.collectors.until) ruined = true;
   }
 
   // ---------- the end of a day ----------
   /** @param {number} day the one that just ended */
   function endDay(day) {
+    const fed = outToday > 0 || colony.foodInBowls() >= EMPTY;
     receive(confidence * RULES.donations, 'donations');
-    if (!outToday && colony.foodInBowls() < EMPTY) {
+    if (!fed) {
       emptyDays++;
-      changeConfidence(plans.has('permit') ? EFFECTS.emptyDay : RULES.emptyDay, say.REASONS.empty);
+      changeConfidence(plans.has('permit') ? EFFECTS.emptyDay : RULES.emptyDay, 'empty');
     }
-    if (manyThin()) changeConfidence(RULES.thinDay, say.REASONS.thin);
+    if (manyThin()) changeConfidence(RULES.thinDay, 'thin');
     foodYesterday = { out: outToday, stolen: colony.stolenFood(), cats: colony.catsCounted() };
     if (!ordered && stock >= 1 && stock < outToday * RULES.lowDays)
       tell(say.PROGRAM.lowFood(Math.floor(stock / outToday)), 'food');
@@ -1173,10 +1239,9 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     for (const { id, shutDays } of traps.leftShut(day))
       tell(say.PROGRAM.trapShut(id, shutDays), 'traps');
     if (day % colony.SEASON_DAYS === 0) {
-      if (emptyDays <= RULES.emptyDaysAllowed)
-        changeConfidence(RULES.fedSeason, say.REASONS.fedSeason);
+      if (emptyDays <= RULES.emptyDaysAllowed) changeConfidence(RULES.fedSeason, 'fedSeason');
       emptyDays = 0;
-      if (!complaints) changeConfidence(RULES.quietSeason, say.REASONS.quietSeason);
+      if (!complaints) changeConfidence(RULES.quietSeason, 'quietSeason');
       complaints = 0;
       askedNeighbors = false;
       if (day < colony.YEAR_DAYS) {
@@ -1207,27 +1272,34 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     }
     if (controlAt) colony.sendAnimalControl(controlAt.neighbor);
     controlAt = null;
-    if (confidence > 0 && confidence < RULES.askNeighborsBelow && !askedNeighbors) askNeighbors();
+    if (confidence > 0 && confidence < RULES.askNeighborsBelow && !askedNeighbors)
+      askNeighbors(fed);
     // the inspector waits all day on the day of the visit
     if (visitDay && day >= visitDay && task?.kind !== 'inspector') {
-      endVisit(RULES.inspectorIgnored, say.REASONS.inspectorIgnored);
+      endVisit(RULES.inspectorIgnored, 'inspectorIgnored');
       tell(say.PROGRAM.inspectorIgnored);
     }
-    if (!visitDay && confidence < RULES.inspectorBelow && day - lastVisit >= RULES.inspectorRest) {
+    if (
+      !visitDay &&
+      !warning &&
+      confidence < RULES.inspectorBelow &&
+      day - lastVisit >= RULES.inspectorRest
+    ) {
       visitDay = day + 1 + RULES.inspectorNotice;
       tell(say.PROGRAM.inspectorComing(visitDay));
     } else if (visitDay === day + 1) tell(say.PROGRAM.inspectorHere);
+    checkWarning(day, fed);
     yesterday = ledger;
     ledger = emptyLedger();
   }
   /**
    * @param {number} amount
-   * @param {string} reason
+   * @param {Cause} cause
    */
-  function endVisit(amount, reason) {
+  function endVisit(amount, cause) {
     visitDay = 0;
     lastVisit = colony.today();
-    changeConfidence(amount, reason);
+    changeConfidence(amount, cause);
   }
 
   // ---------- plans ----------
@@ -1271,7 +1343,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       tell(pleased ? say.PROGRAM.inspectorPleased : say.PROGRAM.inspectorDispleased);
       endVisit(
         pleased ? RULES.inspectorPleased : RULES.inspectorDispleased,
-        pleased ? say.REASONS.inspectorPleased : say.REASONS.inspectorDispleased,
+        pleased ? 'inspectorPleased' : 'inspectorDispleased',
       );
     } else if (done.kind === 'adoption') holdAdoptionDay();
     else if (done.kind === 'help') tell(say.PROGRAM.helped, 'plans');
@@ -1374,8 +1446,17 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       return confidence;
     },
     get dismissed() {
-      return confidence <= 0;
+      return isLetGo || (confidence <= 0 && !warning && !isSafe());
     },
+    // whether that was for not doing what the last warning asked
+    get failedWarning() {
+      return isLetGo;
+    },
+    // what the city asks for in its last warning, while it is waiting for it
+    get warning() {
+      return warning;
+    },
+    streetNow,
     // whether the collectors' time ran out before the debt was paid
     get ruined() {
       return ruined;
@@ -1731,13 +1812,13 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       tell(say.PROGRAM.repaid(loan), 'money');
     },
     askCouncil() {
-      if (askedCouncil) return;
+      if (askedCouncil || warning) return;
       askedCouncil = true;
       approvalUntil = colony.today() + RULES.councilStrings - 1;
       money += RULES.councilMoney;
       income.push(RULES.councilMoney);
       ledger.other += RULES.councilMoney;
-      changeConfidence(RULES.councilPrice, say.REASONS.council);
+      changeConfidence(RULES.councilPrice, 'council');
     },
   };
 }

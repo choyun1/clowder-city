@@ -597,6 +597,27 @@ try {
   assert.ok(await page.locator('#window').isHidden());
   await page.waitForTimeout(400); // drawn again at the new size
   await shoot('8-closer');
+  // with nothing done, the game waits for the last warning, and ends with the review
+  await page.goto(`${pathToFileURL(page$).href}?hurry=40&seed=1002`);
+  await page.locator('#card .main').click();
+  await page.keyboard.press('m');
+  await page.locator('#fastest').click();
+  await page.keyboard.press('Space');
+  const title = words => page.locator('#card h2', { hasText: words }).waitFor({ timeout: 90000 });
+  await title('A last warning');
+  await shoot('9-last-warning');
+  assert.ok(await page.locator('#paused').isVisible());
+  await page.locator('#card .main').click();
+  assert.equal(await page.locator('#content h2').first().innerText(), 'Food');
+  await page.locator('#showCity').click();
+  assert.equal(await page.locator('.week i').count(), 7);
+  assert.ok(await page.locator('[data-do=council]').isDisabled());
+  await shoot('9-what-the-city-asks');
+  await page.keyboard.press('Space');
+  await title('You have been dismissed');
+  await page.locator('.remembered summary').first().click();
+  assert.ok((await page.locator('.remembered[open] .log li').count()) > 2, 'the story of a cat');
+  await shoot('9-review');
   assert.deepEqual(errors, []);
   console.log('smoke test passed:', await text('#date'), '|', await text('#count'));
 } catch (error) {

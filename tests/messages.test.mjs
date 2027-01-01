@@ -1,6 +1,7 @@
 // Every piece of news has a few words for its notification, a look, and a picture.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { WARNING } from '../src/last-warning.js';
 import * as say from '../src/messages.js';
 import { icon } from '../src/icons.js';
 
@@ -37,6 +38,10 @@ test('news from the program', () => {
     lowFood: [2],
     delivered: [5],
     worried: ['a poor inspection'],
+    warned: [
+      { need: 'loans', counts: { lateLoan: 1 }, firstDay: 21, until: 27, dismisses: true, fed: [] },
+      WARNING,
+    ],
     inspectorComing: [12],
     planDone: ['houses'],
     housesSold: [4, 200],

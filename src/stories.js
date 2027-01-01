@@ -128,6 +128,8 @@ export function createStories(seed) {
         from: colony.today(),
         to: null,
         ending: null,
+        wasHere: !begun,
+        gone: null,
         story: [],
         attention: 0,
         facts: shuffledFacts(),
@@ -280,6 +282,13 @@ export function createStories(seed) {
         seen: life === followed || null,
       });
     life.to = colony.today();
+    life.gone = left
+      ? 'left'
+      : cause === 'Adopted'
+        ? 'home'
+        : cause === 'Removed'
+          ? 'taken'
+          : 'died';
     if (left) {
       const reason = colony
           .latestEvents(life.cat)
