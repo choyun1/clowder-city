@@ -165,6 +165,7 @@ const FILL = 5; // more food than this appearing in one step is someone filling 
 export function runStep(stock = Infinity) {
   // keeps the simulator from sending its caretaker on a round of their own
   S.carers[0].went = S.carers[0].went2 = true;
+  keepFromVet();
   const before = new Map(S.stn.map(bowl => [bowl, bowl.stock])),
     gained = (/** @type {Bowl} */ bowl) => bowl.stock - (before.get(bowl) ?? 0),
     total = foodOut();
@@ -1364,6 +1365,17 @@ const TRUSTS = 0.65, // how much a cat must trust someone to let them pick it up
 export const letsCarry = (cat, person) => (person.mem.get(cat.id)?.tr ?? 0) >= TRUSTS;
 /** @param {Cat} cat */
 export const isOldEnoughToNeuter = cat => cat.age >= ADULT * OLD_ENOUGH;
+// The simulator's caretakers also take sick cats to the vet by themselves, but not one they
+// took in the last 3 days. Here the player decides, so each of them has always just been.
+function keepFromVet() {
+  for (const person of S.hum)
+    for (const memory of person.mem?.values() ?? [])
+      if ((memory.tr ?? 0) > NEARLY_TRUSTS) memory.vet = Infinity;
+}
+const NEARLY_TRUSTS = 0.5; // below TRUSTS, so that a cat is never picked up in between
+// Whether a cat is so ill that the simulator's caretakers would take it to the vet.
+/** @param {Cat} cat */
+export const needsVet = cat => cat.uri > 0 || cat.abscess || cat.wound > 0.3;
 // Someone leaves for the vet with a cat. It comes back to the same place.
 /**
  * @param {Cat} cat
@@ -1374,7 +1386,6 @@ export function takeToVet(cat, person, trip) {
   const memory = person.mem.get(cat.id);
   if (memory) {
     memory.tr -= VET[trip].trust;
-    memory.vet = dayNumber(); // the simulator does not take it again right away
   }
   cat.vacc = true;
   if (trip === 'treat') {

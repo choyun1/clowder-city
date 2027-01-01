@@ -170,7 +170,8 @@ function advance(elapsed) {
     stories.look(onlookers);
     animals.look(onlookers, stories.encounters, stories.nameOf);
     soundscape.listen({ stories, program }, performance.now() / 1000, speed);
-    for (const { cat, eye } of program.collectChecked()) stories.checkedOn(cat, eye);
+    for (const { cat, eye, worries } of program.collectChecked())
+      stories.checkedOn(cat, eye, worries);
     for (const { cat, eye, name } of program.collectPlayed()) stories.playedWith(cat, eye, name);
     for (const { id, name } of program.collectBuried()) stories.buriedBy(id, name);
     for (const { cat, trip, name } of program.collectVetted()) stories.takenToVet(cat, name, trip);
@@ -240,7 +241,8 @@ function buyHouse() {
   else place({ house: 'new' });
 }
 function addNotice(line) {
-  const { text, short, look, picture, subject } = line,
+  const { text, short, look, picture, subject, needsVet } = line,
+    vetPrice = () => say.VET.now(dollars(program.tripPrice('treat'))),
     notice = document.createElement('div');
   notice.className = `notice ${look}`;
   notice.innerHTML = markup`
@@ -249,6 +251,7 @@ function addNotice(line) {
       <b>${escapeHtml(short)}</b>
       <span class="full">${escapeHtml(text)}</span>
     </button>
+    ${needsVet ? `<button type="button" class="send">${vetPrice()}</button>` : ''}
     <button type="button" class="shut" aria-label="Dismiss">×</button>
   `;
   // newer news on the same subject takes the place of the older one, but every death counts
@@ -300,6 +303,7 @@ $('news').addEventListener('click', event => {
   if (!shown || placing) return;
   dismiss(notice);
   if (event.target.closest('.read')) openNews(shown.line);
+  if (event.target.closest('.send')) sendIll(shown.line.ids[0]);
 });
 $('news').addEventListener('contextmenu', event => {
   const notice = event.target.closest('.notice');
@@ -308,6 +312,13 @@ $('news').addEventListener('contextmenu', event => {
   if (notices.has(notice)) dismiss(notice);
 });
 $('clear').onclick = dismissNews;
+// Sends a cat to the vet from its notification. If it cannot go now, its card says why.
+function sendIll(id) {
+  const life = stories.lifeOf(id);
+  if (life.to || program.vetRefusal(life.cat, 'treat')) return viewCat(life);
+  program.sendToVet(life.cat, 'treat');
+  showPanels();
+}
 function bounce(element) {
   element.classList.remove('bounce');
   void element.offsetWidth; // so that it starts again
@@ -981,7 +992,7 @@ const catMarks = life => {
   return markup`
     ${trouble ? `<i class="plain" title="${say.cap(trouble.text)}">${trouble.symbol}</i>` : ''}
     ${colony.isWetCat(life.cat) ? `<i class="plain" title="${say.WET}">💧</i>` : ''}
-    ${plans.has('vet') && program.trustsStaff(life.cat) ? `<i class="plain" title="${say.VET.trusts}">${say.PLANS_TEXT.plans.vet.symbol}</i>` : ''}
+    ${program.trustsStaff(life.cat) ? `<i class="plain" title="${say.VET.trusts}">${say.PLANS_TEXT.plans.vet.symbol}</i>` : ''}
     ${
       plans.has('records')
         ? markup`
@@ -1127,7 +1138,7 @@ function catHtml(life) {
           refused,
           `data-life="${Number(life.id)}"`,
         )}
-        ${program.plans.has('vet') ? vetChoices(life) : ''}
+        ${program.plans.has('vet') || say.troubleOf(life) || program.vetTripOf(cat) ? vetChoices(life) : ''}
       </section>
     `;
   }
@@ -1175,7 +1186,8 @@ function vetChoices(life) {
       who,
     );
   }
-  return (colony.isNeutered(cat) ? ['treat'] : ['treat', 'neuter'])
+  // neutering by hand needs the partner; healing only costs more without one
+  return (colony.isNeutered(cat) || !program.plans.has('vet') ? ['treat'] : ['treat', 'neuter'])
     .map(trip => {
       const refused = program.vetRefusal(cat, trip);
       return tile(
@@ -2355,6 +2367,8 @@ const GUIDE = say.guide(
       bowlRest: RULES.bowlRest,
       inspectorBelow: RULES.inspectorBelow,
       worried: RULES.worried,
+      treat: RULES.treat,
+      treatWithPartner: EFFECTS.treat,
     },
     LENDERS,
     WARNING,
