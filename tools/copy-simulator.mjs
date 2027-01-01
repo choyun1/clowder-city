@@ -26,6 +26,7 @@ const files = git(
   'src/sim',
   'src/ui/looks.js',
   'src/ui/trees.js',
+  'src/ui/home-shapes.js',
   'src/ui/buildings.js',
   'src/ui/land.js',
   'src/ui/paint.js',

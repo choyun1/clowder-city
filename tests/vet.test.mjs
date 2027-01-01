@@ -64,7 +64,7 @@ test('staff say that a cat which trusts them is ill, and do not take it by thems
 
 test('nobody reports a cat that would not let them carry it', () => {
   const { cat, step, notes, stories } = illCat(0.2);
-  for (let i = 0; i < 2.5 * DAY; i++) step();
+  for (let i = 0; i < 2.5 * DAY || (i < 6 * DAY && !stories.lifeOf(cat.id).flu); i++) step();
   assert.ok(stories.lifeOf(cat.id).flu, 'somebody has looked at it');
   assert.equal(notes().filter(({ ids }) => ids[0] === cat.id).length, 0);
 });

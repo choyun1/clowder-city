@@ -566,9 +566,10 @@ function showEmployee(employee) {
 }
 // the name of the cat the player follows, just above it
 function placeTags() {
-  const office = colony.officeAt(); // over the word the simulator writes under the house
-  $('officeSign').style.left = `${(office.x / colony.mapWidth()) * 100}%`;
-  $('officeSign').style.top = `${((office.y + 65) / colony.mapWidth()) * map.clientWidth}px`;
+  const office = colony.officeBox(); // over the word the simulator writes under the house
+  $('officeSign').style.left = `${((office.x + office.w / 2) / colony.mapWidth()) * 100}%`;
+  $('officeSign').style.top =
+    `${((office.y + office.h + 23) / colony.mapWidth()) * map.clientWidth}px`;
   const scale = map.clientWidth / colony.mapWidth(),
     shown = [stories.followed].filter(life => life && !life.to && !life.cat.held),
     tags = $('tags');
@@ -780,8 +781,13 @@ const pickedHere = new Set(); // since the pointer came to this spot
 let spotPicked = null, // where that is, in px of the window
   pointer = null; // where the mouse is over the map, or null
 const isOffice = (x, y) => {
-  const office = colony.officeAt();
-  return Math.abs(x - office.x) < 72 && Math.abs(y - office.y) < 46;
+  const office = colony.officeBox();
+  return (
+    x > office.x - 2 &&
+    x < office.x + office.w + 2 &&
+    y > office.y - 2 &&
+    y < office.y + office.h + 2
+  );
 };
 /** @returns {{ picked: object | null, count: number }} whom a click here picks, out of how many */
 function whoIsAt({ clientX, clientY }) {
