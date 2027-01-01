@@ -1,0 +1,269 @@
+diff --git a/src/colony.js b/src/colony.js
+index 15dd7e8..7aebcd0 100644
+--- a/src/colony.js
++++ b/src/colony.js
+@@ -38,6 +38,10 @@ import {
+ } from '../vendor/cat-colony-sim/src/sim/disease-and-life-cycle.js';
+ import { WILD } from '../vendor/cat-colony-sim/src/sim/wildlife.js';
+ import { stressEvent } from '../vendor/cat-colony-sim/src/sim/stress.js';
++import { infectURI } from '../vendor/cat-colony-sim/src/sim/disease-and-life-cycle.js';
++import { newCat } from '../vendor/cat-colony-sim/src/sim/cats.js';
++import { archiveAdd } from '../vendor/cat-colony-sim/src/sim/archive.js';
++import { climateProfile } from '../vendor/cat-colony-sim/src/sim/weather.js';
+ import { standing } from '../vendor/cat-colony-sim/src/sim/contests.js';
+ import { W, H, LY } from '../vendor/cat-colony-sim/src/sim/map/tiles.js';
+ 
+@@ -157,10 +161,59 @@ const FILL = 5; // more food than this appearing in one step is someone filling
+ 
+ // Runs one step and returns the food put out during it, in ounces. `stock` is
+ // how much there is; anything put out beyond that is taken back out of the bowls.
++// trials of events for docs/design/rest-of-the-year.md
++const TRIAL = new Set((process.env.TRIAL || '').split(','));
++export const trialCats = [];
++let tolerances = null,
++  coldWas = null;
++function tryEvents() {
++  const day = dayNumber();
++  if (TRIAL.has('novet'))
++    for (const person of S.hum)
++      if (person.kind === 'care')
++        for (const memory of person.mem.values())
++          if ((memory.tr || 0) >= 0.6) memory.vet = Infinity;
++  if (S.tick % DAY !== 300) return;
++  const random = mulberry(P.seed * 7 + day);
++  if (day === 20 && (TRIAL.has('house') || TRIAL.has('houseU')))
++    for (let i = 0; i < 10; i++) {
++      const bowl = S.act[i % S.act.length],
++        cat = newCat(1 + Math.floor(random() * 4), bowl.x + random() * 40 - 20, bowl.y + 20, 70);
++      cat.age = Math.round((1 + random() * 4) * YEAR);
++      cat.tr.tame = Math.max(cat.tr.tame, 0.5 + random() * 0.4);
++      cat.neut = TRIAL.has('house');
++      cat.vacc = TRIAL.has('house');
++      S.cats.push(cat);
++      archiveAdd(cat);
++      trialCats.push(cat);
++    }
++  if (day === 30 && (TRIAL.has('flu') || TRIAL.has('fluV'))) {
++    const well = S.cats.filter(cat => !cat.dead && cat.age >= WEAN_A && cat.uri <= 0);
++    if (TRIAL.has('fluV')) for (const cat of well) if (random() < 0.5) cat.vacc = true;
++    const open = well.filter(cat => !cat.vacc);
++    for (let i = 0; i < 10 && open.length; i++)
++      infectURI(open.splice(Math.floor(random() * open.length), 1)[0]);
++  }
++  if (TRIAL.has('cold')) {
++    const { cold } = climateProfile();
++    if (day === 46) {
++      coldWas = cold[3];
++      cold[3] *= 4;
++    } else if (day === 51) cold[3] = coldWas;
++  }
++  if (TRIAL.has('upset')) {
++    if (day === 30) {
++      tolerances = S.nbrs.map(({ tol }) => tol);
++      for (const neighbor of S.nbrs) neighbor.tol *= 0.6;
++    } else if (day === 44) S.nbrs.forEach((neighbor, i) => (neighbor.tol = tolerances[i]));
++  }
++}
++
+ /** @param {number} [stock] */
+ export function runStep(stock = Infinity) {
+   // keeps the simulator from sending its caretaker on a round of their own
+   S.carers[0].went = S.carers[0].went2 = true;
++  tryEvents();
+   const before = new Map(S.stn.map(bowl => [bowl, bowl.stock])),
+     gained = (/** @type {Bowl} */ bowl) => bowl.stock - (before.get(bowl) ?? 0),
+     total = foodOut();
+diff --git a/src/program.js b/src/program.js
+index 441a0aa..c70f9d0 100644
+--- a/src/program.js
++++ b/src/program.js
+@@ -13,6 +13,7 @@ import { createNeighbors } from './neighbors.js';
+ import { createPlans, EFFECTS, planSpeed, WORK_DAY } from './plans.js';
+ import { createTraps, isQuiet, TRAPS } from './traps.js';
+ 
++const TRIAL = new Set((process.env.TRIAL || '').split(','));
+ export const RULES = {
+   money: 3000, // dollars at the start
+   bag: 320, // ounces: 20 pounds
+@@ -366,6 +367,45 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
+     changes.unshift({ day: colony.today(), amount, reason });
+     if (confidence < RULES.worried && !worried) tell(say.PROGRAM.worried(reason), 'money');
+     worried = confidence < RULES.worried;
++    maybeLastChance();
++  }
++  /** the last chance, tried out */
++  let last = null;
++  const lasts = [];
++  const KIND = reason =>
++    [say.REASONS.empty, say.REASONS.thin, say.REASONS.inspectorDispleased].includes(reason)
++      ? 'food'
++      : /complained about|animal control took|neighbors told/.test(reason)
++        ? 'neighbors'
++        : [say.REASONS.lateLoan, say.REASONS.bankrupt].includes(reason)
++          ? 'debt'
++          : null;
++  function maybeLastChance() {
++    if (!TRIAL.has('last') || lasts.length || confidence >= RULES.worried) return;
++    if (colony.today() + 7 > colony.YEAR_DAYS) return;
++    const lost = { food: 0, neighbors: 0, debt: 0 };
++    for (const { day, amount, reason } of changes)
++      if (amount < 0 && day > colony.today() - 14 && KIND(reason)) lost[KIND(reason)] -= amount;
++    const need = Object.keys(lost).reduce((a, b) => (lost[b] > lost[a] ? b : a));
++    last = { need, from: colony.today(), until: colony.today() + 7, good: 0, lost, at: confidence };
++    lasts.push(last);
++  }
++  function judgeLastChance(day, fed) {
++    if (!last || day === last.from) return;
++    if (fed) last.good++;
++    if (day < last.until) return;
++    last.ok =
++      last.need === 'food'
++        ? last.good >= 5
++        : last.need === 'neighbors'
++          ? !neighbors.residents.some(neighbors.isClose)
++          : !loans.open.some(({ missed }) => missed);
++    last.moods = neighbors.residents.map(r => Number(neighbors.mood(r).toFixed(2)));
++    last.annoyed = neighbors.residents.filter(neighbors.isAnnoyed).length;
++    const { ok } = last;
++    last = null;
++    if (ok) changeConfidence(15, 'passed');
++    else confidence = 0;
+   }
+   const manyThin = () => {
+     const cats = colony.livingCats();
+@@ -1020,7 +1060,10 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
+   // The city, worried, hears from everyone on the street.
+   function askNeighbors() {
+     const annoyed = neighbors.residents.filter(neighbors.isAnnoyed).length,
+-      calm = neighbors.residents.length - annoyed;
++      calm =
++        TRIAL.has('survey') && colony.foodInBowls() < EMPTY
++          ? 0
++          : neighbors.residents.length - annoyed;
+     askedNeighbors = true;
+     tell(say.PROGRAM.askedNeighbors(annoyed, calm), 'neighbors');
+     changeConfidence(
+@@ -1155,6 +1198,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
+   // ---------- the end of a day ----------
+   /** @param {number} day the one that just ended */
+   function endDay(day) {
++    const fedToday = outToday > 0 || colony.foodInBowls() >= EMPTY;
+     receive(confidence * RULES.donations, 'donations');
+     if (!outToday && colony.foodInBowls() < EMPTY) {
+       emptyDays++;
+@@ -1217,6 +1261,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
+       visitDay = day + 1 + RULES.inspectorNotice;
+       tell(say.PROGRAM.inspectorComing(visitDay));
+     } else if (visitDay === day + 1) tell(say.PROGRAM.inspectorHere);
++    judgeLastChance(day, fedToday);
+     yesterday = ledger;
+     ledger = emptyLedger();
+   }
+@@ -1374,9 +1419,13 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
+       return confidence;
+     },
+     get dismissed() {
+-      return confidence <= 0;
++      return confidence <= 0 && !last;
+     },
+     // whether the collectors' time ran out before the debt was paid
++    get last() {
++      return last;
++    },
++    lasts,
+     get ruined() {
+       return ruined;
+     },
+diff --git a/tools/play-check.mjs b/tools/play-check.mjs
+index 0e3e051..47cf213 100644
+--- a/tools/play-check.mjs
++++ b/tools/play-check.mjs
+@@ -67,8 +67,38 @@ let fundraisers = 0,
+   plays = 0, // times someone played with a cat
+   jumped = 0; // jobs that were not the first on someone's list
+ 
++const boxes = [];
++let boxCats = 0,
++  boxLooks = 0;
++// two boxes to sleep in during the frost, near the bowls
++function winterBoxes() {
++  if (!(process.env.TRIAL || '').split(',').includes('boxes')) return;
++  const day = colony.today();
++  if (day >= 45 && day <= 50 && !boxes.length)
++    for (const bowl of colony.bowlsOut().slice(0, 2)) {
++      const spot = quietSpot(bowl);
++      if (spot) boxes.push({ spot, house: colony.putHouse(spot) });
++    }
++  if (day >= 46 && day <= 50) {
++    for (const { spot } of boxes) boxCats += colony.catsInHouse(spot);
++    boxLooks++;
++  }
++  if (day > 50) for (const { house } of boxes) colony.removeHouse(house);
++}
++let freeDays = 0;
++const track = [];
+ function decide() {
+   if (planName === 'nothing') return;
++  const { last } = program;
++  if (last && planName.includes('r')) {
++    const wanted = last.need === 'neighbors' ? 'talk' : 'feed',
++      worst = program.neighbors.residents.reduce((a, b) =>
++        program.neighbors.mood(b) > program.neighbors.mood(a) ? b : a,
++      );
++    if (program.task && program.task.kind !== wanted) program.cancel();
++    if (!program.task && (wanted === 'feed' || program.neighbors.isAnnoyed(worst)))
++      program.begin(wanted, undefined, wanted === 'talk' ? worst : undefined);
++  }
+   const canBorrow = id => !program.loans.refusal(id, colony.today(), program.confidence);
+   if (planName.includes('l') && canBorrow('quick')) program.borrow('quick', 5000);
+   if (planName.includes('k')) {
+@@ -239,10 +269,14 @@ function moveBowlFrom({ x, y }) {
+ const doing = new Map();
+ for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruined; day++) {
+   for (let step = 0; step < colony.STEPS_PER_DAY && !program.dismissed && !program.ruined; step++) {
+-    if (step % 100 === 0) decide();
++    if (step % 100 === 0) {
++      winterBoxes();
++      decide();
++    }
+     const complained = program.neighbors.residents.map(({ lastComplaint }) => lastComplaint);
+     tally.beforeStep();
+     program.step();
++    if (!program.task) freeDays += 1 / colony.STEPS_PER_DAY;
+     program.neighbors.residents.forEach(({ lastComplaint }, i) => {
+       if (lastComplaint !== complained[i]) tally.complained(i);
+     });
+@@ -270,6 +304,12 @@ for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruin
+     }
+   }
+   for (const key in totals) totals[key] += program.yesterday[key];
++  track.push([
++    Math.round(program.confidence),
++    colony.livingCats().length,
++    Math.round(program.money),
++    Number(program.neighbors.mood(program.neighbors.residents.reduce((a, b) => (program.neighbors.mood(b) > program.neighbors.mood(a) ? b : a))).toFixed(2)),
++  ]);
+   if (program.money < 1) brokeDays++;
+   if (program.loans.collectors && !collectorsCame) collectorsCame = colony.today();
+   out += program.foodYesterday.out / 16;
+@@ -289,6 +329,7 @@ const here = stories.allLives().filter(life => !life.to);
+ for (const key in totals) totals[key] = Math.round(totals[key]);
+ console.log(
+   JSON.stringify({
++    trial: process.env.TRIAL || '',
+     seed: Number(seed),
+     plan: planName,
+     people: who,
+@@ -298,6 +339,12 @@ console.log(
+     collectorsCame,
+     ...seasons.at(-1),
+     totals,
++    ...(boxes.length && { inBoxes: Number((boxCats / boxLooks).toFixed(1)) }),
++    lasts: program.lasts,
++    freeDays: Number(freeDays.toFixed(1)),
++    track,
++    changes: program.changes.map(({ day, amount, reason }) => [day, amount, reason]).reverse(),
++    trialCatsHere: colony.trialCats.filter(cat => !cat.dead).length,
+     fundraisers,
+     talks,
+     moves,

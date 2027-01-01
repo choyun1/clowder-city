@@ -913,6 +913,32 @@ export const PROGRAM = {
       'city',
       'City is losing patience',
     ),
+  /**
+   * @param {Warning} warning
+   * @param {WarningRules} rules
+   */
+  warned: (warning, rules) =>
+    message(
+      `The council has had enough. ${LAST_WARNING.happened(warning)} ${LAST_WARNING.asks(warning, rules)}`,
+      'bad',
+      'city',
+      `Last warning, until day ${warning.until}`,
+      'warning',
+    ),
+  warningPassed: message(
+    'You did what the council asked. It will give you another chance.',
+    'good',
+    'city',
+    'The council is satisfied',
+    'warning',
+  ),
+  warningFailed: message(
+    'You did not do what the council asked. It will decide about you at the end of the year.',
+    'bad',
+    'city',
+    'The council is not satisfied',
+    'warning',
+  ),
   /** @param {number} day */
   inspectorComing: day =>
     message(
@@ -1076,6 +1102,7 @@ export const PANEL = {
   waiting: count => `${count === 1 ? 'person asks' : 'people ask'} for a job`,
   noMoneyYet: 'Nothing yet.',
   nothingNoticed: 'Nothing yet.',
+  confidence: 'The city’s confidence in you',
   /** @type {Record<Job, string>} */
   jobs: {
     feed: 'Fill the bowls',
@@ -1392,6 +1419,131 @@ export const REASONS = {
   inspectorIgnored: 'nobody met the inspector',
   inspectorPleased: 'a good inspection',
   inspectorDispleased: 'a poor inspection',
+  warningPassed: 'you did what the council asked',
+};
+// The same in a word or two, for the sums at the end of a game.
+/** @type {Record<Cause, string>} */
+export const SUMS = {
+  empty: 'empty bowls',
+  thin: 'thin cats',
+  fedSeason: 'filled bowls',
+  complaint: 'complaints',
+  catsTaken: 'cats taken away',
+  neutered: 'neutering',
+  homes: 'homes found',
+  quietSeason: 'quiet seasons',
+  askedNeighbors: 'what neighbors said',
+  council: 'emergency money',
+  lateLoan: 'late loans',
+  bankrupt: 'bankruptcy',
+  debt: 'debt at the end',
+  inspectorIgnored: 'missed inspections',
+  inspectorPleased: 'good inspections',
+  inspectorDispleased: 'poor inspections',
+  warningPassed: 'the last warning',
+};
+
+// ---------- the last warning ----------
+const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+/** @param {number} count */
+const inWords = count => NUMBERS[count] ?? String(count);
+/** @param {number} times */
+const howOften = times =>
+  times === 1 ? 'once' : times === 2 ? 'twice' : `${inWords(times)} times`;
+/** @typedef {typeof import('./last-warning.js').WARNING} WarningRules */
+/** @type {Partial<Record<Cause, (count: number) => string>>} */
+const TROUBLE = {
+  complaint: count =>
+    count === 1 ? 'a neighbor complained' : `neighbors complained ${howOften(count)}`,
+  catsTaken: count => `animal control took ${count === 1 ? 'a cat' : `${inWords(count)} cats`}`,
+  askedNeighbors: () => 'several neighbors told the city that they are annoyed',
+  empty: count =>
+    `the bowls were empty ${count === 1 ? 'for a whole day' : `on ${inWords(count)} days`}`,
+  thin: () => 'many of the cats looked thin',
+  inspectorDispleased: () => 'an inspection went badly',
+  lateLoan: count =>
+    count === 1
+      ? 'a loan was not paid back in time'
+      : `loans were not paid back in time ${howOften(count)}`,
+};
+export const LAST_WARNING = {
+  title: 'A last warning',
+  enough: 'The council has had enough.',
+  // what it is about, in the last two weeks
+  /** @param {Warning} warning */
+  happened: ({ counts }) => {
+    const said = Object.entries(TROUBLE).flatMap(([cause, words]) => {
+      const count = counts[/** @type {Cause} */ (cause)];
+      return count ? [words(count)] : [];
+    });
+    // they are whole clauses, so two of them need a comma as well
+    return `${cap(said.length === 2 ? said.join(', and ') : list(said))}.`;
+  },
+  /**
+   * @param {Warning} warning
+   * @param {WarningRules} rules
+   */
+  asks: ({ need, until, firstDay }, { fedDays, quietDays }) =>
+    ({
+      food: `Keep the cats fed on ${inWords(fedDays)} of the next ${inWords(until - firstDay + 1)} days. At the end of day ${until}, no more than a third of them may look thin.`,
+      neighbors: `At the end of day ${until}, nobody on this street may be close to complaining, and nobody may have complained for ${inWords(quietDays)} days.`,
+      loans: `At the end of day ${until}, no loan may be overdue.`,
+    })[need],
+  /**
+   * @param {Warning} warning
+   * @param {WarningRules} rules
+   */
+  stakes: ({ dismisses }, { passed }) =>
+    `If you do it, you gain ${passed} confidence. If not, ${dismisses ? 'you are dismissed' : 'the council decides about you at the end of the year'}.`,
+  /** @type {Record<WarningNeed, string>} the window that helps */
+  begin: { food: 'See the food', neighbors: 'See the neighbors', loans: 'See the loans' },
+  /** @param {number} days */
+  left: days => (days === 1 ? 'The last day' : `${days} days left`),
+  /**
+   * @param {number} fed days
+   * @param {number} needed days
+   */
+  fed: (fed, needed) => `Fed on ${fed} of ${needed} days`,
+  /** @param {boolean} many */
+  thin: many => (many ? 'Too many cats look thin' : 'Few cats look thin'),
+  /** @param {number} count */
+  close: count => (count ? `${count} close to complaining` : 'Nobody is close to complaining'),
+  /** @param {number} days since the latest complaint */
+  quiet: days =>
+    days === Infinity
+      ? 'No complaints so far'
+      : days
+        ? `Last complaint ${days === 1 ? 'yesterday' : `${days} days ago`}`
+        : 'Somebody complained today',
+  /** @param {number} count */
+  overdue: count => (count ? `${count} overdue` : 'Nothing is overdue'),
+  noMoney: 'No emergency money during a warning',
+};
+
+// ---------- the review at the end ----------
+export const REVIEW = {
+  helped: 'What helped',
+  hurt: 'What hurt',
+  cats: 'The cats',
+  plans: 'Plans finished',
+  remember: 'To remember',
+  nothing: 'Nothing',
+  /** @param {number} confidence */
+  confidence: confidence => `Confidence ${confidence}`,
+  /** @param {CatSums} sums */
+  counted: ({ start, now, born, came, died, left, homes, taken }) => {
+    const rest = [
+      [born, 'born'],
+      [came, 'came'],
+      [died, 'died'],
+      [left, 'left'],
+      [homes, 'found a home'],
+      [taken, 'taken away'],
+    ]
+      .filter(([count]) => count)
+      .map(([count, what]) => `${count} ${what}`);
+    return `${start} at the start, ${now} now.${rest.length ? ` ${rest.join(', ')}.` : ''}`;
+  },
 };
 
 export const AGAIN = {
@@ -1405,6 +1557,10 @@ export const CLOSING = {
     title: 'You have been dismissed',
     text: 'The city has lost confidence in you. It has ended the agreement, and the nonprofit is looking for a new director.',
   },
+  warned: {
+    title: 'You have been dismissed',
+    text: 'You did not do what the council asked in its last warning. It has ended the agreement, and the nonprofit is looking for a new director.',
+  },
   ruined: {
     title: 'The nonprofit is bankrupt',
     text: 'The collectors took everything and it was not enough. The nonprofit has closed. The cats are still out there.',
@@ -1417,7 +1573,7 @@ export const CLOSING = {
    */
   year: (count, confidence, owed) => ({
     title: 'A year has passed',
-    text: `${count === 1 ? 'One cat is' : `${count} cats are`} still here. The city's confidence in you is ${confidence} out of 100.${owed ? ` You still owe ${dollars(owed)}.` : ''} ${verdict(confidence)}`,
+    text: `${count === 1 ? 'One cat is' : `${count} cats are`} still here.${owed ? ` You still owe ${dollars(owed)}.` : ''} ${verdict(confidence)}`,
   }),
 };
 /** @param {number} amount */
@@ -1435,17 +1591,18 @@ export function list(names) {
 // ---------- the guide: everything that takes more than a few words ----------
 /**
  * Each subject has a title and its paragraphs.
- * @param {Record<'bag' | 'surgery' | 'visitors' | 'councilDays' | 'bowlRest' | 'inspectorBelow' | 'mostInARow' | 'adBrings' | 'bowlPrice' | 'trapPrice', number>} rules
+ * @param {Record<'bag' | 'surgery' | 'visitors' | 'councilDays' | 'bowlRest' | 'inspectorBelow' | 'worried' | 'mostInARow' | 'adBrings' | 'bowlPrice' | 'trapPrice', number>} rules
  * @param {Record<LenderId, Lender>} lenders
+ * @param {WarningRules} warning
  * @returns {Record<string, [title: string, paragraphs: string[]]>}
  */
-export const guide = (rules, lenders) => ({
+export const guide = (rules, lenders, warning) => ({
   start: [
     'How it goes',
     [
       'For years, someone on this street put food out for the neighborhood cats. Yesterday they moved away, and the bowls are empty.',
       'You are the director of a small nonprofit that looks after the cats, under an agreement with the city. It runs on donations and a city grant each season.',
-      'A game is one year of 56 days. You are dismissed if the city’s confidence in you falls to 0.',
+      'A game is one year of 56 days. You are dismissed if the city’s confidence in you falls to 0, or if you do not do what it asks in its last warning. At the end, it keeps you on if its confidence is 30 or more.',
       'The seed decides the street, its cats, and who applies. Type a number from 1 to 99999 to play that street.',
       'With a balanced start, the first three applicants are equally good on the whole, in different ways. Without it, that is the luck of the draw.',
     ],
@@ -1566,9 +1723,12 @@ export const guide = (rules, lenders) => ({
   city: [
     'The city’s confidence',
     [
-      'It follows only what the city sees, such as empty bowls, complaints, and inspections. At 0 you are dismissed.',
+      `It follows only what the city sees, such as empty bowls, complaints, and inspections. At 0 you are dismissed, except in the last ${warning.safeDays} days of the year.`,
       `Below ${rules.inspectorBelow}, the city sends an inspector. Show them round on the day of the visit. They are pleased when there is food in the bowls and few cats look thin.`,
       `You can ask the city for money once. It costs confidence, and for ${rules.councilDays} days the city must approve each hire, which takes an extra day.`,
+      `Below ${rules.worried}, the council gives you a last warning, once a year. It names what went wrong and gives you ${warning.days} days to put it right, or ${warning.permitDays} with a feeding permit. Until then you are not dismissed, no inspector comes, and there is no emergency money.`,
+      'The bowls count as filled on a day when somebody puts food out, or when there is still food in them at the end.',
+      'If the city asks about neighbors, look for the houses marked as annoyed. Talking helps at once. Cleaning up, neutering, and moving a bowl help for longer.',
     ],
   ],
   loans: [

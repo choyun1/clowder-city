@@ -1,7 +1,7 @@
 # First playable version: "The feeder quit"
 
 Status: steps 1 and 2 are built (section 8). After playing step 2, Cho asked for changes to people, interviews, and
-season length: `staff.md` has them, is built, and replaces parts of sections 4 to 6. Step 3 is built; see `traps-and-neighbors.md`, which replaces the parts about traps and neighbors. `workday-and-screen.md` replaces the length of a day and the layout of the page. Of step 4, cleaning up and finding homes are built; see `cleanup-and-adoption.md`, which replaces the lines about them. Step 5 is not started.
+season length: `staff.md` has them, is built, and replaces parts of sections 4 to 6. Step 3 is built; see `traps-and-neighbors.md`, which replaces the parts about traps and neighbors. `workday-and-screen.md` replaces the length of a day and the layout of the page. Of step 4, cleaning up and finding homes are built; see `cleanup-and-adoption.md`, which replaces the lines about them. The rest of step 4 is designed in `rest-of-the-year.md`, which replaces the lines about the ultimatum, vets, events, and the end of the year. Its first part, the last warning and the review, is built. Step 5 is not started.
 Written 2026-12-29 with AI help and revised that evening after discussion with Cho, who has not
 reviewed this version.
 
@@ -53,22 +53,22 @@ The simulator itself is used unchanged.
 
 ## 1. Decided by Cho (2026-12-29)
 
-| Question | Answer |
-|---|---|
-| Opening | Paused, with the bowls empty |
-| Score, and how you lose | The city's confidence in you. You lose by being dismissed, as in Frostpunk |
-| What moves confidence | Only what the city sees. How the cats are really doing is shown separately |
-| Can animal control take cats away? | Yes, and each one costs confidence |
-| Other resources | Money, and your own time: one task at a time |
-| Task length | Mostly whole days |
-| Last warning | The ultimatum names what you did wrong |
-| Caretakers | You interview candidates, and can fire one and look again, at a cost in time |
-| Cats' traits | Hidden, at least at first. You learn a cat's character from what it does, and perhaps later through research |
-| Attachment | Players should be able to turn a cat's life into a story, as in RimWorld |
-| Tone | Neutral and gentle for now: "Biscuit has passed away." |
-| Platform | Desktop browser first |
-| Look | The simulator's top-down drawing until the game is fun |
-| Length | 5 to 15 minutes a game |
+| Question                           | Answer                                                                                                       |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Opening                            | Paused, with the bowls empty                                                                                 |
+| Score, and how you lose            | The city's confidence in you. You lose by being dismissed, as in Frostpunk                                   |
+| What moves confidence              | Only what the city sees. How the cats are really doing is shown separately                                   |
+| Can animal control take cats away? | Yes, and each one costs confidence                                                                           |
+| Other resources                    | Money, and your own time: one task at a time                                                                 |
+| Task length                        | Mostly whole days                                                                                            |
+| Last warning                       | The ultimatum names what you did wrong                                                                       |
+| Caretakers                         | You interview candidates, and can fire one and look again, at a cost in time                                 |
+| Cats' traits                       | Hidden, at least at first. You learn a cat's character from what it does, and perhaps later through research |
+| Attachment                         | Players should be able to turn a cat's life into a story, as in RimWorld                                     |
+| Tone                               | Neutral and gentle for now: "Biscuit has passed away."                                                       |
+| Platform                           | Desktop browser first                                                                                        |
+| Look                               | The simulator's top-down drawing until the game is fun                                                       |
+| Length                             | 5 to 15 minutes a game                                                                                       |
 
 All messages go in **one file**, `src/messages.js`, so the tone can change without touching the game.
 
@@ -80,14 +80,14 @@ off, and the first caretaker left at the start.
 **When does help have to arrive?** Here the simulator could still send caretakers away at random,
 and caretakers could neuter trusting cats by hand.
 
-| New caretaker starts | Cats after 7 days | Cats after a year, by map |
-|---|---|---|
-| Never | 15.2 ± 1.9 | 2, 3, 3, 3 |
-| Day 15 | 15.2 ± 1.9 | 19, 21, 27, 18 |
-| Day 8 | 15.2 ± 1.9 | 43, 29, 57, 27 |
-| Day 5 | 26.5 ± 1.7 | 49, 51, 45, 66 |
-| Day 3 | 36.0 ± 1.1 | 54, 81, 57, **15** |
-| The first one never left | 35.2 ± 0.5 | 74, 85, 89, 64 |
+| New caretaker starts     | Cats after 7 days | Cats after a year, by map |
+| ------------------------ | ----------------- | ------------------------- |
+| Never                    | 15.2 ± 1.9        | 2, 3, 3, 3                |
+| Day 15                   | 15.2 ± 1.9        | 19, 21, 27, 18            |
+| Day 8                    | 15.2 ± 1.9        | 43, 29, 57, 27            |
+| Day 5                    | 26.5 ± 1.7        | 49, 51, 45, 66            |
+| Day 3                    | 36.0 ± 1.1        | 54, 81, 57, **15**        |
+| The first one never left | 35.2 ± 0.5        | 74, 85, 89, 64            |
 
 With no caretaker, about 35 cats a map **left** over the year and 13 starved. That suits a gentle tone: "Biscuit has
 moved on to look for food."
@@ -98,15 +98,15 @@ filling in. It had 66 cats on day 10, 37 on day 15, and 10 on day 20.
 **Does neutering pay?** Here caretakers never left at random and only the player neutered. The new
 caretaker started on day 3. "Traps" means 3 a day for 10 days.
 
-| After one year | No traps | Traps | Difference, same maps |
-|---|---|---|---|
-| Cats | 76.8 | 60.5 | −16.2 ± 2.8 |
-| Births | 85.2 | 59.0 | −26.2 ± 4.8 |
-| Food put out (energy) | 105,600 | 85,600 | −20,000 ± 7,000 |
+| After one year        | No traps | Traps  | Difference, same maps |
+| --------------------- | -------- | ------ | --------------------- |
+| Cats                  | 76.8     | 60.5   | −16.2 ± 2.8           |
+| Births                | 85.2     | 59.0   | −26.2 ± 4.8           |
+| Food put out (energy) | 105,600  | 85,600 | −20,000 ± 7,000       |
 
 On one of the 4 maps the traps saved no food. Of 30 traps, 9 to 15 caught a cat.
 
-*Is this at odds with the handoff's finding that neutering does not clearly shrink a colony?*
+_Is this at odds with the handoff's finding that neutering does not clearly shrink a colony?_
 No. That was 20 years with newcomers filling the gaps. This is the first year, when most growth
 is kittens. The game should still never promise "fewer cats forever".
 
@@ -137,33 +137,33 @@ pause off).
 
 Every number here is invented, to be tuned by playing.
 
-| Task | Your time | Money | What doing it well means |
-|---|---|---|---|
-| Interview a candidate | 1 day | | Choosing whom, and when to stop looking |
-| Fill the bowls yourself | 1 day | Food | Keeping cats alive while you search |
-| Set 3 traps | 1 day | $2 each, plus $8 per cat neutered | **Where and when.** See below |
-| Place or move a bowl | 1 day | $20 new, $5 to move | **Where.** Near where cats sleep, away from houses and roads |
-| Take a cat to the vet | 1 day | $60 | Which cat |
-| Talk to a neighbor | 1 day | | Finding the real cause. It buys time but fixes nothing |
-| Clean up | 1 day | | Getting to a body before the neighbors do |
-| Run a fundraiser | 3 days | Brings in about $80, half that within 10 days of the last | Doing it when nothing is on fire |
-| Run an adoption drive | 3 days | | Friendly cats go first, maybe one you follow |
+| Task                    | Your time | Money                                                     | What doing it well means                                     |
+| ----------------------- | --------- | --------------------------------------------------------- | ------------------------------------------------------------ |
+| Interview a candidate   | 1 day     |                                                           | Choosing whom, and when to stop looking                      |
+| Fill the bowls yourself | 1 day     | Food                                                      | Keeping cats alive while you search                          |
+| Set 3 traps             | 1 day     | $2 each, plus $8 per cat neutered                         | **Where and when.** See below                                |
+| Place or move a bowl    | 1 day     | $20 new, $5 to move                                       | **Where.** Near where cats sleep, away from houses and roads |
+| Take a cat to the vet   | 1 day     | $60                                                       | Which cat                                                    |
+| Talk to a neighbor      | 1 day     |                                                           | Finding the real cause. It buys time but fixes nothing       |
+| Clean up                | 1 day     |                                                           | Getting to a body before the neighbors do                    |
+| Run a fundraiser        | 3 days    | Brings in about $80, half that within 10 days of the last | Doing it when nothing is on fire                             |
+| Run an adoption drive   | 3 days    |                                                           | Friendly cats go first, maybe one you follow                 |
 
 **Paying to save time:** a trapper sets your traps for $5 a day on top; a cleanup crew costs $15 a visit; a
 stand-in feeder costs $10 a day. You still choose where the traps go.
 
 **Is there really too much to do?** A player who wants everything might plan:
 
-| | Days |
-|---|---|
-| 2 interviews | 2 |
-| 10 days of trapping | 10 |
-| 10 talks with neighbors | 10 |
-| 3 fundraisers | 9 |
-| 2 adoption drives | 6 |
-| 3 vet trips, 3 cleanups, 2 bowls | 8 |
-| **Wanted** | **45** |
-| **Available** | **40** |
+|                                  | Days   |
+| -------------------------------- | ------ |
+| 2 interviews                     | 2      |
+| 10 days of trapping              | 10     |
+| 10 talks with neighbors          | 10     |
+| 3 fundraisers                    | 9      |
+| 2 adoption drives                | 6      |
+| 3 vet trips, 3 cleanups, 2 bowls | 8      |
+| **Wanted**                       | **45** |
+| **Available**                    | **40** |
 
 So something has to give, and paying the trapper $50 frees 10 days. The plan is my guess at what players
 will want.
@@ -189,12 +189,12 @@ These come from how the simulator already works:
 **Candidates.** Caretakers in the simulator already differ. The game shows a claim for each, and an
 interview reveals the truth about one trait.
 
-| Trait | A claim you might hear | What it really changes |
-|---|---|---|
-| Reliability | "I never miss a day." | How often the bowls go unfilled |
-| Hardiness | "A bit of rain won't stop me." | Whether they go out when it is wet |
-| Generosity | "I know how much cats need." | More food and more cats, and a bigger bill |
-| Taste | "I love them all." | Which cats they get close to |
+| Trait       | A claim you might hear         | What it really changes                     |
+| ----------- | ------------------------------ | ------------------------------------------ |
+| Reliability | "I never miss a day."          | How often the bowls go unfilled            |
+| Hardiness   | "A bit of rain won't stop me." | Whether they go out when it is wet         |
+| Generosity  | "I know how much cats need."   | More food and more cats, and a bigger bill |
+| Taste       | "I love them all."             | Which cats they get close to               |
 
 **Hiring** costs $100. **Firing** is free, but a new caretaker starts with no trust from the cats, and
 trust is what lets a caretaker pick up a sick cat. The bowls also sit empty while you search.
@@ -235,12 +235,12 @@ game's job is to keep them and tell them well.
 
 **A worked year,** with food averaged from the test runs, confidence around 60, and no fundraiser:
 
-| | Feed only: in | out | left | Feed and trap: in | out | left |
-|---|---|---|---|---|---|---|
-| Spring | 500 + 30 | 100 + 123 | **307** | 500 + 30 | 100 + 160 + 130 | **140** |
-| Summer | 170 + 30 | 218 | **289** | 170 + 30 | 157 | **183** |
-| Fall | 170 + 30 | 319 | **170** | 170 + 30 | 250 | **133** |
-| Winter | 170 + 30 | 397 | **−27** | 170 + 30 | 319 | **14** |
+|        | Feed only: in | out       | left    | Feed and trap: in | out             | left    |
+| ------ | ------------- | --------- | ------- | ----------------- | --------------- | ------- |
+| Spring | 500 + 30      | 100 + 123 | **307** | 500 + 30          | 100 + 160 + 130 | **140** |
+| Summer | 170 + 30      | 218       | **289** | 170 + 30          | 157             | **183** |
+| Fall   | 170 + 30      | 319       | **170** | 170 + 30          | 250             | **133** |
+| Winter | 170 + 30      | 397       | **−27** | 170 + 30          | 319             | **14**  |
 
 The $100 is the caretaker, and $160 is 30 traps ($60) plus 12.5 surgeries ($100; the real number is a
 little lower, since some caught cats are let go).
@@ -272,22 +272,22 @@ dies on someone's lawn. What is good for the cats and what looks good usually ma
 
 Confidence starts at 50.
 
-| Pushes it up | | Pushes it down | |
-|---|---|---|---|
-| A season with no complaints, bowls kept filled | +8 | A neighbor complains | −5 |
-| Every 10 cats neutered | +4 | Animal control takes a cat | −4 |
-| A cat or kitten adopted | +1 | A cat dies where people see it | −3 |
-| Calming a neighbor who was close to complaining | +2 | A day with every bowl empty | −3 |
-| Meeting the council's ultimatum | +10 | A day with over a third of cats thin | −1 |
+| Pushes it up                                    |     | Pushes it down                       |     |
+| ----------------------------------------------- | --- | ------------------------------------ | --- |
+| A season with no complaints, bowls kept filled  | +8  | A neighbor complains                 | −5  |
+| Every 10 cats neutered                          | +4  | Animal control takes a cat           | −4  |
+| A cat or kitten adopted                         | +1  | A cat dies where people see it       | −3  |
+| Calming a neighbor who was close to complaining | +2  | A day with every bowl empty          | −3  |
+| Meeting the council's ultimatum                 | +10 | A day with over a third of cats thin | −1  |
 
 **What annoys neighbors, and what fixes it.** This is already in the simulator:
 
-| Annoyance | Comes from | Fix |
-|---|---|---|
-| Noise | Females in heat at night, fights | Neuter |
-| Mess | Unneutered males, at over 3 times the rate of other adults; raccoons | Neuter |
-| Crowding | Too many adults living near one house | Move a bowl to draw cats elsewhere |
-| Bodies | A cat dying in the open nearby | Feed, pay the vet, clean up fast |
+| Annoyance | Comes from                                                           | Fix                                |
+| --------- | -------------------------------------------------------------------- | ---------------------------------- |
+| Noise     | Females in heat at night, fights                                     | Neuter                             |
+| Mess      | Unneutered males, at over 3 times the rate of other adults; raccoons | Neuter                             |
+| Crowding  | Too many adults living near one house                                | Move a bowl to draw cats elsewhere |
+| Bodies    | A cat dying in the open nearby                                       | Feed, pay the vet, clean up fast   |
 
 Left alone, neighbors in the simulator are quiet: 0 to 6 complaints a year. I would halve their patience,
 which gave 4 to 12 with nobody managing them.
@@ -308,12 +308,12 @@ you gain 10. Fail, or reach 0, and you are dismissed.
 I applied these rules on paper to the saved runs, leaving out what was not recorded: bodies in view, sick
 cats, adoptions, talks, and the ultimatum.
 
-| Run, nobody managing neighbors | Confidence at year's end, by map |
-|---|---|
-| No new caretaker | 0, 0, 0, 0 |
-| New caretaker on day 3 | 0, 76, 63, 76 |
-| The same, plus 30 traps | 0, 80, 80, 67 |
-| New caretaker on day 3, neighbors half as patient | 0, 0, 6, 0 |
+| Run, nobody managing neighbors                    | Confidence at year's end, by map |
+| ------------------------------------------------- | -------------------------------- |
+| No new caretaker                                  | 0, 0, 0, 0                       |
+| New caretaker on day 3                            | 0, 76, 63, 76                    |
+| The same, plus 30 traps                           | 0, 80, 80, 67                    |
+| New caretaker on day 3, neighbors half as patient | 0, 0, 6, 0                       |
 
 - **Neglect loses, but only because empty bowls count.** Neighbors never complained about a starving colony,
   because hardly any cats were left to annoy them. If the city judged by complaints alone, letting the cats
@@ -325,12 +325,12 @@ cats, adoptions, talks, and the ultimatum.
 
 ## 8. How it is built
 
-| Decision | Recommendation | Why |
-|---|---|---|
-| Who causes surprises? | The game. Turn off the simulator's random caretaker absences and send announced ones, with a pause and a choice. Two or three a year, none in the first 5 days | It is the same event that wrecked a test colony, but now it is the player's call |
-| Who neuters? | Only the player. Turn off automatic traps and caretakers neutering by hand | Otherwise the game does the player's job for free |
-| How are the repos connected? | Copy the simulator in at commit `61ca3e0`, never edited by hand. Only `src/colony.js` may touch it | The simulator can change without breaking the game |
-| What is the page built with? | Plain JavaScript modules bundled with esbuild, like the simulator | One screen does not need a framework |
+| Decision                     | Recommendation                                                                                                                                                 | Why                                                                              |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Who causes surprises?        | The game. Turn off the simulator's random caretaker absences and send announced ones, with a pause and a choice. Two or three a year, none in the first 5 days | It is the same event that wrecked a test colony, but now it is the player's call |
+| Who neuters?                 | Only the player. Turn off automatic traps and caretakers neutering by hand                                                                                     | Otherwise the game does the player's job for free                                |
+| How are the repos connected? | Copy the simulator in at commit `61ca3e0`, never edited by hand. Only `src/colony.js` may touch it                                                             | The simulator can change without breaking the game                               |
+| What is the page built with? | Plain JavaScript modules bundled with esbuild, like the simulator                                                                                              | One screen does not need a framework                                             |
 
 **The simulator copy since then.** It moved from `61ca3e0` to `6741610` on 2026-12-30, so that animals no longer go back and forth on the
 spot. The new copy also lets stress build up in cats, lets fed cats hunt for fun, and makes kittens that people handle grow up tamer. In 80 games with fixed plans
@@ -343,13 +343,13 @@ game, people also stop for a few minutes beside each cat they check on, so cats 
 
 **Build order.** Each step is one pull request that you can play.
 
-| Step | You can | Size |
-|---|---|---|
-| 1. Colony on a page (**built**) | Watch the empty-bowl opening, pause it, change speed, and read any cat's story | Small |
+| Step                                       | You can                                                                                 | Size                               |
+| ------------------------------------------ | --------------------------------------------------------------------------------------- | ---------------------------------- |
+| 1. Colony on a page (**built**)            | Watch the empty-bowl opening, pause it, change speed, and read any cat's story          | Small                              |
 | 2. Time, hiring, and food (**built**)      | Interview, hire, feed, and pay, one task at a time                                      | Medium                             |
 | 3. Traps, bowls, and neighbors (**built**) | Use placement and timing; see confidence move                                           | Medium                             |
-| 4. Everything else | Vet, cleanup, fundraisers, adoption, firing, events, the ultimatum, the year-end review | Large |
-| 5. Tuning | Play it and change numbers | Until it is fun, or clearly is not |
+| 4. Everything else                         | Vet, cleanup, fundraisers, adoption, firing, events, the ultimatum, the year-end review | Large                              |
+| 5. Tuning                                  | Play it and change numbers                                                              | Until it is fun, or clearly is not |
 
 **What step 1 showed (2026-12-29).** With the bowls truly empty from the first minute, the emergency is faster than in
 section 2, where the bowls started with half a day's food. Cats still here at the end of day 7: 10, 14, 4, and 15 on the
@@ -369,12 +369,12 @@ planned, so that there is something to do after hiring: fundraisers, the city's 
   year if they also hated rain, against 85, 81, and 71 with someone who never missed.
 - **Fixed plans on 4 streets** (`tools/play-check.mjs`, `results/play-check-2026-12-30.jsonl`). A plan does nothing after hiring:
 
-| Plan | Cats after a week | Confidence at year's end | Money at year's end |
-|---|---|---|---|
-| Do nothing | 10, 14, 4, 15 | dismissed on day 16, 16, 15, 15 | |
-| Hire the first at once | 34, 36, 27, 34 | 79, 56, 30, 59 | $4, 133, 397, 92 |
-| Ask one | 36, 35, 28, 35 | 70, 76, 61, 76 | $3, 14, 82, 3 |
-| Ask three | 30, 28, 18, 26 | 56, 58, 53, 54 | $2, 71, 373, 203 |
+| Plan                   | Cats after a week | Confidence at year's end        | Money at year's end |
+| ---------------------- | ----------------- | ------------------------------- | ------------------- |
+| Do nothing             | 10, 14, 4, 15     | dismissed on day 16, 16, 15, 15 |                     |
+| Hire the first at once | 34, 36, 27, 34    | 79, 56, 30, 59                  | $4, 133, 397, 92    |
+| Ask one                | 36, 35, 28, 35    | 70, 76, 61, 76                  | $3, 14, 82, 3       |
+| Ask three              | 30, 28, 18, 26    | 56, 58, 53, 54                  | $2, 71, 373, 203    |
 
 "Ask one" asks about missed days and takes the next person if the first misses more than a quarter. "Ask three" hires the most
 reliable of three. These are one game per street, so small differences between plans mean nothing.
@@ -408,12 +408,12 @@ long-term investment that earns money and finds homes, but needs tame cats and s
 unlock, so this belongs to a campaign of several years. You work on one unlock at a time; each takes about a season, plus
 money or your own time. A first sketch, each column unlocked from top to bottom:
 
-| Grounds | Care | Legal | Money |
-|---|---|---|---|
-| Insulated shelters | Vet discount | Feeding permit | Donation page |
-| Hiding spots, cat trees | Vaccination days | Return-to-field law | Sponsor a cat |
-| Raccoon-proof feeders | Foster homes for kittens | Slow-traffic zone | Nonprofit status |
-| Predator fencing | Mobile clinic | Seat on the council | Cat cafe |
+| Grounds                 | Care                     | Legal               | Money            |
+| ----------------------- | ------------------------ | ------------------- | ---------------- |
+| Insulated shelters      | Vet discount             | Feeding permit      | Donation page    |
+| Hiding spots, cat trees | Vaccination days         | Return-to-field law | Sponsor a cat    |
+| Raccoon-proof feeders   | Foster homes for kittens | Slow-traffic zone   | Nonprofit status |
+| Predator fencing        | Mobile clinic            | Seat on the council | Cat cafe         |
 
 Studying behavior could be another unlock, one that reveals a cat's character sooner. Each unlock should have a downside.
 Shelters already exist in the simulator, and so does a return-to-field policy for animal control (on its old city map).
