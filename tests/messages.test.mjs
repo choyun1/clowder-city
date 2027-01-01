@@ -35,6 +35,8 @@ test('news from the program', () => {
     adoptionDay: [2],
     trapEmpty: [1, 3, true],
     trapShut: [1, 3],
+    trapsShut: [5],
+    trapsEmpty: [5],
     lowFood: [2],
     delivered: [5],
     worried: ['a poor inspection'],

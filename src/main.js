@@ -35,6 +35,7 @@ import {
 } from './trap-sign.js';
 import { TRAPS, spotFor } from './traps.js';
 import { drawDrops } from './wet-cats.js';
+import { swoopPlace } from '../vendor/cat-colony-sim/src/ui/animal-looks.js';
 import { roofLift, darknessNow } from '../vendor/cat-colony-sim/src/ui/buildings.js';
 import {
   catView,
@@ -78,7 +79,7 @@ let stories,
   viewed, // the life (stories.js) shown in the Cats window, or null for the list of cats
   chosen = null, // the staff member whose card was opened from the map; ringed there
   warnedOf = null, // the last warning whose card has been shown
-  placing = null, // { trap }, { house }, { newBowl }, { bowl: null }, or { bowl }: what a click on the map puts down
+  placing = null, // { trap } (a trap, or 'new'), { house }, { newBowl }, { bowl: null }, or { bowl }: what a click on the map puts down
   seed = seedIn(new URLSearchParams(location.search).get('seed')) ?? newSeed(),
   balanced = true, // the first applicants are equally good; the player's choice
   running = false,
@@ -461,6 +462,12 @@ function seenAt(body) {
   const { x, y } = colony.positionOf(body);
   return { x, y: colony.livingCats().includes(body) ? y - roofLift(body) : y };
 }
+// The same for another animal. A hawk or owl flies in, strikes, and climbs away again.
+function spotOf(body) {
+  if (body.owl === undefined) return colony.positionOf(body);
+  const { x, y, lift } = swoopPlace(body);
+  return { x, y: y - lift };
+}
 function drawWetCats() {
   const pen = map.getContext('2d'),
     size = mapPxPerPx();
@@ -610,7 +617,7 @@ function showMarks() {
       html += annoyedSign([resident.neighbor.x, resident.neighbor.y - 12], resident.name);
   const body = open.name === 'animal' && !placing && bodyShown();
   if (body) {
-    const { x, y } = colony.spotOf(body);
+    const { x, y } = spotOf(body);
     html += circle(x.toFixed(1), y.toFixed(1), 17, 'fill="none" stroke="#fff" stroke-width="3"');
   }
   if (pointedAt) {
@@ -658,7 +665,9 @@ function onMap({ clientX, clientY }) {
 function putDown(x, y) {
   if (placing.trap) {
     if (!colony.canStandAt([x, y])) return place(placing, say.STREET.ground);
-    program.traps.put(placing.trap, [x, y]);
+    if (placing.trap !== 'new') program.traps.put(placing.trap, [x, y]);
+    // the money may have gone, or collectors come, since the button was clicked
+    else if (!program.buyTrap([x, y])) return place(placing, say.STREET.cannotBuyTrap);
   } else if (placing.house) {
     const stands =
       placing.house === 'new' ? program.buyHouse([x, y]) : program.moveHouse(placing.house, [x, y]);
@@ -778,7 +787,7 @@ map.addEventListener('click', event => {
   let small = null,
     distance = SMALL_RANGE;
   for (const animal of colony.othersAbout()) {
-    const at = colony.spotOf(animal.body),
+    const at = spotOf(animal.body),
       away = Math.hypot(at.x - x, at.y - y);
     if (away < distance) [small, distance] = [animal, away];
   }
@@ -1719,10 +1728,11 @@ function trapsHtml() {
     })
     .join('');
   return markup`
-    <section>
+    <section class="traps">
       ${head('Traps', 'traps')}
       <p class="known">${say.STREET.neutered(program.neutered, program.tripPrice('neuter'))}</p>
-      <ul class="places">${rows}</ul>
+      ${choice('buyTrap', say.STREET.buyTrap, dollars(TRAPS.price), !program.canBuyTrap)}
+      ${rows && `<ul class="places traps">${rows}</ul>`}
     </section>
   `;
 }
@@ -1845,7 +1855,8 @@ function loansHtml() {
 function yourTimeHtml() {
   const { task } = program,
     raised = program.fundraiserIsSoon ? RULES.fundraiser / 2 : RULES.fundraiser,
-    trapOut = program.traps.places.some(({ spot }) => spot),
+    traps = program.traps.places,
+    trapOut = traps.some(({ spot }) => spot),
     { listed } = program.homes;
   const now = task
     ? markup`
@@ -1876,7 +1887,7 @@ function yourTimeHtml() {
       'trap',
       'traps',
       'Trap cats',
-      trapOut ? plural(TASK_DAYS.trap, 'day') : say.STREET.noTrapsOut,
+      trapOut ? plural(TASK_DAYS.trap, 'day') : say.STREET.noTrapsOut(traps.length),
       task || !trapOut,
     ),
     tile(
@@ -2042,6 +2053,7 @@ const actions = {
   talk: ({ resident }) => program.begin('talk', undefined, resident),
   list: ({ life }) => program.homes.list(life.cat),
   unlist: ({ life }) => program.homes.unlist(life.cat),
+  buyTrap: () => place({ trap: 'new' }),
   place: ({ trap }) => place({ trap }),
   store: ({ trap }) => program.traps.put(trap, null),
   bowl: () => place({ bowl: null }),
@@ -2304,6 +2316,7 @@ const GUIDE = say.guide(
     {
       bag: RULES.bag / 16,
       surgery: TRAPS.surgery,
+      trapPrice: TRAPS.price,
       visitors: HOMES.visitors,
       councilDays: RULES.councilStrings,
       mostInARow: RULES.mostInARow,

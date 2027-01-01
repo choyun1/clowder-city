@@ -288,7 +288,9 @@ try {
   };
   const placing = page.locator('#placing');
   await openWindow('traps');
-  await page.locator('[data-do=place]').first().click();
+  assert.equal(await page.locator('[data-do=place]').count(), 0, 'no trap at the start');
+  await shoot('4-no-traps-yet');
+  await page.locator('[data-do=buyTrap]').click();
   assert.match(await placing.innerText(), /where the trap should go/);
   await page.mouse.move(map.width * 0.5, map.height * 0.5);
   assert.match(await placing.innerText(), /spot/, 'it says how good the spot under the pointer is');
@@ -296,6 +298,8 @@ try {
   await shoot('4-placing-a-trap');
   await clickUntil(() => placing.isHidden());
   await says(/Trap 1\. \w+ starts at 9 am/);
+  assert.equal(await page.locator('[data-do=place]').count(), 1);
+  await shoot('4-trap-bought');
   await page.locator('[data-do=bowl]').click();
   await clickUntil(async () => /inside the circle/.test(await placing.innerText()));
   await shoot('4-moving-a-bowl');
@@ -601,8 +605,7 @@ try {
   await page.goto(`${pathToFileURL(page$).href}?hurry=40&seed=1002`);
   await page.locator('#card .main').click();
   await page.keyboard.press('m');
-  await page.locator('#fastest').click();
-  await page.keyboard.press('Space');
+  await page.locator('#fastest').click(); // which also starts the clock
   const title = words => page.locator('#card h2', { hasText: words }).waitFor({ timeout: 90000 });
   await title('A last warning');
   await shoot('9-last-warning');
