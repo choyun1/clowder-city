@@ -601,6 +601,20 @@ try {
   assert.ok(await page.locator('#window').isHidden());
   await page.waitForTimeout(400); // drawn again at the new size
   await shoot('8-closer');
+  // an event waits for a choice, and boxes for the frost are placed on the map
+  await page.goto(`${pathToFileURL(page$).href}?hurry=10&seed=1002&event=frost`);
+  await page.locator('#card .main').click();
+  await page.locator('#fastest').click();
+  await page.locator('#card h2', { hasText: 'A hard frost' }).waitFor({ timeout: 90000 });
+  await shoot('9-event');
+  await page.locator('[data-option=boxes]').click();
+  assert.ok(await page.locator('#placing').isVisible());
+  for (let y = 200; y < 600 && (await page.locator('#placing').isVisible()); y += 60)
+    for (let x = 200; x < 1100 && (await page.locator('#placing').isVisible()); x += 90)
+      await page.mouse.click(x, y);
+  assert.ok(await page.locator('#placing').isHidden(), 'both boxes stand');
+  await page.locator('#dock [data-window=you]').click();
+  assert.match(await text('#content'), /Hard frost, day 6 to 10/);
   // with nothing done, the game waits for the last warning, and ends with the review
   await page.goto(`${pathToFileURL(page$).href}?hurry=40&seed=1002`);
   await page.locator('#card .main').click();

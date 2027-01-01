@@ -5,6 +5,7 @@
 import { createAnimals } from './animals.js';
 import { bowlSign } from './bowl-sign.js';
 import * as colony from './colony.js';
+import { EVENTS } from './events.js';
 import { HOMES } from './homes.js';
 import { icon } from './icons.js';
 import { WARNING } from './last-warning.js';
@@ -66,7 +67,9 @@ const FRAME_MS = 1000 / 60, // the most pictures a second; a car at 1x still mov
   // seconds of play until good news and small news leave by themselves; a guess
   NEWS_STAYS = { info: 9, good: 14 },
   // makes every speed this much faster, for the test of the page
-  HURRY = Number(new URLSearchParams(location.search).get('hurry')) || 1;
+  HURRY = Number(new URLSearchParams(location.search).get('hurry')) || 1,
+  // one event on day 2 instead of the three of the year, to try it out, such as ?event=frost
+  TRIED = new URLSearchParams(location.search).get('event');
 
 const $ = id => document.getElementById(id);
 const map = $('map'),
@@ -79,7 +82,8 @@ let stories,
   viewed, // the life (stories.js) shown in the Cats window, or null for the list of cats
   chosen = null, // the staff member whose card was opened from the map; ringed there
   warnedOf = null, // the last warning whose card has been shown
-  placing = null, // { trap } (a trap, or 'new'), { house }, { newBowl }, { bowl: null }, or { bowl }: what a click on the map puts down
+  askedAbout = null, // the event whose card has been shown
+  placing = null, // { trap } (a trap, or 'new'), { box }, { house }, { newBowl }, { bowl: null }, or { bowl }: what a click on the map puts down
   seed = seedIn(new URLSearchParams(location.search).get('seed')) ?? newSeed(),
   balanced = true, // the first applicants are equally good; the player's choice
   running = false,
@@ -185,6 +189,7 @@ function advance(elapsed) {
         ),
       );
     if (program.warning && program.warning !== warnedOf) return showWarning();
+    if (program.question && program.question !== askedAbout) return showEvent();
     if (performance.now() - started > STEP_BUDGET_MS) break;
   }
   // a slow computer runs slower instead of falling further behind
@@ -568,7 +573,7 @@ function showMarks() {
   if (placing?.bowl || placing?.newBowl || placing?.house)
     for (const { neighbor } of residents)
       html += circle(neighbor.x, neighbor.y, NEIGHBORS.hears, 'fill="#b3202c" fill-opacity="0.22"');
-  if (placing?.house) {
+  if (placing?.house || placing?.box) {
     // the house itself follows the pointer, green where it fits
     if (pointer) {
       const [x, y] = onMap(pointer),
@@ -650,7 +655,7 @@ function place(what, note = '') {
   $('window').hidden = Boolean(what) || !open.name;
   if (what)
     $('placing').textContent =
-      `${note || (what.house ? say.HOUSES.place : what.newBowl ? say.STREET.placeNewBowl : what.trap ? say.STREET.placeTrap : what.bowl ? say.STREET.placeBowl : say.STREET.pickBowl)} ${say.STREET.stop}.`;
+      `${note || (what.box ? say.YEAR_EVENTS.place : what.house ? say.HOUSES.place : what.newBowl ? say.STREET.placeNewBowl : what.trap ? say.STREET.placeTrap : what.bowl ? say.STREET.placeBowl : say.STREET.pickBowl)} ${say.STREET.stop}.`;
   showMarks();
 }
 // the bowl here, if any: within this many map px, which takes in its sign
@@ -668,6 +673,9 @@ function putDown(x, y) {
     if (placing.trap !== 'new') program.traps.put(placing.trap, [x, y]);
     // the money may have gone, or collectors come, since the button was clicked
     else if (!program.buyTrap([x, y])) return place(placing, say.STREET.cannotBuyTrap);
+  } else if (placing.box) {
+    if (!program.placeBox([x, y])) return place(placing, say.HOUSES.ground);
+    return place(program.boxesLeft ? { box: true } : null);
   } else if (placing.house) {
     const stands =
       placing.house === 'new' ? program.buyHouse([x, y]) : program.moveHouse(placing.house, [x, y]);
@@ -1562,12 +1570,12 @@ const daysHtml = ({ dayOff }, who) =>
         .join('')}
     </div>
   `;
-const hoursHtml = ({ from, hours }, who) =>
+const hoursHtml = ({ from, hours, raise }, who) =>
   markup`
     ${head(say.PANEL.workHours, 'pay', 'h4')}
     ${stepper('from', 'Starts at', say.clock(from), who)}
     ${stepper('hours', `Works until ${say.clock((from + hours) % 24)}`, plural(hours, 'hour'), who)}
-    <p><b>${dollars(wageFor(from, hours))}</b> a day</p>
+    <p><b>${dollars(wageFor(from, hours, raise))}</b> a day</p>
   `;
 function employeeHtml(employee) {
   const i = program.staff.indexOf(employee),
@@ -1900,6 +1908,10 @@ function yourTimeHtml() {
   ];
   if (program.plans.current)
     tiles.push(tile('help', 'help', 'Work on the plan', plural(TASK_DAYS.help, 'day'), task));
+  if (program.meetingAgreed && task?.kind !== 'meeting')
+    tiles.unshift(
+      tile('meeting', 'talk', say.YEAR_EVENTS.meeting, plural(TASK_DAYS.meeting, 'day'), task),
+    );
   if (program.visitDay === colony.today())
     tiles.unshift(
       tile(
@@ -1925,9 +1937,26 @@ function yourTimeHtml() {
     <section>
       ${head(task ? 'Your time after this' : say.PANEL.idle, 'day')}
       ${visitHtml()}
+      ${eventsHtml()}
       <div class="tiles">${tiles.join('')}</div>
     </section>
   `;
+}
+// What the player has heard of and is not over yet.
+function eventsHtml() {
+  const lines = program.events
+    .filter(({ over, choice, ends }) => !over && choice && colony.today() <= ends)
+    .map(say.YEAR_EVENTS.now)
+    .filter(Boolean)
+    .map(text => `<p><b>${escapeHtml(text)}</b></p>`);
+  return lines.length
+    ? markup`
+    <div class="coming">
+    ${lines.join('')}
+    ${program.boxesLeft ? choice('box', say.YEAR_EVENTS.box(program.boxesLeft), 'free', false) : ''}
+    </div>
+  `
+    : '';
 }
 const visitHtml = () =>
   program.visitDay > colony.today()
@@ -2070,6 +2099,7 @@ const actions = {
     picked = null;
   },
   house: ({ house }) => place({ house }),
+  box: () => place({ box: true }),
   buyHouse,
   vet: ({ life, trip }) => program.sendToVet(life.cat, trip ?? null),
 };
@@ -2387,6 +2417,56 @@ function showWarning() {
     () => openWindow({ food: 'food', neighbors: 'neighbors', loans: 'money' }[warning.need]),
   );
 }
+// The clock waits for the player's choice. Afterward it runs again if it ran before.
+function showEvent() {
+  const event = program.question,
+    words = say.YEAR_EVENTS,
+    yearLeft = colony.YEAR_DAYS - colony.today(),
+    { employee } = event,
+    worth = {
+      all: `${say.signed(RULES.tookAll)} confidence`,
+      half: `${say.signed(RULES.tookHalf)} confidence`,
+      none: `${say.signed(RULES.tookNone)} confidence`,
+      // they work 6 days of 7
+      matching: employee ? dollars(((yearLeft * 6) / 7) * employee.hours * EVENTS.offer.raise) : '',
+      meeting: plural(TASK_DAYS.meeting, 'day'),
+    },
+    isTooDear = option => option === 'boxes' && program.money < EVENTS.frost.boxesPrice,
+    playedBefore = running;
+  askedAbout = event;
+  place(null);
+  showPanels();
+  openCard(
+    markup`
+      <h2>${words.titles[event.kind]}</h2>
+      ${employee ? `<div class="offered">${faceOf(employee.look)}</div>` : ''}
+      <p>${escapeHtml(words.tells(event, EVENTS))}</p>
+      <div class="options">
+        ${words
+          .choices(event, EVENTS, worth)
+          .map(
+            ([option, label, means]) =>
+              markup`
+              <button type="button" data-option="${option}" ${isTooDear(option) ? 'disabled' : ''}>
+                <b>${escapeHtml(label)}</b>
+                <small>${escapeHtml(means)}</small>
+              </button>
+            `,
+          )
+          .join('')}
+      </div>
+    `,
+    button => {
+      program.answer(event, button.dataset.option);
+      tellNews();
+      if (program.dismissed) return finish(closingOf());
+      showPanels();
+      if (program.boxesLeft)
+        place({ box: true }); // still paused, to look for a good place
+      else setRunning(playedBefore);
+    },
+  );
+}
 const closingOf = () => (program.failedWarning ? say.CLOSING.warned : say.CLOSING.dismissed);
 
 // The year, or what there was of it, on the card at the end.
@@ -2399,6 +2479,7 @@ function reviewHtml() {
             .map(({ cause, amount }) => `${say.SUMS[cause]} <b>${say.signed(amount)}</b>`)
             .join(', ')
         : say.REVIEW.nothing,
+    chosen = program.events.filter(({ choice }) => choice).map(say.YEAR_EVENTS.chose),
     row = (title, text) => `<dt>${title}</dt><dd>${text}</dd>`,
     plans = BRANCHES.flatMap(({ steps }) => steps)
       .filter(program.plans.has)
@@ -2409,6 +2490,7 @@ function reviewHtml() {
       ${row(say.REVIEW.helped, sums(helped))}
       ${row(say.REVIEW.hurt, sums(hurt))}
       ${row(say.REVIEW.cats, say.REVIEW.counted(catSums(lives)))}
+      ${chosen.length ? row(say.REVIEW.chose, escapeHtml(chosen.join(', '))) : ''}
       ${plans.length ? row(say.REVIEW.plans, plans.join(', ')) : ''}
     </dl>
     <h3>${say.REVIEW.remember}</h3>
@@ -2454,7 +2536,10 @@ function setUp() {
   colony.startColony(seed);
   graves.length = 0;
   stories = createStories(seed);
-  program = createProgram(seed, { balanced });
+  program = createProgram(seed, {
+    balanced,
+    ...(TRIED in EVENTS && { coming: [{ kind: TRIED, heard: 2 }] }),
+  });
   soundscape = createSoundscape(seed, speaker.play);
   animals = createAnimals(
     seed,

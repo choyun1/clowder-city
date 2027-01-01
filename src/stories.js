@@ -145,6 +145,8 @@ export function createStories(seed) {
     lives.set(cat.id, life);
     if (mother) remember(life, say.born(life, nameOf(mother.id)));
     else if (!begun) remember(life, say.wasHere);
+    else if (colony.isSettler(cat))
+      remember(life, say.settled); // the event is told once for all of them
     else {
       remember(life, say.arrived(life));
       tell(life, say.arrivedNews(life));
