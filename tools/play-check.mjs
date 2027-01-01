@@ -30,7 +30,7 @@
 // "b" buys two more bowls from day 2 on, within 300 px of the first ones and away from homes.
 // "E" says yes to every event: takes all ten cats, matches the offer, holds the meeting, and
 // borrows the boxes. Without it, the script turns everything down.
-// "s" sends each cat to the vet that staff say is ill, while there is more than $500.
+// "S" sends each cat to the vet that staff say is ill, while there is more than $500.
 // "r" gives every day of the last warning to what the city asks for.
 // "y" and "z" start with so much money that it never runs short, and have the first two
 // people trap all year: "y" with 3 traps by the bowls, and "z" with 30 all over the map.
@@ -120,7 +120,7 @@ function decide() {
   answerEvent();
   if (planName === 'nothing') return;
   if (program.warning && planName.includes('r')) answerWarning();
-  if (planName.includes('s') && program.money > 500) sendIllCats();
+  if (planName.includes('S') && program.money > 500) sendIllCats();
   const canBorrow = id => !program.loans.refusal(id, colony.today(), program.confidence);
   if (planName.includes('l') && canBorrow('quick')) program.borrow('quick', 5000);
   if (planName.includes('k')) {
