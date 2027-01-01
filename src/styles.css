@@ -22,7 +22,7 @@ body {
 body {
   margin: 0;
   overflow: hidden;
-  background: #35592f;
+  background: #3d4435; /* seen only past the land around the map, on very wide or small screens */
   color: var(--plum);
   font:
     500 15px/1.4 Nunito,
@@ -882,6 +882,39 @@ canvas {
   width: 100%;
   aspect-ratio: 1 / 0.65;
   cursor: pointer;
+}
+/* The land past the edges of the map (surroundings-view.js), and the line where the playing
+   area ends. */
+#around {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#around canvas {
+  position: absolute;
+  aspect-ratio: auto;
+  max-width: none;
+}
+#around .fading {
+  animation: appear 1.5s;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+#around::after {
+  content: '';
+  position: absolute;
+  inset: -51% -60.2%; /* as far as the canvas */
+  background: var(--shade);
+}
+#map {
+  position: relative;
+  box-shadow:
+    0 0 0 3px #f6e7d2,
+    0 0 0 4px rgb(30 18 32 / 0.6),
+    0 0 26px 8px rgb(20 12 24 / 0.55);
 }
 #marks {
   position: absolute;
