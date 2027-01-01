@@ -32,6 +32,7 @@
 // neighbors, raise money when it is short, work on the plan, and check on cats in the time left.
 // It hires again if someone quits. "i1" to "i3" hold that many interviews before hiring, and then take
 // the people who seem most careful.
+// "r" gives every day of the last warning to what the city asks for.
 // "y" and "z" start with so much money that it never runs short, and have the first two
 // people trap all year: "y" with 3 traps by the bowls, and "z" with 30 all over the map.
 // Adding "f" keeps the portion fixed; otherwise it goes up while more than 12% of the
@@ -76,8 +77,20 @@ let fundraisers = 0,
   plays = 0, // times someone played with a cat
   jumped = 0; // jobs that were not the first on someone's list
 
+const warnings = []; // the last warning, and what came of it
+// Every day of the last warning goes to what the city asks for.
+function answerWarning() {
+  const { need } = program.warning,
+    { residents, mood, isAnnoyed } = program.neighbors,
+    wanted = need === 'neighbors' ? 'talk' : 'feed',
+    worst = residents.reduce((a, b) => (mood(b) > mood(a) ? b : a));
+  if (program.task && program.task.kind !== wanted) program.cancel();
+  if (!program.task && (wanted === 'feed' || isAnnoyed(worst)))
+    program.begin(wanted, undefined, wanted === 'talk' ? worst : undefined);
+}
 function decide() {
   if (planName === 'nothing') return;
+  if (program.warning && planName.includes('r')) answerWarning();
   const canBorrow = id => !program.loans.refusal(id, colony.today(), program.confidence);
   if (planName.includes('l') && canBorrow('quick')) program.borrow('quick', 5000);
   if (planName.includes('k')) {
@@ -315,6 +328,10 @@ for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruin
     const complained = program.neighbors.residents.map(({ lastComplaint }) => lastComplaint);
     tally.beforeStep();
     program.step();
+    if (program.warning && !warnings.length) {
+      const { need, firstDay, until } = program.warning;
+      warnings.push({ need, firstDay, until });
+    }
     program.neighbors.residents.forEach(({ lastComplaint }, i) => {
       if (lastComplaint !== complained[i]) tally.complained(i);
     });
@@ -376,6 +393,11 @@ console.log(
     collectorsCame,
     ...seasons.at(-1),
     totals,
+    warning: warnings[0] && {
+      ...warnings[0],
+      passed: program.changes.some(({ cause }) => cause === 'warningPassed'),
+      dismissed: program.failedWarning,
+    },
     fundraisers,
     talks,
     moves,

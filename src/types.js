@@ -30,6 +30,8 @@
  * @property {number} from day it was first seen, 1 for those here at the start
  * @property {number | null} to day it left or died, null while it is here
  * @property {string | null} ending how it left or died, in a sentence
+ * @property {boolean} wasHere whether it was here when the game began
+ * @property {'left' | 'home' | 'taken' | 'died' | null} gone how it left, in a word
  * @property {StoryEntry[]} story oldest first
  * @property {number} attention how closely the cat has been watched so far (stories.js)
  * @property {Fact[]} facts everything there is to find out about it, in the order the player does
@@ -339,7 +341,29 @@
  * @typedef {{ out: number, stolen: number, cats: number }} FoodLog
  */
 
-/** @typedef {{ day: number, amount: number, reason: string }} ConfidenceChange */
+/** @typedef {keyof typeof import('./messages.js').REASONS} Cause what made confidence change */
+/** @typedef {{ day: number, amount: number, reason: string, cause: Cause, count: number }} ConfidenceChange count is how many cats it is about, or 1 */
+
+/** @typedef {'food' | 'neighbors' | 'loans'} WarningNeed what the last warning is about */
+/**
+ * The city's last warning (last-warning.js).
+ * @typedef {object} Warning
+ * @property {WarningNeed} need
+ * @property {Partial<Record<Cause, number>>} counts what it was for, and how often
+ * @property {number} firstDay
+ * @property {number} until the last day
+ * @property {boolean} dismisses whether the player is dismissed for not doing it; not close to the end of the year
+ * @property {boolean[]} fed for each day that has ended, whether there was food
+ */
+/**
+ * How things stand on the street, for the last warning.
+ * @typedef {object} StreetNow
+ * @property {number} today
+ * @property {boolean} manyThin
+ * @property {number} close neighbors who are close to complaining
+ * @property {number} lastComplaint the day of the latest one, -Infinity if there was none
+ * @property {number} overdue loans that were not paid back in time
+ */
 
 /**
  * What bothers a neighbor most; "nothing" if they are hardly bothered.
@@ -446,3 +470,9 @@
  * and more than 1 for the rain of a storm.
  * @typedef {Omit<SeasonSound, 'name'> & { season: number, weather: Sky, day: number, air: number, howl: number, thunder: number, rain: number, muffled: boolean }} Mix
  */
+
+/**
+ * What became of the cats in one game (review.js).
+ * @typedef {{ start: number, now: number, born: number, came: number, died: number, left: number, homes: number, taken: number }} CatSums
+ */
+/** @typedef {{ cause: Cause, amount: number }} CauseSum confidence gained or lost for one cause, all in all */
