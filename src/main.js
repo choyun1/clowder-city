@@ -57,7 +57,7 @@ const FRAME_MS = 1000 / 60, // the most pictures a second; a car at 1x still mov
   STEP_BUDGET_MS = 26, // time a frame may spend running the colony before it draws
   CLICK_RANGE = 26, // px on the map
   SAME_SPOT = 10, // px on the screen; clicks closer together than this go through a pile
-  SMALL_RANGE = 14, // the same for rats, birds, and other small animals, so that they do not get in the way
+  SMALL_RANGE = 14, // the same for other small animals, and for anyone on the office, so that they do not get in the way
   LEAVING_MS = 170, // as long as .notice.leaving takes in styles.css
   MOST_NEWS = 7, // notifications at once; the others wait, and the history has all of them
   // seconds of play until good news and small news leave by themselves; a guess
@@ -694,25 +694,27 @@ function whoIsAt({ clientX, clientY }) {
   }
   const [x, y] = spotUnder({ clientX, clientY }),
     near = [],
-    consider = (body, name, open, employee = false) => {
+    consider = (body, name, open, range = CLICK_RANGE) => {
       const at = seenAt(body),
         away = Math.hypot(at.x - x, at.y - y);
-      if (away < CLICK_RANGE) near.push({ body, name, open, employee, away });
+      if (away < range) near.push({ body, name, open, away });
     };
   for (const employee of program.staff)
     if (colony.isOut(employee.person))
-      consider(employee.person, employee.name, () => showEmployee(employee), true);
-  // at the office only people can be picked, since they come and go at its door
-  if (!isOffice(x, y)) {
-    for (const cat of colony.livingCats())
-      if (!cat.held) consider(cat, stories.nameOf(cat.id), () => viewCat(stories.lifeOf(cat.id)));
-    for (const animal of colony.regularsAbout())
-      consider(
-        animal.body,
-        animals.regularOf(animal.body)?.name ?? say.ANIMALS[animal.kind].name,
-        () => viewAnimal(animal),
-      );
-  }
+      consider(employee.person, employee.name, () => showEmployee(employee));
+  // Cats rest on the roof of the office. They have to be clicked more exactly there,
+  // so that the rest of the roof still opens the office.
+  const range = isOffice(x, y) ? SMALL_RANGE : CLICK_RANGE;
+  for (const cat of colony.livingCats())
+    if (!cat.held)
+      consider(cat, stories.nameOf(cat.id), () => viewCat(stories.lifeOf(cat.id)), range);
+  for (const animal of colony.regularsAbout())
+    consider(
+      animal.body,
+      animals.regularOf(animal.body)?.name ?? say.ANIMALS[animal.kind].name,
+      () => viewAnimal(animal),
+      range,
+    );
   near.sort((a, b) => a.away - b.away);
   if (near.every(({ body }) => pickedHere.has(body))) pickedHere.clear();
   return { picked: near.find(({ body }) => !pickedHere.has(body)) ?? null, count: near.length };
