@@ -12,8 +12,9 @@ import { isMet, warningAfter, WARNING } from './last-warning.js';
 import { createLoans, LATE, COLLECTORS } from './loans.js';
 import { createHomes, HOMES } from './homes.js';
 import { createNeighbors } from './neighbors.js';
-import { createPlans, EFFECTS, planSpeed, WORK_DAY } from './plans.js';
+import { createPlans, EFFECTS, planSpeed } from './plans.js';
 import { createTraps, isQuiet, TRAPS } from './traps.js';
+import { canPutDown, createYourDay, isLong, TASK_HOURS, YOUR_DAY } from './your-day.js';
 
 export const RULES = {
   money: 3000, // dollars at the start
@@ -109,19 +110,6 @@ export const RULES = {
   councilMoney: 1000, // once a year
   councilPrice: -10, // confidence
   councilStrings: 14, // days during which the city must approve every hire
-};
-/** @type {Record<TaskKind, number>} */
-export const TASK_DAYS = {
-  interview: 1,
-  feed: 1,
-  watch: 1,
-  fundraiser: 3,
-  inspector: 1,
-  trap: 1,
-  talk: 1,
-  adoption: 2,
-  help: 1,
-  meeting: 2,
 };
 // what happens when the player does nothing about an event
 /** @type {Record<EventKind, EventChoice>} */
@@ -269,8 +257,11 @@ export function createProgram(
   let controlAt = null; // the house animal control comes to tomorrow
   /** @type {{ bowl: Bowl, spot: Point, since: number } | null} */
   let bowlMove = null; // whoever fills this bowl next moves it
+  const yourDay = createYourDay();
   /** @type {Task | null} */
   let task = null;
+  /** @type {TaskKind | null} */
+  let waiting = null; // the task that begins when the player's next working day does
   /** @type {Warning | null} */
   let warning = null; // what the city asks for now
   const eventRandom = colony.randomFrom(colony.scatter(seed * 137 + people));
@@ -527,7 +518,11 @@ export function createProgram(
   function endPetition(petition) {
     const began = colony.today() >= petition.starts;
     petition.over = true;
-    meetingAgreed = false;
+    // one that is being organized can still be held
+    if (task?.kind !== 'meeting' && waiting !== 'meeting') {
+      meetingAgreed = false;
+      yourDay.finish('meeting');
+    }
     colony.setPatience(1);
     if (began) tell(say.PROGRAM.petitionOver, 'neighbors');
   }
@@ -548,7 +543,7 @@ export function createProgram(
       boxesLeft = EVENTS.frost.boxes;
     } else if (choice === 'meeting') {
       meetingAgreed = true;
-      begin('meeting'); // or later, if there is something else to finish first
+      if (!task && !waiting) begin('meeting'); // or later, when the player picks it
     }
   }
 
@@ -1441,19 +1436,13 @@ export function createProgram(
   }
 
   // ---------- plans ----------
-  // Staff put in their hours at the office. The player's day is as much as one work
-  // day, spread over all 24 hours so that something moves at once, and the player
-  // counts as the first person on the plan. No work is lost if anyone stops halfway.
+  // Everyone puts in their hours at the office, and the player counts as one more.
   function workOnPlan() {
     const helping = task?.kind === 'help',
       atWork = staff.filter(
         ({ person, doing }) => doing?.job === 'plan' && !colony.isOnTheWay(person),
       ).length,
-      finished = plans.advance(
-        helping
-          ? WORK_DAY / colony.STEPS_PER_DAY + planSpeed(atWork + 1) - planSpeed(1)
-          : planSpeed(atWork),
-      );
+      finished = plans.advance(planSpeed(atWork + (helping ? 1 : 0)));
     if (!finished) return;
     if (helping) task = null;
     tell(
@@ -1489,8 +1478,7 @@ export function createProgram(
       for (const neighbor of colony.neighbors())
         colony.calm(neighbor, EVENTS.petition.meetingCalms);
       tell(say.PROGRAM.metNeighbors, 'neighbors');
-    } else if (done.kind === 'help') tell(say.PROGRAM.helped, 'plans');
-    else if (done.kind === 'talk' && done.resident) {
+    } else if (done.kind === 'talk' && done.resident) {
       neighbors.talk(done.resident, colony.today());
       tell(say.PROGRAM.talked(done.resident), 'neighbors');
     } else {
@@ -1510,8 +1498,58 @@ export function createProgram(
     you = null;
   }
 
+  // steps of work that a task still needs
+  /** @param {TaskKind} kind */
+  function stepsLeft(kind) {
+    if (kind === 'help') return plans.current ? plans.stepsLeft(plans.current) : 0;
+    if (task?.kind === kind) return Math.max(0, task.ends - steps);
+    return TASK_HOURS[kind] * colony.STEPS_PER_HOUR - yourDay.done(kind);
+  }
+  // Stops the task and keeps the work on it, if that is possible. Otherwise the time is lost.
+  function putDown() {
+    if (task) yourDay.putDown(task.kind, steps - task.began);
+    goHome();
+    task = null;
+  }
+  // Whether a task makes sense at all now, whatever the hour.
+  /** @param {TaskKind} kind */
+  function isPossible(kind) {
+    if (kind === 'inspector') return visitDay === colony.today();
+    if (kind === 'adoption') return !adoptionWait() && homes.listed.length > 0;
+    if (kind === 'meeting') return meetingAgreed;
+    return kind !== 'help' || plans.current !== null;
+  }
+  function endTask() {
+    if (!task) return;
+    const { kind } = task;
+    // Only short tasks run late. A long one goes on by itself when the next day begins.
+    if (yourDay.isOver() && canPutDown(kind)) {
+      putDown();
+      if (isLong(kind)) waiting ??= kind;
+      return;
+    }
+    if (kind === 'help' || steps < task.ends) return; // a plan ends the work on it itself
+    // the round of the bowls takes as long as it takes; the limit is for someone who is stuck
+    if (
+      kind === 'feed' &&
+      !colony.isFree(colony.yourself()) &&
+      steps < task.ends + 8 * colony.STEPS_PER_HOUR
+    )
+      return;
+    const done = task;
+    task = null;
+    yourDay.finish(kind);
+    finishTask(done);
+  }
+
   // Runs the colony and everyone in it for one step.
   function step() {
+    if (waiting && !task && yourDay.isOn()) {
+      const kind = waiting;
+      waiting = null;
+      if (kind !== 'feed' || stock >= 1) begin(kind);
+    }
+    yourDay.step(task?.kind);
     const day = colony.today(),
       food = colony.runStep(stock);
     steps++;
@@ -1533,26 +1571,29 @@ export function createProgram(
     countCatsTaken();
     if (steps % colony.STEPS_PER_DAY === LOOK_AT) lookAtNeighbors();
     if (steps % colony.STEPS_PER_DAY === 0) endDay(day);
-    if (!task || steps < task.ends) return;
-    const done = task;
-    task = null;
-    finishTask(done);
+    endTask();
   }
 
+  // Begins a task. Outside the player's working day it waits for the next one to begin. What
+  // the player is doing is put down for it, if that loses nothing.
   /**
    * @param {TaskKind} kind
    * @param {Applicant} [applicant] whom to interview
    * @param {Resident} [resident] whom to talk to
    */
   function begin(kind, applicant, resident) {
-    if (task || (kind === 'inspector' && visitDay !== colony.today())) return;
-    if (kind === 'adoption' && (adoptionWait() || !homes.listed.length)) return;
-    if (kind === 'help' && !plans.current) return;
-    if (kind === 'meeting' && !meetingAgreed) return;
+    if (!isPossible(kind)) return;
+    if (!yourDay.isOn() && yourDay.canWait(kind)) {
+      waiting = kind;
+      return;
+    }
+    if (!yourDay.canBegin(kind) || (task && (task.kind === kind || !canPutDown(task.kind)))) return;
+    putDown();
     task = {
       kind,
-      began: steps,
-      ends: steps + TASK_DAYS[kind] * colony.STEPS_PER_DAY,
+      // as if all the work on it had been done just now
+      began: steps - yourDay.done(kind),
+      ends: steps + stepsLeft(kind),
       applicant,
       resident,
     };
@@ -1633,6 +1674,21 @@ export function createProgram(
     get task() {
       return task;
     },
+    // the task that begins with the player's next working day, or null
+    get waiting() {
+      return waiting;
+    },
+    yourDay,
+    // Whether a task can be picked now, either to begin at once or to wait for the morning.
+    /** @param {TaskKind} kind */
+    canPick: kind =>
+      isPossible(kind) &&
+      (yourDay.isOn()
+        ? yourDay.canBegin(kind) && (!task || (task.kind !== kind && canPutDown(task.kind)))
+        : yourDay.canWait(kind) && waiting !== kind),
+    // hours of work that a task still needs
+    /** @param {TaskKind} kind */
+    hoursLeft: kind => stepsLeft(kind) / colony.STEPS_PER_HOUR,
     get yesterday() {
       return yesterday;
     },
@@ -1651,12 +1707,17 @@ export function createProgram(
       return visitDay;
     },
     get fundraiserIsSoon() {
-      const ends = colony.today() + TASK_DAYS.fundraiser;
+      // it ends on the last of the working days it takes
+      const perDay = (YOUR_DAY.to - YOUR_DAY.from) * colony.STEPS_PER_HOUR,
+        ends = colony.today() + Math.ceil(stepsLeft('fundraiser') / perDay) - 1;
       return ends - fundraiserDay < RULES.fundraiserRest;
     },
     // share of the task that is done, 0 to 1
-    progress: () => (task ? (steps - task.began) / (task.ends - task.began) : 0),
-    daysLeft: () => (task ? Math.ceil((task.ends - steps) / colony.STEPS_PER_DAY) : 0),
+    progress() {
+      if (!task) return 0;
+      if (task.kind === 'help') return plans.current ? plans.progress(plans.current) : 1;
+      return Math.min(1, (steps - task.began) / (task.ends - task.began));
+    },
     collectNews: () => news.splice(0),
     collectArrivals: () => arrivals.splice(0),
     // cats someone has spent time with since the last call
@@ -1728,10 +1789,10 @@ export function createProgram(
       const [least, most] = RULES.portions;
       portion = Math.max(least, Math.min(most, ounces));
     },
-    // Stops the task. The time already spent on it is lost.
+    // Stops the task, or calls off the one that waits for the morning.
     cancel() {
-      goHome();
-      task = null;
+      if (!task) waiting = null;
+      putDown();
     },
     /** @param {Applicant} applicant */
     dismissApplicant(applicant) {

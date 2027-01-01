@@ -72,6 +72,8 @@ export function createPlans() {
       done.has(id)
         ? 0
         : Math.ceil((length(id) - stepsDone(id)) / WORK_DAY / planSpeed(Math.max(1, people))),
+    // steps of work left for one person
+    stepsLeft: (/** @type {PlanId} */ id) => Math.max(0, length(id) - stepsDone(id)),
     // whether there is a plan left to choose
     anyLeft: () =>
       BRANCHES.some(({ steps }) => steps.slice(0, BUILT_STEPS).some(id => !done.has(id))),

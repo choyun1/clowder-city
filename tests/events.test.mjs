@@ -7,6 +7,8 @@ import { icon } from '../src/icons.js';
 import * as say from '../src/messages.js';
 import { createProgram, wageFor, RULES } from '../src/program.js';
 import { createStories } from '../src/stories.js';
+import { TASK_HOURS } from '../src/your-day.js';
+import { untilHour } from './hours.mjs';
 
 const SEED = 1002,
   KINDS = Object.keys(EVENTS);
@@ -44,7 +46,7 @@ function untilDay(program, day) {
 
 test('every event has its words', () => {
   const employee = { name: 'Francisco' },
-    worth = { all: '+4', half: '+1', none: '−4', matching: '$552', meeting: '2 days' };
+    worth = { all: '+4', half: '+1', none: '−4', matching: '$552', meeting: '20 hours' };
   for (const kind of KINDS) {
     const event = { kind, heard: 20, ...daysOf(kind, 20), choice: null, employee, over: false },
       { look, short, text, picture } = say.YEAR_EVENTS.heard(event);
@@ -122,22 +124,48 @@ test('a petition costs patience, and a street meeting calms everyone', () => {
     event = program.question,
     [neighbor] = colony.neighbors(),
     usual = neighbor.tol;
-  program.begin('interview', program.applicants[0]);
+  untilHour(program, 9);
+  program.begin('feed');
   program.answer(event, 'meeting');
-  assert.equal(program.task.kind, 'interview', 'it waits until you are free');
+  assert.equal(program.task.kind, 'feed', 'it waits until you are free');
   assert.ok(program.meetingAgreed);
   while (program.task) program.step();
   program.begin('meeting');
   assert.equal(program.task.kind, 'meeting');
-  while (program.task.ends - program.task.began > 1 && program.progress() < 0.999) program.step();
+  assert.equal(program.hoursLeft('meeting'), TASK_HOURS.meeting);
+  while (program.hoursLeft('meeting') > 0.1) program.step(); // over the night as well
+  assert.ok(colony.today() > event.heard + 1, 'longer than a day');
   assert.ok(neighbor.tol < usual);
   neighbor.c.noise = 30;
-  while (program.task) program.step();
+  while (program.meetingAgreed) program.step();
   assert.ok(neighbor.c.noise < 22, `${neighbor.c.noise}`);
   assert.equal(program.meetingAgreed, false);
   untilDay(program, event.ends + 1);
   assert.equal(neighbor.tol, usual);
   assert.ok(event.over);
+});
+
+test('a meeting nobody works on ends with the petition, and one under way does not', () => {
+  const program = hearOf('petition'),
+    event = program.question;
+  untilHour(program, 9);
+  program.begin('watch');
+  program.answer(event, 'meeting');
+  untilDay(program, event.ends + 1);
+  assert.equal(program.meetingAgreed, false);
+  program.begin('meeting');
+  assert.ok(program.task?.kind !== 'meeting' && program.waiting !== 'meeting');
+  const late = hearOf('petition'),
+    last = late.question;
+  late.answer(last, 'meeting');
+  late.cancel();
+  untilDay(late, last.ends);
+  untilHour(late, 9);
+  late.begin('meeting');
+  untilDay(late, last.ends + 1);
+  assert.ok(last.over && late.meetingAgreed);
+  while (late.meetingAgreed) late.step();
+  assert.equal(late.task, null);
 });
 
 test('a frost makes the cold cost more, and the winter boxes go back after it', () => {

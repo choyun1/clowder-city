@@ -226,6 +226,7 @@ The same 8 streets again, with two houses bought (`results/plans-paid-houses-202
 - **A plan moves only while someone works on it.** "Work on plans" is a job like the others, done at the office. The Plans tray shows you and each of your staff, and a click puts somebody on the plan or takes them off. A click puts the job on their list after filling the bowls, and before the jobs that never end.
 - **Each person adds less.** One is 100%, two are 130%, three are 150%, and each one after that adds 10%. These are the shares of the first, second, third, and later workshops in Frostpunk, according to a summary of [its wiki](https://frostpunk.fandom.com/wiki/Workshop).
 - **Your own day** counts as one work day of 8 hours, spread over the whole day, and you count as the first person.
+  _Changed 2027-01-01:_ an hour of yours counts as an hour of work, in your own working day (`your-workday.md`).
 - **Plans are shorter:** 5 work days for a first step and 8 for a second, instead of 8 and 14 days. That is a guess, set after trying 6 work days.
 - **Cards say more.** The plan cards, the cat houses tray, and the vet buttons say in a few words what you get. A mark shows cats known to have a wound or cat flu, and news tells you when a cat is back from the vet.
 - Unlocks that make plans faster are for later: [#55](https://github.com/choyun1/clowder-city/issues/55).

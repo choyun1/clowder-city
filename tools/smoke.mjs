@@ -33,6 +33,23 @@ try {
   await page.route(/fonts\.g/, route => route.abort()); // the page must work offline
   const shoot = async name => shots && page.screenshot({ path: join(shots, `${name}.png`) });
   const text = id => page.locator(id).innerText();
+  // Plays until the clock is between these hours, and pauses there. Not at the highest speed,
+  // at which a busy computer can miss those hours.
+  const playUntil = async (from, to) => {
+    await page.locator('#faster').click();
+    await page.waitForFunction(
+      ([from, to]) => {
+        const [, hour, half] = /^(\d+):\d+ (am|pm)$/.exec(
+            document.getElementById('time').textContent,
+          ),
+          now = (Number(hour) % 12) + (half === 'pm' ? 12 : 0);
+        if (now < from || now >= to) return false;
+        document.getElementById('pause').click();
+        return true;
+      },
+      [from, to],
+    );
+  };
 
   await page.goto(`${pathToFileURL(page$).href}?hurry=3&seed=77`);
   // typing a seed changes the street behind the card; anything else is refused
@@ -158,7 +175,7 @@ try {
   await page.mouse.click(sign.x + sign.width / 2, sign.y + 5);
   assert.equal(await page.locator('[data-do=bowl]').count(), 1);
 
-  // an interview takes a day, and the game goes on when it is over
+  // an interview can begin at noon and takes 4 hours, and the game goes on when it is over
   assert.match(await text('#time'), /^\d+:\d0 am$/, 'the time of day is shown');
   await page.keyboard.press('Escape'); // the tray may lie over the office
   // a cat rests on the office's roof in this game: a click picks it, and the bare roof opens the office
@@ -193,6 +210,21 @@ try {
   await page.keyboard.press('Escape');
   await page.locator('#officeSign').click();
   assert.equal(await page.locator('[data-ask]').count(), 3, 'the office lists the applicants');
+  assert.ok(await page.locator('[data-do=interview]').first().isDisabled(), 'not before noon');
+  assert.match(await text('#content [data-do=interview]'), /4 hours, from noon/);
+  await page.locator('#you').click();
+  await shoot('3-your-time-before-work');
+  await page.locator('#content [data-do=fundraiser]').click();
+  assert.match(await text('#content'), /From 8 am/, 'it waits for the morning');
+  await playUntil(9, 11);
+  assert.match(await text('#yourTask'), /fundraiser/i);
+  await playUntil(13, 15);
+  await page.locator('#content [data-do=stop]').click();
+  assert.match(await text('#content [data-do=fundraiser]'), /hours left/);
+  assert.equal(await page.locator('#content [data-do=fundraiser] .fill').count(), 1);
+  await shoot('3-your-time');
+  await page.keyboard.press('Escape');
+  await page.locator('#officeSign').click();
   await page.locator('[data-do=interview]').first().click();
   assert.ok(await page.locator('[data-do=interview]').first().isDisabled(), 'one thing at a time');
   assert.match(await text('#yourTask'), /interview/i);
@@ -206,14 +238,16 @@ try {
     3,
     'a click on the news opens the applicant',
   );
-  await page.locator('#you.free').waitFor({ timeout: 5000 }); // a sign says that you are free
+  await page.locator('#you.free').waitFor({ timeout: 20000 }); // a sign says that you are free
   assert.equal(await page.locator('#content .range:not(.unknown)').count(), 4);
+  // No days pass from here on. The window is drawn anew when an interview becomes possible or
+  // stops being so, which happens every second or two at this speed and clears the hint.
+  await page.locator('#pause').click();
   const means = () => page.locator('#content .means').textContent();
   assert.match(await means(), /stripes/, 'the stripes are explained');
   await page.locator('#content .trait').first().hover();
   assert.match(await means(), /overlook/i, 'a trait under the mouse is told in a sentence');
   await shoot('3-interviewed');
-  await page.locator('#pause').click(); // no days pass while the buttons are tried
   // a job ad brings more people tomorrow
   await page.locator('[data-do=ad]').click();
   await says(/3 people will come tomorrow/);
@@ -334,6 +368,7 @@ try {
   assert.equal(await page.locator('#plansButton.free').count(), 1, 'nobody works on it yet');
   assert.equal(await text('#planSymbol'), '🏠');
   assert.match(await text('.plansSide'), /It waits until someone does/);
+  await playUntil(9, 16); // in the player's working day
   await page.locator('[data-do=help]').click();
   assert.match(await text('#yourTask'), /Working on the plan/);
   assert.match(await text('.plansSide'), /Speed 100%/);
@@ -355,6 +390,7 @@ try {
   await shoot('4-loans');
   await page.locator('[data-do=repay]').click();
   assert.equal(await page.locator('[data-do=repay]').count(), 0);
+  await page.locator('#fastest').click();
 
   // staff have faces, and a click on them on the map opens their card
   const pauseAtWork = async () => {
@@ -478,16 +514,14 @@ try {
   await page.locator('[data-tab=Adoption]').click();
   assert.ok((await isCat.count()) > 0, 'the cats that are up for adoption are listed');
   await shoot('7-adoption');
-  if (await page.locator('#you:not(.free)').count()) {
-    await page.locator('#you').click();
-    await page.locator('[data-do=stop]').click();
-    await openWindow('cats', 'Adoption');
-  }
+  await playUntil(9, 16); // in the player's working day
   await page.locator('[data-do=adoption]').click();
   assert.match(await text('#yourTask'), /adoption day/i);
   await page.keyboard.press('x'); // older news would leave no room for the news of the day
   await page.locator('#fastest').click();
   await page.locator('#news button', { hasText: /adoption day/i }).waitFor({ timeout: 60000 });
+  // on a quiet day that is the only news, and the corner is tried with more than one
+  await page.locator('#news .notice:not(.leaving)').nth(1).waitFor({ timeout: 30000 });
   await page.locator('#pause').click();
   await says(/Next one in \d+ days/);
   await shoot('7-after-adoption-day');

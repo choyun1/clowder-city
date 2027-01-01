@@ -5,6 +5,7 @@ import * as colony from '../src/colony.js';
 import * as say from '../src/messages.js';
 import { throughLayers } from '../src/people-looks.js';
 import { createProgram, wageFor, RULES, SCALES, BALANCE } from '../src/program.js';
+import { untilHour } from './hours.mjs';
 
 const SEED = 1002;
 function newGame() {
@@ -44,6 +45,7 @@ test('doing nothing gets you dismissed before the year is out', () => {
 test('you can do only one thing at a time', () => {
   const program = newGame(),
     [applicant] = program.applicants;
+  untilHour(program, 13);
   program.begin('interview', applicant);
   program.begin('feed');
   assert.equal(program.task.kind, 'interview');
@@ -59,6 +61,7 @@ test('what an interview shows always holds the truth, and a second one narrows i
     const program = createProgram(seed),
       [applicant] = program.applicants;
     let before = SCALES;
+    untilHour(program, 13);
     for (let round = 0; round < 2; round++) {
       program.begin('interview', applicant);
       program.task.ends = program.task.began + 1;
@@ -280,7 +283,7 @@ test('a small debt can be paid off, and the program goes on', () => {
   assert.ok(program.loans.owed() > 0 && program.loans.owed() < 590);
   const confidence = program.confidence;
   program.begin('fundraiser');
-  runDays(program, 4); // the money comes on the fourth morning, and they take it that evening
+  runDays(program, 4); // the money comes on the third evening, and they take it at the end of that day
   assert.equal(program.loans.collectors, null);
   assert.equal(program.ruined, false);
   assert.ok(program.confidence <= confidence - 15);

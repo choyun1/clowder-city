@@ -27,7 +27,7 @@ I played 240 years by script to see what these would do. Two results shaped the 
   - _Careful_ (`2+tmac`): the same, and the script also talks to neighbors, moves bowls, and has someone clean up.
   - _Careful, with everything_ (`2+tmacvbu`): also two more bowls, four plans, two cat houses, neutering by the vet partner, and adoption days.
 - **±**: standard error over 8 streets (seeds 1001 to 1008), one year each, unless another number is given. Differences are paired by street. A dismissed player counts as 0 confidence.
-- **Days of your time**: lengths are given in whole days, as tasks are now. They may become hours if the player gets working hours, which is being designed separately.
+- **Days of your time**: lengths are given in whole days, as tasks are now. They may become hours if the player gets working hours, which is being designed separately. (2027-01-01: they did, in `your-workday.md`. A day here is then one working day of 10 hours.)
 
 Every price, length, and number of points below is a guess unless it says otherwise.
 
@@ -281,7 +281,7 @@ Built as proposed, in `src/last-warning.js` and `src/review.js`. What differs, o
 Built as proposed, in `src/events.js`, with the choices on a card. What differs, or had to be settled on the way:
 
 - **You choose when you hear of an event, and it begins some days later.** Confidence for the ten cats changes at once. In between, you can prepare.
-- **A street meeting does not stop what you are doing.** If you are busy when you choose it, it waits under "Your day" until you are free, or until the petition is over.
+- **A street meeting does not stop what you are doing.** If you are busy when you choose it, it waits under "Your day" until you are free, or until the petition is over. (Later on 2027-01-01: with the player's working hours it takes 20 hours, which is two working days, and it can be put down and fades like a fundraiser. A meeting you are working on when the petition ends can still be held.)
 - **The offer goes to someone by chance,** and not to your best person. With nobody on your staff, it is left out.
 - **The ten cats keep the wariness they were born with.** In the trial they were fairly tame. They arrive beside your bowls.
 - **Winter events come early in the season,** so that a frost is over before the year is. A petition in winter may run until the last day.

@@ -17,7 +17,7 @@ import { jobShown, drawToy, drawLitter, drawGrave, GRAVE_SECONDS } from './peopl
 import { faceOf, drawFromAbove, PLAYER_LOOK } from './people-looks.js';
 import { walkOf } from './people-walk.js';
 import { BRANCHES, EFFECTS, planSpeed } from './plans.js';
-import { createProgram, wageFor, JOBS, RULES, SCALES, TASK_DAYS } from './program.js';
+import { createProgram, wageFor, JOBS, RULES, SCALES } from './program.js';
 import { rattle } from './rattle.js';
 import { catSums, sumsOf, toRemember } from './review.js';
 import { wearOf } from './scars.js';
@@ -36,6 +36,7 @@ import {
 } from './trap-sign.js';
 import { TRAPS, spotFor } from './traps.js';
 import { drawDrops } from './wet-cats.js';
+import { isLong, TASK_HOURS, YOUR_DAY } from './your-day.js';
 import { swoopPlace } from '../vendor/cat-colony-sim/src/ui/animal-looks.js';
 import { roofLift, darknessNow } from '../vendor/cat-colony-sim/src/ui/buildings.js';
 import {
@@ -1093,8 +1094,8 @@ function adoptionChoice() {
     ${choice(
       'adoption',
       'Hold an adoption day',
-      `${plural(TASK_DAYS.adoption, 'day')}, ${count ? `${plural(count, 'cat')} listed` : 'no cat listed yet'}`,
-      program.task || wait || !count,
+      `${taskTime('adoption')}, ${count ? `${plural(count, 'cat')} listed` : 'no cat listed yet'}`,
+      !program.canPick('adoption'),
     )}
   `;
 }
@@ -1249,7 +1250,7 @@ function planCard(id) {
 }
 function plansHtml() {
   const { plans, task } = program,
-    helping = task?.kind === 'help',
+    helping = task?.kind === 'help' || (!task && program.waiting === 'help'),
     count = program.planners,
     face = (action, name, look, on, disabled = '') =>
       markup`
@@ -1267,7 +1268,7 @@ function plansHtml() {
             say.PLANS_TEXT.you,
             icon('you'),
             helping,
-            task && !helping ? 'disabled' : '',
+            helping || program.canPick('help') ? '' : 'disabled',
           )}
           ${program.staff
             .map((employee, i) =>
@@ -1439,8 +1440,8 @@ function applicantHtml(applicant, i) {
       ${choice(
         'interview',
         known ? 'Interview again' : 'Interview',
-        plural(TASK_DAYS.interview, 'day'),
-        program.task,
+        taskTime('interview'),
+        !program.canPick('interview'),
         who,
       )}
       ${choice(
@@ -1789,8 +1790,8 @@ function neighborsHtml() {
           'talk',
           'talk',
           `Talk with ${name}`,
-          plural(TASK_DAYS.talk, 'day'),
-          program.task,
+          taskTime('talk'),
+          !program.canPick('talk'),
           `data-resident="${residents.indexOf(visited)}"`,
         )}
       </section>
@@ -1872,82 +1873,109 @@ function loansHtml() {
   `;
 }
 
+// How long a task takes, and when it can begin if that is not now.
+function taskTime(kind) {
+  const { yourDay } = program,
+    hours = program.hoursLeft(kind),
+    isBegun = yourDay.done(kind) > 0,
+    length = say.PANEL.hours(hours) + (isBegun ? ` ${say.PANEL.left}` : '');
+  if (yourDay.canBegin(kind)) return length;
+  // what can wait for the morning begins with the player's day
+  const { hour, tomorrow } = yourDay.canWait(kind)
+    ? { hour: yourDay.begins, tomorrow: false }
+    : yourDay.next(kind);
+  return `${length}, ${say.PANEL.from(hour, tomorrow)}`;
+}
+// Adds until when each short task would last. That changes with the clock, and building the
+// window again for it would undo what the mouse is pointing at.
+function showTaskEnds() {
+  for (const button of $('content').querySelectorAll('[data-do]')) {
+    const kind = button.dataset.do;
+    if (!(kind in TASK_HOURS) || isLong(kind) || !program.yourDay.canBegin(kind)) continue;
+    const cost = button.querySelector('small:not(.tip)'),
+      ends = (colony.hourNow() + program.hoursLeft(kind)) % 24;
+    if (!button.disabled)
+      setText(
+        cost,
+        `${say.PANEL.hours(program.hoursLeft(kind))}, ${say.PANEL.until(ends).replace(/ (am|pm)/, '\u00a0$1')}`,
+      );
+  }
+}
+// The button for one of the player's tasks. A long task that was put down shows how far it got.
+function taskTile(kind, picture, label, more = '') {
+  const done = program.yourDay.done(kind),
+    isDoing = program.task?.kind === kind,
+    share = (done / (done + program.hoursLeft(kind) * colony.STEPS_PER_HOUR)) * 100,
+    isFading = !isDoing && program.yourDay.isFading(kind);
+  return markup`
+    <button type="button" class="tile${isFading ? ' fading' : ''}" data-do="${kind}" ${program.canPick(kind) ? '' : 'disabled'}>
+      ${icon(picture)}
+      <b>${escapeHtml(label)}</b>
+      <small>${escapeHtml(taskTime(kind) + more).replace(/ (am|pm)/g, '&nbsp;$1')}</small>
+      ${done && !isDoing ? `<span class="fill"><i style="width:${share.toFixed(0)}%"></i></span>` : ''}
+      ${isFading ? `<small>${say.PANEL.fading}</small>` : ''}
+    </button>
+  `;
+}
 function yourTimeHtml() {
-  const { task } = program,
+  const { task, waiting, yourDay } = program,
     raised = program.fundraiserIsSoon ? RULES.fundraiser / 2 : RULES.fundraiser,
     traps = program.traps.places,
     trapOut = traps.some(({ spot }) => spot),
-    { listed } = program.homes;
-  const now = task
+    { listed } = program.homes,
+    busy = task?.kind ?? waiting;
+  const now = busy
     ? markup`
       <section class="buttons">
         <h2>
-          ${escapeHtml(say.PANEL.doing[task.kind](task.applicant?.name ?? task.resident?.name))}
+          ${escapeHtml(say.PANEL.doing[busy](task?.applicant?.name ?? task?.resident?.name))}
         </h2>
-        <p>${plural(program.daysLeft(), 'day')} left</p>
+        <p>
+          ${
+            task
+              ? `${say.PANEL.hours(program.hoursLeft(busy))} ${say.PANEL.left}`
+              : say.cap(say.PANEL.from(yourDay.begins, false))
+          }
+        </p>
         ${choice(
           'stop',
-          'Stop',
-          task.kind === 'help' ? say.PANEL.helpKeeps : 'loses the time spent',
+          task ? 'Stop' : say.PANEL.callOff,
+          !task || busy === 'help' || busy === 'watch'
+            ? say.PANEL.stop.keeps
+            : say.PANEL.stop[isLong(busy) ? 'fades' : 'loses'],
           false,
         )}
       </section>
     `
     : '';
   const tiles = [
-    tile(
-      'feed',
-      'food',
-      'Fill the bowls',
-      plural(TASK_DAYS.feed, 'day'),
-      task || program.stock < 1,
-    ),
-    tile('watch', 'watch', 'Check on cats', plural(TASK_DAYS.watch, 'day'), task),
-    tile(
-      'trap',
-      'traps',
-      'Trap cats',
-      trapOut ? plural(TASK_DAYS.trap, 'day') : say.STREET.noTrapsOut(traps.length),
-      task || !trapOut,
-    ),
-    tile(
-      'fundraiser',
-      'money',
-      'Run a fundraiser',
-      `${plural(TASK_DAYS.fundraiser, 'day')}, +${dollars(raised)}`,
-      task,
-    ),
+    program.stock < 1
+      ? tile('feed', 'food', 'Fill the bowls', taskTime('feed'), true)
+      : taskTile('feed', 'food', 'Fill the bowls'),
+    taskTile('watch', 'watch', 'Check on cats'),
+    trapOut
+      ? taskTile('trap', 'traps', 'Trap cats')
+      : tile('trap', 'traps', 'Trap cats', say.STREET.noTrapsOut(traps.length), true),
+    taskTile('fundraiser', 'money', 'Run a fundraiser', `, +${dollars(raised)}`),
   ];
-  if (program.plans.current)
-    tiles.push(tile('help', 'help', 'Work on the plan', plural(TASK_DAYS.help, 'day'), task));
+  if (program.plans.current) tiles.push(taskTile('help', 'help', 'Work on the plan'));
   if (program.meetingAgreed && task?.kind !== 'meeting')
-    tiles.unshift(
-      tile('meeting', 'talk', say.YEAR_EVENTS.meeting, plural(TASK_DAYS.meeting, 'day'), task),
-    );
+    tiles.unshift(taskTile('meeting', 'talk', say.YEAR_EVENTS.meeting));
   if (program.visitDay === colony.today())
-    tiles.unshift(
-      tile(
-        'inspector',
-        'city',
-        'Show the inspector round',
-        plural(TASK_DAYS.inspector, 'day'),
-        task,
-      ),
-    );
-  if (listed.length && !program.adoptionWait())
+    tiles.unshift(taskTile('inspector', 'city', 'Show the inspector round'));
+  if ((listed.length && !program.adoptionWait()) || yourDay.done('adoption'))
     tiles.push(
-      tile(
+      taskTile(
         'adoption',
         'homes',
         'Hold an adoption day',
-        `${plural(TASK_DAYS.adoption, 'day')}, ${plural(listed.length, 'cat')} listed`,
-        task,
+        `, ${plural(listed.length, 'cat')} listed`,
       ),
     );
   return markup`
     ${now}
     <section>
-      ${head(task ? 'Your time after this' : say.PANEL.idle, 'day')}
+      ${head(task ? 'Your time after this' : yourDay.isOn() ? say.PANEL.idle : say.PANEL.off(yourDay.begins), 'day')}
       ${visitHtml()}
       ${eventsHtml()}
       <div class="tiles">${tiles.join('')}</div>
@@ -2233,11 +2261,15 @@ const DOING = {
 // who is working, at the top left of the map
 function showCrew() {
   const { task, staff, applicants } = program;
+  const isFree = !task && program.yourDay.isOn();
   $('yourTask').textContent = task
     ? say.PANEL.doing[task.kind](task.applicant?.name ?? task.resident?.name)
-    : say.PANEL.idle;
-  if (!task && !$('you').classList.contains('free')) bounce($('you'));
-  $('you').classList.toggle('free', !task);
+    : isFree
+      ? say.PANEL.idle
+      : say.PANEL.off(program.yourDay.begins);
+  if (isFree && !$('you').classList.contains('free')) bounce($('you'));
+  $('you').classList.toggle('free', isFree);
+  $('you').classList.toggle('off', !task && !isFree);
   $('you').style.setProperty('--share', task ? `${program.progress() * 100}%` : '0%');
   shownStaff = put(
     $('staff'),
@@ -2324,6 +2356,8 @@ function showPanels() {
     `${say.SEASONS[Math.min(3, Math.floor((day - 1) / colony.SEASON_DAYS))]}, day ${day} of ${colony.YEAR_DAYS}`;
   setText($('time'), say.time(colony.hourNow()));
   const [dawn, dusk] = colony.daylight().map(hour => (hour / 24) * 100);
+  $('sun').style.setProperty('--begin', `${(program.yourDay.begins / 24) * 100}%`);
+  $('sun').style.setProperty('--end', `${(YOUR_DAY.to / 24) * 100}%`);
   $('sun').style.setProperty('--dawn', `${dawn.toFixed(1)}%`);
   $('sun').style.setProperty('--dusk', `${dusk.toFixed(1)}%`);
   $('sun').firstElementChild.style.left = `${(colony.hourNow() / 24) * 100}%`;
@@ -2336,6 +2370,7 @@ function showPanels() {
   shownContent = put($('content'), windows[open.name](), shownContent);
   const line = document.querySelector('[data-doing]');
   if (line) setText(line, doingOf(chosen));
+  showTaskEnds();
 }
 
 // ---------- cards over the map ----------
@@ -2356,6 +2391,11 @@ card.addEventListener('cancel', event => event.preventDefault()); // a choice is
 // It lies over everything else, also over a card, and the clock waits for it.
 const GUIDE = say.guide(
     {
+      yourFrom: YOUR_DAY.from,
+      yourTo: YOUR_DAY.to,
+      interviewHours: TASK_HOURS.interview,
+      talkHours: TASK_HOURS.talk,
+      fadeHours: YOUR_DAY.fade,
       bag: RULES.bag / 16,
       surgery: TRAPS.surgery,
       trapPrice: TRAPS.price,
@@ -2443,7 +2483,7 @@ function showEvent() {
       none: `${say.signed(RULES.tookNone)} confidence`,
       // they work 6 days of 7
       matching: employee ? dollars(((yearLeft * 6) / 7) * employee.hours * EVENTS.offer.raise) : '',
-      meeting: plural(TASK_DAYS.meeting, 'day'),
+      meeting: say.PANEL.hours(TASK_HOURS.meeting),
     },
     isTooDear = option => option === 'boxes' && program.money < EVENTS.frost.boxesPrice,
     playedBefore = running;
