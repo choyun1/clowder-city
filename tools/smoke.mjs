@@ -15,8 +15,14 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 760 } }),
     errors = [];
-  // counts every sound that starts
+  // counts every sound that starts, and every frame the page asks for
   await page.addInitScript(() => {
+    window.asked = 0;
+    const ask = requestAnimationFrame;
+    window.requestAnimationFrame = draw => {
+      window.asked++;
+      return ask(draw);
+    };
     window.started = 0;
     const { start } = AudioScheduledSourceNode.prototype,
       ofBuffer = AudioBufferSourceNode.prototype.start;
@@ -70,6 +76,28 @@ try {
   await shoot('2-first-choice');
   assert.equal(await text('#confidence'), '50');
   assert.ok(await page.locator('#window').isHidden(), 'nothing covers the map to begin with');
+  // a paused map is left alone, so that laptops stay cool, until the player does something
+  const asked = () => page.evaluate(() => window.asked),
+    framesIn = async ms => {
+      const before = await asked();
+      await page.waitForTimeout(ms);
+      return (await asked()) - before;
+    },
+    untilStill = async () => {
+      for (let tries = 0; (await framesIn(300)) > 0; tries++)
+        assert.ok(tries < 40, 'the map comes to rest at a pause');
+    };
+  await untilStill();
+  assert.equal(await framesIn(700), 0, 'nothing is drawn while paused');
+  await page.mouse.move(600, 400);
+  assert.ok((await framesIn(500)) > 0, 'the map is drawn again under the mouse');
+  const drawn = (await picture()).length;
+  await untilStill();
+  await page.setViewportSize({ width: 1100, height: 760 });
+  assert.ok((await framesIn(500)) > 0, 'and at a new size');
+  await page.setViewportSize({ width: 1280, height: 760 });
+  await untilStill();
+  assert.ok((await picture()).length > drawn / 2, 'and it does not come to rest empty');
 
   // the click on the card starts the sound; M, the button, and another tab stop it
   const sound = state => page.waitForSelector(`#sound[data-state=${state}]`),
