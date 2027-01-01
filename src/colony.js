@@ -246,14 +246,6 @@ export const othersAbout = () => [
  * @returns {AnimalKind}
  */
 const kindOfPrey = prey => (prey.bird ? 'bird' : prey.rat ? 'rat' : 'rabbit');
-const SWOOP = 45; // steps a hawk or owl is drawn for
-// Where an animal is drawn. A swooping bird crosses the spot it swoops on.
-/** @param {AnimalBody} body */
-export function spotOf(body) {
-  if (body.owl === undefined) return positionOf(body);
-  const part = (S.tick - body.t) / SWOOP;
-  return { x: body.x - 60 + 120 * part, y: body.y - 30 + 60 * part };
-}
 /** @param {AnimalBody} body */
 export const chasedBy = body => /** @type {Cat | null} */ (body.chase ?? null);
 /** @param {AnimalBody} body */

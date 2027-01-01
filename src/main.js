@@ -33,6 +33,7 @@ import {
 } from './trap-sign.js';
 import { TRAPS, spotFor } from './traps.js';
 import { drawDrops } from './wet-cats.js';
+import { swoopPlace } from '../vendor/cat-colony-sim/src/ui/animal-looks.js';
 import { roofLift, darknessNow } from '../vendor/cat-colony-sim/src/ui/buildings.js';
 import {
   catView,
@@ -457,6 +458,12 @@ function seenAt(body) {
   const { x, y } = colony.positionOf(body);
   return { x, y: colony.livingCats().includes(body) ? y - roofLift(body) : y };
 }
+// The same for another animal. A hawk or owl flies in, strikes, and climbs away again.
+function spotOf(body) {
+  if (body.owl === undefined) return colony.positionOf(body);
+  const { x, y, lift } = swoopPlace(body);
+  return { x, y: y - lift };
+}
 function drawWetCats() {
   const pen = map.getContext('2d'),
     size = mapPxPerPx();
@@ -606,7 +613,7 @@ function showMarks() {
       html += annoyedSign([resident.neighbor.x, resident.neighbor.y - 12], resident.name);
   const body = open.name === 'animal' && !placing && bodyShown();
   if (body) {
-    const { x, y } = colony.spotOf(body);
+    const { x, y } = spotOf(body);
     html += circle(x.toFixed(1), y.toFixed(1), 17, 'fill="none" stroke="#fff" stroke-width="3"');
   }
   if (pointedAt) {
@@ -774,7 +781,7 @@ map.addEventListener('click', event => {
   let small = null,
     distance = SMALL_RANGE;
   for (const animal of colony.othersAbout()) {
-    const at = colony.spotOf(animal.body),
+    const at = spotOf(animal.body),
       away = Math.hypot(at.x - x, at.y - y);
     if (away < distance) [small, distance] = [animal, away];
   }
