@@ -70,6 +70,7 @@ export const ACTIVITY = {
   leave: 'Leaving',
   court: 'Courting',
   rest: 'Finding a place to rest',
+  resting: 'Resting',
   wander: 'Wandering',
 };
 
