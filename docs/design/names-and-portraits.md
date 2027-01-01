@@ -119,7 +119,7 @@ At 26 px, the size in the list of all cats, two black cats still look much alike
 Cho asked on 2026-12-31 for animation in phases, for people too, "like when they're filling the bowl" ([#44](https://github.com/choyun1/clowder-city/issues/44)). The first four phases are built. Cho looked at a moving sample of each first. For walking, Cho asked for arms and legs that stay closer to the body. For people's other jobs, Cho asked for people to come closer to a cat they play with, for a yard to take about 1.2 seconds, and for a look at a cat to take 0.8 seconds. For what cats do besides walking, Cho asked for eyes on the map: colored, a bit smaller than in the first sample, level across the face, and placed as in the portrait. Cho approved all three.
 
 - **Cats** step with their paws, sway their tails, and turn smoothly. This is drawn by the simulator's own file, so it is described there (`notes/2026-12-31-cats-walk.md` in cat-colony-sim).
-- **What cats do besides walking** can be seen too, also drawn by the simulator's file (`notes/2026-12-31-cats-wash-play-and-sleep.md` there). Cats have eyes in the color of their portraits. They sit down to wash, leap at what they play with, turn around before they curl up, breathe in their sleep, and stretch when they wake. They lower their heads to eat, but meals are so short today that this can hardly be seen.
+- **What cats do besides walking** can be seen too, also drawn by the simulator's file (`notes/2026-12-31-cats-wash-play-and-sleep.md` there). Cats have eyes in the color of their portraits. They sit down to wash, leap at what they play with, turn around before they curl up, breathe in their sleep, and stretch when they wake. They lower their heads to eat.
 - **People** swing their legs and arms as they walk, and turn smoothly (`src/people-walk.js`).
 - **At a bowl,** someone faces it and pours food from a bag, and the bowl fills up little by little. In the game, all of the food counts at once when they arrive, as before.
 - **Closer to the bowl.** The bowls are drawn smaller than they were, but people still stop 23 px away. They are drawn up to 8 px closer, so that they reach it. Their real place stays the same.
@@ -152,6 +152,21 @@ Three things that Cho asked for do change it:
 | How far people are from a cat they play with, half of the time | 36 px or less | 17 px or less |
 
 A cat also stops washing itself when someone plays with it. Before, it stood still for about a third of the time.
+
+**Meals last 1.2 seconds,** since 2026-12-31. Before, cats ate in passing, often in a single step, so eating could hardly be seen. Now a cat that gets food goes up to the bowl and eats there for 16 steps, which are 19 minutes of its day (`MEAL_STEPS` in `src/colony.js`). It is served all through the meal. Cho chose the time, and also this rule over one in which cats eat only as much as before. The simulator's own colonies keep the old way. The reasons and the first trials are in `docs/design/longer-meals.md` in cat-colony-sim.
+
+I played a year on 24 streets (1101 to 1124) with the finished version and without it (`node tools/play-check.mjs <seed> 2+ma`; `results/longer-meals-2026-12-31.jsonl`). The ranges are two standard errors of the difference.
+
+| In a year | Before | Now | Difference |
+| --- | --- | --- | --- |
+| Cats at the end | 56 | 61 | +5 ± 4 |
+| Cats that starved | 9.8 | 6.4 | −3.4 ± 2.8 |
+| Complaints from neighbors | 4.2 | 4.7 | +0.5 ± 1.0 |
+| Things known about each cat | 1.2 | 1.1 | −0.1 ± 0.1 |
+| Confidence at the end | 62 | 62 | 0 ± 7 |
+| Money at the end | $660 | $748 | +$88 ± $343 |
+
+So there are more cats, and fewer of them starve. Both sides have the simulator in which cats make quicker trips and rest in between (cat-colony-sim pull request 189). An earlier run on the same streets, without that, showed 1.5 ± 1.2 more complaints and 7 ± 9 points less confidence. That did not repeat here.
 
 The distances come from 3 streets over 20 days with two people. People now walk up to 22 px from the cat instead of 40, and the cat runs to and fro before them instead of up to 55 px away.
 

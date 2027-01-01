@@ -53,6 +53,12 @@ const THIN = 0.8; // body condition: 1 is normal
 // The player is meant to find that out by watching, so all collars are one color.
 for (const type of TY) type.col = '#3a3230';
 
+/**
+ * How long a cat stays at a bowl to eat: 1.2 seconds at Normal speed, or 19 minutes of its day.
+ * Cho chose this so that eating can be seen.
+ */
+export const MEAL_STEPS = 16;
+
 // Starts "The feeder quit": one suburban patch in spring whose caretaker has
 // just left, with nothing in the bowls. Everything the player will later do
 // by hand (trapping, adoption, sending caretakers away) is switched off.
@@ -71,6 +77,7 @@ export function startColony(seed) {
     tnr: 0,
     life: false,
     mc: false,
+    mealTicks: MEAL_STEPS,
   });
   reset();
   ways = null;
@@ -588,6 +595,26 @@ function wouldMeetCar({ x, y }, [toX, toY]) {
   }
   return false;
 }
+// Where a step leads: along the wall if it would go into a building. The planned way can
+// cut a corner to a cat close to a wall, since its squares are too large to tell the wall
+// from the ground beside it. If the wall leads nowhere, they walk on through.
+/**
+ * @param {Caretaker} person
+ * @param {Point} next
+ * @returns {Point}
+ */
+function alongWall({ x, y }, next) {
+  if (!isInBuilding(...next) || isInBuilding(x, y)) return next;
+  /** @type {Point[]} */
+  const sideways = [
+    [next[0], y],
+    [x, next[1]],
+  ];
+  return (
+    sideways.find(spot => !isInBuilding(...spot) && Math.hypot(spot[0] - x, spot[1] - y) > 0.5) ??
+    next
+  );
+}
 // Moves someone on by one step. They wait at the curb while a car is coming, and
 // step aside if one comes while they are in the road.
 /** @param {Caretaker} person */
@@ -608,8 +635,10 @@ function walk(person) {
       away = Math.hypot(x - person.x, y - person.y);
     if (away < 1) return; // out of the way
     const part = Math.min(1, WALKS.px / away),
-      nextX = person.x + (x - person.x) * part,
-      nextY = person.y + (y - person.y) * part;
+      [nextX, nextY] = alongWall(person, [
+        person.x + (x - person.x) * part,
+        person.y + (y - person.y) * part,
+      ]);
     person.h = Math.atan2(y - person.y, x - person.x);
     if (
       !isClearOfRoad(nextX, nextY) &&
