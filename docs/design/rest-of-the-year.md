@@ -1,6 +1,6 @@
 # The rest of the year: a last warning, events, vet trips, and a review
 
-Status: written 2027-01-01 with AI help, for Cho to decide on. Cho chose to build all of it on the same day, which says yes to the four questions in section 6. Parts 1 and 2 are built (see "What came of it" at the end). Ticket: [#5](https://github.com/choyun1/clowder-city/issues/5).
+Status: written 2027-01-01 with AI help, for Cho to decide on. Cho chose to build all of it on the same day, which says yes to the four questions in section 6. All of it is built (see "What came of it" at the end). Ticket: [#5](https://github.com/choyun1/clowder-city/issues/5).
 It also proposes an answer to [#16](https://github.com/choyun1/clowder-city/issues/16), and bears on [#6](https://github.com/choyun1/clowder-city/issues/6). It replaces the lines about vets, events, the ultimatum, and the end of the year in `first-playable-version.md`.
 
 ## In short
@@ -298,3 +298,24 @@ Built as proposed, in `src/events.js`, with the choices on a card. What differs,
 - **Events make the year harder for a player who turns everything down** (#6). Nobody was dismissed, but two of these streets got a last warning, where none did before. Both passed it.
 - **Saying yes to everything looks like the better choice, if you can pay for it.** It ended 19 ± 4 confidence higher than saying no. Up to 8 points of that are the answer about the ten cats itself, +4 against −4. So the note's rule that no choice is plainly right may not hold yet. If it feels that way in play, the prices are the first thing to raise.
 - **The script takes everything or nothing.** It does not weigh one choice against another, and it does not hire again after someone leaves. That is part of why saying no leaves so much money and ends lower.
+
+## What came of it (2027-01-01): vet trips
+
+Built as proposed: staff no longer take sick cats by themselves, they tell you, and you pay $120, or $60 with the vet partner. What had to be settled on the way:
+
+- **Only someone who could carry the cat tells you about it.** Otherwise you would read about cats that nobody can help.
+- **They tell you about the same cat again after 7 days at the earliest,** if it is still ill.
+- **The button is on the notification,** beside its words. If the cat cannot go just then, a click opens its card, which says why.
+- **On the card of a cat, the button is there when you know that it is ill,** or always once you have the vet partner.
+- **Cats that trust someone on your staff have a 🩺 in the list from the start,** because that now matters without the plan too.
+
+**The careful player played 8 streets again,** and turned every event down (`results/vet-trips-2027-01-01.jsonl`). ± is the standard error of the difference from the first row, paired by street.
+
+| Sick cats                           | Confidence at the end | Cats at the end | Money at the end     |
+| ----------------------------------- | --------------------- | --------------- | -------------------- |
+| Staff take them for free, as before | 59                    | 38              | $1,862               |
+| Nobody takes them                   | 65 (+6 ± 3)           | 37 (−1 ± 2)     | $1,953 (+$91 ± 97)   |
+| The script pays for every one       | 58 (−2 ± 4)           | 34 (−4 ± 2)     | $1,657 (−$205 ± 153) |
+
+- **No clear effect on the score showed,** as in the trials. That is what was wanted: the choice is about one cat.
+- **Staff told the player about 5 sick cats a year,** from none on two streets to 16 on one.
