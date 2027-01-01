@@ -25,6 +25,7 @@ import { createSoundscape } from './soundscape.js';
 import { createSpeaker } from './speaker.js';
 import { createStories } from './stories.js';
 import { createSurroundings } from './surroundings-view.js';
+import { MARGIN } from './surroundings.js';
 import { swellAt } from './swell.js';
 import {
   trapSign,
@@ -38,7 +39,7 @@ import {
 import { TRAPS, spotFor } from './traps.js';
 import { drawDrops } from './wet-cats.js';
 import { isLong, TASK_HOURS, YOUR_DAY } from './your-day.js';
-import { swoopPlace } from '../vendor/cat-colony-sim/src/ui/animal-looks.js';
+import { drawLargeAnimal, swoopPlace } from '../vendor/cat-colony-sim/src/ui/animal-looks.js';
 import {
   roofLift,
   darknessNow,
@@ -48,6 +49,7 @@ import {
 import {
   catView,
   catLookOf,
+  drawCat,
   makeCatLook,
   portrait,
 } from '../vendor/cat-colony-sim/src/ui/cat-looks.js';
@@ -390,7 +392,8 @@ function frame(now) {
   };
   colony.drawBetween(
     moment.share,
-    () => {
+    passers => {
+      surroundings.showPassers(passers, colony.carsPassing(moment.share), colony.forgetCar);
       colony.withoutOwnDrawings(draw);
       for (const work of whileDrawing) work(moment);
     },
@@ -426,6 +429,9 @@ Object.assign(catView, {
 // The land past the edges of the map.
 const surroundings = createSurroundings($('around'), {
   buildingsOn,
+  darknessNow,
+  drawCat,
+  drawLargeAnimal,
   drawTree,
   landLook,
   paintBuilding,
@@ -774,9 +780,9 @@ function whoIsAt({ clientX, clientY }) {
   // so that the rest of the roof still opens the office.
   const range = isOffice(x, y) ? SMALL_RANGE : CLICK_RANGE;
   for (const cat of colony.livingCats())
-    if (!cat.held)
+    if (!cat.held && !colony.isComingIn(cat))
       consider(cat, stories.nameOf(cat.id), () => viewCat(stories.lifeOf(cat.id)), range);
-  for (const animal of colony.regularsAbout())
+  for (const animal of colony.regularsAbout().filter(({ body }) => !colony.isComingIn(body)))
     consider(
       animal.body,
       animals.regularOf(animal.body)?.name ?? say.ANIMALS[animal.kind].name,
@@ -2777,7 +2783,10 @@ addEventListener('keydown', event => {
 addEventListener('keyup', event => {
   if (event.code === 'Space' && !card.open && !guide.open) event.preventDefault();
 });
-const view = createMapView($('street'), $('sheet'), () => stories && resize());
+const view = createMapView($('street'), $('sheet'), () => stories && resize(), {
+  x: MARGIN.x / colony.mapWidth(),
+  y: MARGIN.y / colony.mapWidth(),
+});
 
 start();
 requestAnimationFrame(frame);

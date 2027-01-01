@@ -16,7 +16,9 @@ const CLOSEST = 3, // times the size at which the map just fills the window
 
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
-export function createMapView(frame, map, repaint) {
+// `land` is how much land is painted past the edges, across and down, for a map width of 1: one
+// cannot drag past it
+export function createMapView(frame, map, repaint, land) {
   let zoom = 1,
     x = 0, // of the map's top left corner in the frame
     y = 0,
@@ -30,9 +32,23 @@ export function createMapView(frame, map, repaint) {
     const across = width(),
       down = across * SHAPE,
       within = (at, size, room, before, after) =>
-        clamp(at, Math.min(before, room - size - after), Math.max(before, room - size - after));
-    x = within(x, across, frame.clientWidth, SLACK.left, SLACK.right);
-    y = within(y, down, frame.clientHeight, SLACK.top, SLACK.bottom);
+        clamp(at, Math.min(before, room - size - after), Math.max(before, room - size - after)),
+      besides = Math.floor(land.x * across),
+      above = Math.floor(land.y * across);
+    x = within(
+      x,
+      across,
+      frame.clientWidth,
+      Math.min(SLACK.left, besides),
+      Math.min(SLACK.right, besides),
+    );
+    y = within(
+      y,
+      down,
+      frame.clientHeight,
+      Math.min(SLACK.top, above),
+      Math.min(SLACK.bottom, above),
+    );
     map.style.transform = `translate(${x}px, ${y}px) scale(${across / drawnWidth})`;
   }
   function draw() {

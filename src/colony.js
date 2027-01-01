@@ -28,6 +28,7 @@ import {
   inRoad,
   crossesWater,
 } from '../vendor/cat-colony-sim/src/sim/routing.js';
+import { createPassing } from './passing.js';
 import { createWays } from './ways.js';
 import { nearestDry } from '../vendor/cat-colony-sim/src/sim/movement.js';
 import {
@@ -42,6 +43,7 @@ import { newCat } from '../vendor/cat-colony-sim/src/sim/cats.js';
 import { archiveAdd } from '../vendor/cat-colony-sim/src/sim/archive.js';
 import { climateProfile } from '../vendor/cat-colony-sim/src/sim/weather.js';
 import { standing } from '../vendor/cat-colony-sim/src/sim/contests.js';
+import { roadAt } from '../vendor/cat-colony-sim/src/sim/map/terrain.js';
 import { W, H, LY, ROADS, STREAMS } from '../vendor/cat-colony-sim/src/sim/map/tiles.js';
 
 export { CAT_NAMES } from '../vendor/cat-colony-sim/src/sim/names.js';
@@ -85,6 +87,7 @@ export function startColony(seed) {
   reset();
   setCold(1); // the last game may have ended in a frost
   ways = null;
+  startPassing();
   empty = S.carers[0];
   vacateHouse(empty, 'Moved away');
   empty.noRepl = true; // nobody takes over unless the player hires them
@@ -190,6 +193,7 @@ export function runStep(stock = Infinity) {
   scareRaiders();
   forgetTraps();
   lureToTraps();
+  watchPassing();
   return added > FILL ? Math.min(added, affordable) / ENERGY_PER_OUNCE : 0;
 }
 // The simulator's raccoons fill up on 0.6 ounces a night, since they matter
@@ -824,7 +828,7 @@ export function rememberPlaces() {
 const JUMP = 60; // px; farther than this in one step is not walking or driving
 /**
  * @param {number} share 0 to 1, how far along the last step
- * @param {() => void} drawAll
+ * @param {(passers: ReturnType<typeof passing.animals>) => void} drawAll gets those that cross the edge
  * @param {(trap: Trap) => number} [shakeOf] how far to the side a cat in this trap is thrown, in px
  */
 export function drawBetween(share, drawAll, shakeOf = () => 0) {
@@ -854,9 +858,74 @@ export function drawBetween(share, drawAll, shakeOf = () => 0) {
     real.push([bowl, { stock: bowl.stock }]);
     bowl.stock = Math.min(bowl.stock, from + (bowl.stock - from) * pouredBy(person, share));
   }
-  drawAll();
+  // those who come in or go off, a little way outside
+  const passers = passing.animals(share),
+    { cats, wild } = S;
+  for (const { body, x, y, heading, isGone, kind } of passers) {
+    real.push([body, { x: body.x, y: body.y }]);
+    Object.assign(body, { x, y });
+    if (kind === 'dog') {
+      real.push([body, { h: body.h }]);
+      body.h = heading;
+    } else {
+      const { head, moving, sleep, dead, tgt } = body;
+      real.push([body, { head, moving, sleep, dead, tgt }]);
+      Object.assign(body, { head: heading, moving: true });
+      if (isGone) Object.assign(body, { sleep: 0, dead: null, tgt: null });
+    }
+  }
+  const goneOff = passers.filter(({ isGone }) => isGone);
+  if (goneOff.length) {
+    S.cats = [...cats, ...goneOff.filter(({ kind }) => kind === 'cat').map(({ body }) => body)];
+    S.wild = [...wild, ...goneOff.filter(({ kind }) => kind === 'dog').map(({ body }) => body)];
+  }
+  try {
+    drawAll(passers);
+  } finally {
+    S.cats = cats;
+    S.wild = wild;
+  }
   for (const [mover, values] of real.reverse()) Object.assign(mover, values);
 }
+// ---------- across the edge of the map ----------
+// For the drawing only (passing.js).
+/** @type {ReturnType<typeof createPassing>} */
+let passing;
+function startPassing() {
+  const isOnMap = (/** @type {Point} */ [x, y]) => x >= 0 && y >= 0 && x <= W && y <= H,
+    onMap = ROADS.map(road => {
+      let from = 0,
+        to = road.len;
+      while (from < road.len && !isOnMap(placeOnRoad(road, from))) from++;
+      while (to > from && !isOnMap(placeOnRoad(road, to))) to--;
+      return { from, to };
+    });
+  passing = createPassing({ width: W, height: H }, onMap);
+  passing.know(S.cats);
+}
+/** @param {(typeof ROADS)[number]} road @param {number} along @returns {Point} */
+const placeOnRoad = (road, along) => {
+  const [x, y] = roadAt(road, along);
+  return [x, y];
+};
+function watchPassing() {
+  /** @type {Map<any, 'cat' | 'dog'>} */
+  const now = new Map(S.cats.map(cat => [cat, 'cat']));
+  for (const animal of S.wild) if (animal.kind === 'dog') now.set(animal, 'dog');
+  passing.animalsStep(now, {
+    // a cat can also die, or be taken to the vet; a dog only ever leaves
+    hasLeft: body => body.kind === 'dog' || body.dead === 'Dispersed',
+    cameIn: body => !body.mom && !settlers.has(body),
+  });
+  passing.carsStep(S.cars);
+}
+/** @param {object} body */
+export const isComingIn = body => passing.isComingIn(body);
+/** @param {number} share */
+export const carsPassing = share => passing.cars(share);
+/** @param {object} car */
+export const forgetCar = car => passing.forgetCar(car);
+
 // The simulator's own figures of people are all alike and larger than the game's,
 // so the page draws the street without them and then its own people on top. The same goes
 // for the game's traps, but not for those of animal control.
