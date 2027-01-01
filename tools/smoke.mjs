@@ -611,7 +611,7 @@ try {
   await shoot('9-last-warning');
   assert.ok(await page.locator('#paused').isVisible());
   await page.locator('#card .main').click();
-  assert.equal(await page.locator('#content h2').first().innerText(), 'Food');
+  assert.match(await page.locator('#content h2').first().innerText(), /^Food/);
   await page.locator('#showCity').click();
   assert.equal(await page.locator('.week i').count(), 7);
   assert.ok(await page.locator('[data-do=council]').isDisabled());

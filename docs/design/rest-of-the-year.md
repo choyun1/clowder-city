@@ -1,6 +1,6 @@
 # The rest of the year: a last warning, events, vet trips, and a review
 
-Status: written 2027-01-01 with AI help, for Cho to decide on. Nothing here is built. Ticket: [#5](https://github.com/choyun1/clowder-city/issues/5).
+Status: written 2027-01-01 with AI help, for Cho to decide on. Cho chose to build all of it on the same day, which says yes to the four questions in section 6. Part 1 is built (see "What came of it" at the end). Ticket: [#5](https://github.com/choyun1/clowder-city/issues/5).
 It also proposes an answer to [#16](https://github.com/choyun1/clowder-city/issues/16), and bears on [#6](https://github.com/choyun1/clowder-city/issues/6). It replaces the lines about vets, events, the ultimatum, and the end of the year in `first-playable-version.md`.
 
 ## In short
@@ -252,3 +252,26 @@ A second Claude, which had not seen how this note was written, tried to break it
 9. **The vet partner's price left out the work** that the plan takes.
 
 No point is disputed. **Held up:** the tables, the other counts, and the claims about what the game does now. The reviewer played 3 of the games again with the same results. **Not checked by the reviewer:** the web pages, and everything changed after the review, including the 24 added games.
+
+## What came of it (2027-01-01): the last warning, the survey, and the review
+
+Built as proposed, in `src/last-warning.js` and `src/review.js`. What differs, or had to be settled on the way:
+
+- **A day counts as fed when somebody put food out, or when food is left at the end.** The note said that food has to be left at the end. But hungry cats can empty a bowl by evening, and the trials counted it this way already. The survey uses the same rule for calm neighbors.
+- **A warning that starts overnight begins at once,** because that day is still whole. One that starts in the middle of a day begins the next day. So you always have 7 full days.
+- **With a feeding permit you get 9 days, or 7 if 9 would not fit before the year ends.**
+- **If a warning runs out in the last week,** you are not dismissed. You miss the 15 points, and the review decides.
+- **After the warning's card the game stays paused,** with the window open that helps most: food, neighbors, or money. The ring around your confidence is red until it is over, and a click on it shows how far you are.
+- **The review opens a cat's story on the card itself,** because the map and its windows cannot be used while the card is open.
+- **The sums in the review are of what each thing was worth.** At 100 or at 0, confidence cannot go further, so they need not add up to the change over the year.
+
+**The script played 8 streets again,** with three players each (`results/last-warning-2027-01-01.jsonl`):
+
+| Player                                                                           | Streets with a warning  | What came of it                                                                           |
+| -------------------------------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------- |
+| Does nothing                                                                     | 8 of 8, about food      | Dismissed on day 15 or 16                                                                 |
+| One feeder, who spends every day of a warning with the angriest neighbor (`1+r`) | 6 of 8, about neighbors | 1 passed, 4 were dismissed, and 1 ran out on the last day of the year, with 22 confidence |
+| Careful (`2+tmac`)                                                               | 0 of 8                  | All finished, with confidence from 57 to 100                                              |
+
+- **A last warning about neighbors is hard to pass by talking alone,** as the trials said. It should be the first thing to look at in play. More days, or a demand that only looks at complaints, are the two things to try.
+- **The script is not a person,** and it does not clean yards, trap, or move a bowl during a warning.
