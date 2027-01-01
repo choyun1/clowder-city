@@ -293,8 +293,8 @@ Built as proposed, in `src/events.js`, with the choices on a card. What differs,
 | ---------------------- | --------------------- | ---------------- | --------------- | ---------------------- |
 | No events              | 81                    | 2.1              | 51              | $641                   |
 | Says no to everything  | 59 (−21 ± 3)          | 4.5 (+2.4 ± 0.7) | 38 (−13 ± 5)    | $1,862 (+$1,221 ± 506) |
-| Says yes to everything | 67 (−13 ± 10)         | 4.3 (+2.1 ± 1.2) | 58 (+7 ± 5)     | $414 (−$226 ± 62)      |
+| Says yes to everything | 78 (−3 ± 5)           | 2.8 (+0.6 ± 0.5) | 53 (+2 ± 3)     | $412 (−$229 ± 86)      |
 
-- **Events make the careful player's year harder,** which is what they are for (#6). Nobody was dismissed, but two streets in each row got a last warning or ended under 40, where none did before.
-- **Saying yes costs money and keeps cats.** Whether it also helps confidence does not show: the difference between the two is 8 ± 9.
-- **The script turns everything down or takes everything.** It does not weigh one choice against another, and it does not hire again after someone leaves. That is part of why saying no leaves so much money.
+- **Events make the year harder for a player who turns everything down** (#6). Nobody was dismissed, but two of these streets got a last warning, where none did before. Both passed it.
+- **Saying yes to everything looks like the better choice, if you can pay for it.** It ended 19 ± 4 confidence higher than saying no. Up to 8 points of that are the answer about the ten cats itself, +4 against −4. So the note's rule that no choice is plainly right may not hold yet. If it feels that way in play, the prices are the first thing to raise.
+- **The script takes everything or nothing.** It does not weigh one choice against another, and it does not hire again after someone leaves. That is part of why saying no leaves so much money and ends lower.
