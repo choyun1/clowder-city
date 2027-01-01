@@ -152,11 +152,11 @@ test('people stop beside a dead cat, take up a pose, and give it up again', () =
 test('cats stand at the bowl while they eat, for 1.2 seconds at Normal speed at most', () => {
   colony.startColony(1002);
   const program = createProgram(1002);
-  program.begin('feed');
   const lasted = new Map(); // how many steps each cat has been eating
   let longest = 0,
     walkedOff = 0;
-  for (let step = 0; step < colony.STEPS_PER_DAY; step++) {
+  for (let step = 0; step < 3 * colony.STEPS_PER_DAY; step++) {
+    if (!program.task) program.begin('feed');
     const before = new Map(S.cats.map(cat => [cat, cat.meal]));
     program.step();
     for (const cat of S.cats) {

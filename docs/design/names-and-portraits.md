@@ -159,14 +159,14 @@ I played a year on 24 streets (1101 to 1124) with the finished version and witho
 
 | In a year | Before | Now | Difference |
 | --- | --- | --- | --- |
-| Cats at the end | 54 | 60 | +7 ± 5 |
-| Cats that starved | 12.4 | 8.6 | −3.8 ± 4.0 |
-| Complaints from neighbors | 3.6 | 5.1 | +1.5 ± 1.2 |
-| Things known about each cat | 1.3 | 1.1 | −0.3 ± 0.2 |
-| Confidence at the end | 66 | 59 | −7 ± 9 |
-| Money at the end | $456 | $637 | +$181 ± $274 |
+| Cats at the end | 56 | 61 | +5 ± 4 |
+| Cats that starved | 9.8 | 6.4 | −3.4 ± 2.8 |
+| Complaints from neighbors | 4.2 | 4.7 | +0.5 ± 1.0 |
+| Things known about each cat | 1.2 | 1.1 | −0.1 ± 0.1 |
+| Confidence at the end | 62 | 62 | 0 ± 7 |
+| Money at the end | $660 | $748 | +$88 ± $343 |
 
-So there are more cats and more complaints, and the player knows a little less about each cat. The differences in starving, confidence, and money are too small to tell from chance, but a loss of confidence of up to 16 points would fit these numbers.
+So there are more cats, and fewer of them starve. Both sides have the simulator in which cats make quicker trips and rest in between (cat-colony-sim pull request 189). An earlier run on the same streets, without that, showed 1.5 ± 1.2 more complaints and 7 ± 9 points less confidence. That did not repeat here.
 
 The distances come from 3 streets over 20 days with two people. People now walk up to 22 px from the cat instead of 40, and the cat runs to and fro before them instead of up to 55 px away.
 
