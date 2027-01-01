@@ -242,6 +242,17 @@ button:focus-visible {
     #1d1230 calc(var(--dusk) + 3%)
   );
 }
+/* the player's working day */
+#sun::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: var(--begin);
+  right: calc(100% - var(--end));
+  height: 2px;
+  border-radius: 1px;
+  background: var(--marmalade);
+}
 #sun i {
   position: absolute;
   top: -2px;
@@ -399,6 +410,7 @@ button:focus-visible {
   height: 40px;
   border-radius: 50%;
 }
+.chip.off .mark,
 .chip.off .face {
   filter: grayscale(0.9) brightness(0.75);
 }
@@ -551,6 +563,12 @@ button:focus-visible {
 .tile small {
   font-size: 12px;
   font-weight: 500;
+}
+.tile .fill {
+  width: 90%;
+}
+.tile.fading {
+  border-color: #d2453a;
 }
 .tile[aria-pressed='true'] {
   background: var(--marmalade);
@@ -740,6 +758,24 @@ button:focus-visible {
 .notice:hover .shut,
 .shut:focus-visible {
   opacity: 1;
+}
+/* the one thing to decide about a notification, beside its words */
+.notice:has(.send) {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.send {
+  min-height: 27px;
+  padding: 0 10px;
+  border: 1.5px solid #fff;
+  border-radius: 14px;
+  background: var(--plum);
+  color: #fff;
+  font-size: 12px;
+}
+.send:hover {
+  background: #57395c;
 }
 #clear {
   min-height: 22px;
@@ -1666,6 +1702,7 @@ dialog .log {
 .plan small.short {
   color: #b3202c;
 }
+.tile .fill,
 .plan .fill {
   display: block;
   height: 5px;
@@ -1674,6 +1711,7 @@ dialog .log {
   background: #fff;
   overflow: hidden;
 }
+.tile .fill i,
 .plan .fill i {
   display: block;
   height: 100%;
@@ -2060,4 +2098,30 @@ dialog h3 {
 }
 .remembered summary b {
   display: block;
+}
+
+/* ---------- the card of an event ---------- */
+.options {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.options button {
+  display: grid;
+  gap: 2px;
+  height: auto;
+  padding: 10px 16px;
+  text-align: left;
+}
+.options small {
+  font-size: 15px;
+}
+.offered svg {
+  width: 72px;
+  height: 72px;
+}
+.coming {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
 }

@@ -28,6 +28,13 @@
 // is annoyed; "p" has the last person hired do it before anything else; "vp" is both. All buy two cat houses, place them
 // near the bowls and away from homes, and send trusted cats to be neutered.
 // "b" buys two more bowls from day 2 on, within 300 px of the first ones and away from homes.
+// "w" keeps the player busy: they fill the bowls when nobody else comes, talk to annoyed
+// neighbors, raise money when it is short, work on the plan, and check on cats in the time left.
+// It hires again if someone quits. "i1" to "i3" hold that many interviews before hiring, and then take
+// the people who seem most careful.
+// "E" says yes to every event: takes all ten cats, matches the offer, holds the meeting, and
+// borrows the boxes. Without it, the script turns everything down.
+// "S" sends each cat to the vet that staff say is ill, while there is more than $500.
 // "r" gives every day of the last warning to what the city asks for.
 // "y" and "z" start with so much money that it never runs short, and have the first two
 // people trap all year: "y" with 3 traps by the bowls, and "z" with 30 all over the map.
@@ -84,9 +91,40 @@ function answerWarning() {
   if (!program.task && (wanted === 'feed' || isAnnoyed(worst)))
     program.begin(wanted, undefined, wanted === 'talk' ? worst : undefined);
 }
+// Answers an event, and does what the answer asks for.
+function answerEvent() {
+  const { question } = program,
+    yes = { cats: 'all', offer: 'match', petition: 'meeting', frost: 'boxes' },
+    no = { cats: 'none', offer: 'letGo', petition: 'talk', frost: 'without' };
+  if (question) {
+    if (planName.includes('E')) program.answer(question, yes[question.kind]);
+    if (!question.choice) program.answer(question, no[question.kind]);
+  }
+  if (program.meetingAgreed) program.begin('meeting');
+  const bowls = colony.bowlsOut(),
+    spot = program.boxesLeft && quietSpot(bowls[program.boxes.length % bowls.length]);
+  if (spot) program.placeBox(spot);
+}
+// Sends every cat to the vet that staff say is ill, once a day.
+let newsRead = null;
+function sendIllCats() {
+  const at = stories.news.indexOf(newsRead),
+    fresh = at < 0 ? stories.news : stories.news.slice(0, at);
+  newsRead = stories.news[0] ?? null;
+  for (const { needsVet, ids } of fresh) {
+    const life = needsVet && stories.lifeOf(ids[0]);
+    if (!life || life.to || program.vetRefusal(life.cat, 'treat')) continue;
+    program.sendToVet(life.cat, 'treat');
+    sentIll++;
+  }
+}
+let illNotes = 0, // times staff said that a cat is ill
+  sentIll = 0;
 function decide() {
+  answerEvent();
   if (planName === 'nothing') return;
   if (program.warning && planName.includes('r')) answerWarning();
+  if (planName.includes('S') && program.money > 500) sendIllCats();
   const canBorrow = id => !program.loans.refusal(id, colony.today(), program.confidence);
   if (planName.includes('l') && canBorrow('quick')) program.borrow('quick', 5000);
   if (planName.includes('k')) {
@@ -102,8 +140,17 @@ function decide() {
     if (more) portionDay = colony.today();
     program.setPortion(program.portion + more * RULES.portionStep);
   }
-  if (program.staff.length < people && colony.today() === 1) {
-    program.hire(program.applicants[Number(first)]);
+  const wanted = Number(planName.match(/i(\d)/)?.[1] ?? 0),
+    isTime = wanted ? interviewed >= wanted && !program.task && !hiredDay : colony.today() === 1;
+  if (program.staff.length < people && isTime) {
+    hiredDay = colony.today();
+    if (wanted) {
+      // someone who was not interviewed counts as middling
+      const overlooks = ({ known }) =>
+          known ? (known.overlooks[0] + known.overlooks[1]) / 2 : 4 / 3,
+        ranked = [...program.applicants].sort((a, b) => overlooks(a) - overlooks(b));
+      for (const one of ranked.slice(0, people)) program.hire(one);
+    } else program.hire(program.applicants[Number(first)]);
     while (program.staff.length < people) program.hire(program.applicants[0]);
     if (planName.includes('e')) {
       const last = program.staff.at(-1);
@@ -123,6 +170,10 @@ function decide() {
       program.raiseJob(last, 'guard');
     }
   }
+  // someone quit for want of pay
+  const isShort = hiredDay && colony.today() > hiredDay + 1 && program.staff.length < people;
+  if (planName.includes('w') && isShort && program.money > 900 && program.applicants.length)
+    program.hire(program.applicants[0]);
   if (isRich) trapAllYear();
   if (planName.includes('t') && program.staff.length) {
     const [first] = program.staff,
@@ -139,7 +190,8 @@ function decide() {
     moveBowlFrom(angriest.neighbor);
   if (/[vp]/.test(planName)) followPlans();
   if (planName.includes('b') && colony.today() >= 2) buyBowls();
-  if (program.task) return;
+  if (planName.includes('w')) return useAllTime(angriest, wanted);
+  if (program.task || program.waiting) return;
   if (busy && program.visitDay === colony.today()) {
     visits++;
     program.begin('inspector');
@@ -151,10 +203,44 @@ function decide() {
     program.begin('adoption');
   } else if (people === 0 || colony.today() === 1) program.begin('feed');
   else if (busy && program.money < 600) {
-    fundraisers++;
     program.begin('fundraiser');
   } else if (planName.includes('v') && program.plans.current && !isAnnoyed(angriest))
     program.begin('help');
+}
+
+let interviewed = 0,
+  hiredDay = 0;
+// Begins the first of these that is wanted and possible now. Work on a plan and
+// checking on cats are put down for all the others.
+function useAllTime(angriest, wanted) {
+  const { neighbors, applicants, staff } = program,
+    day = colony.today(),
+    begin = (...args) => {
+      if (!program.yourDay.isOn() || !program.canPick(args[0])) return false;
+      program.begin(...args);
+      return true;
+    },
+    comesToday = one =>
+      one.startsDay <= day && !['dayOff', 'sick', 'unpaid'].includes(program.attendance(one)),
+    isUnfilled = colony.bowlsToFill().length > 0 && program.stock >= 1,
+    next = applicants.find(({ known }) => !known),
+    asks = interviewed < wanted && !hiredDay && next;
+  if (program.canPick('inspector') && begin('inspector')) return visits++;
+  if (isUnfilled && !staff.some(comesToday) && colony.hourNow() < 17 && begin('feed')) return;
+  if (asks && begin('interview', next)) return interviewed++;
+  const isAngry = neighbors.isAnnoyed(angriest) && day - angriest.talkedDay >= 3;
+  if (isAngry && begin('talk', undefined, angriest)) return talks++;
+  if (asks && colony.hourNow() < 12) return;
+  const under = program.task?.kind ?? program.waiting,
+    isOpen = !under || under === 'help' || under === 'watch';
+  if (!isOpen) return;
+  if (/[hdu]/.test(planName) && day > 1 && readyForHomes() && begin('adoption'))
+    return adoptionDays++;
+  const isPoor = program.money < 600 || (program.money < 1500 && !program.fundraiserIsSoon);
+  if (busy && isPoor && begin('fundraiser')) return;
+  if (under) return;
+  if (planName.includes('v') && begin('help')) return;
+  begin('watch');
 }
 
 function trapAllYear() {
@@ -272,7 +358,7 @@ function moveBowlFrom({ x, y }) {
 const doing = new Map();
 for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruined; day++) {
   for (let step = 0; step < colony.STEPS_PER_DAY && !program.dismissed && !program.ruined; step++) {
-    if (step % 100 === 0) decide();
+    if (step % 20 === 0) decide(); // some tasks can only begin within 2 hours of the day
     const complained = program.neighbors.residents.map(({ lastComplaint }) => lastComplaint);
     tally.beforeStep();
     program.step();
@@ -286,11 +372,15 @@ for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruin
     tally.afterStep();
     for (const { text } of program.collectNews()) {
       if (/^Animal control/.test(text)) controlVisits++;
+      if (/^The fundraiser brought in/.test(text)) fundraisers++;
       if (/^Trap \d+ has caught nothing/.test(text)) emptyNews++;
     }
     for (const { what } of program.collectCaught()) caught[what] = (caught[what] || 0) + 1;
     stories.look(program.onlookers());
-    for (const { cat, eye } of program.collectChecked()) stories.checkedOn(cat, eye);
+    for (const { cat, eye, worries } of program.collectChecked()) {
+      stories.checkedOn(cat, eye, worries);
+      if (worries) illNotes++;
+    }
     for (const { cat, eye, name } of program.collectPlayed()) {
       stories.playedWith(cat, eye, name);
       plays++;
@@ -331,6 +421,8 @@ console.log(
   JSON.stringify({
     seed: Number(seed),
     plan: planName,
+    interviewed,
+    hiredDay,
     people: who,
     first: Number(first),
     dismissed: program.dismissed ? colony.today() : null,
@@ -343,6 +435,7 @@ console.log(
       passed: program.changes.some(({ cause }) => cause === 'warningPassed'),
       dismissed: program.failedWarning,
     },
+    events: program.events.map(({ kind, heard, choice }) => [kind, heard, choice]),
     fundraisers,
     talks,
     moves,
@@ -382,6 +475,8 @@ console.log(
     adoptionDays,
     finished,
     vetTrips,
+    illNotes,
+    sentIll,
     catsInHouses: Number((inHouses / (looks || 1)).toFixed(1)),
     ...tally.result(),
     ...colony.tallies(),

@@ -38,6 +38,9 @@ import {
 } from '../vendor/cat-colony-sim/src/sim/disease-and-life-cycle.js';
 import { WILD } from '../vendor/cat-colony-sim/src/sim/wildlife.js';
 import { stressEvent } from '../vendor/cat-colony-sim/src/sim/stress.js';
+import { newCat } from '../vendor/cat-colony-sim/src/sim/cats.js';
+import { archiveAdd } from '../vendor/cat-colony-sim/src/sim/archive.js';
+import { climateProfile } from '../vendor/cat-colony-sim/src/sim/weather.js';
 import { standing } from '../vendor/cat-colony-sim/src/sim/contests.js';
 import { W, H, LY, ROADS, STREAMS } from '../vendor/cat-colony-sim/src/sim/map/tiles.js';
 
@@ -80,6 +83,7 @@ export function startColony(seed) {
     mealTicks: MEAL_STEPS,
   });
   reset();
+  setCold(1); // the last game may have ended in a frost
   ways = null;
   empty = S.carers[0];
   vacateHouse(empty, 'Moved away');
@@ -161,6 +165,7 @@ const FILL = 5; // more food than this appearing in one step is someone filling 
 export function runStep(stock = Infinity) {
   // keeps the simulator from sending its caretaker on a round of their own
   S.carers[0].went = S.carers[0].went2 = true;
+  keepFromVet();
   const before = new Map(S.stn.map(bowl => [bowl, bowl.stock])),
     gained = (/** @type {Bowl} */ bowl) => bowl.stock - (before.get(bowl) ?? 0),
     total = foodOut();
@@ -1377,6 +1382,17 @@ const TRUSTS = 0.65, // how much a cat must trust someone to let them pick it up
 export const letsCarry = (cat, person) => (person.mem.get(cat.id)?.tr ?? 0) >= TRUSTS;
 /** @param {Cat} cat */
 export const isOldEnoughToNeuter = cat => cat.age >= ADULT * OLD_ENOUGH;
+// The simulator's caretakers also take sick cats to the vet by themselves, but not one they
+// took in the last 3 days. Here the player decides, so each of them has always just been.
+function keepFromVet() {
+  for (const person of S.hum)
+    for (const memory of person.mem?.values() ?? [])
+      if ((memory.tr ?? 0) > NEARLY_TRUSTS) memory.vet = Infinity;
+}
+const NEARLY_TRUSTS = 0.5; // below TRUSTS, so that a cat is never picked up in between
+// Whether a cat is so ill that the simulator's caretakers would take it to the vet.
+/** @param {Cat} cat */
+export const needsVet = cat => cat.uri > 0 || cat.abscess || cat.wound > 0.3;
 // Someone leaves for the vet with a cat. It comes back to the same place.
 /**
  * @param {Cat} cat
@@ -1387,7 +1403,6 @@ export function takeToVet(cat, person, trip) {
   const memory = person.mem.get(cat.id);
   if (memory) {
     memory.tr -= VET[trip].trust;
-    memory.vet = dayNumber(); // the simulator does not take it again right away
   }
   cat.vacc = true;
   if (trip === 'treat') {
@@ -1412,6 +1427,52 @@ export function takeToVet(cat, person, trip) {
   cat.held = true;
   stressEvent(cat, 'vet');
 }
+// ---------- events ----------
+/** @type {{ of: object, usual: number } | null} */
+let winterCold = null; // what the cold costs a cat in winter, as the simulator has it
+// Makes the cold of winter cost cats this many times as much as usual.
+/** @param {number} times */
+export function setCold(times) {
+  const { cold } = climateProfile();
+  if (winterCold?.of !== cold) winterCold = { of: cold, usual: cold[3] };
+  cold[3] = winterCold.usual * times;
+}
+// what the cold of winter costs a cat now, for the tests
+export const winterCost = () => climateProfile().cold[3];
+/** @type {WeakMap<Neighbor, number>} */
+const usualPatience = new WeakMap();
+// Makes all neighbors complain at this share of the annoyance they usually put up with.
+/** @param {number} share */
+export function setPatience(share) {
+  for (const neighbor of S.nbrs) {
+    if (!usualPatience.has(neighbor)) usualPatience.set(neighbor, neighbor.tol);
+    neighbor.tol = /** @type {number} */ (usualPatience.get(neighbor)) * share;
+  }
+}
+/** @type {WeakSet<Cat>} */
+const settlers = new WeakSet();
+// Lets grown cats of another colony out beside the bowls. None of them is neutered.
+/**
+ * @param {number} count
+ * @param {[number, number]} ages years, the youngest and oldest
+ * @param {() => number} random
+ */
+export function settleCats(count, [youngest, oldest], random) {
+  const bowls = bowlsNow();
+  for (let i = 0; i < count; i++) {
+    const bowl = bowls[i % bowls.length],
+      [x, y] = placeToStand({ x: bowl.x + random() * 40 - 20, y: bowl.y + 20 }),
+      cat = newCat(1 + Math.floor(random() * 4), x, y, 70); // not one of the two rare types
+    cat.age = Math.round((youngest + random() * (oldest - youngest)) * YEAR);
+    cat.neut = false;
+    S.cats.push(cat);
+    archiveAdd(cat);
+    settlers.add(cat);
+  }
+}
+/** @param {Cat} cat */
+export const isSettler = cat => settlers.has(cat);
+
 // ---------- cat houses ----------
 // Cats sleep in a building of this kind, as in the simulator's old city.
 const CAT_HOUSE = { w: 22, h: 16 }, // px, the simulator's size

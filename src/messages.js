@@ -188,6 +188,7 @@ export const born = (who, mother) => (mother ? `Born to ${mother}.` : 'Born here
 export const arrived = who => `${who.name} turned up in the neighborhood.`;
 /** @param {Life} who */
 export const arrivedNews = who => message(arrived(who), 'info', 'cats', `${who.name} turned up`);
+export const settled = 'Came here from another colony, whose home was built over.';
 export const wasHere = 'Already lived here when you took over.';
 /** @param {string} kitten */
 export const lostKitten = kitten => `Lost a kitten, ${kitten}.`;
@@ -354,6 +355,19 @@ export const troubleOf = ({ wound, flu }) =>
  * @param {number} all
  */
 export const howMuchKnown = (known, all) => `You know ${known} of ${all} things`;
+/**
+ * @param {string} by who found it, or "You"
+ * @param {string} name
+ * @param {string} trouble
+ */
+export const illNews = (by, name, trouble) =>
+  message(
+    `${by} ${by === 'You' ? 'think' : 'thinks'} that ${name} has ${trouble}.`,
+    'ask',
+    'vet',
+    `${name} has ${trouble}`,
+    `vet ${name}`,
+  );
 /** @param {number} day */
 export const fluFound = day => `Was sneezing on day ${day}. It looks like cat flu.`;
 const WOUNDS = { open: 'an open wound', deep: 'a deep wound', infected: 'an infected wound' };
@@ -671,7 +685,7 @@ export const PROGRAM = {
   interviewed: name =>
     message(`You finished interviewing ${name}.`, 'good', 'staff', `Interviewed ${name}`),
   fed: message('You finished filling the bowls.', 'good', 'food', 'Bowls filled'),
-  watched: message('You spent the day checking on cats.', 'good', 'watch', 'Done checking on cats'),
+  watched: message('You finished checking on cats.', 'good', 'watch', 'Done checking on cats'),
   /**
    * @param {number} amount
    * @param {boolean} soon
@@ -841,7 +855,7 @@ export const PROGRAM = {
           'homes',
           'No homes found',
         ),
-  trapped: message('You spent the day with the traps.', 'good', 'traps', 'Done trapping'),
+  trapped: message('You finished trapping.', 'good', 'traps', 'Done trapping'),
   /**
    * @param {number} id
    * @param {number} times
@@ -939,6 +953,52 @@ export const PROGRAM = {
     'The council is not satisfied',
     'warning',
   ),
+  /** @param {number} count */
+  catsSettled: count =>
+    message(
+      `${cap(inWords(count))} cats from another colony have arrived.`,
+      'info',
+      'cats',
+      `${cap(inWords(count))} new cats are here`,
+    ),
+  /** @param {string} name */
+  tookOffer: name =>
+    message(`${name} has left for another job.`, 'bad', 'staff', `${name} has left`),
+  petition: message(
+    'Neighbors are collecting signatures against the cats. For now, everyone complains sooner.',
+    'bad',
+    'neighbors',
+    'A petition goes around',
+    'petition',
+  ),
+  petitionOver: message(
+    'The petition is over. Your neighbors are as patient as before.',
+    'good',
+    'neighbors',
+    'The petition is over',
+    'petition',
+  ),
+  metNeighbors: message(
+    'You held a street meeting. Everyone is a little less annoyed.',
+    'good',
+    'talk',
+    'The street meeting went well',
+    'petition',
+  ),
+  frost: message(
+    'A hard frost has begun. Cats without a warm place need much more food.',
+    'bad',
+    'alert',
+    'A hard frost has begun',
+    'frost',
+  ),
+  frostOver: message(
+    'The hard frost is over. Any winter boxes have gone back.',
+    'good',
+    'homes',
+    'The hard frost is over',
+    'frost',
+  ),
   /** @param {number} day */
   inspectorComing: day =>
     message(
@@ -976,13 +1036,6 @@ export const PROGRAM = {
     'Inspector is not happy',
     'inspector',
   ),
-  helped: message(
-    'You finished a day of work on the plan.',
-    'info',
-    'help',
-    'You worked on the plan',
-    'plan',
-  ),
   /** @param {PlanId} id */
   planDone: id =>
     message(
@@ -1001,7 +1054,7 @@ export const PLANS_TEXT = {
   branches: { care: 'Care', street: 'Street', city: 'City', supporters: 'Supporters' },
   /** @type {Record<PlanId, { symbol: string, name: string, does: string }>} */
   plans: {
-    vet: { symbol: '🩺', name: 'Vet partner', does: 'Heal or neuter cats' },
+    vet: { symbol: '🩺', name: 'Vet partner', does: 'Vet at half price, and neuter without traps' },
     foster: { symbol: '🍼', name: 'Foster homes', does: 'Kittens grow up safe' },
     houses: { symbol: '🏠', name: 'Cat houses', does: 'Dry, warm, safe beds' },
     lights: { symbol: '💡', name: 'Night lights', does: 'Scare off night animals' },
@@ -1042,6 +1095,8 @@ export const VET = {
   /** @param {string | null} trouble */
   heals: trouble => (trouble ? `Heals ${trouble}` : 'Looks well'),
   waiting: 'Waiting for staff',
+  /** @param {string} price */
+  now: price => `Vet, ${price}`, // on a notification
   callOff: 'Call off the vet',
   /** @type {Record<string, string>} */
   refused: {
@@ -1076,8 +1131,28 @@ export const HOUSES = {
 };
 // The panels where the player decides what to do.
 export const PANEL = {
-  helpKeeps: 'keeps the work done',
   idle: 'You are free',
+  stop: {
+    keeps: 'keeps the work done',
+    fades: 'keeps the work for a day',
+    loses: 'loses the time spent',
+  },
+  // what the player does outside their hours; `hour` is when their next day begins
+  /** @param {number} hour */
+  off: hour => `Off until ${shortTime(hour)}`,
+  callOff: 'Call it off',
+  // when a task ends or could begin
+  /** @param {number} count */
+  hours: count => `${Math.ceil(count - 1e-6)} ${Math.ceil(count - 1e-6) === 1 ? 'hour' : 'hours'}`,
+  /** @param {number} hour */
+  until: hour => `until ${shortTime(hour)}`,
+  /**
+   * @param {number} hour
+   * @param {boolean} tomorrow
+   */
+  from: (hour, tomorrow) => `from ${shortTime(hour)}${tomorrow ? ' tomorrow' : ''}`,
+  left: 'left',
+  fading: 'losing progress',
   stripes: 'The truth is somewhere in the stripes.', // under what an interview showed
   /** @type {Record<TaskKind, (name: string) => string>} */
   doing: {
@@ -1090,6 +1165,7 @@ export const PANEL = {
     adoption: () => 'Holding an adoption day',
     talk: name => `Talking with ${name}`,
     help: () => 'Working on the plan',
+    meeting: () => 'Holding a street meeting',
   },
   noStaff: 'Nobody works for you yet.',
   noCats: 'None right now.',
@@ -1363,6 +1439,12 @@ export function time(hour) {
     whole = Math.floor(minutes / 60) % 24;
   return `${whole % 12 || 12}:${String(minutes % 60).padStart(2, '0')} ${whole < 12 ? 'am' : 'pm'}`;
 }
+// The same in as few letters as possible: "noon", "8 am", or "9:20 am".
+/** @param {number} hour */
+function shortTime(hour) {
+  const text = time(hour);
+  return text === '12:00 pm' ? 'noon' : text.replace(':00', '');
+}
 // Whether a staff member is at work, what they are doing, and why if it is not
 // their first job.
 /**
@@ -1420,6 +1502,11 @@ export const REASONS = {
   inspectorPleased: 'a good inspection',
   inspectorDispleased: 'a poor inspection',
   warningPassed: 'you did what the council asked',
+  /** @param {number} cats */
+  tookAll: cats => `you took in ${inWords(cats)} cats for the city`,
+  /** @param {number} cats */
+  tookHalf: cats => `you took in ${inWords(cats)} cats for the city`,
+  tookNone: 'you turned away the cats of another colony',
 };
 // The same in a word or two, for the sums at the end of a game.
 /** @type {Record<Cause, string>} */
@@ -1441,16 +1528,32 @@ export const SUMS = {
   inspectorPleased: 'good inspections',
   inspectorDispleased: 'poor inspections',
   warningPassed: 'the last warning',
+  tookAll: 'cats taken in',
+  tookHalf: 'cats taken in',
+  tookNone: 'cats turned away',
 };
 
 // ---------- the last warning ----------
-const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const NUMBERS = [
+  'no',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+];
 /** @param {number} count */
 const inWords = count => NUMBERS[count] ?? String(count);
 /** @param {number} times */
 const howOften = times =>
   times === 1 ? 'once' : times === 2 ? 'twice' : `${inWords(times)} times`;
 /** @typedef {typeof import('./last-warning.js').WARNING} WarningRules */
+/** @typedef {typeof import('./events.js').EVENTS} EventRules */
 /** @type {Partial<Record<Cause, (count: number) => string>>} */
 const TROUBLE = {
   complaint: count =>
@@ -1520,11 +1623,147 @@ export const LAST_WARNING = {
   noMoney: 'No emergency money during a warning',
 };
 
+// ---------- events ----------
+/** @param {YearEvent} event */
+const nameOfOne = ({ employee }) => employee?.name ?? '';
+/** @param {EventChoice} choice */
+const isYes = choice => choice === 'all' || choice === 'half';
+export const YEAR_EVENTS = {
+  /** @type {Record<EventKind, string>} */
+  titles: {
+    cats: 'Ten cats need a street',
+    offer: 'Another offer',
+    petition: 'A petition',
+    frost: 'A hard frost',
+  },
+  // what the card says when the player hears of it
+  /**
+   * @param {YearEvent} event
+   * @param {EventRules} rules
+   */
+  tells: (event, { offer }) =>
+    ({
+      cats: `A building site is closing in on another colony, and every plan to keep its ten cats there has failed. The city asks you to take them. They would arrive on day ${event.starts}, and none of them is neutered.`,
+      offer: `${nameOfOne(event)} has been offered $${offer.raise} an hour more somewhere else, from day ${event.starts}.`,
+      petition: `Some of your neighbors are going to collect signatures against the cats. From day ${event.starts} to day ${event.ends}, everyone complains sooner.`,
+      frost: `The coldest days of the year are coming, from day ${event.starts} to day ${event.ends}. Cats without a warm place will need much more food.`,
+    })[event.kind],
+  // The same as news, for the history.
+  /** @param {YearEvent} event */
+  heard: event => {
+    const { kind, starts } = event,
+      about = { cats: 'event cats', offer: 'event offer', petition: 'petition', frost: 'frost' }[
+        kind
+      ];
+    return {
+      cats: message(
+        'The city asks you to take in ten cats from another colony.',
+        'ask',
+        'cats',
+        'The city asks about ten cats',
+        about,
+      ),
+      offer: message(
+        `${nameOfOne(event)} has an offer from somewhere else.`,
+        'ask',
+        'staff',
+        `${nameOfOne(event)} has another offer`,
+        about,
+      ),
+      petition: message(
+        `Your neighbors start a petition on day ${starts}.`,
+        'ask',
+        'neighbors',
+        `Petition from day ${starts}`,
+        about,
+      ),
+      frost: message(
+        `A hard frost begins on day ${starts}.`,
+        'ask',
+        'alert',
+        `Hard frost from day ${starts}`,
+        about,
+      ),
+    }[kind];
+  },
+  // what the player can choose: a few words, and what it means
+  /**
+   * @param {YearEvent} event
+   * @param {EventRules} rules
+   * @param {{ all: string, half: string, none: string, matching: string, meeting: string }} worth
+   * @returns {[choice: EventChoice, label: string, means: string][]}
+   */
+  choices: (event, { frost }, worth) => {
+    /** @type {Record<EventKind, [EventChoice, string, string][]>} */
+    const all = {
+      cats: [
+        ['all', 'Take all ten', worth.all],
+        ['half', 'Take five', worth.half],
+        ['none', 'Say no', worth.none],
+      ],
+      offer: [
+        ['match', 'Match it', `About ${worth.matching} until the year ends`],
+        ['letGo', 'Let them go', `They leave on day ${event.starts}`],
+      ],
+      petition: [
+        [
+          'meeting',
+          'Hold a street meeting',
+          `${worth.meeting} of your time. Everyone is a third less annoyed`,
+        ],
+        ['talk', 'Talk to them one by one', 'As you do now'],
+      ],
+      frost: [
+        [
+          'boxes',
+          `Borrow ${inWords(frost.boxes)} winter boxes`,
+          `${dollars(frost.boxesPrice)}. You place them, and they go back afterward`,
+        ],
+        ['without', 'Do without', 'More food, cat houses, or bowls may help'],
+      ],
+    };
+    return all[event.kind];
+  },
+  // what is going on or coming, in the window for your day
+  /** @param {YearEvent} event */
+  now: event => {
+    const { kind, choice, starts, ends } = event;
+    if (kind === 'cats')
+      return choice && isYes(choice)
+        ? `${choice === 'all' ? 'Ten' : 'Five'} cats arrive on day ${starts}`
+        : '';
+    if (kind === 'offer')
+      return choice === 'letGo' ? `${nameOfOne(event)} leaves on day ${starts}` : '';
+    return `${kind === 'frost' ? 'Hard frost' : 'Petition'}, day ${starts} to ${ends}`;
+  },
+  /** @param {number} left */
+  box: left => `Place a winter box (${left} left)`,
+  place: 'Click where the winter box should go. Cats near it can sleep there.',
+  meeting: 'Street meeting',
+  // for the review
+  /** @param {YearEvent} event */
+  chose: event => {
+    const name = nameOfOne(event);
+    return {
+      all: 'took in ten cats',
+      half: 'took in five cats',
+      none: 'turned away ten cats',
+      match: `matched ${name}’s offer`,
+      letGo: `let ${name} go`,
+      meeting: 'chose a street meeting',
+      talk: 'faced a petition without a meeting',
+      boxes: 'borrowed boxes for the frost',
+      without: 'met the frost without boxes',
+    }[/** @type {EventChoice} */ (event.choice)];
+  },
+};
+
 // ---------- the review at the end ----------
 export const REVIEW = {
   helped: 'What helped',
   hurt: 'What hurt',
   cats: 'The cats',
+  chose: 'You chose',
   plans: 'Plans finished',
   remember: 'To remember',
   nothing: 'Nothing',
@@ -1591,7 +1830,7 @@ export function list(names) {
 // ---------- the guide: everything that takes more than a few words ----------
 /**
  * Each subject has a title and its paragraphs.
- * @param {Record<'bag' | 'surgery' | 'visitors' | 'councilDays' | 'bowlRest' | 'inspectorBelow' | 'worried' | 'mostInARow' | 'adBrings' | 'bowlPrice' | 'trapPrice', number>} rules
+ * @param {Record<'yourFrom' | 'yourTo' | 'interviewHours' | 'talkHours' | 'fadeHours' | 'bag' | 'surgery' | 'visitors' | 'councilDays' | 'bowlRest' | 'inspectorBelow' | 'worried' | 'mostInARow' | 'adBrings' | 'bowlPrice' | 'trapPrice' | 'treat' | 'treatWithPartner', number>} rules
  * @param {Record<LenderId, Lender>} lenders
  * @param {WarningRules} warning
  * @returns {Record<string, [title: string, paragraphs: string[]]>}
@@ -1610,7 +1849,9 @@ export const guide = (rules, lenders, warning) => ({
   day: [
     'Your day',
     [
-      'You can only do one thing at a time. If you stop early, the time you spent is lost.',
+      `You work from ${clock(rules.yourFrom)} to ${clock(rules.yourTo)}, and do one thing at a time. Each task takes a set number of hours, and some can only begin at certain times.`,
+      'A short task that runs late is still finished, but your next day begins that much later. In the evening you can pick what you begin in the morning.',
+      `You can put down a fundraiser, an adoption day, a street meeting, or work on a plan, and take it up again. All but the plan lose ${rules.fadeHours} hours of work a day once you have left them alone for more than a day. A moment of work does not stop that. If you stop a short task early, the time you spent is lost.`,
       'The ring around your face shows how far you are. Your face turns orange when you are free.',
       'Most of this can be done by staff, so that your days go to what only you can do.',
     ],
@@ -1619,7 +1860,7 @@ export const guide = (rules, lenders, warning) => ({
     'Hiring',
     [
       'The office is where people ask for a job. What they say about themselves may not be true.',
-      'An interview takes a day. It puts stripes on a part of each line. The truth is somewhere in the stripes, and nobody knows where, so a ? wanders through them. Another interview makes them half as long, and a plain dot means that you can be nearly sure.',
+      `An interview takes ${rules.interviewHours} hours. It puts stripes on a part of each line. The truth is somewhere in the stripes, and nobody knows where, so a ? wanders through them. Another interview makes them half as long, and a plain dot means that you can be nearly sure.`,
       'The mark in the middle of the line for food is the amount you ask for.',
       `New people ask by themselves every few days. A job ad brings ${rules.adBrings} more the next morning, and you can place as many as you can pay for.`,
       'Hiring is paid once. After that, staff are paid by the hour.',
@@ -1687,7 +1928,7 @@ export const guide = (rules, lenders, warning) => ({
     'Plans',
     [
       'You pay for a plan when it starts. It moves only while someone works on it, and you can switch to another without losing any of the work.',
-      'One person works at 100%, two at 130%, and three at 150%. Each one after that adds 10%. A day of your own counts as much as 8 hours of one of the staff.',
+      'One person works at 100%, two at 130%, and three at 150%. Each one after that adds 10%. You count as one of them.',
       'Staff work on it at the office, after they have filled the bowls. To change that, drag “Work on plans” up or down on their list.',
       'With a feeding permit, a complaint costs 3 confidence instead of 5, and a day of empty bowls 4 instead of 3.',
     ],
@@ -1702,9 +1943,10 @@ export const guide = (rules, lenders, warning) => ({
   vet: [
     'The vet',
     [
-      'With a vet partner you can send a cat from its card. The next of the staff who is free and whom the cat trusts takes it there. Cats that trust someone have a 🩺 in the list.',
+      `When staff find that a cat is ill and it trusts them, they tell you. You decide whether it goes to the vet, for $${rules.treat}, or $${rules.treatWithPartner} with a vet partner. Many cats get better by themselves.`,
+      'You can also send a cat from its card. The next of the staff who is free and whom the cat trusts takes it there. Cats that trust someone have a 🩺 in the list.',
       '“Heal” cures wounds and cat flu. A 🩹 or a 🤧 in the list marks the cats known to have them. The cat is away for 2 days.',
-      '“Neuter” means no more kittens. The cat is back within a day. Neutering after a trap costs less too.',
+      'With a vet partner you can also have a cat neutered without a trap. The cat is back within a day. Neutering after a trap costs less too.',
       'Both include a vaccination. The cat trusts whoever carried it a little less afterward.',
     ],
   ],
@@ -1712,7 +1954,7 @@ export const guide = (rules, lenders, warning) => ({
     'Neighbors',
     [
       'Someone who is annoyed for long enough complains to the city. Two complaints close together bring animal control.',
-      'A talk takes a day. It calms them, and you learn what bothers them.',
+      `A talk takes ${rules.talkHours} hours, once people are home from work. It calms them, and you learn what bothers them.`,
       `Noise: ${HELPS.noise}`,
       `Mess: ${HELPS.mess}`,
       `Too many cats: ${HELPS.crowd}`,
@@ -1729,6 +1971,16 @@ export const guide = (rules, lenders, warning) => ({
       `Below ${rules.worried}, the council gives you a last warning, once a year. It names what went wrong and gives you ${warning.days} days to put it right, or ${warning.permitDays} with a feeding permit. Until then you are not dismissed, no inspector comes, and there is no emergency money.`,
       'The bowls count as filled on a day when somebody puts food out, or when there is still food in them at the end.',
       'If the city asks about neighbors, look for the houses marked as annoyed. Talking helps at once. Cleaning up, neutering, and moving a bowl help for longer.',
+    ],
+  ],
+  events: [
+    'Events',
+    [
+      'Something big happens once in summer, once in fall, and once in winter. You hear of it some days before, and the game waits for your choice. The seed decides what comes and when.',
+      'Cats from another colony eat like any others, and can have kittens until you neuter them.',
+      'During a petition, neighbors complain at a little over half of the annoyance they usually put up with.',
+      'In a hard frost, the cold costs cats four times as much. A cat in a shed, a cat house, or a winter box hardly feels it. Others need more food to stay warm.',
+      'No event comes during a last warning or while collectors are here.',
     ],
   ],
   loans: [

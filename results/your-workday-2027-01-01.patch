@@ -1,0 +1,402 @@
+diff --git a/src/program.js b/src/program.js
+index 441a0aa..ad37e2b 100644
+--- a/src/program.js
++++ b/src/program.js
+@@ -114,6 +114,35 @@ export const TASK_DAYS = {
+   adoption: 2,
+   help: 1,
+ };
++// TRIAL of docs/design/your-workday.md. `mode` is 'now', 'day' (your hours, and tasks of a few
++// hours), or 'short' (short tasks at any hour). The environment sets what differs between trials.
++const env = globalThis.process?.env ?? {};
++export const TRIAL = {
++  from: 8,
++  to: 18, // nothing begins later; what runs past it comes off the next morning
++  /** @type {Record<TaskKind, number>} */
++  hours: {
++    interview: 4,
++    feed: Number(env.FEED ?? 0), // at least; it also lasts until you are back
++    watch: 4,
++    fundraiser: Number(env.FUND ?? 30),
++    inspector: 4,
++    trap: 5,
++    talk: 2,
++    adoption: Number(env.ADOPT ?? 20),
++    help: 4,
++  },
++  // the hours of the day in which it can begin
++  /** @type {Partial<Record<TaskKind, Span>>} */
++  between: { interview: [12, 17], talk: [16, 18], inspector: [9, 16] },
++  /** @type {TaskKind[]} */
++  kept: ['fundraiser', 'adoption', 'help', 'watch'], // can be put down and taken up again
++  /** @type {TaskKind[]} */
++  fades: ['fundraiser', 'adoption'], // lose progress when left alone
++  counts: env.FIRST ? 0 : 2, // hours of work that make up for having left it alone
++  grace: 24, // hours before they do
++  fade: Number(env.FADE ?? 0), // hours of work lost in each day after that
++};
+ // every job there is; someone new does the first three, until the player changes it
+ /** @type {Job[]} */
+ export const JOBS = ['feed', 'watch', 'guard', 'trap', 'clean', 'plan'];
+@@ -172,7 +201,7 @@ export const BALANCE = {
+  * @param {number} seed
+  * @param {{ people?: number, balanced?: boolean }} [rules]
+  */
+-export function createProgram(seed, { people = 0, balanced = false } = {}) {
++export function createProgram(seed, { people = 0, balanced = false, mode = 'now' } = {}) {
+   const random = colony.randomFrom(seed + 2 + people * 7),
+     careRandom = colony.randomFrom(colony.scatter(seed * 103 + people)); // for overlooked bowls
+   /** @type {Applicant[]} */
+@@ -1241,7 +1270,9 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
+       ).length,
+       finished = plans.advance(
+         helping
+-          ? WORK_DAY / colony.STEPS_PER_DAY + planSpeed(atWork + 1) - planSpeed(1)
++          ? (mode === 'now' || env.PLAN === 'day' ? WORK_DAY / colony.STEPS_PER_DAY : 1) +
++              planSpeed(atWork + 1) -
++              planSpeed(1)
+           : planSpeed(atWork),
+       );
+     if (!finished) return;
+@@ -1295,6 +1326,49 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
+     you = null;
+   }
+ 
++  // TRIAL: your hours
++  /** @type {Partial<Record<TaskKind, number>>} */
++  const begun = {}, // steps already spent on long tasks
++    /** @type {Partial<Record<TaskKind, number>>} */
++    leftAt = {}; // the step at which each was put down
++  let lateHours = 0, // worked last evening, which come off the next morning
++    lateDay = -1;
++  const clockDay = () => Math.floor(colony.clockNow() / 24);
++  /** @param {TaskKind} kind */
++  function canBegin(kind) {
++    if (mode === 'now') return true;
++    const hour = colony.hourNow(),
++      [from, to] = TRIAL.between[kind] ?? [0, 24];
++    if (hour < from || hour >= to) return false;
++    const start = TRIAL.from + (lateDay === clockDay() - 1 ? lateHours : 0);
++    return mode === 'short' || (hour >= start && hour < TRIAL.to);
++  }
++  function fade() {
++    for (const kind of TRIAL.fades)
++      if (
++        begun[kind] &&
++        task?.kind !== kind &&
++        steps - leftAt[kind] > TRIAL.grace * colony.STEPS_PER_HOUR
++      )
++        begun[kind] = Math.max(
++          0,
++          begun[kind] - (TRIAL.fade * colony.STEPS_PER_HOUR) / colony.STEPS_PER_DAY,
++        );
++  }
++  const spent = {},
++    doneTasks = {};
++  // puts down a task that can be taken up again later
++  function putDown() {
++    if (!task || !TRIAL.kept.includes(task.kind)) return;
++    // in the game as it is, only these two can be stopped without losing anything
++    if (mode === 'now' && (env.FIRST || (task.kind !== 'help' && task.kind !== 'watch'))) return;
++    begun[task.kind] = (begun[task.kind] || 0) + steps - task.began;
++    // less than this much work does not start the time of grace again
++    if (steps - task.began >= TRIAL.counts * colony.STEPS_PER_HOUR || !leftAt[task.kind])
++      leftAt[task.kind] = steps;
++    if (task.kind === 'watch') goHome();
++    task = null;
++  }
+   // Runs the colony and everyone in it for one step.
+   function step() {
+     const day = colony.today(),
+@@ -1318,9 +1392,24 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
+     countCatsTaken();
+     if (steps % colony.STEPS_PER_DAY === LOOK_AT) lookAtNeighbors();
+     if (steps % colony.STEPS_PER_DAY === 0) endDay(day);
+-    if (!task || steps < task.ends) return;
++    fade();
++    if (task) spent[task.kind] = (spent[task.kind] || 0) + 1;
++    if (task && mode === 'day' && colony.hourNow() > TRIAL.to) {
++      lateHours = colony.hourNow() - TRIAL.to;
++      lateDay = clockDay();
++    }
++    if (task && mode === 'day' && colony.hourNow() >= TRIAL.to && steps < task.ends) putDown();
++    const isBack =
++      mode !== 'now' &&
++      task?.kind === 'feed' &&
++      steps > task.began + 5 &&
++      colony.isFree(colony.yourself()) &&
++      steps - task.began >= TRIAL.hours.feed * colony.STEPS_PER_HOUR;
++    if (!task || (mode !== 'now' && task.kind === 'feed' ? !isBack : steps < task.ends)) return;
+     const done = task;
+     task = null;
++    begun[done.kind] = leftAt[done.kind] = 0;
++    doneTasks[done.kind] = (doneTasks[done.kind] || 0) + 1;
+     finishTask(done);
+   }
+ 
+@@ -1333,10 +1422,15 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
+     if (task || (kind === 'inspector' && visitDay !== colony.today())) return;
+     if (kind === 'adoption' && (adoptionWait() || !homes.listed.length)) return;
+     if (kind === 'help' && !plans.current) return;
++    if (!canBegin(kind)) return;
+     task = {
+       kind,
+       began: steps,
+-      ends: steps + TASK_DAYS[kind] * colony.STEPS_PER_DAY,
++      ends:
++        steps +
++        (mode === 'now'
++          ? TASK_DAYS[kind] * colony.STEPS_PER_DAY
++          : TRIAL.hours[kind] * colony.STEPS_PER_HOUR - (begun[kind] || 0)),
+       applicant,
+       resident,
+     };
+@@ -1363,6 +1457,13 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
+     changes,
+     step,
+     begin,
++    canBegin,
++    putDown,
++    spent,
++    doneTasks,
++    get fundraiserRested() {
++      return colony.today() + 3 - fundraiserDay >= RULES.fundraiserRest;
++    },
+     // everyone who may be out at work: the staff, and you while you do one of their jobs
+     get helpers() {
+       return you ? [...staff, you] : staff;
+diff --git a/tools/play-check.mjs b/tools/play-check.mjs
+index 0e3e051..20b943c 100644
+--- a/tools/play-check.mjs
++++ b/tools/play-check.mjs
+@@ -37,13 +37,15 @@ import * as say from '../src/messages.js';
+ import { createStories } from '../src/stories.js';
+ import { createTally } from './bodies-and-homes.mjs';
+ 
+-const [seed, planName, who = '0', first = '0'] = process.argv.slice(2),
++const [seed, planName, who = '0', first = '0', mode = 'now', lastDay = '56'] =
++    process.argv.slice(2),
+   busy = planName.includes('+'),
+   people = planName.startsWith('nothing') ? 0 : parseInt(planName);
+ colony.startColony(Number(seed));
+ const program = createProgram(Number(seed), {
+     people: parseInt(who),
+     balanced: who.endsWith('b'),
++    mode,
+   }),
+   stories = createStories(Number(seed)),
+   tally = createTally(program),
+@@ -84,8 +86,18 @@ function decide() {
+     if (more) portionDay = colony.today();
+     program.setPortion(program.portion + more * RULES.portionStep);
+   }
+-  if (program.staff.length < people && colony.today() === 1) {
+-    program.hire(program.applicants[Number(first)]);
++  const wanted = Number(planName.match(/i(\d)/)?.[1] ?? 0);
++  if (
++    program.staff.length < people &&
++    (wanted ? interviewed >= wanted && !program.task && !hiredDay : colony.today() === 1)
++  ) {
++    hiredDay = colony.today();
++    if (wanted) {
++      // the one who seems most careful; someone not interviewed counts as middling
++      const middle = ({ known }) => (known ? (known.overlooks[0] + known.overlooks[1]) / 2 : 4 / 3);
++      const ranked = [...program.applicants].sort((a, b) => middle(a) - middle(b));
++      for (const one of ranked.slice(0, people)) program.hire(one);
++    } else program.hire(program.applicants[Number(first)]);
+     while (program.staff.length < people) program.hire(program.applicants[0]);
+     if (planName.includes('e')) {
+       const last = program.staff.at(-1);
+@@ -105,6 +117,16 @@ function decide() {
+       program.raiseJob(last, 'guard');
+     }
+   }
++  // someone quit for want of pay: a player would hire again
++  if (
++    planName.includes('y') &&
++    hiredDay &&
++    colony.today() > hiredDay + 1 &&
++    program.staff.length < people &&
++    program.money > 900 &&
++    program.applicants.length
++  )
++    program.hire(program.applicants[0]);
+   if (planName.includes('t') && program.staff.length) {
+     const [first] = program.staff,
+       on = first.jobs.includes('trap'),
+@@ -122,6 +144,21 @@ function decide() {
+     moveBowlFrom(angriest.neighbor);
+   if (/[vp]/.test(planName)) followPlans();
+   if (planName.includes('b') && colony.today() >= 2) buyBowls();
++  if (planName.includes('y')) {
++    // puts down something long when a neighbor or the bowls need the player
++    const task = program.task?.kind;
++    if (
++      task &&
++      task !== 'feed' &&
++      ((isAnnoyed(angriest) &&
++        colony.today() - angriest.talkedDay >= 3 &&
++        program.canBegin('talk')) ||
++        unfilledAndNobody())
++    )
++      program.putDown();
++    if (!program.task) useAllTime(angriest, wanted);
++    return;
++  }
+   if (program.task) return;
+   if (busy && program.visitDay === colony.today()) {
+     visits++;
+@@ -140,6 +177,63 @@ function decide() {
+     program.begin('help');
+ }
+ 
++const comesToday = one =>
++    one.startsDay <= colony.today() &&
++    !['dayOff', 'sick', 'unpaid'].includes(program.attendance(one)),
++  unfilledAndNobody = () =>
++    program.stock >= 1 &&
++    colony.hourNow() > 8 &&
++    colony.hourNow() < 17 &&
++    !program.staff.some(comesToday) &&
++    colony.bowlsToFill().length > 0;
++let interviewed = 0,
++  hiredDay = 0,
++  fedYourself = 0;
++const fedHours = [];
++// Uses every hour the player has: the first of these that is wanted and can begin now.
++function useAllTime(angriest, wanted) {
++  const { neighbors, applicants, staff } = program,
++    day = colony.today(),
++    hour = colony.hourNow(),
++    begin = (...args) => {
++      program.begin(...args);
++      return Boolean(program.task);
++    };
++  if (program.visitDay === day && begin('inspector')) return visits++;
++  const nobodyComes = !staff.some(comesToday);
++  const someUnfilled = colony.bowlsToFill().length > 0 && program.stock >= 1,
++    next = applicants.find(({ known }) => !known),
++    interviewFirst = mode === 'now' && wanted && !(planName.includes('z') && day === 1);
++  const talkTo = () => {
++    if (interviewed >= wanted || hiredDay || !next) return false;
++    if (!begin('interview', next)) return false;
++    interviewed++;
++    return true;
++  };
++  if (interviewFirst && talkTo()) return;
++  if (someUnfilled && nobodyComes && hour < 17 && begin('feed')) return fedYourself++;
++  if (talkTo()) return;
++  // nothing else may stand in the way of an interview this afternoon
++  if (mode !== 'now' && interviewed < wanted && hour > 7 && hour < 12 && day < 7) return;
++  if (planName.includes('o')) return; // only the opening
++  if (
++    neighbors.isAnnoyed(angriest) &&
++    day - angriest.talkedDay >= 3 &&
++    begin('talk', undefined, angriest)
++  )
++    return talks++;
++  if (/[hdu]/.test(planName) && day > 1 && readyForHomes() && begin('adoption'))
++    return adoptionDays++;
++  if (
++    busy &&
++    (program.money < 600 || (program.money < 1500 && program.fundraiserRested)) &&
++    begin('fundraiser')
++  )
++    return fundraisers++;
++  if (planName.includes('v') && begin('help')) return;
++  begin('watch');
++}
++
+ const finished = {}; // the day each plan was finished
+ let vetTrips = 0,
+   inHouses = 0,
+@@ -236,10 +330,11 @@ function moveBowlFrom({ x, y }) {
+   moves++;
+ }
+ 
+-const doing = new Map();
+-for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruined; day++) {
++const doing = new Map(),
++  daily = []; // cats, confidence, and thin cats at the end of each day
++for (let day = 1; day <= Number(lastDay) && !program.dismissed && !program.ruined; day++) {
+   for (let step = 0; step < colony.STEPS_PER_DAY && !program.dismissed && !program.ruined; step++) {
+-    if (step % 100 === 0) decide();
++    if (step % (planName.includes('y') ? 20 : 100) === 0) decide();
+     const complained = program.neighbors.residents.map(({ lastComplaint }) => lastComplaint);
+     tally.beforeStep();
+     program.step();
+@@ -269,6 +364,11 @@ for (let day = 1; day <= colony.YEAR_DAYS && !program.dismissed && !program.ruin
+       doing.set(name, now);
+     }
+   }
++  daily.push([
++    colony.livingCats().length,
++    Math.round(program.confidence),
++    colony.livingCats().filter(colony.isThin).length,
++  ]);
+   for (const key in totals) totals[key] += program.yesterday[key];
+   if (program.money < 1) brokeDays++;
+   if (program.loans.collectors && !collectorsCame) collectorsCame = colony.today();
+@@ -291,6 +391,20 @@ console.log(
+   JSON.stringify({
+     seed: Number(seed),
+     plan: planName,
++    mode,
++    feedHours: Number(process.env.FEED ?? 0),
++    fade: Number(process.env.FADE ?? 0),
++    fundraiserHours: Number(process.env.FUND ?? 30),
++    done: program.doneTasks,
++    interviewed,
++    hiredDay,
++    fedYourself,
++    spent: Object.fromEntries(
++      Object.entries(program.spent).map(([kind, steps]) => [kind, Math.round(steps / 50)]),
++    ),
++    endCats: colony.livingCats().length,
++    endConfidence: program.confidence,
++    daily,
+     people: who,
+     first: Number(first),
+     dismissed: program.dismissed ? colony.today() : null,
+diff --git a/tools/your-traps.mjs b/tools/your-traps.mjs
+new file mode 100644
+index 0000000..dc6c03b
+--- /dev/null
++++ b/tools/your-traps.mjs
+@@ -0,0 +1,36 @@
++// TRIAL: what the player's own trapping brings in days 1 to 6, with a task of a whole day
++// or of a few hours. node tools/your-traps.mjs <street> <now|day> <hour it begins>
++import * as colony from '../src/colony.js';
++import { createProgram } from '../src/program.js';
++const [seed, mode, from] = process.argv.slice(2);
++colony.startColony(Number(seed));
++const program = createProgram(Number(seed), { balanced: true, mode });
++for (const applicant of [program.applicants[0]]) program.hire(applicant);
++const caught = {},
++  bowls = colony.bowlsOut();
++bowls.forEach((bowl, i) =>
++  program.traps.put(program.traps.places[i], colony.placeNear([bowl.x, bowl.y], 35)),
++);
++let last = 0,
++  opened = 0,
++  ended = [];
++for (let step = 0; step < 6 * colony.STEPS_PER_DAY; step++) {
++  if (
++    !program.task &&
++    colony.hourNow() >= Number(from) &&
++    last !== colony.today() &&
++    colony.hourNow() < 20
++  ) {
++    program.begin('trap');
++    if (program.task) last = colony.today();
++  }
++  const before = program.task,
++    were = program.traps.places.filter(place => place.open).length;
++  program.step();
++  opened += Math.max(0, program.traps.places.filter(place => place.open).length - were);
++  if (before && !program.task) ended.push(Number(colony.hourNow().toFixed(1)));
++  for (const { what } of program.collectCaught()) caught[what] = (caught[what] || 0) + 1;
++}
++console.log(
++  JSON.stringify({ seed: Number(seed), mode, from: Number(from), opened, caught, ended }),
++);

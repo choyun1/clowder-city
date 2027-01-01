@@ -1,7 +1,7 @@
 # First playable version: "The feeder quit"
 
 Status: steps 1 and 2 are built (section 8). After playing step 2, Cho asked for changes to people, interviews, and
-season length: `staff.md` has them, is built, and replaces parts of sections 4 to 6. Step 3 is built; see `traps-and-neighbors.md`, which replaces the parts about traps and neighbors. `workday-and-screen.md` replaces the length of a day and the layout of the page. Of step 4, cleaning up and finding homes are built; see `cleanup-and-adoption.md`, which replaces the lines about them. The rest of step 4 is designed in `rest-of-the-year.md`, which replaces the lines about the ultimatum, vets, events, and the end of the year. Its first part, the last warning and the review, is built. Step 5 is not started.
+season length: `staff.md` has them, is built, and replaces parts of sections 4 to 6. Step 3 is built; see `traps-and-neighbors.md`, which replaces the parts about traps and neighbors. `workday-and-screen.md` replaces the length of a day and the layout of the page. Of step 4, cleaning up and finding homes are built; see `cleanup-and-adoption.md`, which replaces the lines about them. The rest of step 4 is designed in `rest-of-the-year.md`, which replaces the lines about the ultimatum, vets, events, and the end of the year. All of it is built. Step 5 is not started.
 Written 2026-12-29 with AI help and revised that evening after discussion with Cho, who has not
 reviewed this version.
 
@@ -32,6 +32,7 @@ The simulator itself is used unchanged.
 
 **What changed since (2026-12-30).** The text above is kept as it was written. In the game now:
 
+- Your tasks take hours, in a working day from 8 am to 6 pm, and no longer whole days (2027-01-01, `your-workday.md`).
 - A season is 14 days and a year 56, you start with $3,000, and prices are higher (`staff.md`).
 - **Trapping does not pay for itself in food.** At the new prices and season length, traps changed the year's food by −1 ± 11 lb of
   about 200 lb on 4 streets (`traps-and-neighbors.md`). Point 3 does not hold there. (See Review, point 4.)

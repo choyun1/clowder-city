@@ -1,6 +1,6 @@
 # The rest of the year: a last warning, events, vet trips, and a review
 
-Status: written 2027-01-01 with AI help, for Cho to decide on. Cho chose to build all of it on the same day, which says yes to the four questions in section 6. Part 1 is built (see "What came of it" at the end). Ticket: [#5](https://github.com/choyun1/clowder-city/issues/5).
+Status: written 2027-01-01 with AI help, for Cho to decide on. Cho chose to build all of it on the same day, which says yes to the four questions in section 6. All of it is built (see "What came of it" at the end). Ticket: [#5](https://github.com/choyun1/clowder-city/issues/5).
 It also proposes an answer to [#16](https://github.com/choyun1/clowder-city/issues/16), and bears on [#6](https://github.com/choyun1/clowder-city/issues/6). It replaces the lines about vets, events, the ultimatum, and the end of the year in `first-playable-version.md`.
 
 ## In short
@@ -27,7 +27,7 @@ I played 240 years by script to see what these would do. Two results shaped the 
   - _Careful_ (`2+tmac`): the same, and the script also talks to neighbors, moves bowls, and has someone clean up.
   - _Careful, with everything_ (`2+tmacvbu`): also two more bowls, four plans, two cat houses, neutering by the vet partner, and adoption days.
 - **±**: standard error over 8 streets (seeds 1001 to 1008), one year each, unless another number is given. Differences are paired by street. A dismissed player counts as 0 confidence.
-- **Days of your time**: lengths are given in whole days, as tasks are now. They may become hours if the player gets working hours, which is being designed separately.
+- **Days of your time**: lengths are given in whole days, as tasks are now. They may become hours if the player gets working hours, which is being designed separately. (2027-01-01: they did, in `your-workday.md`. A day here is then one working day of 10 hours.)
 
 Every price, length, and number of points below is a guess unless it says otherwise.
 
@@ -275,3 +275,47 @@ Built as proposed, in `src/last-warning.js` and `src/review.js`. What differs, o
 
 - **A last warning about neighbors is hard to pass by talking alone,** as the trials said. It should be the first thing to look at in play. More days, or a demand that only looks at complaints, are the two things to try.
 - **The script is not a person,** and it does not clean yards, trap, or move a bowl during a warning.
+
+## What came of it (2027-01-01): the four events
+
+Built as proposed, in `src/events.js`, with the choices on a card. What differs, or had to be settled on the way:
+
+- **You choose when you hear of an event, and it begins some days later.** Confidence for the ten cats changes at once. In between, you can prepare.
+- **A street meeting does not stop what you are doing.** If you are busy when you choose it, it waits under "Your day" until you are free, or until the petition is over. (Later on 2027-01-01: with the player's working hours it takes 20 hours, which is two working days, and it can be put down and fades like a fundraiser. A meeting you are working on when the petition ends can still be held.)
+- **The offer goes to someone by chance,** and not to your best person. With nobody on your staff, it is left out.
+- **The ten cats keep the wariness they were born with.** In the trial they were fairly tame. They arrive beside your bowls.
+- **Winter events come early in the season,** so that a frost is over before the year is. A petition in winter may run until the last day.
+- **An event can be tried on day 2** by adding `?event=frost` (or `cats`, `offer`, or `petition`) to the address of the page. The test of the page uses this.
+
+**The careful player played 8 streets again,** once saying no to everything and once saying yes to everything (`results/events-2027-01-01.jsonl`). The first row is from `results/last-warning-2027-01-01.jsonl`, on the same streets. ± is the standard error of the difference from the first row, paired by street.
+
+| Player                 | Confidence at the end | Complaints       | Cats at the end | Money at the end       |
+| ---------------------- | --------------------- | ---------------- | --------------- | ---------------------- |
+| No events              | 81                    | 2.1              | 51              | $641                   |
+| Says no to everything  | 59 (−21 ± 3)          | 4.5 (+2.4 ± 0.7) | 38 (−13 ± 5)    | $1,862 (+$1,221 ± 506) |
+| Says yes to everything | 78 (−3 ± 5)           | 2.8 (+0.6 ± 0.5) | 53 (+2 ± 3)     | $412 (−$229 ± 86)      |
+
+- **Events make the year harder for a player who turns everything down** (#6). Nobody was dismissed, but two of these streets got a last warning, where none did before. Both passed it.
+- **Saying yes to everything looks like the better choice, if you can pay for it.** It ended 19 ± 4 confidence higher than saying no. Up to 8 points of that are the answer about the ten cats itself, +4 against −4. So the note's rule that no choice is plainly right may not hold yet. If it feels that way in play, the prices are the first thing to raise.
+- **The script takes everything or nothing.** It does not weigh one choice against another, and it does not hire again after someone leaves. That is part of why saying no leaves so much money and ends lower.
+
+## What came of it (2027-01-01): vet trips
+
+Built as proposed: staff no longer take sick cats by themselves, they tell you, and you pay $120, or $60 with the vet partner. What had to be settled on the way:
+
+- **Only someone who could carry the cat tells you about it.** Otherwise you would read about cats that nobody can help.
+- **They tell you about the same cat again after 7 days at the earliest,** if it is still ill.
+- **The button is on the notification,** beside its words. If the cat cannot go just then, a click opens its card, which says why.
+- **On the card of a cat, the button is there when you know that it is ill,** or always once you have the vet partner.
+- **Cats that trust someone on your staff have a 🩺 in the list from the start,** because that now matters without the plan too.
+
+**The careful player played 8 streets again,** and turned every event down (`results/vet-trips-2027-01-01.jsonl`). ± is the standard error of the difference from the first row, paired by street.
+
+| Sick cats                           | Confidence at the end | Cats at the end | Money at the end     |
+| ----------------------------------- | --------------------- | --------------- | -------------------- |
+| Staff take them for free, as before | 59                    | 38              | $1,862               |
+| Nobody takes them                   | 65 (+6 ± 3)           | 37 (−1 ± 2)     | $1,953 (+$91 ± 97)   |
+| The script pays for every one       | 58 (−2 ± 4)           | 34 (−4 ± 2)     | $1,657 (−$205 ± 153) |
+
+- **No clear effect on the score showed,** as in the trials. That is what was wanted: the choice is about one cat.
+- **Staff told the player about 5 sick cats a year,** from none on two streets to 16 on one.

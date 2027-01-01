@@ -8,6 +8,7 @@ import { createPlans, planSpeed, PLANS, BRANCHES, EFFECTS, WORK_DAY } from '../s
 import { createStories } from '../src/stories.js';
 import { COLLECTORS } from '../src/loans.js';
 import { TRAPS } from '../src/traps.js';
+import { untilHour } from './hours.mjs';
 
 const SEED = 1002,
   DAY = colony.STEPS_PER_DAY;
@@ -51,7 +52,7 @@ test('a plan moves only while someone works on it, and each one more adds less',
   assert.equal(worked(), 0, 'nobody works on it');
   program.begin('help');
   runSteps(program, DAY);
-  assert.ok(Math.abs(worked() - 1) < 1e-9, 'a day of the player is one work day');
+  assert.ok(Math.abs(worked() - 10 / 8) < 0.02, 'an hour of the player is an hour of work');
 });
 
 test('staff work on the plan at the office if it is on their list', () => {
@@ -87,14 +88,12 @@ test('help needs a plan, keeps its work if stopped, and ends with the plan', () 
   program.begin('help');
   assert.equal(program.task, null, 'there is nothing to help with');
   program.startPlan('vet');
+  untilHour(program, 9);
   program.begin('help');
   runSteps(program, 100);
   program.cancel();
-  assert.ok(
-    Math.abs(program.plans.progress('vet') * PLANS.vet.days * WORK_DAY - (100 * WORK_DAY) / DAY) <
-      1e-6,
-  );
-  program.plans.advance(PLANS.vet.days * WORK_DAY - 50);
+  assert.ok(Math.abs(program.plans.progress('vet') * PLANS.vet.days * WORK_DAY - 100) < 1e-6);
+  program.plans.advance(PLANS.vet.days * WORK_DAY - 150);
   program.begin('help');
   runSteps(program, 60);
   assert.ok(program.plans.has('vet'));

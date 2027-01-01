@@ -40,7 +40,7 @@ export const EFFECTS = {
   complaint: -3, // confidence for a complaint with the feeding permit, instead of -5
   emptyDay: -4, // and for a day of empty bowls, instead of -3
   recordsLearning: 2, // times as much learned from each check with cat records
-  treat: 60, // dollars for a vet to treat a cat
+  treat: 60, // dollars for a vet to treat a cat, instead of 120
   surgery: 45, // dollars for neutering with the vet partner, also after a trap
   housePrice: 100, // dollars for each cat house
   mostHouses: 4,
@@ -72,6 +72,8 @@ export function createPlans() {
       done.has(id)
         ? 0
         : Math.ceil((length(id) - stepsDone(id)) / WORK_DAY / planSpeed(Math.max(1, people))),
+    // steps of work left for one person
+    stepsLeft: (/** @type {PlanId} */ id) => Math.max(0, length(id) - stepsDone(id)),
     // whether there is a plan left to choose
     anyLeft: () =>
       BRANCHES.some(({ steps }) => steps.slice(0, BUILT_STEPS).some(id => !done.has(id))),

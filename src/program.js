@@ -7,12 +7,14 @@
 import * as colony from './colony.js';
 import * as say from './messages.js';
 import { makePersona } from './people-looks.js';
+import { daysOf, eventsOfYear, EVENTS } from './events.js';
 import { isMet, warningAfter, WARNING } from './last-warning.js';
 import { createLoans, LATE, COLLECTORS } from './loans.js';
 import { createHomes, HOMES } from './homes.js';
 import { createNeighbors } from './neighbors.js';
-import { createPlans, EFFECTS, planSpeed, WORK_DAY } from './plans.js';
+import { createPlans, EFFECTS, planSpeed } from './plans.js';
 import { createTraps, isQuiet, TRAPS } from './traps.js';
+import { canPutDown, createYourDay, isLong, TASK_HOURS, YOUR_DAY } from './your-day.js';
 
 export const RULES = {
   money: 3000, // dollars at the start
@@ -43,6 +45,8 @@ export const RULES = {
   firstHour: 9, // the hours of someone new, until the player changes them
   hours: 8,
   mostHours: 12,
+  treat: 120, // dollars for the vet to heal a cat; half of it with the vet partner (plans.js)
+  tellAgain: 7, // days until staff tell you again that the same cat is ill
   unpaidDays: 3, // days without pay before someone quits
   applicants: 3, // people waiting at any time
   newApplicantDays: [2, 5], // how long until the next one, at random
@@ -95,6 +99,10 @@ export const RULES = {
   askNeighborsBelow: 30, // confidence under which the city asks the neighbors, once a season
   annoyedNeighbor: -2,
   calmNeighbor: 1,
+  // for the ten cats the city asks the player to take (events.js)
+  tookAll: 4,
+  tookHalf: 1,
+  tookNone: -4,
   bowlPrice: 20, // dollars for another bowl; a guess
   bowlRest: 7, // days between moving one bowl and the next
   bowlRange: 250, // px it can be moved at once
@@ -103,18 +111,9 @@ export const RULES = {
   councilPrice: -10, // confidence
   councilStrings: 14, // days during which the city must approve every hire
 };
-/** @type {Record<TaskKind, number>} */
-export const TASK_DAYS = {
-  interview: 1,
-  feed: 1,
-  watch: 1,
-  fundraiser: 3,
-  inspector: 1,
-  trap: 1,
-  talk: 1,
-  adoption: 2,
-  help: 1,
-};
+// what happens when the player does nothing about an event
+/** @type {Record<EventKind, EventChoice>} */
+const LEAST = { cats: 'none', offer: 'letGo', petition: 'talk', frost: 'without' };
 // every job there is; someone new does the first three, until the player changes it
 /** @type {Job[]} */
 export const JOBS = ['feed', 'watch', 'guard', 'trap', 'clean', 'plan'];
@@ -150,9 +149,10 @@ export const payRate = (hour, into) =>
 /**
  * @param {number} from
  * @param {number} hours
+ * @param {number} [raise] dollars an hour on top
  */
-export function wageFor(from, hours) {
-  let pay = 0;
+export function wageFor(from, hours, raise = 0) {
+  let pay = raise * hours;
   for (let i = 0; i < hours; i++) pay += payRate((from + i) % 24, i);
   return pay;
 }
@@ -173,9 +173,12 @@ export const BALANCE = {
 // `people` picks who applies: the same number always gives the same people.
 /**
  * @param {number} seed
- * @param {{ people?: number, balanced?: boolean }} [rules]
+ * @param {{ people?: number, balanced?: boolean, coming?: { kind: EventKind, heard: number }[] }} [rules] coming is what happens this year
  */
-export function createProgram(seed, { people = 0, balanced = false } = {}) {
+export function createProgram(
+  seed,
+  { people = 0, balanced = false, coming = eventsOfYear(seed) } = {},
+) {
   const random = colony.randomFrom(seed + 2 + people * 7),
     careRandom = colony.randomFrom(colony.scatter(seed * 103 + people)); // for overlooked bowls
   /** @type {Applicant[]} */
@@ -189,7 +192,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   /** @type {Employee[]} */
   const arrivals = []; // who came to work, which happens too often to be news
   let bowlDayBegan = 0; // the step at which the bowls were last due to be filled again
-  /** @type {{ cat: Cat, eye: number }[]} */
+  /** @type {{ cat: Cat, eye: number, worries: string | null }[]} */
   const checked = []; // cats someone has just checked on, not collected yet
   /** @type {{ cat: Cat, eye: number, name: string }[]} */
   const played = []; // cats someone has just played with, not collected yet
@@ -208,6 +211,8 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   const plans = createPlans();
   /** @type {CatHouse[]} */
   const houses = []; // bought once the plan for them is finished
+  /** @type {Map<number, number>} */
+  const lastWorry = new Map(); // by cat id, the day someone last told the player that it is ill
   /** @type {VetCall[]} */
   let vetCalls = []; // cats that staff are to take to the vet
   /** @type {{ cat: Cat, trip: VetTrip, name: string }[]} */
@@ -252,10 +257,20 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   let controlAt = null; // the house animal control comes to tomorrow
   /** @type {{ bowl: Bowl, spot: Point, since: number } | null} */
   let bowlMove = null; // whoever fills this bowl next moves it
+  const yourDay = createYourDay();
   /** @type {Task | null} */
   let task = null;
+  /** @type {TaskKind | null} */
+  let waiting = null; // the task that begins when the player's next working day does
   /** @type {Warning | null} */
   let warning = null; // what the city asks for now
+  const eventRandom = colony.randomFrom(colony.scatter(seed * 137 + people));
+  /** @type {YearEvent[]} */
+  const events = []; // what the player has heard of so far, oldest first
+  /** @type {{ spot: Point, standing: object }[]} */
+  const boxes = []; // winter boxes on the map
+  let boxesLeft = 0, // borrowed, and not placed yet
+    meetingAgreed = false; // the player has chosen a street meeting and not held it
   /** @type {Helper | null} */
   let you = null; // the player, while checking on cats
   /** @returns {Ledger} */
@@ -401,6 +416,9 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     if (!warning) return false;
     warned = worried = true;
     visitDay = 0; // no inspector comes during a warning
+    // with less patience all around, there would be no calming anyone just then
+    const petition = isOn('petition');
+    if (petition) endPetition(petition);
     tell(say.PROGRAM.warned(warning, WARNING), WARNED_PLACES[warning.need]);
     return true;
   }
@@ -435,6 +453,99 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     const cats = colony.livingCats();
     return cats.filter(colony.isThin).length > cats.length * RULES.thinShare;
   };
+
+  // ---------- events ----------
+  // The event of this kind that the player has heard of and that is not over yet.
+  /** @param {EventKind} kind */
+  const isOn = kind => events.find(event => event.kind === kind && !event.over);
+  // On the morning of a day: what begins, what is over, and what the player hears of.
+  function moveEvents() {
+    const today = colony.today();
+    for (const event of events) {
+      if (event.over) continue;
+      if (today === event.starts) {
+        // the page waits for an answer, but a script may give none
+        if (!event.choice) answer(event, LEAST[event.kind]);
+        begins(event);
+      }
+      if (today === event.ends + 1) isOver(event);
+    }
+    const next = coming.find(({ heard }) => heard === today);
+    // An event is left out when there is trouble enough, and not put off.
+    if (!next || warning || loans.collectors) return;
+    const employee =
+      next.kind === 'offer' ? (staff[Math.floor(eventRandom() * staff.length)] ?? null) : null;
+    if (next.kind === 'offer' && !employee) return;
+    /** @type {YearEvent} */
+    const event = { ...next, ...daysOf(next.kind, today), choice: null, employee, over: false };
+    events.push(event);
+    tell(say.YEAR_EVENTS.heard(event), 'you', employee ?? undefined);
+  }
+  /** @param {YearEvent} event */
+  function begins({ kind, choice, employee }) {
+    if (kind === 'cats' && choice !== 'none') {
+      const count = choice === 'all' ? EVENTS.cats.all : EVENTS.cats.half,
+        [youngest, oldest] = EVENTS.cats.grownUp;
+      colony.settleCats(count, [youngest, oldest], eventRandom);
+      tell(say.PROGRAM.catsSettled(count), 'cats');
+    } else if (kind === 'offer' && choice === 'letGo') {
+      if (!employee || !staff.includes(employee)) return;
+      payWages(Math.min(money, employee.earned + employee.owed));
+      remove(employee);
+      tell(say.PROGRAM.tookOffer(employee.name), 'staff');
+    } else if (kind === 'petition') {
+      colony.setPatience(EVENTS.petition.patience);
+      tell(say.PROGRAM.petition, 'neighbors');
+    } else if (kind === 'frost') {
+      colony.setCold(EVENTS.frost.cold);
+      tell(say.PROGRAM.frost);
+    }
+  }
+  /** @param {YearEvent} event */
+  function isOver(event) {
+    const { kind } = event;
+    event.over = true;
+    if (kind === 'petition') endPetition(event);
+    else if (kind === 'frost') {
+      colony.setCold(1);
+      for (const { standing } of boxes) colony.removeHouse(standing);
+      boxes.length = boxesLeft = 0;
+      tell(say.PROGRAM.frostOver);
+    }
+  }
+  // After its last day, or sooner when a last warning begins.
+  /** @param {YearEvent} petition */
+  function endPetition(petition) {
+    const began = colony.today() >= petition.starts;
+    petition.over = true;
+    // one that is being organized can still be held
+    if (task?.kind !== 'meeting' && waiting !== 'meeting') {
+      meetingAgreed = false;
+      yourDay.finish('meeting');
+    }
+    colony.setPatience(1);
+    if (began) tell(say.PROGRAM.petitionOver, 'neighbors');
+  }
+  /**
+   * @param {YearEvent} event
+   * @param {EventChoice} choice
+   */
+  function answer(event, choice) {
+    if (event.choice || (choice === 'boxes' && money < EVENTS.frost.boxesPrice)) return;
+    event.choice = choice;
+    if (choice === 'all') changeConfidence(RULES.tookAll, 'tookAll', EVENTS.cats.all);
+    else if (choice === 'half') changeConfidence(RULES.tookHalf, 'tookHalf', EVENTS.cats.half);
+    else if (choice === 'none') changeConfidence(RULES.tookNone, 'tookNone');
+    else if (choice === 'match' && event.employee) event.employee.raise += EVENTS.offer.raise;
+    else if (choice === 'boxes') {
+      money -= EVENTS.frost.boxesPrice;
+      ledger.other -= EVENTS.frost.boxesPrice;
+      boxesLeft = EVENTS.frost.boxes;
+    } else if (choice === 'meeting') {
+      meetingAgreed = true;
+      if (!task && !waiting) begin('meeting'); // or later, when the player picks it
+    }
+  }
 
   // ---------- staff at work ----------
   // The best next job for someone, or null if there is nothing to do.
@@ -614,10 +725,10 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     bowlDayBegan = colony.stepNow();
   }
 
-  // ---------- the vet partner ----------
+  // ---------- the vet ----------
   const surgeryPrice = () => (plans.has('vet') ? EFFECTS.surgery : TRAPS.surgery),
     tripPrice = (/** @type {VetTrip} */ trip) =>
-      trip === 'treat' ? EFFECTS.treat : surgeryPrice();
+      trip === 'treat' ? (plans.has('vet') ? EFFECTS.treat : RULES.treat) : surgeryPrice();
   // The nearest cat this person can take to the vet now, whatever their jobs are. The
   // player asked for it by name, so it comes before the list.
   /** @param {Helper} worker */
@@ -645,7 +756,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
    * @returns {'plan' | 'away' | 'young' | 'neutered' | 'nursing' | 'trust' | 'money' | null}
    */
   function vetRefusal(cat, trip) {
-    if (!plans.has('vet')) return 'plan';
+    if (trip === 'neuter' && !plans.has('vet')) return 'plan';
     if (cat.dead || cat.held || cat.inTrap) return 'away';
     if (colony.isUnweaned(cat)) return 'young';
     if (trip === 'neuter') {
@@ -665,9 +776,24 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     const { cat, trip } = call;
     if (vetRefusal(cat, trip) || !colony.letsCarry(cat, worker.person)) return;
     if (trip === 'neuter') payForNeutering();
-    else payClinic(EFFECTS.treat);
+    else payClinic(tripPrice('treat'));
     colony.takeToVet(cat, worker.person, trip);
     vetted.push({ cat, trip, name: nameOf(worker) });
+  }
+
+  // Who tells the player that this cat should see the vet, or null. Only someone the cat
+  // would let carry it there does, since there is nothing to decide about the others.
+  /**
+   * @param {Helper} worker
+   * @param {Cat} cat
+   */
+  function worriesAbout(worker, cat) {
+    const today = colony.today(),
+      last = lastWorry.get(cat.id) ?? -Infinity;
+    if (!colony.needsVet(cat) || !colony.letsCarry(cat, worker.person)) return null;
+    if (today - last < RULES.tellAgain || vetCalls.some(call => call.cat === cat)) return null;
+    lastWorry.set(cat.id, today);
+    return nameOf(worker);
   }
 
   /** @param {Helper} worker */
@@ -773,7 +899,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
           lastChecked.set(cat.id, steps);
           // with records, each check teaches as much as a keener eye would
           const learning = plans.has('records') ? EFFECTS.recordsLearning : 1;
-          checked.push({ cat, eye: worker.eye * learning });
+          checked.push({ cat, eye: worker.eye * learning, worries: worriesAbout(worker, cat) });
           if (worker.today) worker.today.watch++;
           if (wantToPlay(worker, cat)) return play(worker, cat);
         }
@@ -980,7 +1106,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     if (employee.working) {
       if (!onShift) return endShift(employee);
       if (!colony.isOut(employee.person)) colony.goOut(employee.person);
-      employee.earned += payRate(hour, into) / colony.STEPS_PER_HOUR;
+      employee.earned += (payRate(hour, into) + employee.raise) / colony.STEPS_PER_HOUR;
       work(employee);
     } else if (onShift && shift >= employee.startsDay && shift > employee.shift)
       startShift(employee, shift);
@@ -1295,6 +1421,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       tell(say.PROGRAM.inspectorComing(visitDay));
     } else if (visitDay === day + 1) tell(say.PROGRAM.inspectorHere);
     checkWarning(day, fed);
+    if (day < colony.YEAR_DAYS) moveEvents();
     yesterday = ledger;
     ledger = emptyLedger();
   }
@@ -1309,19 +1436,13 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
   }
 
   // ---------- plans ----------
-  // Staff put in their hours at the office. The player's day is as much as one work
-  // day, spread over all 24 hours so that something moves at once, and the player
-  // counts as the first person on the plan. No work is lost if anyone stops halfway.
+  // Everyone puts in their hours at the office, and the player counts as one more.
   function workOnPlan() {
     const helping = task?.kind === 'help',
       atWork = staff.filter(
         ({ person, doing }) => doing?.job === 'plan' && !colony.isOnTheWay(person),
       ).length,
-      finished = plans.advance(
-        helping
-          ? WORK_DAY / colony.STEPS_PER_DAY + planSpeed(atWork + 1) - planSpeed(1)
-          : planSpeed(atWork),
-      );
+      finished = plans.advance(planSpeed(atWork + (helping ? 1 : 0)));
     if (!finished) return;
     if (helping) task = null;
     tell(
@@ -1352,8 +1473,12 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
         pleased ? 'inspectorPleased' : 'inspectorDispleased',
       );
     } else if (done.kind === 'adoption') holdAdoptionDay();
-    else if (done.kind === 'help') tell(say.PROGRAM.helped, 'plans');
-    else if (done.kind === 'talk' && done.resident) {
+    else if (done.kind === 'meeting') {
+      meetingAgreed = false;
+      for (const neighbor of colony.neighbors())
+        colony.calm(neighbor, EVENTS.petition.meetingCalms);
+      tell(say.PROGRAM.metNeighbors, 'neighbors');
+    } else if (done.kind === 'talk' && done.resident) {
       neighbors.talk(done.resident, colony.today());
       tell(say.PROGRAM.talked(done.resident), 'neighbors');
     } else {
@@ -1373,8 +1498,58 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     you = null;
   }
 
+  // steps of work that a task still needs
+  /** @param {TaskKind} kind */
+  function stepsLeft(kind) {
+    if (kind === 'help') return plans.current ? plans.stepsLeft(plans.current) : 0;
+    if (task?.kind === kind) return Math.max(0, task.ends - steps);
+    return TASK_HOURS[kind] * colony.STEPS_PER_HOUR - yourDay.done(kind);
+  }
+  // Stops the task and keeps the work on it, if that is possible. Otherwise the time is lost.
+  function putDown() {
+    if (task) yourDay.putDown(task.kind, steps - task.began);
+    goHome();
+    task = null;
+  }
+  // Whether a task makes sense at all now, whatever the hour.
+  /** @param {TaskKind} kind */
+  function isPossible(kind) {
+    if (kind === 'inspector') return visitDay === colony.today();
+    if (kind === 'adoption') return !adoptionWait() && homes.listed.length > 0;
+    if (kind === 'meeting') return meetingAgreed;
+    return kind !== 'help' || plans.current !== null;
+  }
+  function endTask() {
+    if (!task) return;
+    const { kind } = task;
+    // Only short tasks run late. A long one goes on by itself when the next day begins.
+    if (yourDay.isOver() && canPutDown(kind)) {
+      putDown();
+      if (isLong(kind)) waiting ??= kind;
+      return;
+    }
+    if (kind === 'help' || steps < task.ends) return; // a plan ends the work on it itself
+    // the round of the bowls takes as long as it takes; the limit is for someone who is stuck
+    if (
+      kind === 'feed' &&
+      !colony.isFree(colony.yourself()) &&
+      steps < task.ends + 8 * colony.STEPS_PER_HOUR
+    )
+      return;
+    const done = task;
+    task = null;
+    yourDay.finish(kind);
+    finishTask(done);
+  }
+
   // Runs the colony and everyone in it for one step.
   function step() {
+    if (waiting && !task && yourDay.isOn()) {
+      const kind = waiting;
+      waiting = null;
+      if (kind !== 'feed' || stock >= 1) begin(kind);
+    }
+    yourDay.step(task?.kind);
     const day = colony.today(),
       food = colony.runStep(stock);
     steps++;
@@ -1396,25 +1571,29 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     countCatsTaken();
     if (steps % colony.STEPS_PER_DAY === LOOK_AT) lookAtNeighbors();
     if (steps % colony.STEPS_PER_DAY === 0) endDay(day);
-    if (!task || steps < task.ends) return;
-    const done = task;
-    task = null;
-    finishTask(done);
+    endTask();
   }
 
+  // Begins a task. Outside the player's working day it waits for the next one to begin. What
+  // the player is doing is put down for it, if that loses nothing.
   /**
    * @param {TaskKind} kind
    * @param {Applicant} [applicant] whom to interview
    * @param {Resident} [resident] whom to talk to
    */
   function begin(kind, applicant, resident) {
-    if (task || (kind === 'inspector' && visitDay !== colony.today())) return;
-    if (kind === 'adoption' && (adoptionWait() || !homes.listed.length)) return;
-    if (kind === 'help' && !plans.current) return;
+    if (!isPossible(kind)) return;
+    if (!yourDay.isOn() && yourDay.canWait(kind)) {
+      waiting = kind;
+      return;
+    }
+    if (!yourDay.canBegin(kind) || (task && (task.kind === kind || !canPutDown(task.kind)))) return;
+    putDown();
     task = {
       kind,
-      began: steps,
-      ends: steps + TASK_DAYS[kind] * colony.STEPS_PER_DAY,
+      // as if all the work on it had been done just now
+      began: steps - yourDay.done(kind),
+      ends: steps + stepsLeft(kind),
       applicant,
       resident,
     };
@@ -1463,6 +1642,31 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       return warning;
     },
     streetNow,
+    // what the player has heard of this year, oldest first
+    events,
+    isOn,
+    // the event that waits for the player's choice, or null
+    get question() {
+      return events.find(({ choice }) => !choice) ?? null;
+    },
+    answer,
+    // whether the player has chosen to hold a street meeting, and can still do it
+    get meetingAgreed() {
+      return meetingAgreed;
+    },
+    // winter boxes still to be placed
+    get boxesLeft() {
+      return boxesLeft;
+    },
+    // False if it cannot stand there, or there is none left.
+    /** @param {Point} spot */
+    placeBox(spot) {
+      if (!boxesLeft || !colony.canPutHouse(spot)) return false;
+      boxesLeft--;
+      boxes.push({ spot, standing: colony.putHouse(spot) });
+      return true;
+    },
+    boxes,
     // whether the collectors' time ran out before the debt was paid
     get ruined() {
       return ruined;
@@ -1470,6 +1674,21 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
     get task() {
       return task;
     },
+    // the task that begins with the player's next working day, or null
+    get waiting() {
+      return waiting;
+    },
+    yourDay,
+    // Whether a task can be picked now, either to begin at once or to wait for the morning.
+    /** @param {TaskKind} kind */
+    canPick: kind =>
+      isPossible(kind) &&
+      (yourDay.isOn()
+        ? yourDay.canBegin(kind) && (!task || (task.kind !== kind && canPutDown(task.kind)))
+        : yourDay.canWait(kind) && waiting !== kind),
+    // hours of work that a task still needs
+    /** @param {TaskKind} kind */
+    hoursLeft: kind => stepsLeft(kind) / colony.STEPS_PER_HOUR,
     get yesterday() {
       return yesterday;
     },
@@ -1488,12 +1707,17 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       return visitDay;
     },
     get fundraiserIsSoon() {
-      const ends = colony.today() + TASK_DAYS.fundraiser;
+      // it ends on the last of the working days it takes
+      const perDay = (YOUR_DAY.to - YOUR_DAY.from) * colony.STEPS_PER_HOUR,
+        ends = colony.today() + Math.ceil(stepsLeft('fundraiser') / perDay) - 1;
       return ends - fundraiserDay < RULES.fundraiserRest;
     },
     // share of the task that is done, 0 to 1
-    progress: () => (task ? (steps - task.began) / (task.ends - task.began) : 0),
-    daysLeft: () => (task ? Math.ceil((task.ends - steps) / colony.STEPS_PER_DAY) : 0),
+    progress() {
+      if (!task) return 0;
+      if (task.kind === 'help') return plans.current ? plans.progress(plans.current) : 1;
+      return Math.min(1, (steps - task.began) / (task.ends - task.began));
+    },
     collectNews: () => news.splice(0),
     collectArrivals: () => arrivals.splice(0),
     // cats someone has spent time with since the last call
@@ -1565,10 +1789,10 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
       const [least, most] = RULES.portions;
       portion = Math.max(least, Math.min(most, ounces));
     },
-    // Stops the task. The time already spent on it is lost.
+    // Stops the task, or calls off the one that waits for the morning.
     cancel() {
-      goHome();
-      task = null;
+      if (!task) waiting = null;
+      putDown();
     },
     /** @param {Applicant} applicant */
     dismissApplicant(applicant) {
@@ -1601,6 +1825,7 @@ export function createProgram(seed, { people = 0, balanced = false } = {}) {
         since: 0,
         away: null,
         earned: 0,
+        raise: 0,
         owed: 0,
         unpaidDays: 0,
         history: [],

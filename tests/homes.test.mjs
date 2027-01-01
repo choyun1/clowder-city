@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as colony from '../src/colony.js';
 import * as say from '../src/messages.js';
-import { createProgram, TASK_DAYS, RULES } from '../src/program.js';
+import { createProgram, RULES } from '../src/program.js';
 import { createHomes, HOMES } from '../src/homes.js';
 import { createStories } from '../src/stories.js';
 import { TRAPS } from '../src/traps.js';
@@ -78,7 +78,7 @@ test('an adoption day takes 2 days, gives confidence, and cannot be held again f
   const before = program.confidence,
     stories = createStories(SEED);
   let clinic = 0;
-  for (let day = 0; day < TASK_DAYS.adoption; day++) {
+  for (let day = 0; day < 2; day++) {
     runDays(program, 1, () => stories.look());
     clinic += program.yesterday.clinic;
   }
@@ -97,7 +97,7 @@ test('an adoption day takes 2 days, gives confidence, and cannot be held again f
   );
   assert.ok(!program.homes.listed.some(cat => gone.includes(cat)));
 
-  assert.equal(program.adoptionWait(), HOMES.rest - 1);
+  assert.equal(program.adoptionWait(), HOMES.rest - 2);
   program.homes.list(grown().at(-1));
   program.begin('adoption');
   assert.equal(program.task, null, 'too soon');
@@ -120,7 +120,7 @@ test('without the money to neuter it, a cat stays', () => {
   }
   program.orderFood(Math.floor(program.money / 100));
   program.begin('adoption');
-  runDays(program, TASK_DAYS.adoption);
+  runDays(program, 2);
   assert.equal(colony.tallies().adopted, 0);
 });
 
